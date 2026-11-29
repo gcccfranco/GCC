@@ -108,7 +108,15 @@ responsables voient : à faire après, si le double affichage te gêne aussi de 
 3. **P3** : `Profil` disparaît au profit de `Moi` ? *Recommandé : oui, même planche que P2.*
 4. **P4, P5** : on s'attaque aussi aux doubles App / Back-Office, ou on s'arrête au côté membre pour l'instant ?
    *Recommandé : plus tard, après avoir regardé `Back-Office › Usage`.*
-5. **P8** : le questionnaire sert encore ?
+5. **P8** : le questionnaire sert encore ? **Tranché par Timothée le 29/11/2026 : « la section ton avis on peut la
+   retirer ça sert à rien ».** Décision prise, pas encore un go : le retrait touche plus de trois fichiers (Moi, menu
+   du compte, page, onglet de `Back-Office › Messages`, libellés, tests), il passe par une courte spec.
+
+## Suite (29/11/2026)
+
+Timothée : « Montre moi à quoi ça va ressembler après les modifications que tu vas faire », puis « Fait pour toutes
+les modifications ». Deux planches avant / après lancées (`/planche`) : `docs/planches/planche-moins-de-pages.html`
+(P1 à P3) et `docs/planches/planche-moins-de-pages-suite.html` (P4, P5, P6, P8 ; P7 ne se voit pas à l'écran).
 
 ## Méthode et limites
 
