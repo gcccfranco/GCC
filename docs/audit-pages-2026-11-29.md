@@ -118,6 +118,18 @@ Timothée : « Montre moi à quoi ça va ressembler après les modifications que
 les modifications ». Deux planches avant / après lancées (`/planche`) : `docs/planches/planche-moins-de-pages.html`
 (P1 à P3) et `docs/planches/planche-moins-de-pages-suite.html` (P4, P5, P6, P8 ; P7 ne se voit pas à l'écran).
 
+Les deux planches sont rendues (29/11), reprises une fois après la critique (lecture au téléphone : avant et après
+empilés, autres pistes repliées ; prénoms inventés). Pistes recommandées par l'équipe design, à valider par Timothée :
+
+- **P1 à P3** : piste A, « Mes services » devient un onglet de Planning, juste après Accueil ; la setlist porte la
+  carte « L'équipe de ce service » sous les chants ; `Moi` reprend le profil (compte modifiable sur place, absences).
+- **P4, P5** : piste A, « la carte de gestion en tête » : une seule adresse par page, et qui a le droit voit sa carte
+  de gestion au-dessus de ce que lit tout le monde.
+- **P6** : une grille « Inter », un filtre Les deux · Intergroupe · Interfranco.
+- **P8** : « Ton avis » retiré de Moi, du menu du compte et de `Back-Office › Messages`.
+
+Questions à trancher : section « Questions » de chaque planche (9 pour la première, 7 pour la seconde).
+
 ## Méthode et limites
 
 - Lecture du code sur la tête de `main` (`679f3bb`) : trois inventaires (App, Back-Office, navigation et louange),
