@@ -504,3 +504,18 @@ De haut en bas :
 - **Sous-écrans de niveau 2 de `« Réglages »`** (conformément à la consigne de 1er niveau uniquement pour `« Outils »`) et sous-vues de `« Tableau de bord »` après acceptation du consentement (refusé pour ne pas activer la collecte).
 - **États matériels externes** : sortie active sur un `« Moniteur externe »` physique branché, appareil `« Cue »` connecté en mode Meneur/Suiveur, pédale Bluetooth/AirTurn ou périphérique MIDI connecté.
 - **États contextuels non présents sur la partition test** : barre d’onglets (`« Afficher la barre d'onglets »`) avec plusieurs onglets ouverts, bandeau `« Suivant »` (`Up Next`) en lecture de setlist, barre de lecture audio d’une piste liée, mode `« Présentation en grille »` dans `« Partitions »` / `« Listes »`, et vue détaillée des `« Filtres »` personnalisés.
+
+---
+
+## 14. Complément de Timothée (06/12/2026)
+
+- Il a envoyé ensuite les captures des écrans de l'Outils un à un, déjà décrits au § 10 et au § 11 : annotation (calques,
+  tampons, formes), Liens, Boutons, Réorganiser, Rogner, Partager, Magasin, Scanner, Modèles, Piano, Enregistrer (alerte
+  micro), Cue, Appareils, Tableau de bord, Synchronisation, Sauvegarde, Assistance, Réglages ; puis la fenêtre étroite
+  (panneau Partitions en tiroir par-dessus la partition, bouton Annoter puis nuage qui disparaissent de la barre).
+- À noter sur ces captures : l'index alphabétique du panneau Partitions mêle lettres latines et caractères chinois
+  (premiers caractères des titres), ce qui convient à notre bibliothèque bilingue.
+- Ses mots : « après la version que tu as actuellement c'est la version sur mac, pour ipad et iphone c'est très
+  similaire juste la taille du responsive qui change ». Le relevé vaut donc pour les trois appareils ; seule la
+  largeur change la disposition (§ 12).
+
