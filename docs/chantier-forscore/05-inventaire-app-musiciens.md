@@ -256,3 +256,17 @@ Tout ce qui suit est une discussion : rien n'est décidé à coder.
   Timothée a accordé leur suppression (« oui tu peux les supprimer ») ; GitHub l'a refusée à la session cloud
   (403) : c'est à lui de la faire. **`paul` ne se supprime jamais.**
 - La planche de l'app Musiciens est lancée dans la session « Planche · App Musiciens (sous-domaines) ».
+
+### Cas concrets reçus de Timothée (06/12/2026)
+1. **La barre d'onglets flotte au milieu de l'écran.** Photo du 29/11/2026, 16 h 42 : iPad tenu debout, app
+   installée, page d'une setlist (vue Partitions). La barre Chants · Setlists · Planning · Église · Moi est posée
+   sur le Couplet 3, vers 40 % de la hauteur, au lieu du bas. En haut, le texte semble aussi passer sous l'heure (à
+   confirmer). Piste : c'est un comportement connu de WebKit en app installée, la couche `fixed` reste décalée de la
+   hauteur du clavier après sa fermeture. Le code a déjà une parade, mais seulement à la fermeture d'une feuille
+   (`src/hooks/useStandaloneScrollLock.ts:29-31`) ; un autre chemin (clavier ouvert hors d'une feuille, rotation)
+   n'est pas couvert. **Non reproduit, cause non vérifiée.** Chromium ne le montre pas ; le simulateur iOS devrait.
+2. **Chants fusionnés : pas de notes sous les sections.** Ses mots : « quand on fusionne 2 chants dans une setlist,
+   normalement pour un chant on peut mettre des notes sous chaque section. Quand le chant est fusionné, on ne peut
+   pas le faire ». Le type `fusion` est dans `src/lib/setlist/buildSetlistItems.ts:81-93` ; pourquoi les notes de
+   section n'y sont pas offertes n'a pas été lu (manque de construction ou bogue : à vérifier).
+D'autres images sont annoncées.
