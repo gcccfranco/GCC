@@ -270,3 +270,11 @@ Tout ce qui suit est une discussion : rien n'est décidé à coder.
    pas le faire ». Le type `fusion` est dans `src/lib/setlist/buildSetlistItems.ts:81-93` ; pourquoi les notes de
    section n'y sont pas offertes n'a pas été lu (manque de construction ou bogue : à vérifier).
 D'autres images sont annoncées.
+3. **Mode louange : une bande floue tout en haut.** Ses mots (06/12, sans image) : « quand on est dans le mode
+   louange, il y a une fine, très, très fine barre tout en haut qui est floue et qui cache en fait une partie des
+   paroles ». Appareil non précisé. Rien de lu dans le code pour ce cas.
+
+Précisions de Timothée (06/12) : le cas 1 lui a été envoyé par quelqu'un d'autre, il ne sait pas ce qui a été fait
+juste avant (« normalement, non » pour le clavier et la rotation) ; consigne : « Vérifie tous les chemins possibles ».
+Le diagnostic des trois cas se fait dans la session « Diagnostic · app installée » (lecture seule, aucune correction
+sans go), qui écrit `docs/diagnostic-app-installee-2026-12-06.md`.
