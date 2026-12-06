@@ -331,3 +331,15 @@ utilisation. Lance dans une nouvelle session ». « Ça » : deux captures d'une
 des services (marthasit.com), un tableau de plusieurs semaines en lignes et de rôles en colonnes, à évaluer comme une
 piste parmi d'autres, sans en reprendre l'habillage. La planche se fait dans la session « Planche · Back-office
 (sous-domaines) », sur `sous-domaines` ; elle écrit ici le lien de l'artefact et les questions posées.
+- **Planche publiée** (07/12/2026, session « Planche · Back-office (sous-domaines) ») :
+  https://claude.ai/artifact/Mkg5GnC5FDk696TuyP3VsD (fichier `docs/planches/planche-back-office.html`). Trois modèles :
+  **A. Le tableau des dimanches** (la référence adaptée : glisser pour échanger, case vide « + », « Annuler » ; un rôle
+  à la fois au téléphone), **B. La semaine qui vient** (on ouvre sur dimanche prochain, ce qui manque, puis les semaines
+  à venir en « complet / 2 trous »), **C. Une porte par équipe** (recommandée : chacun entre par ce qu'il tient, une
+  équipe du culte ou un planning entier, avec ses tours, « qui sert quand », tâches, membres ; la coordination a
+  « Toutes les portes », c'est-à-dire A). Un quatrième, « un seul calendrier », écarté. La référence évaluée à part
+  (on prend le glisser, l'annulation, la case « + » ; on laisse le tableau large au téléphone et la pastille rouge).
+  Une reprise après critique (un prénom réel retiré, « porte » définie, chinois coupé, cibles de 44 px). Questions posées
+  à Timothée : qui s'en sert et sur quel appareil ; ce qu'on y fait chaque semaine ; ce qui est pénible aujourd'hui ;
+  nom et icône de l'app (proposé « Coulisses » / « 后台 ») ; à quelle porte vont présidence, orateur, traduction,
+  Sainte Cène ; glisser une case ou tout le dimanche. Ni spec ni code : ils attendent leur go.
