@@ -186,10 +186,25 @@ installée : l'app Musiciens doit ouvrir elle-même chants et setlists.
 
 ## 6. Questions pour Timothée
 
-1. L'app Musiciens ouvre-t-elle aussi les chants et les setlists (un musicien n'installe qu'elle), ou seulement le
-   mode louange ? Proposition : la première.
+1. ~~L'app Musiciens ouvre-t-elle aussi les chants et les setlists (un musicien n'installe qu'elle), ou seulement le
+   mode louange ?~~ **Répondu le 06/12 (§ 7) : chants et setlists, création comprise.**
 2. Quels points du hors-périmètre du 08/11 rouvres-tu : suivi du meneur, sépia, pédales, liens de saut ?
 3. Les règles de `partitions` sont-elles publiées dans la console Firebase ?
 4. Des cas concrets pour « un meilleur rendu » et pour les bogues de l'app installée : appareil, chant, ce qui cloche.
 5. Deux branches du dépôt portent déjà une migration de la base et une mise en conteneurs (`database_migration`,
    `feature/ui-apple-design-containter`) : ce chantier doit s'accorder avec elles avant toute spec d'hébergement.
+
+## 7. Réponses de Timothée (06/12/2026)
+
+- **Ce que contient l'app Musiciens.** Ses mots : « ils peuvent avoir l'onglet bibliothèque qui est remplacé par
+  chant et un autre onglet juste à côté pour les setlists, ce qui serait bien c'est que les musiciens puissent aussi
+  créer des setlists depuis leur application si besoin et que ça se mette à jour l'application principale et
+  inversement ». Donc : un onglet **Chants**, un onglet **Setlists** à côté (créer et modifier compris), le mode
+  louange, et l'espace Musiciens d'aujourd'hui (Accords, Harmonie, Théorie musicale, RD-2000 :
+  `docs/spec-espace-musiciens.md`).
+- **La mise à jour dans les deux sens ne demande rien de plus** : les deux apps lisent et écrivent la même base. Une
+  setlist créée dans l'une est dans l'autre à son prochain chargement. Il n'y a pas de copie à synchroniser, tant
+  que les deux portes sortent du même code.
+- **Reste à trancher sur planche** (la demande change l'organisation des écrans, CLAUDE.md § Design) : la barre de
+  l'app Musiciens sur les quatre dispositions ; ce qu'un musicien garde de l'app principale (planning, mes services,
+  évènements) ou doit aller y chercher ; où l'on entre dans le mode louange ; ce que l'app principale perd.
