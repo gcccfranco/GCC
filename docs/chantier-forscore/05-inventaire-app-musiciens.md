@@ -4,6 +4,9 @@
 à coder, aucune spec, aucun go.** Suite des pièces `01` à `04` de ce dossier (26/10/2026) : celles-ci décrivaient le
 mode louange d'avant les lots L0 à L7, AO et MP ; ce document redit où on en est après eux.
 
+- **Branche du chantier** : `sous-domaines` (Timothée, 06/12/2026 : « crée une nouvelle branche pour ce qu'on est
+  en train de faire et appelle-la sous domaines »). Les sessions de ce chantier y restent et n'y basculent pas
+  vers `claude/corrections-design`.
 - **Base** : `main` au commit `679f3bb` (23/11/2026).
 - **Liste des fonctions** : le document envoyé par Timothée le 06/12 (architecture et fonctions de forScore). Il
   n'est pas versionné ici (dépôt public) ; les fonctions sont redites en mots courants.
@@ -211,4 +214,7 @@ installée : l'app Musiciens doit ouvrir elle-même chants et setlists.
 - **Reste à trancher sur planche** (la demande change l'organisation des écrans, CLAUDE.md § Design) : la barre de
   l'app Musiciens sur les quatre dispositions (Chants · Setlists · Musiciens) ; où l'on entre dans le mode louange ;
   le passage vers l'app principale et le retour ; ce que l'app principale perd (mode louange, espace Musiciens) et
-  ce qu'elle montre à la place sur une setlist. La planche n'est pas lancée : elle attend le go de Timothée.
+  ce qu'elle montre à la place sur une setlist.
+- **Go pour la planche** (Timothée, 06/12/2026 : « go », en réponse à « Go pour la planche, dans une nouvelle
+  conversation ? »). Elle se fait dans une session neuve, sur `sous-domaines`, par le workflow `/planche` ; cette
+  session écrit ici le lien de l'artefact et les questions posées. Ni spec ni code : ils attendent leur go.
