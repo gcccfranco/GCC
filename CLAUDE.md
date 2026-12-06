@@ -92,6 +92,14 @@ pas seulement en mémoire.
   l'environnement et permis dans `.claude/settings.json`. Recette : `docs/spec-corrections-interface.md`, § « Tranches
   et ordre », et `docs/parcours-oeil-2026-11-14.md`, § Vérification. Compte invité donné par Timothée le 14/11/2026
   pour naviguer : lecture seule (la vraie base est partagée), identifiants hors dépôt, à demander au pilote.
+- **Safari d'iPhone et d'iPad : agent-browser** (Timothée, 06/12/2026 : « il faudrait que pour les autres sessions il
+  utilise tout le temps ça ») : sur le Mac de Timothée (Xcode et simulateurs iOS installés le 06/12/2026), tout regard
+  sur le Safari mobile passe par `agent-browser` (Vercel Labs) en mode iOS : `agent-browser device list`, puis
+  `agent-browser -p ios --device "<nom>" open <adresse>`, `snapshot -i`, `tap`, `swipe`, `screenshot`. Installation :
+  `npm install -g agent-browser appium`, `appium driver install xcuitest`. Une session cloud n'a ni Mac ni Safari :
+  elle le dit et renvoie à une session ouverte sur le Mac. **Pas encore essayé chez nous** ; sa documentation ne dit
+  rien des apps ajoutées à l'écran d'accueil : si l'outil ne les pilote pas, le dire et refaire les gestes à la main.
+  Les tests Playwright restent sous Chromium (consigne du 14/09/2026) tant que WebKit n'est pas tranché.
 - **Go** : un lot se code sur un mot explicite de Timothée, donné **après** la spec (« go », « feu vert », « vas-y pour
   le lot N ») ; une phrase au futur ou au conditionnel (« tu peux le coder », « je le montrerai ») décrit un plan. Un go
   vaut pour un lot, pas pour le suivant, ni pour une mise en ligne. Dans le doute, demander « go pour le lot N ? ».
