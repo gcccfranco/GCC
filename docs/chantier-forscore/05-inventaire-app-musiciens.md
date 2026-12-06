@@ -252,7 +252,9 @@ installée : l'app Musiciens doit ouvrir elle-même chants et setlists.
   de personnalisations même pour le style de partition et tout. Non les non musiciens n'ont pas accès au mode louange
   tout court donc à cette application. Sinon le reste je suis d'accord. » Donc : (1) les **Options d'affichage**
   reprennent **toutes** les personnalisations du mode louange actuel (menu Affichage, style de la partition, thème,
-  colonnes, accords, paroles, pinyin, 简谱, capo, annotations…), à inventorier dans `src/components/performance/`
+  colonnes, accords, paroles, pinyin, 简谱, capo, annotations…), y compris, ajout du même jour (« Mais aussi des couleurs
+  d'accords et des couleurs de boutons différents »), le choix de la couleur des accords et de la couleur des
+  boutons, à inventorier dans `src/components/performance/`
   pour la spec, pas seulement la liste de la planche ; (2) **les non-musiciens n'ont pas accès à l'app Musiciens**,
   comme ils n'ont pas accès au mode louange (la question 20 de la planche est tranchée dans ce sens) ; (3) toutes les
   autres propositions de la planche sont **validées** : panneaux sombres, thème clair par défaut avec Sombre et
