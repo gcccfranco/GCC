@@ -154,6 +154,15 @@
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
     mask-image: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
   }
+  /* Bande du haut, app installée seulement : iOS 26/27 floute le haut de l'écran tant qu'aucun
+     élément fixe, pleine largeur, de fond uni, ne se trouve au milieu du bord haut (la barre du
+     haut glisse hors écran au défilement, d'où le flou). Cette bande reste toujours là, de la
+     couleur de la page ; elle ne reçoit aucun toucher. Au-dessus des barres (z-50), sous le mode
+     louange (z-[9999]). */
+  .bande-statut { display: none; }
+  @media (display-mode: standalone) {
+    .bande-statut { display: block; position: fixed; top: 0; left: 0; right: 0; height: 12px; z-index: 60; pointer-events: none; background-color: hsl(var(--fond-page)); }
+  }
   /* Une barre posée sous la navbar porte le fondu : celui de la navbar mangerait son haut.
      La navbar déborde d'1 px sur elle : à une densité fractionnaire (×2,625), la jonction
      tombe au milieu d'un pixel et un fil pâle passait entre les deux fonds. */

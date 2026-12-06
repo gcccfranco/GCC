@@ -74,6 +74,7 @@ export default function RootLayout({
             {/* Une seule cloche pour toutes les barres (lot U4, Q7). */}
             <NotificationsProvider>
               <Navbar />
+              <div aria-hidden="true" className="bande-statut print:hidden" />
               {/* Ordinateur : une seule barre, à gauche ; montrée par le CSS (lot U4). */}
               <BarreLaterale />
               {/* `--barre-laterale` : place de la barre latérale sur grand écran (0 ailleurs).
