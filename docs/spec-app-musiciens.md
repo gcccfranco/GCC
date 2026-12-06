@@ -37,6 +37,9 @@ setlists, le planning et les services, et n'a plus de mode louange.
 | D14 | Modes d'affichage Pages (par défaut) et Défilement. | Planche Q4 |
 | D15 | Disposition : panneaux de 323 px, épinglés en paysage et à l'ordinateur, en tiroir en portrait et au téléphone ; Sections et Annoter quittent la barre quand la place manque. Au téléphone, une rangée d'îlots. C'est la présentation du Mac ramenée à la largeur (Timothée : « pour ipad et iphone c'est très similaire juste la taille du responsive qui change »). | Planche, relevé § 12 et § 14 |
 | D16 | Le mode louange reste sans animation de page ; seuls les panneaux, les tiroirs et les popovers bougent, sur un ressort sans rebond. | Planche Q19, décision du 11/11 |
+| D18 | **Noms** : l'app principale s'appelle **GCC**, l'app des musiciens **GCC Louange**. | Timothée 06/12 (« L'application principale s'appelle GCC, l'application des musiciens GCC Louange ») |
+| D19 | **Les réglages du lecteur sont gardés sur le compte**, pas sur l'appareil : ils suivent d'une adresse et d'un appareil à l'autre. | Timothée 06/12 (« On garde sur le compte on est en train de migrer la db ») |
+| D20 | Choristes et présidence perdent le mode louange avec D5 ; ils gardent la vue Partitions des setlists dans GCC. | Timothée 06/12 (« pour les choristes et présidence je suis d'accord ») |
 | D17 | Raccourcis par touches simples hors d'un champ de saisie (C Chants, S Sections, L Setlists, O Outils, / Rechercher), jamais ⌘ seul. | Planche Q18, règle des quatre systèmes |
 
 Les autres propositions de la planche (filtres du panneau Chants, ligne 2 de l'îlot central, contenu des Options)
@@ -103,8 +106,10 @@ sont reprises au § 4 telles qu'écrites dans la planche (« le reste je suis d'
   `/musiciens`, des chants, des fichiers et de l'API.
 - Sur le domaine principal, `/musiciens` reste ouvert : c'est l'adresse de test en local (`localhost:3000/musiciens`).
   C'est aussi l'adresse de secours tant que le sous-domaine n'existe pas.
-- Un manifeste par porte : `GCC Musiciens` / `GCC 乐手`, `start_url` `/musiciens`, `scope` `/musiciens`, icône à part
-  (Q2). Le manifeste du site principal ne change pas.
+- Un manifeste par porte : **GCC Louange** (D18 ; nom chinois proposé « GCC 敬拜 », Q2), `start_url` `/musiciens`,
+  `scope` `/musiciens`, icône à part. Le site principal s'appelle **GCC** : son manifeste l'est déjà
+  (`src/app/manifest.ts:8`), mais `src/app/layout.tsx:19-24` dit encore « GCC Louange » (titre, `applicationName`,
+  `appleWebApp.title`) : à renommer en « GCC » en T1, sans quoi les deux apps installées portent le même nom.
 - Service worker : le même fichier, enregistré par chaque porte. Tout changement de stratégie oblige à changer la
   version du cache (CLAUDE.md, PWA ; lire référence § PWA avant).
 
@@ -138,8 +143,15 @@ T5 commence par la liste complète, tirée du code, et la recopie dans le § 7. 
 | Transitions, raccourcis, notation | `performance.transitions`, `shortcuts` | à lire | Outils › Réglages |
 | Métronome | `performance.metronome` | à lire | Popover Métronome |
 
-Les réglages ne passent pas d'une adresse à l'autre (`localStorage`). Au premier lancement sur le sous-domaine,
-chacun retrouve les valeurs par défaut (inventaire § 5). Voir Q3.
+**Réglages sur le compte (D19).** Un seul module, `src/lib/performance/reglagesCompte.ts`, lit et écrit tous les
+réglages du tableau ; `localStorage` ne sert plus que de cache pour l'ouverture hors ligne et le premier affichage.
+C'est le seul point à changer quand la migration de la base (branche `database_migration`, en cours) sera fusionnée.
+Où les écrire :
+- si `database_migration` est fusionnée avant T5, dans son stockage ;
+- sinon, dans un document `users/{uid}/reglages/louange`, lisible et modifiable par son seul propriétaire. Cette
+  règle s'écrit dans `firestore.rules`, en double avec `access.ts` s'il le faut, et **Timothée la publie à la main**.
+Au premier lancement, les valeurs déjà sur l'appareil (l'adresse GCC) ne passent pas à la nouvelle adresse. On les
+envoie sur le compte depuis GCC, à la première ouverture qui suit T5 ; l'app Louange les y retrouve.
 
 ### 4.4 Ce que l'app Musiciens reprend du mode louange
 
@@ -184,7 +196,7 @@ specs touchées et voisines, sur trois appareils ; specs d'agencement ajoutées 
 - Ajouter `src/app/musiciens/` : une page qui monte le lecteur existant sur le dernier chant ouvert (D13) et l'écran
   « Réservé aux musiciens » (§ 4.2).
 - Ajouter `src/proxy.ts` (§ 4.1), le manifeste de la porte et l'enregistrement du service worker sur `/musiciens`.
-- Ajouter les libellés FR et 中文.
+- Ajouter les libellés FR et 中文. Renommer le site principal « GCC » dans `layout.tsx` (D18).
 - Tests : un musicien voit le lecteur, un non-musicien voit l'écran réservé ; le proxy réécrit un hôte `musiciens.*`
   (en-tête `Host` simulé) ; le manifeste de la porte est servi.
 
@@ -213,6 +225,8 @@ specs touchées et voisines, sur trois appareils ; specs d'agencement ajoutées 
 
 ### T5 — Options d'affichage
 - D'abord, recopier au § 7 la liste complète des personnalisations (§ 4.3).
+- Module `reglagesCompte.ts` et stockage sur le compte (D19) ; envoi des valeurs de l'appareil depuis GCC. Si la
+  règle Firestore est nécessaire : l'écrire et le dire à Timothée, qui la publie.
 - Dépoli plein écran et colonne de 246 px ; blocs Mode d'affichage, Options, Vue, Couleurs (accords, boutons),
   Thème (Clair, Sombre, Sépia), taille du texte.
 - Segments actifs dans une piste sombre (correction de la critique de la planche).
@@ -253,13 +267,10 @@ specs touchées et voisines, sur trois appareils ; specs d'agencement ajoutées 
 
 Chacune a une proposition, qui vaut si personne ne répond autrement (décision déléguée possible, CLAUDE.md).
 
-- **Q1 — Choristes et présidence.** Aujourd'hui, rien ne ferme le mode louange, et le rôle « Je joue » propose
-  présidence et choriste. Avec D5, ils le perdent. Proposition : appliquer D5 tel quel. Ils gardent la vue Partitions
-  de la setlist dans le site principal (Q4). C'est une perte visible : à confirmer par Timothée avant T9.
-- **Q2 — Nom et icône de l'app.** Proposition : « GCC Musiciens » / « GCC 乐手 », la même icône que GCC avec une
-  pastille (dessin en T1).
-- **Q3 — Réglages remis à zéro sur la nouvelle adresse.** Proposition : on l'accepte au lancement et on le dit dans les
-  notes de version. Les garder sur le compte (P0 de l'inventaire § 3.7) demande la migration de la base, hors champ.
+- ~~Q1 — Choristes et présidence~~ : **tranché** (D20).
+- **Q2 — Nom chinois et icône de GCC Louange** (le nom français est tranché, D18). Proposition : « GCC 敬拜 », et
+  l'icône de GCC avec une pastille (dessin en T1).
+- ~~Q3 — Réglages remis à zéro~~ : **tranché**, gardés sur le compte (D19, § 4.3).
 - **Q4 — Vue Partitions des setlists dans le site principal.** Proposition : elle reste (lecture et préparation) ;
   seul le mode louange part.
 - **Q5 — Mode Défilement.** Proposition : en T5 s'il tient dans la tranche, sinon dans une tranche T5 bis ajoutée au
@@ -270,3 +281,4 @@ Chacune a une proposition, qui vaut si personne ne répond autrement (décision 
 | Date | Tranche | Commit | Tests (durée) | Note |
 |------|---------|--------|---------------|------|
 | 06/12/2026 | Spec | — | — | Écrite après le go de Timothée. Attend le go pour coder. |
+| 06/12/2026 | Spec | — | — | Réponses de Timothée : noms GCC / GCC Louange (D18), réglages sur le compte (D19), choristes et présidence (D20). |
