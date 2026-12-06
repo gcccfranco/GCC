@@ -248,6 +248,16 @@ installée : l'app Musiciens doit ouvrir elle-même chants et setlists.
   Deux variantes de détail : panneaux clairs, ou sombre d'office. Vingt questions sont posées dans la planche ; les
   principales l'ont été à Timothée : panneaux sombres ou clairs, thème par défaut, Signets devenus « Sections »,
   dossiers automatiques des setlists, onglets du popover, chant seul jouable, écran d'ouverture, non-musiciens admis.
+- **Réponses de Timothée à la planche forScore** (06/12/2026) : « Sur le mode louange actuel, il y a des propositions
+  de personnalisations même pour le style de partition et tout. Non les non musiciens n'ont pas accès au mode louange
+  tout court donc à cette application. Sinon le reste je suis d'accord. » Donc : (1) les **Options d'affichage**
+  reprennent **toutes** les personnalisations du mode louange actuel (menu Affichage, style de la partition, thème,
+  colonnes, accords, paroles, pinyin, 简谱, capo, annotations…), à inventorier dans `src/components/performance/`
+  pour la spec, pas seulement la liste de la planche ; (2) **les non-musiciens n'ont pas accès à l'app Musiciens**,
+  comme ils n'ont pas accès au mode louange (la question 20 de la planche est tranchée dans ce sens) ; (3) toutes les
+  autres propositions de la planche sont **validées** : panneaux sombres, thème clair par défaut avec Sombre et
+  Sépia, aucune couleur d'accent, Signets → Sections, dossiers automatiques des setlists, Métronome et Diapason
+  (accordeur plus tard), chant seul jouable, ouverture sur le dernier chant. Prochaine étape : la spec, sur un go.
 
 ## 8. État du brainstorm au 06/12/2026 (pour la session qui reprend)
 
