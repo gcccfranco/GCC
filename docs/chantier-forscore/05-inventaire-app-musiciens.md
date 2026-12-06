@@ -239,6 +239,15 @@ installée : l'app Musiciens doit ouvrir elle-même chants et setlists.
   `01-releve-forscore.md` § 1 « Commandes, barre du haut », mais ni la consigne de la planche ni l'inventaire ne
   disaient de la reprendre. Prochaine étape : un relevé détaillé de l'interface (demandé à Antigravity par
   Timothée), puis la planche refaite sur ce modèle, sous le même go.
+- **Planche refaite sur le modèle forScore** (06/12/2026, même session) : https://claude.ai/artifact/QjvhC1MHf37x6GVkxy78Kt
+  (fichier `docs/planches/planche-app-musiciens-forscore.html`, d'après le relevé `06-releve-interface-forscore.md`).
+  Une seule piste, « Pupitre de scène » : lecteur plein écran ; barre du haut en trois îlots (Chants · Sections ·
+  Setlists ; options d'affichage, titre, menu du chant ; Annoter · Rechercher · Métronome/Diapason · Outils) ;
+  panneaux de 323 px épinglés en paysage, en tiroir en portrait et au téléphone ; Outils = espace Musiciens et sortie
+  vers l'app principale. Chrome noir et blanc, panneaux sombres, aucune couleur d'accent (le bleu reste l'accord).
+  Deux variantes de détail : panneaux clairs, ou sombre d'office. Vingt questions sont posées dans la planche ; les
+  principales l'ont été à Timothée : panneaux sombres ou clairs, thème par défaut, Signets devenus « Sections »,
+  dossiers automatiques des setlists, onglets du popover, chant seul jouable, écran d'ouverture, non-musiciens admis.
 
 ## 8. État du brainstorm au 06/12/2026 (pour la session qui reprend)
 
