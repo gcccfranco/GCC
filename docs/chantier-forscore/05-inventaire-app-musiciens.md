@@ -323,3 +323,11 @@ Précisions de Timothée (06/12) : le cas 1 lui a été envoyé par quelqu'un d'
 juste avant (« normalement, non » pour le clavier et la rotation) ; consigne : « Vérifie tous les chemins possibles ».
 Le diagnostic des trois cas se fait dans la session « Diagnostic · app installée » (lecture seule, aucune correction
 sans go), qui écrit `docs/diagnostic-app-installee-2026-12-06.md`.
+
+### Planche du back-office (demande de Timothée, nuit du 06 au 07/12/2026)
+Ses mots : « Il faut aussi faire une planche pour le back office, j'ai aucune idée de à quoi ça peut ressembler,
+propose moi plusieurs modèles différents. Je sais pas si ça c'est bien ou pas et surtout plus pratique pour notre
+utilisation. Lance dans une nouvelle session ». « Ça » : deux captures d'une application d'église de planification
+des services (marthasit.com), un tableau de plusieurs semaines en lignes et de rôles en colonnes, à évaluer comme une
+piste parmi d'autres, sans en reprendre l'habillage. La planche se fait dans la session « Planche · Back-office
+(sous-domaines) », sur `sous-domaines` ; elle écrit ici le lien de l'artefact et les questions posées.
