@@ -205,6 +205,10 @@ installée : l'app Musiciens doit ouvrir elle-même chants et setlists.
 - **La mise à jour dans les deux sens ne demande rien de plus** : les deux apps lisent et écrivent la même base. Une
   setlist créée dans l'une est dans l'autre à son prochain chargement. Il n'y a pas de copie à synchroniser, tant
   que les deux portes sortent du même code.
+- **Planning, « mes services », évènements** : « il va chercher dans l'app principale ». L'app Musiciens ne les
+  porte pas ; un musicien a donc deux apps, l'une pour jouer, l'autre pour s'organiser. Proposition qui en découle
+  (à confirmer) : les notifications restent portées par l'app principale, où vivent le planning et les rappels.
 - **Reste à trancher sur planche** (la demande change l'organisation des écrans, CLAUDE.md § Design) : la barre de
-  l'app Musiciens sur les quatre dispositions ; ce qu'un musicien garde de l'app principale (planning, mes services,
-  évènements) ou doit aller y chercher ; où l'on entre dans le mode louange ; ce que l'app principale perd.
+  l'app Musiciens sur les quatre dispositions (Chants · Setlists · Musiciens) ; où l'on entre dans le mode louange ;
+  le passage vers l'app principale et le retour ; ce que l'app principale perd (mode louange, espace Musiciens) et
+  ce qu'elle montre à la place sur une setlist. La planche n'est pas lancée : elle attend le go de Timothée.
