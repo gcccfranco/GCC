@@ -218,3 +218,41 @@ installée : l'app Musiciens doit ouvrir elle-même chants et setlists.
 - **Go pour la planche** (Timothée, 06/12/2026 : « go », en réponse à « Go pour la planche, dans une nouvelle
   conversation ? »). Elle se fait dans une session neuve, sur `sous-domaines`, par le workflow `/planche` ; cette
   session écrit ici le lien de l'artefact et les questions posées. Ni spec ni code : ils attendent leur go.
+
+## 8. État du brainstorm au 06/12/2026 (pour la session qui reprend)
+
+Tout ce qui suit est une discussion : rien n'est décidé à coder.
+
+### Hébergement et sous-domaines
+- **Donné par Timothée** : un nom de domaine acheté, Cloudflare devant, hébergement sur un mini-PC à l'église, tenu
+  par une personne, entretenu par Tailscale et un pont SSH ; la base sur le mini-PC à terme.
+- **Avis rendu** : découper en sous-domaines n'allège pas le site en soi (Next ne charge déjà que la page ouverte) ;
+  une porte cache des écrans, pas des données. La base sur le mini-PC est le plus gros morceau (`src/lib/firebase/` :
+  27 fichiers, ≈ 3 400 lignes, 185 fichiers s'en servent ; 881 lignes de rules) : zone par zone, le back-office
+  d'abord, la connexion Firebase gardée au début.
+- **Ordre proposé** : une adresse de test sur le mini-PC (version construite de la branche), puis les portes, puis
+  les données, puis la bascule du site en ligne.
+- **Branches d'autres personnes, à accorder avant toute spec d'hébergement** : `feature/ui-apple-design-containter`
+  (Docker et Traefik, dernier commit le 06/12), `database_migration` (03/12), `infra/containerisation-app` (31/10).
+- **Vitesse** : les corrections P1 à P3 de `docs/audit-performance-2026-11-21.md` sont en ligne. Restent : afficher
+  d'abord la dernière version connue, les lectures répétées des tâches, le socle commun de 620 Ko, la police pinyin,
+  les colonnes au-delà de 1 400 px.
+
+### Safari et app installée
+- **Donné par Timothée** : des bogues « sur l'application installée », iPhone, iPad, Mac, « Android aussi ». Le point
+  commun est donc l'app installée, pas Safari seul. **Aucun cas concret reçu** : c'est la première chose à obtenir.
+- **Angle mort des tests** : la suite tourne sur `localhost`, où le service worker ne met rien en cache
+  (`public/sw.js:43`) ; cache, mise à jour après une mise en ligne et retour de veille ne sont presque pas testés.
+- **Mac de Timothée** : Xcode installé le 06/12/2026, simulateurs iOS 27.2 (iPhone 17, 17e, Air, 18 Pro, iPad (A16),
+  iPad Air, iPad Pro, iPad mini). Seule cette version d'iOS est installée.
+- **Pistes** : une fumée WebKit (deux projets, une quinzaine de specs), de préférence sur macOS ; de vrais appareils
+  sur l'adresse de test ; `agent-browser` (Vercel Labs) à essayer pour piloter le Safari mobile du simulateur (README
+  lu : Chrome par défaut, Safari de bureau non mentionné, simulateur iOS mentionné, prérequis non lus). Tout cela
+  demande une session ouverte sur le Mac : une session cloud ne voit ni Safari ni le simulateur.
+- Ajouter WebKit change la consigne du 14/09/2026 (« tous sous Chromium ») : à écrire dans `CLAUDE.md` une fois tranché.
+
+### Branches du dépôt
+- 21 branches sont entièrement contenues dans `main` (revérifié le 06/12, aucune demande de fusion ouverte).
+  Timothée a accordé leur suppression (« oui tu peux les supprimer ») ; GitHub l'a refusée à la session cloud
+  (403) : c'est à lui de la faire. **`paul` ne se supprime jamais.**
+- La planche de l'app Musiciens est lancée dans la session « Planche · App Musiciens (sous-domaines) ».
