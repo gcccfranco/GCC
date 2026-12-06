@@ -1,0 +1,272 @@
+# Spec — App Musiciens (sous-domaine, sur le modèle de forScore)
+
+Chantier `sous-domaines`. D'où vient la demande : `docs/chantier-forscore/05-inventaire-app-musiciens.md` (§ 1, § 7).
+Relevé de forScore : `docs/chantier-forscore/06-releve-interface-forscore.md`. Planche validée :
+`docs/planches/planche-app-musiciens-forscore.html` (https://claude.ai/artifact/QjvhC1MHf37x6GVkxy78Kt), piste unique
+« Pupitre de scène ». Timothée l'a acceptée le 06/12/2026 avec trois précisions (§ 1). Go pour cette spec : Timothée,
+06/12/2026, « Du coup le mode louange il faut le retirer du site principal, go pour la spec ».
+
+**Aucune ligne de code avant un go** (« go pour le lot », ou « go pour la tranche N »). Le lot se code tranche par
+tranche, une session orchestratrice neuve par tranche (CLAUDE.md, « Coder » et « Une session par tranche »), sur la
+branche `sous-domaines`. **La mise en ligne est à part** : la tranche T9 retire le mode louange du site principal ;
+elle ne part sur `main` qu'avec le sous-domaine branché (§ 4.6), sinon les musiciens perdent le mode louange.
+
+## 1. Objectif
+
+Les musiciens ont une app à eux, à une adresse à part, qui s'ouvre sur le chant en plein écran et range tout le reste
+dans les bords, comme forScore : Chants, Setlists, Options d'affichage, Outils. Le site principal garde les chants, les
+setlists, le planning et les services, et n'a plus de mode louange.
+
+### Ce qui est décidé
+
+| N° | Décision | Source |
+|----|----------|--------|
+| D1 | Même présentation que forScore : lecteur plein écran ; barre du haut en trois îlots (gauche Chants · Sections · Setlists ; centre Options d'affichage, titre « Chant, p. X de Y » et auteur, chevron du menu du chant ; droite Annoter · Rechercher · Métronome · Outils) ; toucher au centre = barres affichées ou masquées ; barre de points en bas. | Timothée 06/12, planche |
+| D2 | La fenêtre Partitions de forScore = **Chants** ; la fenêtre Listes = **Setlists** (dossiers, création, modification, réordonner, ajout d'un chant). Une setlist faite dans une app est dans l'autre : même base. | Timothée 06/12 |
+| D3 | Le bouton à côté du titre ouvre les **Options d'affichage**, qui reprennent **toutes** les personnalisations du mode louange actuel (§ 4.3), dont le style de la partition, **la couleur des accords et la couleur des boutons**. | Timothée 06/12 (« il y a des propositions de personnalisations même pour le style de partition et tout », « Mais aussi des couleurs d'accords et des couleurs de boutons différents ») |
+| D4 | **Outils** = tout ce dont les musiciens ont besoin : Accords, Harmonie, Théorie musicale, RD-2000 (filtrés par les accès d'aujourd'hui), Métronome, Diapason, Hors-ligne, Réglages, et la ligne « Ouvrir GCC » vers l'app principale. | Timothée 06/12, planche bande 6 |
+| D5 | **Les non-musiciens n'ont pas accès à l'app Musiciens**, comme au mode louange. | Timothée 06/12 (« les non musiciens n'ont pas accès au mode louange tout court donc à cette application ») |
+| D6 | **Le mode louange est retiré du site principal.** Le bouton « Mode louange » d'une setlist devient un passage vers l'app Musiciens ; l'espace Musiciens quitte le site principal. | Timothée 06/12 ; planche bande 9 |
+| D7 | Panneaux, popovers et Outils sombres, même sur une page claire. Thème clair par défaut ; Sombre et Sépia dans les Options. | Planche Q1–Q2, « d'accord » |
+| D8 | Aucune couleur d'accent dans les couleurs par défaut : le bleu reste l'accord. Ce qui est choisi est en blanc ou en gras. La couleur des boutons devient réglable (D3). | Planche Q3, D3 |
+| D9 | Le bouton Signets de forScore devient **Sections** : sections du chant et sommaire de la setlist en cours. Il remplace le tiroir Sommaire actuel. Au téléphone, où le bouton disparaît, on l'ouvre par l'entrée « Sections » du menu du chant. | Planche Q8 et Q17 |
+| D10 | Setlists rangées en dossiers automatiques (À venir, Passées, Mes setlists), sans nouvelle donnée. | Planche Q10 |
+| D11 | Le popover du métronome a deux onglets : Métronome (qui part du tempo du chant) et Diapason. L'accordeur viendra plus tard. | Planche Q11 |
+| D12 | Un chant se joue seul depuis le panneau Chants : le lecteur est l'écran racine. Cela lève, dans l'app Musiciens, la décision du 20/09. | Planche Q12 |
+| D13 | L'app s'ouvre sur le dernier chant ouvert, à sa page. À la toute première ouverture, sur le panneau Setlists, dossier « À venir ». | Planche Q13 |
+| D14 | Modes d'affichage Pages (par défaut) et Défilement. | Planche Q4 |
+| D15 | Disposition : panneaux de 323 px, épinglés en paysage et à l'ordinateur, en tiroir en portrait et au téléphone ; Sections et Annoter quittent la barre quand la place manque. Au téléphone, une rangée d'îlots. C'est la présentation du Mac ramenée à la largeur (Timothée : « pour ipad et iphone c'est très similaire juste la taille du responsive qui change »). | Planche, relevé § 12 et § 14 |
+| D16 | Le mode louange reste sans animation de page ; seuls les panneaux, les tiroirs et les popovers bougent, sur un ressort sans rebond. | Planche Q19, décision du 11/11 |
+| D17 | Raccourcis par touches simples hors d'un champ de saisie (C Chants, S Sections, L Setlists, O Outils, / Rechercher), jamais ⌘ seul. | Planche Q18, règle des quatre systèmes |
+
+Les autres propositions de la planche (filtres du panneau Chants, ligne 2 de l'îlot central, contenu des Options)
+sont reprises au § 4 telles qu'écrites dans la planche (« le reste je suis d'accord »).
+
+### Critères de succès
+
+1. Sur l'adresse de l'app Musiciens (en local : `/musiciens`, § 4.1), un musicien connecté arrive sur le dernier chant
+   ouvert, en plein écran. Un toucher au centre affiche et masque les trois îlots.
+2. Chants, Sections, Setlists, Options d'affichage, menu du chant, Rechercher, Métronome et Outils s'ouvrent depuis
+   leur bouton, aux quatre dispositions et à 1 440 px, comme sur la planche.
+3. Chaque personnalisation du mode louange actuel (§ 4.3) se retrouve dans les Options d'affichage ou dans Outils ›
+   Réglages, avec le même effet. Couleur des accords et couleur des boutons comprises.
+4. Une setlist créée ou modifiée dans l'app Musiciens apparaît dans l'app principale, et inversement.
+5. Un compte qui n'est pas musicien (`estMusicien` faux) ne voit que l'écran « Réservé aux musiciens » et le lien vers GCC.
+6. Le site principal n'ouvre plus le mode louange : `?louange=1` et tous les boutons « Mode louange » mènent à l'app
+   Musiciens (§ 4.5). Sur iPhone, une feuille explique d'ouvrir l'app depuis l'écran d'accueil.
+7. L'espace Musiciens (Accords, Harmonie, Théorie musicale, RD-2000) ne figure plus dans la navigation du site
+   principal ; ses adresses renvoient vers l'app Musiciens.
+8. Tests Playwright sur les trois appareils ; specs d'agencement dans `SPECS_GRAND_ECRAN` (cinq projets).
+
+## 2. Hors champ
+
+- Hébergement et domaine : nom de domaine, Cloudflare, mini-PC, configuration Vercel du sous-domaine. Timothée seul,
+  après accord avec les branches `feature/ui-apple-design-containter`, `database_migration` et `infra/containerisation-app`.
+- Migration de la base, session de connexion commune aux deux adresses.
+- Accordeur (micro), enregistreur, suivi du meneur (Cue), pédalier et MIDI, Magasin, Scanner, liens et boutons sur la
+  page, recadrage, PDF, moniteur externe : comme le 08/11, rien de cela n'est repris.
+- Annotation : elle garde son fonctionnement actuel (« Ma partition », lot MP). Le bouton Annoter de la barre ouvre le
+  crayon d'aujourd'hui, sans nouvel outil.
+- Tests sur Safari (WebKit) : la consigne du 14/09 tient (Chromium) ; le regard sur iPhone et iPad se fait sur le Mac
+  avec `agent-browser`, hors de cette spec.
+
+## 3. Ce que dit le code (vérifié le 06/12/2026)
+
+- **Le mode louange n'a pas de route.** Il s'ouvre par `?louange=1` sur `/setlists/[id]`
+  (`src/app/setlists/[id]/_hooks/useEntreeLouange.ts:4-15`), état `performanceMode`
+  (`SetlistDetailClient.tsx:283`, `:1919`, `:1949`, rendu `:2643`, changement de setlist `:2692`).
+- **Entrées du mode louange dans le site principal** : bouton de la page setlist (`SetlistDetailClient.tsx:2214-2224`),
+  « Pour moi » de l'accueil (`src/components/accueil/PourMoi.tsx:90`), Mes services
+  (`src/components/mesServices/DetailService.tsx:150`), aperçu de setlist (`src/components/setlists/ApercuSetlist.tsx:111`).
+  La page d'un chant n'a pas de bouton.
+- **Aucune garde ne ferme le mode louange aujourd'hui** : le bouton s'affiche pour qui voit la setlist. La phrase de
+  Timothée (« les non musiciens n'ont pas accès au mode louange ») est donc une règle **à poser** (T1), pas un état
+  existant. Des choristes et la présidence l'utilisent peut-être aujourd'hui : le rôle « Je joue » propose
+  présidence et choriste (`src/lib/performance/roleCompte.ts:2-12`). Voir Q1.
+- **Qui est musicien** : `estMusicien` (`src/lib/access.ts:676-683`) = admin, organigramme `org.musicien`, ou un
+  service du planning dont le rôle est dans `ROLES_INSTRUMENT` (`access.ts:670`). Elle « ne ferme aucune page » ; elle
+  sert seulement à afficher l'espace Musiciens (`src/lib/harmonie/useHarmonie.ts:65`).
+- **Espace Musiciens** : `ENTREES_MUSICIENS` (`src/lib/navigation.ts:98-111`) vers `/accords`, `/harmonie`,
+  `/harmonie/cours`, `/harmonie/rd2000` ; sélecteur d'espace (`src/components/layout/SelecteurEspace.tsx:24`).
+- **Aucune lecture de l'hôte** : ni `proxy.ts` ni `middleware.ts`, rien qui lise `host`. Manifeste unique
+  (`src/app/manifest.ts:8-14`, `start_url` `/planning/`, `scope` `/`) ; service worker `gcc-louange-v6` (`public/sw.js:34`).
+- **Réglages du mode louange** : presque tous dans `localStorage`, donc liés à l'adresse (relevé § 4.3).
+
+## 4. Cadrage
+
+### 4.1 Une porte par adresse, un seul code
+
+- Les écrans de l'app Musiciens vivent sous `src/app/musiciens/` (route `/musiciens`, et `/musiciens/setlists/[id]`
+  pour l'entrée dans une setlist).
+- Un `src/proxy.ts` (le nom du middleware dans Next 16) lit l'hôte. Le sous-domaine (`musiciens.` suivi du domaine,
+  valeur dans une constante) réécrit `/` vers `/musiciens`. Il renvoie vers le site principal tout chemin hors de
+  `/musiciens`, des chants, des fichiers et de l'API.
+- Sur le domaine principal, `/musiciens` reste ouvert : c'est l'adresse de test en local (`localhost:3000/musiciens`).
+  C'est aussi l'adresse de secours tant que le sous-domaine n'existe pas.
+- Un manifeste par porte : `GCC Musiciens` / `GCC 乐手`, `start_url` `/musiciens`, `scope` `/musiciens`, icône à part
+  (Q2). Le manifeste du site principal ne change pas.
+- Service worker : le même fichier, enregistré par chaque porte. Tout changement de stratégie oblige à changer la
+  version du cache (CLAUDE.md, PWA ; lire référence § PWA avant).
+
+### 4.2 Accès
+
+- `estMusicien` devient une garde de page pour `/musiciens` (D5).
+  - **Non-musicien** : écran « Réservé aux musiciens · 仅限乐手 », avec le lien « Ouvrir GCC ».
+  - **Non connecté** : la connexion habituelle.
+- **Règle Firestore** : rien ne change. Les setlists et les chants se lisent comme aujourd'hui ; la garde est côté
+  client, comme `canSeeSetlist` (choix assumé du CLAUDE.md). `access.ts` n'est pas modifié, il est seulement utilisé.
+
+### 4.3 Personnalisations reprises (D3), à inventorier en T5
+
+T5 commence par la liste complète, tirée du code, et la recopie dans le § 7. Relevé du 06/12 :
+
+| Réglage | Libellé | Stockage | Va dans |
+|---|---|---|---|
+| Thème | `performance.theme` | `perf-theme` (`hooks/useThemeScene.ts:8`) | Options › Thème (+ Sépia, D7) |
+| Couleur des boutons | `performance.iconColor` | `perf-couleur-icones[-uid]` (`src/lib/performance/couleurIcones.ts`) | Options › Couleurs |
+| Couleur des accords | `couleurAccords.titre` | `src/lib/couleurAccords` (à lire) | Options › Couleurs |
+| Disposition (style de la partition) | `dispositions.titre` | `perf-disposition` (`src/lib/dispositionPref.ts`) | Options › Mise en page |
+| Taille du texte | `performance.text` | `perf-font-scale` (`src/lib/fontScalePref.ts`) | Options |
+| Deux colonnes, demi-page | `performance.twoColumns`, `halfPage` | `perf-two-columns`, `perf-demi-page` | Options › Mode d'affichage |
+| Paroles, accords, pinyin, 简谱 | `performance.lyrics`, `chords`, `pinyin`, `jianpuSheet` | `perf-hide-lyrics`, `usePreferencesAffichage.ts` | Options › Vue |
+| Partition | `performance.partition` | `perf-partition` | Options › Vue |
+| Ordre des sections | `performance.sectionOrder` | à lire | Options › Vue |
+| Capo, tonalité | `performance.capo`, `key` | `perf-capos`, `perf-personal-keys` | Menu du chant |
+| Rôle « Je joue » | `performance.rolePrompt` | `perf-role-preset-uid` | Outils › Réglages |
+| Idées d'harmonie | `performance.ideesHarmonie` | `perf-idees-harmonie-uid` | Outils › Ce chant |
+| Annotations, crayon | `performance.annotations` | `annot-*`, `perf-barre-vue` | Bouton Annoter |
+| Transitions, raccourcis, notation | `performance.transitions`, `shortcuts` | à lire | Outils › Réglages |
+| Métronome | `performance.metronome` | à lire | Popover Métronome |
+
+Les réglages ne passent pas d'une adresse à l'autre (`localStorage`). Au premier lancement sur le sous-domaine,
+chacun retrouve les valeurs par défaut (inventaire § 5). Voir Q3.
+
+### 4.4 Ce que l'app Musiciens reprend du mode louange
+
+Le lecteur reste `PerformanceMode` et ses pages (`PageTexte`, `PageScan`, `DemiPage`) : on change le cadre, pas la
+mise en page des chants. On remplace :
+- `BarreHaut`/`BarreBas` par les trois îlots et la barre de points ;
+- `MenuLouange`/`ContenusMenus` par les Options d'affichage, le menu du chant et Outils ;
+- `FeuilleDeRoute` (le sommaire) par le panneau Sections ;
+- `TousLesChants` par le panneau Chants.
+
+Rien n'est copié : un composant sert aux deux portes tant que le site principal le garde, puis il reste à la seule
+app Musiciens.
+
+### 4.5 Ce que perd le site principal (D6)
+
+- Bouton « Mode louange » d'une setlist, « Pour moi », Mes services, aperçu de setlist : ils deviennent « Jouer dans
+  l'app Musiciens ».
+  - Sur Android et sur ordinateur : un lien vers `/musiciens/setlists/[id]` sur l'adresse Musiciens.
+  - Sur iPhone et iPad (app installée) : une feuille « Ouvrez GCC Musiciens depuis votre écran d'accueil ». La
+    setlist est déjà en tête de ses récentes (planche, bande 8).
+  - Le bouton reste montré aux seuls musiciens (D5).
+- `?louange=1` renvoie vers l'app Musiciens.
+- Navigation : `ENTREES_MUSICIENS` et l'espace « musiciens » du sélecteur quittent le site principal. `/accords` et
+  `/harmonie/*` renvoient vers leur place dans l'app Musiciens (Outils). Le dictionnaire d'accords reste ouvert
+  depuis le panneau d'un accord d'un chant (planche, bande 9).
+- La vue Liste et la vue Partitions d'une setlist restent dans le site principal (lot AP) : elles servent à
+  préparer et à lire, pas à jouer. Voir Q4.
+
+### 4.6 Ordre de mise en ligne
+
+1. Les tranches T1 à T8 ajoutent l'app Musiciens sans rien retirer : elle est en ligne à `/musiciens` dès que
+   Timothée pousse sur `main`.
+2. Timothée branche le sous-domaine (hors champ).
+3. T9 retire le mode louange et l'espace Musiciens du site principal. T9 ne part sur `main` qu'après l'étape 2.
+
+## 5. Tranches
+
+Chaque tranche : un commit, sa ligne d'Avancement (§ 7) avec la durée des tests, puis la session suivante. Tests des
+specs touchées et voisines, sur trois appareils ; specs d'agencement ajoutées à `SPECS_GRAND_ECRAN` (cinq projets).
+
+### T1 — La porte : route, proxy, manifeste, garde
+- Ajouter `src/app/musiciens/` : une page qui monte le lecteur existant sur le dernier chant ouvert (D13) et l'écran
+  « Réservé aux musiciens » (§ 4.2).
+- Ajouter `src/proxy.ts` (§ 4.1), le manifeste de la porte et l'enregistrement du service worker sur `/musiciens`.
+- Ajouter les libellés FR et 中文.
+- Tests : un musicien voit le lecteur, un non-musicien voit l'écran réservé ; le proxy réécrit un hôte `musiciens.*`
+  (en-tête `Host` simulé) ; le manifeste de la porte est servi.
+
+### T2 — Lecteur plein écran et barre en trois îlots
+- Remplacer les barres du mode louange, dans l'app Musiciens seulement, par les trois îlots (D1).
+- Toucher au centre pour afficher ou masquer les barres ; ajouter la barre de points.
+- Retirer Sections et Annoter quand la place manque (D15). Ligne 2 de l'îlot central : l'auteur pour un chant seul,
+  la position dans la setlist sinon.
+- Dessiner nos propres icônes (planche, bande 1).
+- Tests : îlots et boutons aux quatre dispositions et à 1 440 px ; toucher au centre ; aucune animation de page.
+
+### T3 — Panneau Chants
+- 323 px ; épinglé en paysage et à l'ordinateur, tiroir sur voile ailleurs (D15).
+- Six filtres (Tous, Récents, Auteurs, Thèmes, Langue, Tonalité) ; index qui mêle lettres et caractères chinois ;
+  bouton (i) des métadonnées.
+- Un chant se joue seul (D12).
+- Tests : filtres, index, épinglé ou tiroir selon la largeur, chant seul ouvert.
+
+### T4 — Panneau Setlists
+- Dossiers automatiques (D10), setlist ouverte, réordonner.
+- Créer une setlist, la renommer ; feuille « ajouter un chant » à deux volets (un volet et un segmenté au téléphone).
+- Toucher un chant de la setlist ouvre le lecteur dans cette setlist ; la dernière page propose « Ensuite : … ».
+- Écritures par les fonctions d'aujourd'hui (`src/lib/firebase/`), aucun nouveau champ.
+- Tests (Firestore simulé, `tests/helpers/fakeSession.ts`) : création, réordre, ajout ; la setlist apparaît sur
+  `/setlists/[id]`.
+
+### T5 — Options d'affichage
+- D'abord, recopier au § 7 la liste complète des personnalisations (§ 4.3).
+- Dépoli plein écran et colonne de 246 px ; blocs Mode d'affichage, Options, Vue, Couleurs (accords, boutons),
+  Thème (Clair, Sombre, Sépia), taille du texte.
+- Segments actifs dans une piste sombre (correction de la critique de la planche).
+- Le mode Défilement (D14) est neuf : s'il pèse trop, il passe en T5 bis (Q5).
+- Tests : chaque réglage garde son effet d'aujourd'hui ; le sépia est mesuré (contraste des `--sec-*`, zone gelée :
+  le dire, ne pas les changer).
+
+### T6 — Menu du chant, Sections, Rechercher
+- Menu du chant : Tonalité et capo, Ma version, Marquer la page, Ajouter à la setlist en cours ou à une autre,
+  Afficher dans les chants, Sections (au téléphone).
+- Panneau Sections : structure en couleurs et sommaire de la setlist (D9). Il remplace `FeuilleDeRoute` dans l'app.
+- Rechercher : récents, puis tous les chants ; avec une requête, ce chant puis les résultats.
+- Tests : chaque entrée du menu, saut de section, recherche FR et 中文.
+
+### T7 — Métronome et Diapason
+- Popover à deux onglets (D11) ; le métronome part du tempo du chant (inventaire § 3.6 : départ à 72 à corriger) ;
+  l'icône suit l'onglet.
+- Diapason : la note de départ du chant, jouée.
+- Tests : ouverture, tempo du chant, onglet gardé.
+
+### T8 — Outils
+- Tiroir droit de 280 px (D4) : Ce chant (Annoter, Ma version, Idées d'harmonie) ; Musiciens (Accords, Harmonie,
+  Théorie musicale, RD-2000, filtrés par les accès) ; Pratique (Métronome, Diapason, Hors-ligne) ; Réglages ;
+  « Ouvrir GCC » (avec « s'ouvre dans Safari » sur iPhone).
+- Les pages Accords et Harmonie s'ouvrent dans l'app Musiciens, sous `/musiciens/...`, avec un retour au lecteur.
+- Raccourcis clavier (D17).
+- Tests : chaque entrée ; accès filtrés ; raccourcis hors des champs de saisie.
+
+### T9 — Retrait du site principal (ne part sur `main` qu'avec le sous-domaine, § 4.6)
+- Appliquer le § 4.5 : boutons → « Jouer dans l'app Musiciens », feuille iPhone, `?louange=1` renvoyé, espace
+  Musiciens retiré de la navigation et du sélecteur, adresses `/accords` et `/harmonie/*` renvoyées.
+- Le code du mode louange qui ne sert plus qu'à l'app Musiciens y reste ; rien n'est supprimé hors des entrées.
+- Tests : plus aucune entrée du mode louange dans le site principal (accueil, setlist, Mes services, aperçu) ;
+  renvois ; les specs du mode louange existantes passent sur `/musiciens`.
+- Fin de lot : specs du lot et des pages touchées ; la suite complète attend la fin des chantiers (CLAUDE.md).
+
+## 6. Questions
+
+Chacune a une proposition, qui vaut si personne ne répond autrement (décision déléguée possible, CLAUDE.md).
+
+- **Q1 — Choristes et présidence.** Aujourd'hui, rien ne ferme le mode louange, et le rôle « Je joue » propose
+  présidence et choriste. Avec D5, ils le perdent. Proposition : appliquer D5 tel quel. Ils gardent la vue Partitions
+  de la setlist dans le site principal (Q4). C'est une perte visible : à confirmer par Timothée avant T9.
+- **Q2 — Nom et icône de l'app.** Proposition : « GCC Musiciens » / « GCC 乐手 », la même icône que GCC avec une
+  pastille (dessin en T1).
+- **Q3 — Réglages remis à zéro sur la nouvelle adresse.** Proposition : on l'accepte au lancement et on le dit dans les
+  notes de version. Les garder sur le compte (P0 de l'inventaire § 3.7) demande la migration de la base, hors champ.
+- **Q4 — Vue Partitions des setlists dans le site principal.** Proposition : elle reste (lecture et préparation) ;
+  seul le mode louange part.
+- **Q5 — Mode Défilement.** Proposition : en T5 s'il tient dans la tranche, sinon dans une tranche T5 bis ajoutée au
+  lot sans nouveau go.
+
+## 7. Avancement
+
+| Date | Tranche | Commit | Tests (durée) | Note |
+|------|---------|--------|---------------|------|
+| 06/12/2026 | Spec | — | — | Écrite après le go de Timothée. Attend le go pour coder. |

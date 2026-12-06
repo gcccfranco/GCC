@@ -260,6 +260,9 @@ installée : l'app Musiciens doit ouvrir elle-même chants et setlists.
   autres propositions de la planche sont **validées** : panneaux sombres, thème clair par défaut avec Sombre et
   Sépia, aucune couleur d'accent, Signets → Sections, dossiers automatiques des setlists, Métronome et Diapason
   (accordeur plus tard), chant seul jouable, ouverture sur le dernier chant. Prochaine étape : la spec, sur un go.
+- **Go pour la spec et retrait du mode louange du site principal** (Timothée, 06/12/2026 : « Du coup le mode louange il
+  faut le retirer du site principal, go pour la spec »). Spec écrite : `docs/spec-app-musiciens.md` (neuf tranches, T9
+  = retrait, qui ne part sur `main` qu'avec le sous-domaine branché). Le code attend un go.
 
 ## 8. État du brainstorm au 06/12/2026 (pour la session qui reprend)
 
