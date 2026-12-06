@@ -228,6 +228,17 @@ installée : l'app Musiciens doit ouvrir elle-même chants et setlists.
   du 20/09 dans l'app Musiciens) ; sortie vers « Mes services » ; aucun lien « Jouer » dans l'app principale, une
   ligne d'installation dans Moi ; sombre d'office réglable ; non-musicien admis sans l'onglet Musiciens ;
   « Évènements » ou « Église » dans le groupe « Dans GCC ». Ni spec ni code : ils attendent leur go.
+- **Réponse de Timothée à la planche** (06/12/2026, captures de forScore sur Mac à l'appui) : « nan je veux qu'il y
+  ait la même présentation que forscore exactement la même. La fenetre partition il faut que ce soit la fenêtre des
+  chants, les listes il faut que ce soit la fenêtre des setlists. Quand on appuie sur le bouton à coté de la barre
+  centrale ça fasse le truc avec le mode d'affichage et tout. Et l'écran outil c'est l'écran avec tout ce dont les
+  musiciens ont besoin. » Les trois pistes de la planche (barre d'onglets en bas) sont donc **écartées** : l'app
+  Musiciens s'ouvre sur le lecteur plein écran, avec la barre du haut de forScore en trois îlots (à gauche Chants,
+  Signets, Setlists ; au centre le titre, le bouton des options d'affichage et le menu du morceau ; à droite
+  Recherche, Métronome/Diapason/Accordeur, Outils = l'espace Musiciens). La barre était décrite dans
+  `01-releve-forscore.md` § 1 « Commandes, barre du haut », mais ni la consigne de la planche ni l'inventaire ne
+  disaient de la reprendre. Prochaine étape : un relevé détaillé de l'interface (demandé à Antigravity par
+  Timothée), puis la planche refaite sur ce modèle, sous le même go.
 
 ## 8. État du brainstorm au 06/12/2026 (pour la session qui reprend)
 
