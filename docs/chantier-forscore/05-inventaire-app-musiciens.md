@@ -218,6 +218,16 @@ installée : l'app Musiciens doit ouvrir elle-même chants et setlists.
 - **Go pour la planche** (Timothée, 06/12/2026 : « go », en réponse à « Go pour la planche, dans une nouvelle
   conversation ? »). Elle se fait dans une session neuve, sur `sous-domaines`, par le workflow `/planche` ; cette
   session écrit ici le lien de l'artefact et les questions posées. Ni spec ni code : ils attendent leur go.
+- **Planche publiée** (06/12/2026, session « planche app Musiciens ») : https://claude.ai/artifact/To8K2AinguQ8N8c2fxcwkf
+  (fichier `docs/planches/planche-app-musiciens.html`). Trois pistes : **Coulisses** (recommandée : app sombre
+  d'office, rond « Jouer » à la couleur du culte, pastille « GCC ↗ » pour sortir), Le classeur (intercalaires par
+  setlist), Ce dimanche (le prochain culte d'abord). Une reprise après critique (titres coupés, contraste du rond
+  « Jouer », onglet actif). Questions posées à Timothée : piste ; qui entre (équipe de louange entière, l'onglet
+  Musiciens aux seuls musiciens ?) ; nom et icône (« GCC Musiciens » / « GCC 乐手 », ou « GCC Louange » si les
+  choristes entrent) ; notifications portées par l'app principale ; « Jouer » sur un chant seul (lève la décision
+  du 20/09 dans l'app Musiciens) ; sortie vers « Mes services » ; aucun lien « Jouer » dans l'app principale, une
+  ligne d'installation dans Moi ; sombre d'office réglable ; non-musicien admis sans l'onglet Musiciens ;
+  « Évènements » ou « Église » dans le groupe « Dans GCC ». Ni spec ni code : ils attendent leur go.
 
 ## 8. État du brainstorm au 06/12/2026 (pour la session qui reprend)
 
