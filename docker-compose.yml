@@ -1,5 +1,5 @@
 services:
-  web:
+  gcccdp-louange:
     build:
       context: .
       dockerfile: Dockerfile
@@ -7,7 +7,7 @@ services:
         USER_UID: ${UID:-1000}
         USER_GID: ${GID:-1000}
     image: gcccdp:latest
-    container_name: gcccdp
+    container_name: gcccdp-louange
     restart: always
     ports:
       - "3000:3000"
@@ -20,7 +20,19 @@ services:
       - ~/.config/gcloud/application_default_credentials.json:/secret/gcloud/application_default_credentials.json:ro
     networks:
       - gcc-network
+      - hba-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=hba-networks"
+      - "traefik.http.services.gcccdp-louange.loadbalancer.server.port=3000"
+      - "traefik.http.routers.louange.entrypoints=web"
+      - "traefik.http.routers.louange.rule=Host(`louange.gracechurch.fr`)"
+      - "traefik.http.routers.louange.service=gcccdp-louange"
+      - "traefik.http.routers.louange.priority=10"
 
 networks:
   gcc-network:
     driver: bridge
+  hba-network:
+    external: true
+    name: hba-networks
