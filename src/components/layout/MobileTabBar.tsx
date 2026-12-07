@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/firebase/auth";
 import { useProfile } from "@/lib/firebase/users";
 import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie";
 import { useScrollDirection } from "@/hooks/useScrollDirection";
+import { useReancrageFixes } from "@/hooks/useReancrageFixes";
 import { entreesBarre, espaceAffiche, estEntreeActive, ongletsBackOffice, ongletsMusiciens, ONGLET_APP } from "@/lib/navigation";
 import { useDernierePage, useFormeAffichee } from "@/components/layout/SelecteurEspace";
 
@@ -42,6 +43,8 @@ export function MobileTabBar() {
   // Comme la navbar du haut : masquée au scroll vers le bas, réaffichée dès
   // qu'on remonte — plus d'espace de lecture pendant la navigation.
   const scrollVisible = useScrollDirection();
+  // App installée : ré-ancre la barre si iOS la laisse décalée après clavier, rotation ou verrouillage.
+  useReancrageFixes();
 
   useEffect(() => setMounted(true), []);
 
