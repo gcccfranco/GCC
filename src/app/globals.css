@@ -158,10 +158,12 @@
      élément fixe, pleine largeur, de fond uni, ne se trouve au milieu du bord haut (la barre du
      haut glisse hors écran au défilement, d'où le flou). Cette bande reste toujours là, de la
      couleur de la page ; elle ne reçoit aucun toucher. Au-dessus des barres (z-50), sous le mode
-     louange (z-[9999]). */
+     louange (z-[9999]). Sa hauteur ne dépasse jamais la zone sûre du haut : quand la page commence
+     déjà sous la barre d'état (`--sat` à 0), une bande de 12 px recouvrirait le haut de la navbar
+     (badge de la cloche coupé, 07/12/2026). */
   .bande-statut { display: none; }
   @media (display-mode: standalone) {
-    .bande-statut { display: block; position: fixed; top: 0; left: 0; right: 0; height: 12px; z-index: 60; pointer-events: none; background-color: hsl(var(--fond-page)); }
+    .bande-statut { display: block; position: fixed; top: 0; left: 0; right: 0; height: min(12px, var(--sat)); z-index: 60; pointer-events: none; background-color: hsl(var(--fond-page)); }
   }
   /* Une barre posée sous la navbar porte le fondu : celui de la navbar mangerait son haut.
      La navbar déborde d'1 px sur elle : à une densité fractionnaire (×2,625), la jonction
