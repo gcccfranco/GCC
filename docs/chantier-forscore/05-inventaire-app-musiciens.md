@@ -343,3 +343,7 @@ piste parmi d'autres, sans en reprendre l'habillage. La planche se fait dans la 
   à Timothée : qui s'en sert et sur quel appareil ; ce qu'on y fait chaque semaine ; ce qui est pénible aujourd'hui ;
   nom et icône de l'app (proposé « Coulisses » / « 后台 ») ; à quelle porte vont présidence, orateur, traduction,
   Sainte Cène ; glisser une case ou tout le dimanche. Ni spec ni code : ils attendent leur go.
+- **Réponse de Timothée et spec** (07/12/2026) : avis rendu, ne pas refaire le back-office mais l'améliorer ; ses mots :
+  « Généralement ils sont sur téléphone/tablette. Go pour la spec et push sur la branche sous domaine on va pas coder
+  tout de suite ». Le modèle C (une porte par équipe) est donc retenu, bâti sur l'existant : `docs/spec-back-office-app.md`
+  (six tranches BA1 à BA6, aucune règle Firestore nouvelle). Le code attend un go.
