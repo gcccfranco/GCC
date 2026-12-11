@@ -19,7 +19,7 @@ npm test             # Playwright (tests/), next dev sur :3100 ; npm test -- tes
 npm run jianpu:audit <slug>     # planche d'audit visuel d'une 简谱
 python3 scripts/build-fonts.py  # polices chinoises, après tout ajout de texte chinois (Vercel ne peut pas le lancer)
 ```
-Une seule suite Playwright à la fois (ports 3100 et 3101). Commandes de test rares : référence § Tests.
+Une seule suite Playwright à la fois (ports 3100 à 3102). Commandes de test rares : référence § Tests.
 
 ## Vérifier son travail
 - tsc, lint, `npm run validate` pour un `.cho`, puis les specs Playwright touchées et leurs voisines, **sur les trois

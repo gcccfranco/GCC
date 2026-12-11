@@ -12,7 +12,8 @@
 import { useId, useMemo } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
-import { Clock, ListMusic, MapPin, Play } from "lucide-react";
+import { Clock, ListMusic, MapPin } from "lucide-react";
+import { LienJouer } from "@/components/musiciens/JouerDansApp";
 import { Retour } from "@/components/layout/EnTetePage";
 import { Tile } from "@/components/ui/tile";
 import { KeyPill } from "@/components/ui/key-pill";
@@ -146,14 +147,12 @@ function CarteSetlist({ setlist, songs, couleur, boutonsEnTete }: {
         <ListMusic className="h-4 w-4" aria-hidden />
         {t("planning.accueil.ouvrir")}
       </Link>
-      <Link
-        href={`/setlists/${setlist.id}?louange=1`}
+      <LienJouer
+        setlistId={setlist.id}
+        ancien={`/setlists/${setlist.id}?louange=1`}
         className="inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white transition-transform duration-150 active:scale-[.97]"
         style={{ background: serviceButtonFill(couleur) }}
-      >
-        <Play className="h-4 w-4" aria-hidden />
-        {t("setlists.detail.performanceMode")}
-      </Link>
+      />
     </div>
   );
   return (

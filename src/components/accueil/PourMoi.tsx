@@ -8,7 +8,8 @@
 
 import Link from "next/link"
 import { useTranslation } from "react-i18next"
-import { ChevronRight, ListMusic, Play } from "lucide-react"
+import { ChevronRight, ListMusic } from "lucide-react"
+import { LienJouer } from "@/components/musiciens/JouerDansApp";
 import type { FSSetlist } from "@/types/setList"
 import type { SongIndexEntry } from "@/types/song"
 import type { ServiceDuJour } from "@/lib/planning/accueil"
@@ -86,15 +87,13 @@ export function PourMoi({
           <ListMusic className="h-4 w-4" aria-hidden />
           {t("planning.accueil.ouvrir")}
         </Link>
-        <Link
-          href={`/setlists/${setlist.id}?louange=1`}
+        <LienJouer
+          setlistId={setlist.id}
+          ancien={`/setlists/${setlist.id}?louange=1`}
           onClick={() => compter("cmd.accueil.pourMoi")}
           className="inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white transition-transform duration-150 active:scale-[.97]"
           style={{ background: serviceButtonFill(couleur) }}
-        >
-          <Play className="h-4 w-4" aria-hidden />
-          {t("setlists.detail.performanceMode")}
-        </Link>
+        />
       </div>
     </>
   ) : null

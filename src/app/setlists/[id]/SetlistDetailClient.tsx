@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useRef } from "react";
 import Link from "next/link";
+import { useJouerDansApp } from "@/components/musiciens/JouerDansApp";
 import { useParams, useRouter } from "next/navigation";
 import { ChevronDown, Pencil, SlidersHorizontal, PenLine, Play, MoreHorizontal, Download, Copy, Presentation } from "lucide-react";
 import { categoryColor } from "@/lib/serviceColors";
@@ -669,6 +670,8 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
   }, [setlist, loadContents]);
 
   useEntreeLouange({ setlist, loadContents, entrerEnLouange, ouvrirSurChant: setChantInitial, app: !!app });
+  // T9 (spec-app-musiciens, § 4.5) : « Mode louange » devient « Jouer dans l'app Musiciens » une fois le retrait en place.
+  const jouerApp = useJouerDansApp(id);
 
   // Vue lue dans l'adresse à l'ouverture (lien, rechargement) et au retour du
   // navigateur (Q9).
@@ -2217,7 +2220,23 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
     </button>
   ) : null);
   // Mode Louange — action principale en live
-  const boutonModeLouange = (
+  const boutonModeLouange = jouerApp && !app ? (jouerApp.montrer && (
+    <>
+      <Link
+        href={jouerApp.href}
+        onClick={jouerApp.surClic}
+        aria-label={jouerApp.libelle}
+        title={jouerApp.libelle}
+        data-jouer-app
+        style={{ backgroundColor: serviceButtonFill(categoryColor(setlist.category ?? "")) }}
+        className={`${TOUCHER_44} ${BOUTON_LECTURE} shrink-0 text-white hover:brightness-95 dark:ring-1 dark:ring-white/15 transition-all duration-150 active:scale-[.96]`}
+      >
+        <Play className="h-3.5 w-3.5" />
+        <span className="hidden md:inline">{jouerApp.court}</span>
+      </Link>
+      {jouerApp.feuille}
+    </>
+  )) : (
     <button
       onClick={ouvrirModeLouange}
       aria-label={t("setlists.detail.performanceMode")}

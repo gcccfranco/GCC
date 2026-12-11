@@ -3316,6 +3316,12 @@
       "ouvrirGccSous": "planning, mes services",
       "safari": "s'ouvre dans Safari",
       "retourLecteur": "Lecteur"
+    },
+    "jouer": {
+      "bouton": "Jouer dans l'app Musiciens",
+      "court": "Jouer",
+      "feuilleTitre": "Ouvrez GCC Louange depuis votre écran d'accueil",
+      "feuilleTexte": "L'app s'ouvrira sur cette setlist."
     }
   },
   "musiciens": {

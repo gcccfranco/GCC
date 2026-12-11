@@ -12,6 +12,8 @@ export const CLES_REGLAGES = [
   "jianpu-sheet-pref", "perf-capos", "perf-personal-keys", "perf-role-preset", "perf-role-asked", "perf-idees-harmonie",
   "perf-metronome", "perf-metro-decompte", "perf-metro-son", "perf-metro-volume", "perf-metro-entrainement",
   "annot-doigt-libre", "annot-barre-position", "perf-pages-marquees",
+  // Dernier chant ouvert de l'app Musiciens (memoire.ts) : GCC le pose avant d'envoyer vers l'app installée (T9).
+  "musiciens-dernier",
 ] as const;
 
 export type Reglages = Record<string, string>;
@@ -57,6 +59,11 @@ export async function ecrireCompte(uid: string, r: Reglages): Promise<void> {
     body: JSON.stringify({ fields: { valeurs: { stringValue: JSON.stringify(r) }, majLe: { timestampValue: new Date().toISOString() } } }),
   });
   if (!res.ok) throw new Error(`reglages : HTTP ${res.status}`);
+}
+
+/** Pose une seule valeur sur le compte, sans toucher aux autres. Échec silencieux (hors ligne, règle). */
+export async function noterSurCompte(uid: string, cle: (typeof CLES_REGLAGES)[number], valeur: string) {
+  try { await ecrireCompte(uid, { ...((await lireCompte(uid)) ?? {}), [cle]: valeur }); } catch { /* rien de plus à faire */ }
 }
 
 const ENVOYES = "reglages-compte-envoyes";

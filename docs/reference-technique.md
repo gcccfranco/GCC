@@ -27,7 +27,8 @@ ils ne voient pas le composant réel. Détail du protocole dans
 
 ## Tests : serveurs, helpers et pièges
 
-- **Deux serveurs de test** : le second (`PW_PORT + 1`, interrupteur du back-office coupé) a son propre dossier de build `.next-coupe` — Next 16 refuse deux `next dev` dans le même dossier. Au démarrage il peut réécrire une ligne de `next-env.d.ts` (chemin des types) : **ne pas la commiter**, un `npm run dev` ordinaire la remet.
+- **Trois serveurs de test** : le second (`PW_PORT + 1`, interrupteur du back-office coupé) a son propre dossier de build `.next-coupe` — Next 16 refuse deux `next dev` dans le même dossier. Au démarrage il peut réécrire une ligne de `next-env.d.ts` (chemin des types) : **ne pas la commiter**, un `npm run dev` ordinaire la remet.
+- **Troisième serveur** (`PW_PORT + 2`, `BASE_URL_RETRAIT`, dossier `.next-retrait`) : le retrait du mode louange en place (`NEXT_PUBLIC_APP_MUSICIENS=1`, spec-app-musiciens T9), back-office ouvert. Comme le second, il ne démarre que pour une spec qui importe sa constante (`PW_RETRAIT=1` le force, `=0` l'interdit). Les autres specs du mode louange restent sur `?louange=1`, interrupteur éteint.
 - `tests/helpers/jianpu.ts` : ouvrir un chant, afficher sa 简谱, lire le calque.
 - La page chant lit ses paramètres d'URL en **JSON** : `?key=%22F%22`, pas `?key=F`.
 - Viser `localhost` et non `127.0.0.1` : `next dev` bloque ses ressources en

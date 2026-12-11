@@ -9,6 +9,7 @@
 import { Fragment, useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { RETRAIT_LOUANGE } from "@/lib/musiciens/retrait"; // T9 : l'espace Musiciens quitte le site principal
 import { useTranslation } from "react-i18next";
 import { Drum, House, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/lib/firebase/auth";
@@ -68,13 +69,13 @@ export function useFormeAffichee(): FormeAffichee {
   if (((loading && probablementConnecte) || (acces.chargement && probablementConnecte)) && retenue) {
     return {
       responsable: retenue.responsable, messages: retenue.messages, entrees: retenue.entreesBackOffice,
-      musiciens: retenue.musiciens, retenue: true,
+      musiciens: RETRAIT_LOUANGE ? [] : retenue.musiciens, retenue: true,
     };
   }
   const entrees = entreesBackOffice(user, profile);
   return {
     responsable: BACK_OFFICE && entrees.length > 0, messages: entrees.includes("messages"), entrees,
-    musiciens: entreesMusiciens(acces), retenue: false,
+    musiciens: RETRAIT_LOUANGE ? [] : entreesMusiciens(acces), retenue: false,
   };
 }
 
@@ -87,7 +88,7 @@ export function useRetenirForme() {
     const entrees = entreesBackOffice(user, profile);
     poserFormeRetenue({
       responsable: BACK_OFFICE && entrees.length > 0, messages: entrees.includes("messages"), entreesBackOffice: entrees,
-      musiciens: entreesMusiciens(acces),
+      musiciens: RETRAIT_LOUANGE ? [] : entreesMusiciens(acces),
     });
   }, [loading, user, profile, acces]);
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { FSSetlist, SetlistItem } from "@/types/setList";
+import { adresseApp, RETRAIT_LOUANGE } from "@/lib/musiciens/retrait";
 
 /** « Mode louange » de l'accueil (lot U4 bis, B1, docs/spec-pages-en-grand.md, Q14) : arrive
  *  avec `?louange=1`. `entrerEnLouange` est lue dans le corps de l'effet, version du rendu
@@ -17,7 +18,18 @@ export function useEntreeLouange({ setlist, loadContents, entrerEnLouange, ouvri
   // avec `?louange=1` : le mode louange s'ouvre dès la setlist lue, sans plein écran natif
   // (il faut un geste sur cette page) ; l'adresse perd le paramètre, retour arrière ne le relance pas.
   const louangeDemandee = useRef(false);
+  // T9 (docs/spec-app-musiciens.md, § 4.5) : le retrait en place, `?louange=1` mène à la setlist dans l'app Musiciens,
+  // `?chant=<n>` compris, sans attendre la setlist.
   useEffect(() => {
+    if (!RETRAIT_LOUANGE || app) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("louange") !== "1") return;
+    const chant = params.get("chant");
+    const id = window.location.pathname.split("/").filter(Boolean)[1] ?? "";
+    window.location.replace(adresseApp(`/musiciens/setlists/${id}/${chant ? `?chant=${encodeURIComponent(chant)}` : ""}`));
+  }, [app]);
+  useEffect(() => {
+    if (RETRAIT_LOUANGE && !app) return;
     if (!setlist || louangeDemandee.current) return;
     const params = new URLSearchParams(window.location.search);
     if (!app && params.get("louange") !== "1") return;

@@ -12,7 +12,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { ListMusic, Play, Presentation } from "lucide-react";
+import { ListMusic, Presentation } from "lucide-react";
+import { LienJouer } from "@/components/musiciens/JouerDansApp";
 import type { FSSetlist } from "@/types/setList";
 import type { PlanningData } from "@/lib/planning/names";
 import type { SongIndexEntry } from "@/types/song";
@@ -102,14 +103,12 @@ export function ApercuSetlist({
             <ListMusic className="h-4 w-4" aria-hidden />
             {t("planning.accueil.ouvrir")}
           </Link>
-          <Link
-            href={`${lien}?louange=1`}
+          <LienJouer
+            setlistId={setlist.id}
+            ancien={`${lien}?louange=1`}
             className="inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-white transition-transform duration-150 active:scale-[.97]"
             style={{ background: serviceButtonFill(couleur) }}
-          >
-            <Play className="h-4 w-4" aria-hidden />
-            {t("setlists.detail.performanceMode")}
-          </Link>
+          />
         </div>
       </div>
 

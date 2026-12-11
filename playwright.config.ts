@@ -10,6 +10,9 @@ export const BASE_URL = `http://localhost:${PORT}`;
 /** Second serveur, lancé SANS l'interrupteur du back-office (lot 18,
  *  docs/spec-mise-en-ligne.md) : ce que verra le site en ligne. */
 export const BASE_URL_COUPE = `http://localhost:${PORT + 1}`;
+/** Troisième serveur : le retrait du mode louange en place (`NEXT_PUBLIC_APP_MUSICIENS=1`, spec-app-musiciens, T9),
+ *  back-office ouvert. Démarré seulement pour une spec qui importe `BASE_URL_RETRAIT` (comme le serveur coupé). */
+export const BASE_URL_RETRAIT = `http://localhost:${PORT + 2}`;
 
 /** Lot U4 : specs lancées aussi sur `tablette-paysage` et `ordinateur-1440` —
  *  la navigation, le halo qui part du bord de la barre, et le dimanche (setlist,
@@ -255,13 +258,14 @@ const SPECS_GRAND_ECRAN = [
 // `NEXT_PUBLIC_BACK_OFFICE`. Le lanceur ne la voit jamais (une session cloud l'exporte, un Mac
 // non) : chaque test passe le mode lui-même, les serveurs reçoivent la leur plus bas.
 delete process.env.NEXT_PUBLIC_BACK_OFFICE;
+delete process.env.NEXT_PUBLIC_APP_MUSICIENS; // T9 : seul le troisième serveur le reçoit
 
 /** Le second serveur (back-office coupé) ne démarre que si la commande vise une spec qui s'en sert
  *  (celles qui importent `BASE_URL_COUPE`), ou si elle ne nomme aucun fichier (suite complète,
  *  `--last-failed`, filtre par mot) : un démarrage de `next dev` de moins par passe (Timothée, 21/11/2026).
- *  `PW_COUPE=1` le force, `PW_COUPE=0` l'interdit. */
-function besoinServeurCoupe(): boolean {
-  if (process.env.PW_COUPE) return process.env.PW_COUPE === "1";
+ *  `PW_COUPE=1` le force, `PW_COUPE=0` l'interdit. Même règle pour le troisième (`BASE_URL_RETRAIT`, `PW_RETRAIT`). */
+function besoinServeur(marque: string, force: string | undefined): boolean {
+  if (force) return force === "1";
   const i = process.argv.indexOf("test");
   if (i < 0) return true;
   const avecValeur = new Set(["--project", "--grep", "-g", "--grep-invert", "--workers", "-j", "--reporter",
@@ -274,9 +278,9 @@ function besoinServeurCoupe(): boolean {
   }
   if (!fichiers.length) return true;
   if (!fichiers.every((f) => /\.spec\.ts(:\d+)*$/.test(f))) return true;
-  const avecCoupe = new Set(readdirSync("tests").filter((f) => f.endsWith(".spec.ts")
-    && readFileSync(`tests/${f}`, "utf8").includes("BASE_URL_COUPE")));
-  return fichiers.some((f) => avecCoupe.has(f.replace(/(:\d+)+$/, "").split("/").pop()!));
+  const avecMarque = new Set(readdirSync("tests").filter((f) => f.endsWith(".spec.ts")
+    && readFileSync(`tests/${f}`, "utf8").includes(marque)));
+  return fichiers.some((f) => avecMarque.has(f.replace(/(:\d+)+$/, "").split("/").pop()!));
 }
 
 const serveurCoupe = {
@@ -289,6 +293,16 @@ const serveurCoupe = {
   stdout: "ignore",
   stderr: "pipe",
   env: { NEXT_PUBLIC_BACK_OFFICE: "0", NEXT_DIST_DIR: ".next-coupe" },
+} as const;
+
+const serveurRetrait = {
+  command: `npm run dev -- -p ${PORT + 2}`,
+  url: BASE_URL_RETRAIT,
+  reuseExistingServer: true,
+  timeout: 180_000,
+  stdout: "ignore",
+  stderr: "pipe",
+  env: { NEXT_PUBLIC_BACK_OFFICE: "1", NEXT_PUBLIC_APP_MUSICIENS: "1", NEXT_DIST_DIR: ".next-retrait" },
 } as const;
 
 export default defineConfig({
@@ -336,6 +350,7 @@ export default defineConfig({
       // La suite existante teste le back-office : interrupteur ouvert, quoi que dise `.env.local`.
       env: { NEXT_PUBLIC_BACK_OFFICE: "1" },
     },
-    ...(besoinServeurCoupe() ? [serveurCoupe] : []),
+    ...(besoinServeur("BASE_URL_COUPE", process.env.PW_COUPE) ? [serveurCoupe] : []),
+    ...(besoinServeur("BASE_URL_RETRAIT", process.env.PW_RETRAIT) ? [serveurRetrait] : []),
   ],
 });

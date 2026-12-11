@@ -3280,6 +3280,12 @@
       "ouvrirGccSous": "排班、我的服事",
       "safari": "将在 Safari 中打开",
       "retourLecteur": "阅读器"
+    },
+    "jouer": {
+      "bouton": "在乐手应用中演奏",
+      "court": "演奏",
+      "feuilleTitre": "请从主屏幕打开 GCC Louange",
+      "feuilleTexte": "应用将直接打开这份歌单。"
     }
   },
   "musiciens": {
