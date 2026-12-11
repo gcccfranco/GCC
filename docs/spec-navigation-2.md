@@ -1,0 +1,427 @@
+# Spec — Lot AY : Navigation 2.0 de l'app GCC (modèle A)
+
+- **Demande** : Timothée, 11/12/2026, « Lot AY : nouvelle navigation de l'app GCC (modèle A). Tu fais le lot de bout en
+  bout : la spec, puis le code. » Brief et décisions : `docs/intent/navigation-2-0.md` (§ 3 l'emporte sur tout).
+  Planche : `docs/planches/planche-navigation-2.html` ([artefact](https://claude.ai/artifact/CgwNviQdow4okwNRcdBsWC)),
+  modèle A, trois profils, semaine et dimanche.
+- **Statut** : spec écrite le 11/12/2026, **aucun code avant le go** de Timothée. Branche `sous-domaines`.
+- **Hors lot** : lot BA (qui voit un évènement, inscription des extérieurs) ; visibilité d'une setlist ; première
+  ouverture en quatre écrans ; connexion par lien e-mail ; l'intérieur des apps GCC Louange (`/musiciens`) et
+  Back-Office (`/back-office`). Couleurs des services inchangées (gelées).
+
+## 0. À valider avec la spec (propositions du § 3.3 du brief, appliquées par défaut)
+
+| N° | Proposition | Ce que la spec en fait |
+|----|-------------|------------------------|
+| V1 | L'onglet s'appelle « Louange » (敬拜) à côté de l'app « GCC Louange » | appliqué ; le bouton vers l'app dit toujours « GCC Louange » en entier |
+| V2 | La page d'un service (`/mes-services/[date]`) disparaît ; un service ouvre une feuille : l'équipe, puis la setlist (P1) | appliqué en E3 ; l'adresse reste et ouvre la feuille (§ 4) |
+| V3 | Plus de logo dans les en-têtes, seulement à la connexion et sur l'icône (**le logo est gelé** : ton accord) | appliqué en N1 ; la barre latérale garde le mot « GCC » sans image |
+| V4 | « Seulement mes dates » allumé au départ, sauf si la personne n'a aucune date dans ce planning ; choix retenu | appliqué en E2, retenu par planning sur l'appareil |
+| V5 | Mode dimanche de 8:00 à la fin du dernier service du jour | appliqué en D1 : de 8:00 à 17:00 (fin de l'EDD et du culte sinophone, `emploi.ts`) |
+| V6 | D'une app à l'autre sur iPhone et iPad installés : une feuille « touche l'autre app sur ton écran d'accueil » | appliqué en N2, **seulement quand l'autre app a sa propre adresse** (§ 2.3) |
+| V7 | Avec ce lot : salutation, mode dimanche, carte « Active les notifications », mes dates dans mon calendrier | appliqué (E1, D1, C1, C2) |
+
+## 1. Objectif et critères de succès
+
+Une seule barre de quatre onglets, **Accueil · Planning · Louange · Église**, et le profil en cercle à côté de la
+cloche. Un visiteur sans compte a deux onglets, **Église · Chants**. Une personne qui sert ouvre l'app et lit tout de
+suite ce qui la concerne ; le dimanche, le service en cours passe en tête.
+
+Critères (vérifiables en local, interrupteur allumé, Firestore simulé) :
+1. Téléphone (393 et 320 px) et tablette portrait : barre du bas Accueil · Planning · Louange · Église, toujours
+   visible, aucune barre du haut ; chaque page principale a son grand titre à gauche, la cloche et le cercle du
+   profil à droite. Ordinateur et tablette paysage : la barre latérale porte les mêmes quatre entrées.
+2. Le sélecteur App · Musiciens · Back-Office n'apparaît nulle part ; le Profil a « Mes applis » pour qui y a droit.
+3. Un visiteur arrive sur Église, voit Église · Chants, aucun nom de membre, ni planning, ni setlist, ni Salles.
+4. Aucune fonction d'aujourd'hui ne manque : chaque ligne du § 3 se retrouve à sa nouvelle place.
+5. Toutes les anciennes adresses et les liens des notifications déjà envoyées ouvrent une page utile (§ 4).
+6. Interrupteur éteint : l'app est **exactement** celle d'aujourd'hui (les specs existantes passent sans retouche).
+7. Le dimanche (horloge simulée), l'Accueil montre « Maintenant · en cours » selon la règle du § 5.
+8. FR et 中文, thème clair et sombre, sur les quatre dispositions et 1 440 px.
+
+## 2. Cadrage
+
+### 2.1 Un interrupteur éteint, comme T9
+
+- `NEXT_PUBLIC_NAVIGATION_2 === "1"` → `NAVIGATION_2` (`src/lib/navigation2.ts`), **éteint par défaut**, sur le
+  modèle de `RETRAIT_LOUANGE` (`src/lib/musiciens/retrait.ts`) et de `BACK_OFFICE`. La branche peut partir sur
+  `main` sans rien changer en ligne ; Timothée pose la variable sur Vercel quand il le décide.
+- `.env.local` ne la pose pas : en local, on l'allume à la main ou par le serveur de test dédié (un troisième
+  `BASE_URL`, comme `BASE_URL_RETRAIT` en T9 ; ports 3100 à 3102 : à partager, voir § 8).
+- Éteint, aucun composant nouveau n'est monté. Allumé, les anciens composants de navigation (barre du haut au
+  téléphone, sélecteur, entrées à cinq onglets) ne sont plus montés ; **rien n'est supprimé** du code tant que
+  l'interrupteur n'est pas allumé pour de bon (une tranche de ménage, plus tard, sur demande).
+- Les deux interrupteurs sont indépendants : `NAVIGATION_2` ne dépend pas de `RETRAIT_LOUANGE` (§ 2.3).
+
+### 2.2 Ce qui existe et se réutilise (vérifié le 11/12)
+
+| Besoin | Existant |
+|--------|----------|
+| Entrées des barres | `src/lib/navigation.ts` (`entreesBarre`, `estEntreeActive`) : on y ajoute les listes `NAVIGATION_2` |
+| Barre du bas, barre latérale | `MobileTabBar.tsx`, `BarreLaterale.tsx` (gardées, nourries par les nouvelles entrées) |
+| En-tête de page | `EnTetePage.tsx` (titre, retour « ‹ Section », outils, onglets) : il gagne la cloche et le cercle |
+| Cloche | `Cloche.tsx`, `NotificationsPartagees.tsx`, `useNotifications.ts` |
+| Mes services | `servicesDuCompte` (`src/lib/petitdej/services.ts:30`), `grouperServices`, `pourMoi` (`src/lib/planning/accueil.ts`) |
+| Accueil d'aujourd'hui | `src/app/planning/page.tsx`, `PourMoi.tsx`, `CeDimanche.tsx` (lectures des feuilles, setlist du service) |
+| Équipe d'un service | `CarteEquipe.tsx` (`src/components/setlists/`), nom de la personne surligné |
+| Feuille | `src/components/ui/drawer.tsx` (vaul) |
+| À remplir | `planningsCasesVides` (`src/lib/tableauDeBord/donnees.ts:117`) |
+| Prochain évènement | `evenementsAVenir`, `avecLeSheet` (`donnees.ts:180-201`) ; `canSeeEvenement`, `isPast` |
+| Notifications | `src/lib/push/client.ts` (`isSubscribed`, `subscribeToPush`, `permissionState`), `PushToggle.tsx` |
+| Groupe, salles du dimanche | `groupeDe` (`src/lib/groupes/organigramme.ts:30`), `varianteDu`, `occupationsFixes`, `TEMPS_DE_GROUPE` (`src/lib/salles/emploi.ts`) |
+| Absences | `MesAbsences` (`src/components/profil/`) |
+| Bouton vers l'app des musiciens | `useJouerDansApp`, `LienJouer` (`src/components/musiciens/JouerDansApp.tsx`), `adresseApp` |
+| Salutation | clé `accueil.bonjour` (« Bonjour {{prenom}} » / « {{prenom}}，你好 ») ; prénom = `profile.firstName` |
+| Verset | `planning` › `ref` (« Colossiens 3 : 23-24 »), déjà en bas de `/planning` |
+
+N'existe pas : un fichier de libellés unique des services (BUG-10), une pastille de date façon calendrier, le
+calendrier (.ics, abonnement), un « Bonsoir » ou « Bon dimanche », un compteur global « à remplir ».
+
+### 2.3 Les autres apps, tant qu'elles n'ont pas leur adresse
+
+- **GCC Louange** : ses écrans vivent sous `/musiciens` (T1 à T8). Sans sous-domaine, `hoteMusiciens` rend `null` et
+  `adresseApp("/musiciens")` reste sur le même site : « Mes applis › GCC Louange » ouvre `/musiciens` **dans l'app
+  GCC**, sans feuille. Dès que `musiciens.<domaine>` existe, le même lien part vers lui, et sur iPhone et iPad
+  installés la feuille « Ouvre GCC Louange depuis ton écran d'accueil » de T9 s'affiche (V6).
+- **Back-Office** : l'app à part (`spec-back-office-app.md`) **n'est pas codée** (pas de go). « Mes applis ›
+  Back-Office » et le bandeau « À remplir » ouvrent `/back-office` sur le même site, avec sa barre d'aujourd'hui et
+  son onglet « App » qui ramène à GCC. Quand l'app aura son hôte, une seule fonction change (`adresseBackOffice`,
+  écrite sur le modèle d'`adresseApp`) et la feuille de V6 s'applique.
+- **Mode louange** : `NAVIGATION_2` ne touche pas au bouton de lecture. Avec `RETRAIT_LOUANGE` éteint, le bouton
+  reste « Mode louange » ; allumé, il devient « Jouer dans GCC Louange » (T9). Dans les deux cas, aux seuls musiciens.
+- Le brief voulait la Gestion en page empilée de l'app : décision du 07/12 (Back-Office à part) l'emporte, l'espace
+  `/back-office` garde sa navigation propre.
+
+### 2.4 Règles d'en-tête et de barre (brief, lot A, adaptées)
+
+1. Grand titre à gauche ; à droite au plus deux actions, puis la cloche et le cercle du profil sur les pages
+   principales (Accueil, Planning, Louange, Église, Mes dates, Profil). Une page empilée a « ‹ Page d'origine » et
+   ses actions, sans cloche ni cercle.
+2. Le retour dit le nom de la page d'où l'on vient (BUG-04), jamais un nom fixe.
+3. Actions secondaires dans un menu « … » (`MenuActions`) ou une feuille, avec libellé et icône.
+4. Plus de bouton + flottant sur les pages principales : le + va dans l'en-tête (`BoutonNouveau` perd sa forme ronde
+   fixe au téléphone quand l'interrupteur est allumé). Marge basse = barre d'onglets + 16 px.
+5. La barre d'onglets ne se cache plus au défilement (BUG-11) ; elle disparaît seulement en création ou
+   modification de setlist, en plein écran (partition, mode louange) et à la première ouverture.
+6. Zones de clic de 44 × 44 au moins ; un bouton qu'on n'a pas le droit d'utiliser ne s'affiche pas.
+7. Le cercle du profil porte l'initiale ; un point rouge s'y ajoute pour un responsable qui a des plannings à remplir.
+8. Visiteur : à la place du cercle, « Se connecter », et la langue (FR · 中文), qu'il a aujourd'hui dans la barre du haut.
+
+## 3. Où va chaque page et chaque fonction (rien ne disparaît sans être listé)
+
+Allumé. « Onglet » = l'entrée de barre qui s'allume.
+
+### 3.1 Pages
+
+| Aujourd'hui | Demain | Onglet |
+|-------------|--------|--------|
+| `/` (renvoi : membre → `/planning`, visiteur → `/songs`) | membre → `/accueil`, visiteur → `/evenements` (sans `BACK_OFFICE` : `/songs`) | — |
+| `/planning` (Pour moi, Ce dimanche, évènements, verset) | contenu repris et refait dans **`/accueil`** (nouvelle route) ; `/planning` ouvre le dernier planning vu (défaut `/planning/culte`) | Accueil / Planning |
+| `/planning/culte`, `groupes`, `edd`, `table`, `campus`, `intergroupe`, `interfranco` | mêmes pages, rail remplacé par des pastilles défilantes à point de couleur, « Seulement mes dates », menu « … » | Planning |
+| `/mes-services` (liste, deux volets en grand) | **Mes dates**, page empilée de l'Accueil et du Profil ; une ligne ouvre une feuille (équipe + setlist) | Accueil |
+| `/mes-services/[date]` | même adresse : Mes dates avec la feuille de cette date ouverte (P1) | Accueil |
+| `/setlists`, `/setlists/[id]`, `new`, `[id]/edit` | onglet Louange, segment **Setlists** (premier) | Louange |
+| `/songs`, `/songs/[slug]`, `/songs/statistiques` | onglet Louange, segment **Chants** ; Statistiques dans « Plus » de Chants | Louange |
+| `/evenements` (+ `[id]`, `scene`, `scene/[fete]`) | onglet Église, segment **Évènements** | Église |
+| `/evenements/salles`, `salles/[salle]` | onglet Église, segment **Salles** (membres seulement) | Église |
+| `/moi` | **Profil**, refait à la même adresse (ouvert par le cercle) | aucun |
+| `/profil` (formulaire, notifications, absences) | page empilée « Modifier » du Profil ; inchangée | aucun |
+| `/taches`, `/taches/[equipe]/[id]` | Profil › Mon église › Mes tâches | aucun |
+| `/equipes`, `/equipes/[id]` | Profil › Mon église › Mes équipes | aucun |
+| `/guide`, `/questionnaire` | Profil › Aide | aucun |
+| `/notifier`, `/admin` (interrupteur `BACK_OFFICE` coupé) | Profil, mêmes conditions qu'aujourd'hui | aucun |
+| `/accords`, `/harmonie/*` (espace Musiciens) | Profil › Mes applis › GCC Louange › Outils ; adresses inchangées (renvoyées vers `/musiciens` si `RETRAIT_LOUANGE`) | Louange |
+| `/back-office/*` | inchangé, ouvert par Mes applis et « À remplir » | barre du Back-Office |
+| `/login`, `/signup` | inchangés (le logo y reste) | — |
+
+### 3.2 Fonctions et blocs
+
+| Fonction d'aujourd'hui (où) | Demain |
+|-----------------------------|--------|
+| Pour moi : prochain service, chants, Ouvrir, Mode louange (`/planning`) | Accueil › « Ton prochain service » : tous mes rôles du prochain jour, « Setlist du [date] », « Mes dates » |
+| Ce dimanche : une ligne par planning, équipe, inscription au petit-déjeuner (`CeDimanche`) | Accueil › « Ce dimanche » ; toucher une ligne = l'équipe en feuille ; l'inscription au petit-déjeuner reste dans la feuille de Table |
+| Prochains évènements (`/planning`, `BACK_OFFICE`) | Accueil › « Bientôt dans l'église » |
+| Verset, lien vers le guide (`/planning`) | bas de l'Accueil |
+| Bandeau de données périmées (`StaleBanner`) | Accueil et Planning, inchangé |
+| Carte du compte : nom, courriel, nom de planning, rôles, admin (`/moi`) | Profil › carte d'identité, « Modifier » → `/profil` |
+| Aperçu Mes services (`/moi`) | Profil › Mon église › Mes dates (« n services à venir ») |
+| Mes présidences (`/moi`) | Profil › Mon église, carte gardée telle quelle |
+| Mes tâches, Mes équipes, Ce que tu peux faire (`/moi`, `BACK_OFFICE`) | Profil › Mon église : Mes tâches, Mes équipes, Mes droits |
+| Mes absences (`/profil`) | reste dans `/profil` ; plus une ligne Profil › Mon église › Mes absences, et Planning › … › Signaler une absence (même `MesAbsences`, en feuille) |
+| Notifications, langue, thème (`/moi` › Réglages ; barre du haut) | Profil › Réglages : Notifications, Langue, Apparence ; Aide ; Se déconnecter |
+| Guide, Revoir la visite, Ton avis, Signaler un problème (`/moi`) | Profil › Aide (une ligne « Aide » qui ouvre ces quatre entrées) |
+| Notifier, Admin (`/moi`, menu du compte ; `BACK_OFFICE` coupé) | Profil, même condition que `/moi` aujourd'hui (l'écart avec `MenuCompte.tsx:61` disparaît avec le menu) |
+| Menu du compte (ordinateur : Profil, Équipes, Guide, Avis, Notifier, Admin, Déconnexion) | le cercle ouvre le Profil, qui porte tout cela |
+| Sélecteur App · Musiciens · Back-Office | Profil › Mes applis (GCC Louange aux musiciens, Back-Office aux responsables) |
+| Barre du haut : logo, « GCC + section », sections (ordinateur), langue, thème, connexion | retirée au téléphone et à la tablette ; la barre latérale garde « GCC » en texte ; langue et thème au Profil ; visiteur : langue et « Se connecter » dans l'en-tête |
+| Cloche | en-tête des pages principales, toutes tailles |
+| Icône Messages du Back-Office | inchangée (espace `/back-office`) |
+| Mes services en deux volets (grand écran) | Mes dates en une colonne, feuille centrée en grand |
+| Équipe sur la page d'un service (P1) | feuille de Mes dates ; la page d'une setlist gagne `CarteEquipe` au téléphone (comme sur la planche) |
+
+## 4. Anciennes adresses et liens des notifications
+
+Les liens déjà envoyés (relevé `src/lib/push/bornes.ts`, `src/app/api/**`) :
+
+| Lien | Allumé |
+|------|--------|
+| `/mes-services` (planning changé, rappels de réunion, défaut) | Mes dates |
+| `/mes-services/<date>` (construit par `mesServices.ts:51`) | Mes dates, feuille de la date ouverte |
+| `/planning` (publication d'un planning) | le dernier planning vu (défaut Culte) |
+| `/planning/table` (rappel du petit-déjeuner) | inchangé |
+| `/setlists`, `/setlists/<id>` | inchangés, onglet Louange |
+| `/taches` | inchangé |
+| `/evenements/<id>`, `/evenements/salles` | inchangés, onglet Église |
+| `/back-office/*`, `/admin`, `/back-office/reunions` | inchangés |
+| `/` (diffusion) | `/accueil` |
+| `/moi` | Profil |
+
+Aucune adresse n'est retirée dans ce lot. Les notifications **nouvelles** gardent leurs liens d'aujourd'hui (ils
+marchent éteint comme allumé) ; aucune route API ne change.
+
+## 5. Mode dimanche et temps de groupe
+
+### 5.1 Quand
+
+Le dimanche, de 8:00 à 17:00 (V5), heure de l'appareil. Avant 8:00 et après 17:00, l'Accueil de la semaine.
+L'horloge passe par une seule fonction (`maintenant()`), que les tests simulent.
+
+### 5.2 Les heures
+
+Une table, `src/lib/accueil/horaires.ts`, tirée de `DIMANCHE` (`emploi.ts:17-33`) et de `TEMPS_DE_GROUPE` (à
+exporter) : Table 10:00 – 10:30 (Cuisine) ; Culte Franco 10:30 – 12:00 (Grande salle) ; temps de groupe 13:00 –
+14:30 (salle du groupe ce jour-là) ; EDD 15:30 – 17:00 (salles des classes). Campus n'est pas un dimanche.
+
+### 5.3 Ce que montre la carte
+
+- **Maintenant · en cours** : le service dont l'heure contient maintenant ; titre, heures, salle, barre de
+  progression, « Ton rôle : … » si la personne y sert. Boutons : « Jouer dans GCC Louange » (musicien, s'il y a une
+  setlist ; « Mode louange » interrupteur T9 éteint), sinon « Setlist du culte » ; puis « L'équipe » (feuille).
+- Entre deux services : pas de « Maintenant » ; « Ensuite aujourd'hui » passe en tête.
+- **Ensuite aujourd'hui** : les services restants du jour où la personne sert, plus son temps de groupe (§ 5.4) ;
+  heure, point de couleur, nom, salle, rôle.
+- **Tout le dimanche** : les lignes de « Ce dimanche ».
+- Le bandeau « À remplir » reste au-dessus, pour un responsable.
+
+### 5.4 Temps de groupe, de 13:00 à 14:30 (règle du § 3.2 du brief, à relire par Timothée)
+
+Le groupe de la personne vient de `groupeDe(profile)` ; le dimanche spécial, de `varianteDu(date, services)` ; la
+salle, de `TEMPS_DE_GROUPE[variante]`.
+
+| Situation | « Maintenant », de 13:00 à 14:30 |
+|-----------|----------------------------------|
+| Membre d'un groupe | son groupe, sa salle, son rôle si elle y sert |
+| Sert dans un autre groupe que le sien | le groupe où elle sert (le planning l'emporte sur `groupeDe`) |
+| Groupes Amour et Joie | le groupe et la salle, sans équipe ni rôle (pas de planning dans l'app) |
+| Dimanche Intergroupe | Intergroupe, Grande salle, pour tous |
+| Dimanche Interfranco | Interfranco, Grande salle ; Amour et Joie gardent leur groupe, dans la salle de ce jour-là |
+| Compte sans groupe, ou visiteur | « Temps de groupe », sans en choisir un, sans salle |
+
+Avant 13:00, le groupe est dans « Ensuite aujourd'hui » ; après 14:30, la carte passe au service suivant. Fidélité
+finit à 14:30 dans le mode dimanche, comme dans les salles (Q2).
+
+**Correction de la planche (§ 3.4)** : la planche ne montre un groupe qu'à ceux qui y servent ; c'est cette règle qui
+vaut, pour tous les membres.
+
+### 5.5 Visiteur
+
+Sur Église, le dimanche de 8:00 à 17:00 : une carte « Maintenant · en cours » avec le titre, les heures et la salle,
+**sans rôle, sans équipe, sans setlist**. Au temps de groupe : « Temps de groupe », sans groupe.
+
+## 6. Calendrier (rien n'existe)
+
+- **Un évènement** (feuille d'un évènement, Église) : « Ajouter à mon calendrier » ouvre une feuille Apple · Google ·
+  Autre. Apple et Autre : un fichier `.ics` d'un seul évènement, fait dans le navigateur ; Google : le lien
+  `calendar.google.com/calendar/render?action=TEMPLATE…`. Rien côté serveur.
+- **Mes dates** (Planning › …, et Mes dates) : un abonnement à une adresse personnelle, secrète et révocable,
+  `/api/calendrier/<jeton>.ics`, que l'agenda relit à son rythme. Le jeton est créé et révoqué par une route API qui
+  vérifie le token Firebase et écrit avec le SDK admin dans `calendriers/{jeton}` (aucune lecture client : la règle
+  par défaut refuse, **pas de changement de `firestore.rules`** prévu). La route lit le planning comme le fait le
+  cron des rappels. Feuille : « S'abonner » (lien `webcal://`), « Copier l'adresse », « Arrêter l'abonnement ».
+- **Correction de la planche (§ 3.4)** : le libellé ne promet pas une mise à jour immédiate : « Ton agenda relit tes
+  dates régulièrement (jusqu'à une journée chez Google). »
+- Avant de promettre plus dans les libellés : essai sur un vrai iPhone et un Android (fin de lot, Timothée).
+
+## 7. Bugs du lot D (vérifiés dans le code le 11/12)
+
+| ID | État | Ce que fait le lot |
+|----|------|--------------------|
+| BUG-01 | **existe** : `mesServices` se recalcule à chaque feuille arrivée (`planning/page.tsx:80-112`), des groupes partent de données de secours | « Ton prochain service » n'apparaît qu'une fois toutes les sources lues, squelette avant (E1) |
+| BUG-02 | non reproduit dans le code : mêmes données à toutes les largeurs ; « Données à venir » s'affiche aussi pendant la lecture (`CeDimanche.tsx:161`, `culte` vaut `[]` au départ) | squelette pendant la lecture, « Données à venir » seulement après ; vérifié à l'écran aux quatre dispositions (F1) |
+| BUG-03 | indéterminé : un `refresh` en échec peut-il remettre le compteur à zéro (`useNotifications.ts:158-199`) | test du compteur après un échec simulé ; corrigé s'il tombe (F1) |
+| BUG-04 | **existe** : `lastListPath` écrit par les pages de setlist, lu par la fiche du chant (`SongDetailClient.tsx:585`) | le retour suit la page d'origine réelle (F1) |
+| BUG-05 | **existe** : `items-center` du menu sur les sous-titres de la cloche (`dropdown-menu.tsx:85`, `Cloche.tsx:76-86`) | alignés à gauche (F1) |
+| BUG-06 | à voir à l'écran (aucune règle 320 px sur `/setlists`) | une seule rangée de filtres courts, défilement horizontal visible (E4, F1) |
+| BUG-07 | à voir à l'écran (`CalendrierClient.tsx:386, 463`) | Back-Office : vérifié, corrigé s'il est là (F1) |
+| BUG-08 | **corrigé** : squelettes animés (`Squelette.tsx:14`), message d'échec (`setlists/page.tsx:138, 655`) | rien |
+| BUG-09 | probable : menu modal sans `scrollbar-gutter` | `scrollbar-gutter: stable` ou menu non modal (F1) |
+| BUG-10 | **existe** : « Culte Franco » et « Culte Francophone » en dur dans plusieurs fichiers ; « église » et « Église » | un fichier de libellés des services, `src/lib/planning/libelles.ts`, lu par l'interface (F1) ; les clés de données (catégories, colonnes du Sheet) ne changent pas ; les titres de setlists avec date : non trouvés |
+| BUG-11 | comportement voulu jusqu'ici (la barre se cache en descendant) | la barre ne se cache plus (N1, § 2.4) |
+
+## 8. Tranches
+
+Toutes derrière `NAVIGATION_2`. Un commit par tranche, une ligne d'avancement (§ 11). Tests : specs nouvelles
+`tests/navigation-2-*.spec.ts` sur un serveur de test à l'interrupteur allumé (`BASE_URL_NAV2`) ; à l'interrupteur
+éteint, les specs voisines existantes doivent passer sans retouche. Noms inventés, session simulée
+(`fakeSession.ts`), horloge simulée pour le dimanche.
+
+### N1 — L'interrupteur et la barre
+
+- `NAVIGATION_2` ; entrées Accueil · Planning · Louange · Église (visiteur : Église · Chants) dans `navigation.ts`,
+  lues par `MobileTabBar` et `BarreLaterale` ; « Église » seulement avec `BACK_OFFICE` (comme aujourd'hui).
+- Route `/accueil` (contenu actuel de `/planning` en attendant E1) ; `/` et `/planning` renvoyés (§ 3.1).
+- Louange : contrôle segmenté Setlists · Chants en tête de `/setlists` et `/songs`, l'onglet rouvre le dernier vu ;
+  Église : Évènements · Salles.
+- Barre du haut retirée au téléphone et à la tablette portrait, `--nav-h` ramenée à la zone sûre ; `EnTetePage`
+  reçoit la cloche et le cercle (pages principales) ; visiteur : langue et « Se connecter ». Logo et sélecteur
+  retirés (barre latérale : « GCC » en texte, sans sélecteur).
+- Barre d'onglets toujours visible (BUG-11) ; + dans l'en-tête.
+- **Critères** : les deux jeux d'onglets par profil, aux quatre dispositions ; l'onglet actif sur chaque adresse du
+  § 3.1 ; aucune barre du haut sous 1 024 px tactile ; cloche et cercle présents sur les pages principales, absents
+  des pages empilées ; interrupteur éteint : `look-navigation`, `navigation-grand-ecran`, `navigation-b3` passent.
+
+### N2 — Profil et Mes applis
+
+- `/moi` refait en Profil (§ 3.2) : carte, Mon église, Mes applis, Réglages, Aide, Se déconnecter ; point rouge du
+  cercle (responsable avec des plannings à remplir).
+- Mes applis : GCC Louange (musicien, `estMusicien`) → `adresseApp("/musiciens")` ; Back-Office (responsable,
+  `entreesBackOffice` non vide) → `adresseBackOffice("/back-office")`, avec le nombre à remplir ; feuille de V6
+  seulement vers une autre adresse (§ 2.3).
+- **Critères** : chaque ligne du § 3.2 qui va au Profil y est, avec sa condition ; un serviteur ne voit ni Mes applis
+  ni Mes droits de gestion ; les liens Profil › … mènent aux pages d'aujourd'hui.
+
+### E1 — Accueil de la semaine
+
+- Salutation : « Bonjour » avant 18:00, « Bonsoir » après, « Bon dimanche » le dimanche, + prénom ; date dessous ;
+  l'onglet garde le nom « Accueil ».
+- Bandeau « À remplir · n plannings attendent des noms » (responsable ; quatre prochains dimanches, plannings qu'il
+  peut modifier, `planningsCasesVides`) → `/back-office` ; disparaît à zéro.
+- « Ton prochain service » (pastille de date jour/mois, rôles avec le point de couleur du service, « Setlist du
+  [date] », « Mes dates ») ; corrige BUG-01.
+- « Ce dimanche » : une ligne par planning (Table, Culte Franco, Groupes ou Inter, EDD), mon rôle à droite, toucher
+  = l'équipe en feuille (`CarteEquipe`), lien « Voir dans le planning ».
+- « Bientôt dans l'église » : prochain évènement visible (`canSeeEvenement`, sans les réunions).
+- « Active les notifications » tant qu'elles sont coupées et possibles (`isPushSupported`, permission non refusée) :
+  Activer (`subscribeToPush`) et Plus tard (masquée 14 jours sur l'appareil).
+- Verset en bas.
+- Grand écran : deux colonnes comme la planche (ordinateur).
+- **Critères** : salutation aux trois moments (horloge simulée) ; les trois services d'un même jour apparaissent
+  ensemble, jamais un seul puis trois ; bandeau absent pour un serviteur ; carte des notifications absente une fois
+  abonné.
+
+### E2 — Planning
+
+- Pastilles défilantes à point de couleur (Culte Franco, Groupes, EDD, Table, Campus, Intergroupe, Interfranco),
+  à la place du rail ; « Seulement mes dates » (V4) avec « n sur m ce trimestre » ; nom de la personne surligné,
+  « À remplir » en rouge, badge « Sainte Cène » là où la donnée existe déjà (sinon rien : la Sainte Cène réglable
+  par date est une fonction nouvelle, hors lot).
+- Menu « … » : trimestre, Ajouter mes dates à mon calendrier (C2), Signaler une absence (`MesAbsences` en feuille),
+  Comment ça marche (guide).
+- **Critères** : le filtre masque les dates sans la personne, se retient par planning, s'éteint seul sans date ;
+  gestes de la grille d'aujourd'hui intacts pour qui peut modifier.
+
+### E3 — Mes dates (P1)
+
+- `/mes-services` : une liste, toutes les dates tous plannings réunis, pastille de date ; une ligne ouvre la feuille
+  (équipe, puis « Ouvrir la setlist » ou, sans setlist, « Voir dans le planning »). `/mes-services/[date]` ouvre la
+  même liste, feuille de la date ouverte. La page d'une setlist gagne `CarteEquipe` au téléphone.
+- **Critères** : un lien `/mes-services/2026-12-13/` ouvre la feuille du 13 ; rien ne mène plus à `DetailService`.
+
+### E4 — Louange et Église
+
+- Setlists : recherche, une rangée À venir · Archives · Mes setlists (BUG-06) ; ligne = pastille de date, point et
+  nom du service, « présidence · n chants » ; + dans l'en-tête. Page d'une setlist : rangée de boutons libellés
+  (Jouer ou Mode louange selon T9, Accords, Modifier, Partager, Plus), le reste dans « … ».
+- Chants : Tous · FR · 中文 · Thème ▾ ; un compteur « n chants » et « Plus » (Statistiques, Proposer un chant, PDF,
+  Signaler une erreur, ce qui existe aujourd'hui seulement). Fiche d'un chant : lecture, tonalité, Accords ; retour
+  vers l'origine (BUG-04).
+- Église : carte de la fête (« Réserver un créneau », « Voir la fête »), liste du mois ; feuille d'un évènement avec
+  « S'inscrire » **seulement si l'évènement l'accepte** (`sansCompte` pour un visiteur, comme aujourd'hui ;
+  correction de la planche, § 3.4) et « Ajouter à mon calendrier » (C1). Visiteur : « Tu sers à GCC ? Se connecter ».
+  Salles : inchangées dans leur rôle.
+- **Critères** : 320 px sans libellé coupé ; aucun nom de membre pour un visiteur ; « S'inscrire » absent d'un
+  évènement sans `sansCompte` pour un visiteur.
+
+### D1 — Mode dimanche
+
+- § 5 entier : Accueil du membre, carte du visiteur sur Église ; exporter `TEMPS_DE_GROUPE` (ou une fonction
+  `tempsDeGroupe(date, variante)`), table des heures.
+- **Critères** (horloge simulée, dimanche) : 10:50 culte en cours avec la progression ; 13:10 le groupe de la
+  personne (membre de Paix sans rôle ; sert à Fidélité → Fidélité ; Amour → Amour sans équipe ; Intergroupe →
+  Intergroupe pour tous ; Interfranco + Joie → Joie dans sa salle du jour ; sans groupe → « Temps de groupe ») ;
+  12:30 « Ensuite aujourd'hui » en tête ; 17:05 retour à la semaine ; visiteur sans aucun nom.
+
+### C1 et C2 — Calendrier
+
+- C1 : feuille Apple · Google · Autre d'un évènement (§ 6). **Critères** : le `.ics` se lit (DTSTART, DTEND,
+  LOCATION, SUMMARY, fuseau Europe/Paris), le lien Google porte les mêmes champs.
+- C2 : abonnement à Mes dates (§ 6). **Critères** : la route refuse un jeton inconnu ou révoqué (404), rend les
+  dates à venir de la personne ; un autre compte ne lit jamais ces dates ; tests sur une base simulée seulement.
+
+### F1 — Finition
+
+- Bugs du § 7 restants ; libellés uniques (BUG-10) ; FR et 中文 relus ; thème sombre ; 320 px.
+- Captures des quatre dispositions et 1 440 px, FR et 中文, clair et sombre, trois profils, semaine et dimanche ;
+  premier tri par `regard`, puis à l'œil.
+- Relecture par `relecteur` sur le diff du lot ; compte rendu : fait, reste à faire, écarts avec la planche.
+- **Simulateur iOS** (zones sûres, app installée, 中文, sombre, retour par balayage) : **une session cloud n'en a pas** ;
+  à faire dans une session Claude Desktop sur le Mac de Timothée, ou par lui.
+
+## 9. Libellés
+
+Tous dans `src/locales/fr.json` et `zh-CN.json`, sous `nav2.*` (le nom provisoire suit l'interrupteur). Principaux :
+
+| FR | 中文 |
+|----|------|
+| Accueil | 首页 |
+| Planning | 排班表 (existant) |
+| Louange | 敬拜 (existant) |
+| Église | 教会 (existant) |
+| Profil | 个人资料 |
+| Bonjour {{prenom}} / Bonsoir {{prenom}} / Bon dimanche {{prenom}} | {{prenom}}，你好 / {{prenom}}，晚上好 / {{prenom}}，主日平安 |
+| À remplir · {{n}} plannings attendent des noms | 待填写 · {{n}} 个排班表还缺人 |
+| Ton prochain service · dans {{n}} jours | 你的下一次服事 · {{n}} 天后 |
+| Setlist du {{date}} | {{date}} 的歌单 |
+| Mes dates | 我的日期 |
+| Ce dimanche · {{date}} | 本主日 · {{date}} (existant) |
+| Bientôt dans l'église | 教会近期活动 |
+| Active les notifications / Activer / Plus tard | 开启通知 / 开启 / 稍后 |
+| Maintenant · en cours | 正在进行 |
+| Ton rôle : {{role}} | 你的角色：{{role}} |
+| Ensuite aujourd'hui | 今天稍后 |
+| Tout le dimanche | 主日全天 |
+| Temps de groupe | 小组时间 |
+| L'équipe | 同工 |
+| Jouer dans GCC Louange | 在 GCC 敬拜中演奏 |
+| Seulement mes dates | 只看我的日期 |
+| {{n}} sur {{m}} ce trimestre | 本季度 {{m}} 次中的 {{n}} 次 |
+| Signaler une absence | 报告缺席 |
+| Ajouter à mon calendrier / Ajouter mes dates à mon calendrier | 添加到我的日历 / 把我的日期添加到日历 |
+| S'abonner / Copier l'adresse / Arrêter l'abonnement | 订阅 / 复制地址 / 停止订阅 |
+| Mon église / Mes applis / Mes droits / Réglages / Apparence / Aide | 我的教会 / 我的应用 / 我的权限 / 设置 / 外观 / 帮助 |
+| Tu sers à GCC ? Se connecter | 你在 GCC 服事吗？登录 |
+| Ouvre {{app}} depuis ton écran d'accueil | 请从主屏幕打开 {{app}} |
+
+Le chinois de cette table est une proposition ; il se relit dans l'app (F1). Polices chinoises : `python3
+scripts/build-fonts.py` après tout ajout (CLAUDE.md).
+
+## 10. Questions restantes (propositions appliquées si Timothée ne dit rien d'autre)
+
+- **Q1 — Les propositions V1 à V7** (§ 0). Proposition : toutes, comme écrites. V3 touche au logo, gelé.
+- **Q2 — Fidélité finit-elle à 14:00 ou à 14:30 ?** Les libellés disent 14:00 (`planning.horaires.fidelite`),
+  les salles 14:30 (`TEMPS_DE_GROUPE`). Proposition : 14:30 dans le mode dimanche ; les libellés ne changent pas
+  sans ta réponse.
+- **Q3 — Abonnement « Mes dates » (C2)** : il ajoute une route qui lit le planning côté serveur avec le SDK admin et
+  une collection `calendriers` (sans règle nouvelle). Proposition : oui, dans ce lot ; si tu préfères attendre,
+  C2 sort du lot et seul C1 (un évènement à la fois) reste.
+- **Q4 — Nom de l'interrupteur** : `NEXT_PUBLIC_NAVIGATION_2`. Décision déléguée, 11/12 : sur le modèle de T9.
+- **Q5 — Bandeau « À remplir »** : compte les plannings que la personne peut modifier qui ont une case vide dans
+  les quatre prochains dimanches. Décision déléguée, 11/12 : au-delà, le Back-Office les montre déjà.
+- **Q6 — BUG-11** : la barre qui se cache en descendant était voulue ; le brief la veut toujours visible.
+  Décision déléguée, 11/12 : toujours visible avec l'interrupteur allumé, comme le brief et la planche.
+
+## 11. Avancement
+
+| Date | Tranche | Commit | Tests | Note |
+|------|---------|--------|-------|------|
+| 11/12/2026 | Spec | (ce commit) | — | Écrite en session cloud, après lecture du brief, de la planche (modèle A, trois profils, semaine et dimanche) et du code. Attend le go de Timothée. |
