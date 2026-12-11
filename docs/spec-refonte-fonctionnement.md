@@ -1,8 +1,8 @@
 # Refonte du fonctionnement des sessions : diagnostic et proposition
 
 *11/12/2026. Demande de Timothée : « revoir tout le fonctionnement, des règles que je t'ai fixées, parce que
-j'ai l'impression que ça te limite trop et que je dépense plus de tokens que je ne devrais ». Rien n'est appliqué :
-ce document attend ses décisions (§ 6).*
+j'ai l'impression que ça te limite trop et que je dépense plus de tokens que je ne devrais ». Décidé et appliqué
+le 11/12/2026 (§ 6 et § 8).*
 
 ## 1. Ce qui a été lu
 
@@ -160,9 +160,35 @@ Un relevé avant la refonte, un autre après deux ou trois lots.
 4. **Suite complète dans GitHub Actions** : à spécifier comme lot à part (recommandé), ou garder les sessions.
 5. **Planche** : seulement pour un nouvel écran ou une refonte (recommandé), ou pour tout changement d'apparence.
 
+**Décisions de Timothée (11/12/2026)** : « go, je pense que c'est mieux d'avoir fable en relecteur, sinon pour les
+autres recommandations je suis ok ». Donc : 1, la session fait son lot de bout en bout ; 2, **le `relecteur` reste
+Fable** (modèle et effort high inchangés), mais passe **une fois par lot** au lieu de chaque tranche ; 3, garde-fou par
+hook ; 4, suite complète dans GitHub Actions, lot AV à spécifier ; 5, planche seulement pour un nouvel écran ou une
+refonte.
+
 ## 7. Mise en œuvre, sur go
 
 Un seul lot, dans cette session, sans agent : réécrire le CLAUDE.md et `.claude/CLAUDE.md`, créer les quatre
 fichiers de `.claude/rules/` et `docs/fonctionnement.md`, ajuster les agents et `settings.json`, alléger
 `docs/orchestration.md` et le § État de la feuille de route. Contrôle : chaque règle supprimée est soit dans un
 autre fichier, soit listée ici comme retirée ; le hook est essayé sur un faux push vers `main`.
+
+## 8. Avancement
+
+- **11/12/2026, fait** (branche `sous-domaines`, une session, sans agent) :
+  - `CLAUDE.md` : 24 800 → 8 400 caractères (105 lignes) ; `.claude/CLAUDE.md` : 4 800 → 1 000.
+  - `.claude/rules/` : `chants.md`, `tests.md`, `pwa.md`, `permissions.md`, chargés seulement avec leurs fichiers.
+  - `docs/fonctionnement.md` : déroulé d'un lot, sessions parallèles, tests et suite complète, agent-desktop,
+    agent-browser, dépenser moins.
+  - `.claude/settings.json` : `autoCompactWindow` et le rappel `UserPromptSubmit` retirés ; hook `PreToolUse`
+    `.claude/hooks/garde-git.py` (push vers `main` → confirmation de Timothée ; `--force`, suppression de branche,
+    `git add -A`/`.`/`-u`, `commit -a` → refusés). Essayé sur vingt commandes types, puis en direct (`git add -A
+    --dry-run` refusé).
+  - Agents : `omitClaudeMd: true` pour `testeur`, `chercheur` (commandes graphify recopiées dans sa consigne),
+    `regard` ; effort `medium` pour `directeur-artistique`, `critique-design`, `maquettiste` ; `relecteur` « une
+    fois en fin de lot ». `/tranche` : relecture seulement avec `relire: true`.
+  - `docs/orchestration.md` (§ 1, 3, 5, 6), `docs/reference-technique.md`, feuille de route (AU, AV, § « Fonctionnement
+    depuis le 11/12/2026 ») mis à jour.
+  - Changement de fait, à confirmer par Timothée : la règle de branche devient « la branche du chantier, nommée dans
+    sa spec », puisque `sous-domaines` est active depuis le 06/12 et que `claude/corrections-design` n'avance plus.
+- **Reste** : mesurer avec `/usage` et `/doctor prompt-audit` dans une session sur le Mac ; spécifier AV.

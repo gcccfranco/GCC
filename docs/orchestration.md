@@ -1,14 +1,15 @@
 # Orchestration — qui fait quoi, sur quel modèle
 
-Complète les règles « Sessions cloud » du `CLAUDE.md`. **Règles en vigueur seulement** : origine (Timothée,
+Complète le `CLAUDE.md` et `docs/fonctionnement.md`. **Règles en vigueur seulement** : origine (Timothée,
 24/10/2026), sources Anthropic, mesures et bilans datés sont dans
 [archive/orchestration-historique.md](archive/orchestration-historique.md) (à la demande, par `grep`).
 
 ## 1. Principe
 
-Un modèle fort décide, découpe et juge ; des modèles moins chers exécutent, chacun dans son contexte, et ne rendent
-qu'un résumé. Fable relit chaque tranche, et donne conseil quand ça résiste (étape « Conseil » de
-`/tranche`, Timothée, 21/11/2026).
+Depuis le 11/12/2026 (`docs/spec-refonte-fonctionnement.md`, décidé par Timothée) : la session fait son lot
+elle-même, de la spec au commit, et n'appelle un agent que là où il rapporte (travail parallèle, sortie verbeuse,
+relecture neuve, planche). Fable relit le lot une fois, à la fin, et donne conseil quand une correction résiste
+(étape « Conseil » de `/tranche`, Timothée, 21/11/2026).
 
 ## 2. Prix (par million de jetons, 24/10/2026)
 
@@ -28,12 +29,12 @@ qu'Opus sous 100 000 jetons de contexte, cinq fois plus cher au-delà.
 | Travail | Qui | Modèle |
 | --- | --- | --- |
 | Décider : spec, planche, arbitrage, sévérité, découpe en tranches | conversation principale | Opus |
-| Lire le verdict du relecteur, ouvrir les passages et captures signalés, regarder les 简谱, commiter | conversation principale | Opus |
+| Coder, tester, regarder les captures et les 简谱, commiter | session du lot | Opus |
 | Chercher dans le code, les docs, les `.cho`, git | `chercheur` | Haiku |
 | Lancer une suite (Playwright, tsc, lint, validate, check.py) et rendre les échecs | `testeur` | Haiku |
-| Appliquer une modification décidée et décrite | `executant` | Sonnet |
+| Appliquer une grosse modification mécanique, décidée et décrite | `executant` | Sonnet |
 | Correction mécanique déjà rédigée (une ligne de doc, un libellé, un `git rm`) | `executant` avec `model: haiku` | Haiku |
-| Contre-vérifier un constat ou un diff (lecture seule, verdict prouvé par `chemin:ligne`) | `relecteur` | Fable (high) dans `/tranche`, Sonnet dans `/verifier-constats` |
+| Contre-vérifier un constat ou un diff (lecture seule, verdict prouvé par `chemin:ligne`) | `relecteur` | Fable (high) une fois en fin de lot (`/tranche` avec `relire: true`, ou lancé à la main), Sonnet dans `/verifier-constats` |
 | Ouvrir toutes les captures et signaler ce qui se voit ; ne décide rien du design | `regard` | Sonnet |
 | Trouver la cause quand deux tours de correction échouent | étape « Conseil » de `/tranche` | Fable (high) |
 
@@ -87,7 +88,7 @@ et 8 800 le matin du 10/11/2026), 36 dormants (`disable-model-invocation: true`)
 | Relire | axe « allégé » de `ponytail-review`, porté par la consigne ; `ponytail-review` (5), en mots simples et en français pour Timothée ; `code-review-and-quality` (21) avant `main` | `relecteur` ; session principale |
 | Livrer | `git-workflow-and-versioning` (14), `resolving-merge-conflicts` (1) | session principale |
 | Auditer | `ponytail-audit` (5), un agent, avant tout `/audit-code` ; `ponytail-debt` (2) pour les `shortcut:` ; `security-and-hardening` (18), `performance-optimization` (17), `react-performance` (18) | session principale, par section |
-| Coût, passage de main | `context-budget` (6) ; `/handoff` au plafond de 200 000 jetons | session principale ; Timothée |
+| Coût, changement de sujet | `context-budget` (6) ; `/handoff` pour repartir dans une session neuve | session ; Timothée |
 | Direction de design | `frontend-design` (9) + `apple-design` (23) préchargés ; `taste-skill` (87) par passages | `directeur-artistique` |
 | Planche | `web-design-engineer` (35) + `frontend-design` préchargés ; `dimensional-drawing` (9) pour une planche cotée, après validation ; `dimensional-drawing-motion` (6) sur demande | `maquettiste` |
 | Critique | `.claude/references/critique-gcc.md` ; sources, pour un point précis : `impeccable` (10), `avoid-ai-design` (14), `web-design-guidelines` (1), `unslop` (31) | `critique-design` |
@@ -107,52 +108,33 @@ session touche aux comptes, aux droits ou à une route d'API) ainsi qu'`impeccab
 
 ## 5. Un lot, de bout en bout
 
-1. **Timothée demande.** La session principale (Opus) fait la planche si l'écran change, puis la spec avec ses
-   tranches. Rien ne se code avant le go (CLAUDE.md, « Go »).
-2. **Go.** La session principale lance une session orchestratrice (`create_session`) ; sa consigne tient en une page :
-   la spec, son § « Avancement », ce qui reste. **Retouche** (trois fichiers au plus, pas de spec, aucune décision
-   nouvelle, toujours sur go) : pas de session orchestratrice ni de `/tranche`, la session courante lance un
-   `executant` puis un `testeur` (validée par Timothée le 10/11/2026 ; précise la règle du
-   18/10/2026).
-3. **Chaque tranche** : `/tranche` avec la consigne exacte et les specs de test. **Au retour** (validée par Timothée le 10/11/2026) :
-   la session lit le verdict du `relecteur` et `git diff --stat`, et n'ouvre du diff que les passages signalés. Pour
-   une tranche qui change l'apparence, `regard` ouvre toutes les captures ; la session ouvre celles qu'il signale et
-   au moins une par disposition (téléphone, tablette portrait, tablette paysage, ordinateur, plus 1 440 px pour une
-   page de lecture : CLAUDE.md, « Quatre dispositions »). Puis elle commite (un commit par tranche, message en français), écrit sa
-   ligne d'Avancement (§ 6) et lance la suivante.
-   **Relire les captures, c'est juger l'agencement** (Timothée, 05/11/2026) : sur les captures qu'elle ouvre, la
-   session ne se contente pas de constater l'absence de coupure ou de débordement ; elle juge les marges intérieures
-   des groupes, les alignements entre voisins, les vides, les coins et les groupes invisibles (gris sur gris, blanc
-   sur blanc). `tests/agencement-groupes.spec.ts` mesure ces cinq points sur une quinzaine de pages (cinq projets) et
-   doit rester vert : une exception s'y écrit nommément, avec sa raison, dans `EXEMPTIONS`.
-4. **Fin du lot** : `testeur` passe la suite complète, découpée en trois (`--shard=1/3`…) dans trois sessions de test
-   en parallèle ; la session principale fait une seule relecture de fin, à trois angles sur Sonnet (sans
-   contre-vérification Opus, pas de panel après chaque tranche), qui s'appuie sur les journaux de tests au lieu de
-   relancer les suites ; la feuille de route et la spec notent l'avancement ; on annonce à Timothée ce qui est à
-   valider en local.
+Déroulé : `docs/fonctionnement.md` § « Un lot, de bout en bout ».
+
+**Relire les captures, c'est juger l'agencement** (Timothée, 05/11/2026) : sur les captures qu'elle ouvre, la
+session ne se contente pas de constater l'absence de coupure ou de débordement ; elle juge les marges intérieures
+des groupes, les alignements entre voisins, les vides, les coins et les groupes invisibles (gris sur gris, blanc
+sur blanc). `tests/agencement-groupes.spec.ts` mesure ces cinq points sur une quinzaine de pages (cinq projets) et
+doit rester vert : une exception s'y écrit nommément, avec sa raison, dans `EXEMPTIONS`.
 
 ## 6. Règles de conduite
 
-Coût (règles issues de l'audit des sessions, validées par Timothée le 10/11/2026, à ajuster après deux ou trois lots) :
+Coût (refonte du 11/12/2026, d'après la documentation d'Anthropic) :
 
-- **Plafond de 200 000 jetons pour toute session**, principale comme orchestratrice. Avant de l'atteindre, elle écrit
-  l'état dans le § « Avancement » de la spec (fait, reste, décisions prises) et passe la main à une session neuve qui
-  repart de ce paragraphe. Une orchestratrice se renouvelle de toute façon toutes les deux ou trois
-  tranches.
-- **Aucune ligne de suivi vers la session d'origine** : chaque message la réveille et lui fait relire tout son
-  contexte. L'orchestratrice écrit **une ligne datée par tranche dans le § « Avancement » de la spec** et pousse
-  (`git pull --rebase` avant). Elle n'envoie un message que pour une question bloquante ou à la fin du lot.
-- **Pas d'attente de plus de 5 minutes en avant-plan** pour un agent Sonnet ou Opus (son cache expire, tout son
-  contexte se réécrit) : l'`executant` ne lance ni Playwright ni `next dev`, il se vérifie par `npx tsc --noEmit` (ou
-  `npm run validate` pour des `.cho`) ; les suites longues sont pour le `testeur` (Haiku). Ailleurs, une commande longue
-  se lance en arrière-plan et se relit par `tail`.
-- **De la spec, un ouvrier ne lit que la section de sa tranche** (`grep -n '^#'` puis la plage), jamais le fichier
+- **Pas de plafond de jetons ni de passation écrite** : une session change de sujet dans une session neuve ; un long
+  lot laisse faire la compaction automatique (réglage par défaut, vers 400 000 jetons).
+- **Aucun message de suivi vers une autre session** : chaque message la réveille et lui fait relire tout son
+  contexte. Une ligne datée dans le § « Avancement » de la spec suffit ; un message seulement pour une question
+  bloquante ou la fin d'un lot.
+- **Un sous-agent n'attend pas plus de 5 minutes en avant-plan** : son cache expire (la session principale garde le
+  sien une heure). L'`executant` se vérifie par `npx tsc --noEmit` (ou `npm run validate` pour des `.cho`) ; les
+  suites longues sont pour le `testeur` (Haiku) ou en tâche de fond.
+- **De la spec, un agent ne lit que la section de sa tranche** (`grep -n '^#'` puis la plage), jamais le fichier
   entier ; la consigne fait foi.
 
 Qualité et tests :
 
-- **La qualité se garde dans `/tranche`, pas après** : le `relecteur` a la liste des cas manqués le 24/10/2026, et
-  aucun constat n'entre dans un rapport sans contre-vérification (`/verifier-constats`).
+- **Relecture du lot entier par le `relecteur`**, qui a la liste des cas manqués le 24/10/2026 ; aucun constat
+  n'entre dans un rapport sans contre-vérification (`/verifier-constats`).
 - **Specs voisines bornées à quatre, lues par texte seulement** (Timothée, 03/11/2026) : seules les specs qui lisent
   un fichier du diff par texte (`readFileSync`) accompagnent une tranche. Le testeur arrête les `next dev` orphelins
   avant de lancer, attend la fin de Playwright avant de rendre son bilan, ne relance aux tours suivants que les specs
@@ -168,9 +150,8 @@ Parallélisme :
 - **Trois agents au plus à la fois hors workflow** (neuf d'un coup ont épuisé la limite du mois, le 04/10/2026). Un
   workflow est borné par le processeur : deux agents à la fois dans un conteneur à quatre cœurs
   (`CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS`).
-- **Tranches indépendantes en parallèle** (25/10/2026) : une session par tranche, chacune avec ses fichiers, sur la
-  même branche ; les traductions vont chacune dans leur espace de clés ; dans l'Avancement, chaque session n'ajoute
-  que sa propre ligne (en cas de conflit au `git pull --rebase`, garder les deux).
+- **Sessions parallèles** : `docs/fonctionnement.md` § « Lancer une autre session » ; les traductions vont chacune
+  dans leur espace de clés.
 - **Un workflow se teste à vide d'abord** (sans `args`, il s'arrête avant le premier agent) ; une liste se passe en
   `args` réel, jamais un texte à remplacer.
 

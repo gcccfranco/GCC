@@ -1,20 +1,21 @@
 export const meta = {
   name: 'tranche',
-  description: "Code une tranche déjà décidée : executant (Sonnet) → testeur (Haiku) → corrections (≤ 2) → conseil Fable si ça résiste → relecteur (Fable). Ne commite pas.",
-  whenToUse: "Après un go de Timothée sur un lot dont la spec découpe les tranches. Une tranche par appel : la conversation principale lit le verdict, ouvre les passages et captures signalés et commite entre deux.",
+  description: "Code une tranche déjà décidée : executant (Sonnet) → testeur (Haiku) → corrections (≤ 2) → conseil Fable si ça résiste ; relecteur (Fable) seulement avec relire: true (dernière tranche d'un lot). Ne commite pas.",
+  whenToUse: "Outil, pas passage obligé (Timothée, 11/12/2026) : pour une tranche mécanique et bien décrite qu'il vaut mieux confier à Sonnet. Une tranche par appel ; la session lit le bilan et commite entre deux.",
   phases: [
     { title: 'Coder', detail: 'executant applique la consigne, se vérifie par tsc', model: 'sonnet' },
     { title: 'Tester', detail: 'tsc, lint, specs nommées sur les appareils du projet', model: 'haiku' },
     { title: 'Corriger', detail: 'executant reprend les échecs, deux tours au plus', model: 'sonnet' },
     { title: 'Conseil', detail: 'Fable diagnostique la cause si deux tours ne suffisent pas', model: 'fable' },
-    { title: 'Relire', detail: 'relecteur : diff contre spec et règles du CLAUDE.md', model: 'fable' },
+    { title: 'Relire', detail: 'relecteur, avec relire: true seulement : diff du lot contre spec et règles du CLAUDE.md', model: 'fable' },
   ],
 }
 
 // args : { spec: "docs/spec-x.md", tranche: "T2", consigne: "quoi, où, critères", tests: ["tests/x.spec.ts"], base: "<commit avant la tranche>",
 //          echecsConnus?: ["tests/x.spec.ts:52 (rouge sur la base)"],
 //          pages?: ["/evenements/salles"] (routes touchées, préchargées avant la première passe : serveur chaud),
-//          preuve?: "essai réel à faire par le testeur, p. ex. banc horsligne sur build de production (scripts/rude-epreuve/README.md)" }
+//          preuve?: "essai réel à faire par le testeur, p. ex. banc horsligne sur build de production (scripts/rude-epreuve/README.md)",
+//          relire?: true (dernière tranche du lot : le relecteur relit tout le lot depuis `base`) }
 // `preuve` : obligatoire dès qu'une tranche touche le service worker, le hors ligne, les notifications ou les droits — les tests
 // simulés n'ont pas vu, le 24/10/2026, une setlist ouverte par un lien jamais gardée hors ligne.
 // Patron « orchestrateur-ouvriers » : la conversation principale (Opus) a décidé ; Sonnet code, Haiku lance
@@ -110,8 +111,9 @@ if (t && t.echecs.filter((e) => !e.course).length) {
   t = await tester(tours + 2, t.echecs)
 }
 
-const relu = await agent(
+// Relecture une fois par lot, plus à chaque tranche (Timothée, 11/12/2026).
+const relu = A.relire ? await agent(
   `Relis \`git diff ${A.base}\` (tranche ${A.tranche} de ${A.spec}) : ${SECTION}. Consigne qui a été donnée :\n${A.consigne}`,
-  { agentType: 'relecteur', schema: VERDICT, label: `relire:${A.tranche}`, phase: 'Relire' })
+  { agentType: 'relecteur', schema: VERDICT, label: `relire:${A.tranche}`, phase: 'Relire' }) : null
 
 return { tranche: A.tranche, code, tests: t, tours, conseil, relu }

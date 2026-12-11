@@ -70,8 +70,9 @@ Le CSS fait foi (`src/app/globals.css`).
 
 ## Délégation : agents et workflows
 
-Rôles détaillés (texte du `CLAUDE.md` avant le 10/11/2026). Depuis, la conversation principale ne relit plus tout le
-diff ni toutes les captures : règle « Captures et diff » du `CLAUDE.md`.
+Rôles détaillés (texte du `CLAUDE.md` avant le 10/11/2026). **Depuis le 11/12/2026**, la session fait son lot
+elle-même et n'appelle un agent que là où il rapporte ; le `relecteur` (Fable) relit une fois par lot
+(`docs/fonctionnement.md`).
 
 - **Déléguer** aux agents de `.claude/agents/` : `chercheur` (Haiku) pour une recherche qui parcourt plusieurs
   fichiers, `testeur` (Haiku) pour lancer une suite de tests et en rapporter les échecs, `executant` (Sonnet) pour
@@ -115,4 +116,4 @@ npm run build:index  # build-glyph-widths (largeurs de glyphes → glyphWidths.j
 
 Une session cloud n'a pas la mémoire des sessions locales : ces règles valent pour elle comme pour les autres
 (complétées le 13/10/2026 avec celles qui n'étaient qu'en mémoire locale). Une nouvelle consigne durable de Timothée
-s'écrit ici, pas seulement en mémoire.
+s'écrit dans le `CLAUDE.md`, pas seulement en mémoire (refonte du 11/12/2026 : `docs/fonctionnement.md`).

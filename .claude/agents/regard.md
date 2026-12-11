@@ -4,6 +4,7 @@ description: Première passe à l'œil sur des captures d'écran (PNG produits p
 tools: Read, Glob
 model: sonnet
 effort: medium
+omitClaudeMd: true
 color: purple
 ---
 

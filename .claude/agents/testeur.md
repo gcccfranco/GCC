@@ -4,6 +4,7 @@ description: Lance une vérification (suite Playwright sur les appareils du proj
 tools: Bash, Read, Grep, Glob
 model: haiku
 effort: low
+omitClaudeMd: true
 color: yellow
 ---
 

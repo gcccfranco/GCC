@@ -17,11 +17,19 @@ toute l'assemblée a un compte ; sans compte on voit les chants et le calendrier
 
 ## Comment ce document évolue (Timothée, 10/11/2026)
 
-- Une demande nouvelle reçoit la lettre suivante (**AU**) : **une ligne** dans l'index ci-dessous, le détail (mots de la
+- Une demande nouvelle reçoit la lettre suivante (**AW**) : **une ligne** dans l'index ci-dessous, le détail (mots de la
   personne, décisions, tranches, avancement) dans sa
   spec `docs/spec-<sujet>.md`, les décisions aussi dans `intent/vision-site.md`.
 - Le journal vit dans le § Avancement de chaque spec ; ici, seul « État » est réécrit (daté), jamais allongé.
 - Un lot livré : sa ligne d'index change de statut (date, commit). Refusé : statut « écarté », avec la raison dans la spec.
+
+## Fonctionnement depuis le 11/12/2026
+
+Refonte décidée par Timothée (AU, `spec-refonte-fonctionnement.md`) : **une session fait son lot de bout en bout** et
+code elle-même ; plus de pilote, de file des chantiers, de sessions orchestratrices ni de passation écrite ; Fable
+relit une fois par lot. Ce qui suit dans « État au 10/11/2026 » sur le pilote, la file et les plafonds est de
+l'histoire. Branche active : `sous-domaines` (Timothée, 06/12/2026) ; `claude/corrections-design` n'avance plus depuis
+le 29/11/2026. Mode d'emploi : `CLAUDE.md` et `fonctionnement.md`.
 
 ## État au 10/11/2026
 
@@ -370,6 +378,8 @@ Specs dans `docs/` ; « archive § 3.X » = `grep -n '^### X\.' docs/archive/feu
 | AR | Occupation des salles (emploi du temps du dimanche, réservation libre, réunions et évènements ; la Scène y entre après Noël) | `spec-salles.md` | lots 1 à 4 faits le 16/11 ; **lot 5 (la Scène dans Salles, Noël compris) en cours** depuis le 16/11 au soir, sur décision de Timothée ; `firestore.rules` à publier par Timothée avant la mise en ligne des lots 3 à 5 |
 | AS | Église, suite (Timothée, 17/11) : une seule feuille « Réserver » (la Scène se réserve toujours, question « pour la fête ? » en saison) ; Noël et Pâques dans l'onglet Évènements (carte à J−2 mois), rail à deux onglets ; évènement épinglé en grand ; couleurs des groupes pour les salles ; Grande salle = Scène, « Des personnes… » à la place d'« Autre… », annulation motivée par la coordination, « Où ? » dans le formulaire d'évènement | `spec-reserver-unique-fetes.md` | planche publiée et validée (17/11), spec écrite ; **go de Timothée pour tout le lot le 17/11/2026** ; codage lancé le 21/11/2026 à 12:01 ; **lot fini le 21/11/2026** (dix tranches en trois files, fin de lot : 3 118 tests passés ; hors lot laissé : `taches-evenements.spec.ts:290`), pas en ligne ; mise en ligne : Timothée, **après publication de `firestore.rules`** (T5a, AS T1 et T8) |
 | AT | Setlist : glissement Liste ↔ Partitions en un seul mouvement (Timothée, 17/11, vidéo iPhone : « pas très en raccord et pas très fluides » ; la liste sortait, 0,3 s de vide, puis la partition entrait) | `spec-glissement-vues-setlist.md` | **Fait sur la branche** `claude/corrections-design` (T1 `2056374e`, T2 `5fcdfad1`, 21/11), **pas sur `main`** ; iPhone à vérifier par Timothée |
+| AU | Refonte du fonctionnement des sessions (Timothée, 11/12 : « ça te limite trop et je dépense plus de tokens que je ne devrais ») | `spec-refonte-fonctionnement.md` | fait 11/12/2026 (branche `sous-domaines`) |
+| AV | Suite Playwright complète dans GitHub Actions (gratuit, dépôt public), à la place des 32 morceaux confiés à des sessions | à spécifier (AU, décision 4) | spec à écrire ; code sur go |
 
 **Chantiers sans lettre** (journal, archive § 6) : 简谱 par défaut puis piste A partout (`spec-jianpu-integration.md`,
 lot 1 en ligne, lot 3 codé 12–18/10) ; relevé des écarts et corrections (`spec-corrections-apres-releve.md`, 08–11/10) ;

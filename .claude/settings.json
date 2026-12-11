@@ -1,5 +1,4 @@
 {
-  "autoCompactWindow": 500000,
   "permissions": {
     "allow": [
       "Bash(npm install -g agent-desktop)",
@@ -19,12 +18,14 @@
         ]
       }
     ],
-    "UserPromptSubmit": [
+    "PreToolUse": [
       {
+        "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "echo \"Rappel : coder seulement sur un go explicite de Timothée ; pousser seulement sur son ordre du moment.\""
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/garde-git.py",
+            "timeout": 10
           }
         ]
       }
