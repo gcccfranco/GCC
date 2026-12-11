@@ -163,7 +163,7 @@ Un relevé avant la refonte, un autre après deux ou trois lots.
 **Décisions de Timothée (11/12/2026)** : « go, je pense que c'est mieux d'avoir fable en relecteur, sinon pour les
 autres recommandations je suis ok ». Donc : 1, la session fait son lot de bout en bout ; 2, **le `relecteur` reste
 Fable** (modèle et effort high inchangés), mais passe **une fois par lot** au lieu de chaque tranche ; 3, garde-fou par
-hook ; 4, suite complète dans GitHub Actions, lot AV à spécifier ; 5, planche seulement pour un nouvel écran ou une
+hook ; 4, suite complète dans GitHub Actions, lot AX à spécifier ; 5, planche seulement pour un nouvel écran ou une
 refonte.
 
 ## 7. Mise en œuvre, sur go
@@ -187,8 +187,8 @@ autre fichier, soit listée ici comme retirée ; le hook est essayé sur un faux
   - Agents : `omitClaudeMd: true` pour `testeur`, `chercheur` (commandes graphify recopiées dans sa consigne),
     `regard` ; effort `medium` pour `directeur-artistique`, `critique-design`, `maquettiste` ; `relecteur` « une
     fois en fin de lot ». `/tranche` : relecture seulement avec `relire: true`.
-  - `docs/orchestration.md` (§ 1, 3, 5, 6), `docs/reference-technique.md`, feuille de route (AU, AV, § « Fonctionnement
+  - `docs/orchestration.md` (§ 1, 3, 5, 6), `docs/reference-technique.md`, feuille de route (AW, AX, § « Fonctionnement
     depuis le 11/12/2026 ») mis à jour.
   - Branche : **`sous-domaines` devient la branche de travail commune** (Timothée, 11/12/2026 : « on va travailler
     sur celle là ») ; `claude/corrections-design` n'avance plus depuis le 29/11.
-- **Reste** : mesurer avec `/usage` et `/doctor prompt-audit` dans une session sur le Mac ; spécifier AV.
+- **Reste** : mesurer avec `/usage` et `/doctor prompt-audit` dans une session sur le Mac ; spécifier AX.
