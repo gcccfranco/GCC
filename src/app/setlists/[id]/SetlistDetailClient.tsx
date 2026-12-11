@@ -83,6 +83,7 @@ import { interrupteurAllume, prefPourRole, sheetEnabled } from "@/lib/jianpu/pre
 import { getRoleSansMigrer } from "@/lib/performance/roleCompte";
 import { aDesRetouches } from "@/lib/jianpu/retouches";
 import { fetchSongAST, type SongContent} from "@/lib/api/songs";
+import { ecrireDernier } from "@/lib/musiciens/memoire";
 import { PerformanceMode } from "@/components/performance/PerformanceMode";
 import { choixScanDesAjouts, itemsAvecAjouts, positionApres, type AjoutLocal } from "@/lib/performance/ajoutsLocaux";
 import { EditLineSheet, type EditLineTarget } from "@/components/setlists/EditLineSheet";
@@ -2695,7 +2696,7 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
           app={app ? {} : undefined}
           onChantCourant={app ? (position) => {
             const n = setlist.items.filter((it) => it.type !== "transition" && it.type !== "proposition").findIndex((it) => it.position === position) + 1;
-            if (n >= 1) try { localStorage.setItem("musiciens-dernier", JSON.stringify({ setlistId: id, chant: n })); } catch { /* stockage refusé */ }
+            if (n >= 1) ecrireDernier({ setlistId: id, chant: n });
           } : undefined}
           onOuvrirSetlist={(autre) => router.push(app ? `/musiciens/setlists/${autre}` : `/setlists/${autre}?louange=1`)}
           onClose={() => {

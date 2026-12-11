@@ -3182,6 +3182,38 @@
       "outils": "Outils",
       "pageDe": "p. {{n}} de {{total}}",
       "positionSetlist": "{{n}} de {{total}}"
+    },
+    "fermer": "Fermer",
+    "retour": "Retour",
+    "chantIntrouvable": "Chant introuvable.",
+    "chants": {
+      "filtre": "Filtrer les chants",
+      "filtres": {
+        "tous": "Tous les chants",
+        "recents": "Récents",
+        "auteurs": "Auteurs",
+        "themes": "Thèmes",
+        "langue": "Langue",
+        "tonalite": "Tonalité"
+      },
+      "langues": {
+        "fr": "Français",
+        "zh": "中文"
+      },
+      "infos": "Informations sur « {{titre}} »",
+      "erreur": "Impossible de lire les chants.",
+      "aucunRecent": "Aucun chant ouvert récemment.",
+      "jouer": "Jouer",
+      "pageChant": "Page du chant",
+      "fiche": {
+        "auteur": "Auteur",
+        "langue": "Langue",
+        "tonalite": "Tonalité",
+        "recommandee": "Recommandée",
+        "tempo": "Tempo",
+        "themes": "Thèmes",
+        "sections": "Sections"
+      }
     }
   },
   "musiciens": {

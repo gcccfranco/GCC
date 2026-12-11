@@ -12,6 +12,7 @@ import { aujourdhuiLocal } from "@/lib/setlist/liste";
 import { formatDate, langueCourte } from "@/lib/utils/formatDate";
 import { titreAffiche } from "@/lib/fetes/droits";
 import type { FSSetlist } from "@/types/setList";
+import { adresseDernier, lireDernier } from "@/lib/musiciens/memoire";
 
 // Écran provisoire : le panneau Setlists (T4) le remplace. La garde d'accès est dans layout.tsx.
 export default function MusiciensPage() {
@@ -27,10 +28,8 @@ export default function MusiciensPage() {
   useEffect(() => {
     let cible: string | null = null;
     if (new URLSearchParams(window.location.search).get("liste") !== "1") {
-      try {
-        const d = JSON.parse(localStorage.getItem("musiciens-dernier") ?? "null");
-        if (d && typeof d.setlistId === "string" && Number.isInteger(d.chant) && d.chant >= 1) cible = `/musiciens/setlists/${encodeURIComponent(d.setlistId)}?chant=${d.chant}`;
-      } catch { /* valeur illisible : la liste */ }
+      const d = lireDernier();
+      if (d) cible = adresseDernier(d);
     }
     if (cible) router.replace(cible);
     setReprise(cible);

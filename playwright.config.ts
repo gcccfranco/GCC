@@ -19,6 +19,8 @@ const SPECS_GRAND_ECRAN = [
   /louange-passage-unique\.spec\.ts/,
   // App Musiciens, T2 (docs/spec-app-musiciens.md) : les trois îlots et la barre de points, aux quatre dispositions et à 1 440 px.
   /app-musiciens-ilots\.spec\.ts/,
+  // App Musiciens, T3 : panneau Chants épinglé ou en tiroir.
+  /app-musiciens-chants\.spec\.ts/,
   // Lot AS, T5 (docs/spec-reserver-unique-fetes.md) : la carte de la fête dans Évènements et la fête passée dans « Passés ».
   /evenements-fete\.spec\.ts/,
   // Lot AS, T6 : l'évènement épinglé en grand (une ou plusieurs cartes, rangée qui défile, avec ou sans image).

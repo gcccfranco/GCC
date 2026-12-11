@@ -3146,6 +3146,38 @@
       "outils": "工具",
       "pageDe": "第 {{n}} / {{total}} 页",
       "positionSetlist": "第 {{n}} / {{total}} 首"
+    },
+    "fermer": "关闭",
+    "retour": "返回",
+    "chantIntrouvable": "找不到这首诗歌。",
+    "chants": {
+      "filtre": "筛选诗歌",
+      "filtres": {
+        "tous": "所有诗歌",
+        "recents": "最近",
+        "auteurs": "作者",
+        "themes": "主题",
+        "langue": "语言",
+        "tonalite": "调"
+      },
+      "langues": {
+        "fr": "Français",
+        "zh": "中文"
+      },
+      "infos": "「{{titre}}」的信息",
+      "erreur": "无法读取诗歌。",
+      "aucunRecent": "最近没有打开的诗歌。",
+      "jouer": "弹奏",
+      "pageChant": "诗歌页面",
+      "fiche": {
+        "auteur": "作者",
+        "langue": "语言",
+        "tonalite": "原调",
+        "recommandee": "推荐调",
+        "tempo": "速度",
+        "themes": "主题",
+        "sections": "段落"
+      }
     }
   },
   "musiciens": {

@@ -1,0 +1,51 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useTranslation } from "react-i18next";
+import { PerformanceMode } from "@/components/performance/PerformanceMode";
+import { usePreferencesAffichage } from "@/app/setlists/[id]/_hooks/usePreferencesAffichage";
+import { fetchSongAST, type SongContent } from "@/lib/api/songs";
+import { useAuth } from "@/lib/firebase/auth";
+import { ecrireDernier } from "@/lib/musiciens/memoire";
+import type { SetlistItem } from "@/types/setList";
+
+/** Un chant joué seul dans l'app Musiciens (D12) : le lecteur sur une setlist d'un seul chant, qui n'existe pas en base.
+ *  Tonalité recommandée par défaut (CLAUDE.md, « Tonalité recommandée »). */
+export function LecteurChantSeul({ slug }: { slug: string }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const { user, loading } = useAuth();
+  const [contenu, setContenu] = useState<SongContent | null | undefined>(undefined);
+  const { layout, jianpuPref, changeLayout, changeJianpuPref } = usePreferencesAffichage(user?.uid ?? null, loading);
+
+  useEffect(() => {
+    let vivant = true;
+    void fetchSongAST(slug).then((c) => { if (vivant) setContenu(c); });
+    return () => { vivant = false; };
+  }, [slug]);
+  useEffect(() => { if (contenu) ecrireDernier({ slug }); }, [contenu, slug]);
+
+  if (contenu === undefined) return <div className="flex min-h-full items-center justify-center"><p className="text-sm text-muted-foreground">{t("common.loading")}</p></div>;
+  if (contenu === null) return <div className="flex min-h-full items-center justify-center"><p className="text-sm text-muted-foreground">{t("appMusiciens.chantIntrouvable")}</p></div>;
+  const item: SetlistItem = {
+    songSlug: slug, position: 1, keyOverride: contenu.ast.metadata.recommendedKey ?? null, showChords: true, showPinyin: true,
+    useJianpu: false, jianpuSheet: false, structureOverride: null, sectionNotes: {}, notes: "",
+  };
+  return (
+    <PerformanceMode
+      uid={user?.uid ?? null}
+      items={[item]}
+      contents={{ [slug]: contenu }}
+      setlistId={`chant-${slug}`}
+      setlistTitle={contenu.ast.metadata.title ?? slug}
+      affichage={layout}
+      onAffichageChange={changeLayout}
+      jianpuPref={jianpuPref}
+      onJianpuPrefChange={changeJianpuPref}
+      app={{ chantSeul: true }}
+      onOuvrirSetlist={(id) => router.push(`/musiciens/setlists/${id}`)}
+      onClose={() => router.push("/musiciens?liste=1")}
+    />
+  );
+}

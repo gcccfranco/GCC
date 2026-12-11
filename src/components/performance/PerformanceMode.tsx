@@ -6,6 +6,8 @@ import { BarreHaut, ICONES_ROLE } from "./BarreHaut";
 import { BarreBas } from "./BarreBas";
 import { Ilots, type BoutonIlot } from "@/components/musiciens/Ilots";
 import { BarrePoints } from "@/components/musiciens/BarrePoints";
+import { PanneauChants } from "@/components/musiciens/PanneauChants";
+import { ecrirePanneau, lirePanneau, noterRecent, type PanneauGauche } from "@/lib/musiciens/memoire";
 import { BarreAnnotation } from "./BarreAnnotation";
 import { MenuLouange, type MenuId } from "./MenuLouange";
 import { LigneFeuilleDeRoute } from "./FeuilleDeRoute";
@@ -822,7 +824,15 @@ export function PerformanceMode({
   const placeMarge = usePlace();
   const margeOuverte = popoverOuvert === "affichage";
   const reserveD = margeOuverte && placeMarge === "colonne" ? 320 : 0;
-  const zoneL = ecran.largeur - reserveD;
+  // App Musiciens (D15) : un panneau de gauche (Chants, Sections, Setlists) est épinglé en paysage et à l'ordinateur ; il
+  // pousse alors la page de 323 px. Ouvert épinglé, il le reste d'un chant à l'autre (même quand l'adresse change).
+  const panneauEpingle = !!app && ecran.largeur >= 1000 && ecran.largeur > ecran.hauteur;
+  const [panneauG, setPanneauGEtat] = useState<PanneauGauche | null>(() => (app && panneauEpingle ? lirePanneau() : null));
+  const setPanneauG = useCallback((p: PanneauGauche | null) => { setPanneauGEtat(p); ecrirePanneau(p); }, []);
+  const reserveG = panneauG && panneauEpingle ? 323 : 0;
+  const reserveGRef = useRef(0);
+  reserveGRef.current = reserveG;
+  const zoneL = ecran.largeur - reserveD - reserveG;
   const zoneH = ecran.hauteur;
   // shortcut: deux colonnes repliées sous 960 px de zone (le seuil d'avant), pas sous 340 px par colonne comme la spec ; à reprendre si le 1 080 px marge ouverte le demande.
   // L'interrupteur de la marge se juge sur l'écran entier (il doit rester là marge ouverte) ; la mise en page, sur la zone qui reste.
@@ -1253,6 +1263,7 @@ export function PerformanceMode({
   const positionLue = currentEntry?.block.position;
   useEffect(() => {
     if (positionLue != null && Number.isInteger(positionLue)) onChantCourant?.(positionLue);
+    if (app && currentEntry?.block.songSlug) noterRecent(currentEntry.block.songSlug);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seulement au changement de chant
   }, [positionLue]);
   // Capo du chant courant — une page ne chevauche jamais deux chants
@@ -1799,6 +1810,8 @@ export function PerformanceMode({
           return;
         }
         if (annotateMode) { basculerAnnotation(); return; }
+        // App Musiciens : le lecteur est l'écran racine, Échap ne le quitte pas ; il ferme le panneau épinglé.
+        if (app) { setPanneauG(null); return; }
         onClose();
       }
   });
@@ -1904,12 +1917,14 @@ export function PerformanceMode({
     if ((e.target as HTMLElement).closest("[data-accord-touchable]")) return;
     let grossier = false;
     try { grossier = window.matchMedia("(pointer: coarse)").matches; } catch { /* sans matchMedia : zones par défaut */ }
-    const largeurMusique = window.innerWidth;
+    // App Musiciens : un panneau épinglé à gauche décale la page (`reserveGRef`).
+    const largeurMusique = window.innerWidth - reserveGRef.current;
+    const x = e.clientX - reserveGRef.current;
     const zone = largeurZoneLaterale(largeurMusique, window.innerHeight, grossier);
 
-    if (e.clientX < largeurMusique * zone) {
+    if (x < largeurMusique * zone) {
       tourner(-1);
-    } else if (e.clientX > largeurMusique * (1 - zone)) {
+    } else if (x > largeurMusique * (1 - zone)) {
       tourner(1);
     } else if (!annotateModeRef.current) {
       setShowChrome(!showChrome);
@@ -2043,6 +2058,7 @@ export function PerformanceMode({
       ? currentEntry?.block.artist || undefined
       : `${t("appMusiciens.ilots.positionSetlist", { n: rangJoue + 1, total: chantsJoues.length })} · ${setlistTitle}`;
   const boutonOuvert: BoutonIlot | null = annotateMode ? "annoter"
+    : panneauG === "chants" ? "chants"
     : popoverOuvert === "affichage" ? "options"
     : popoverOuvert === "reperes" ? "sections"
     : popoverOuvert === "metronome" ? "metronome"
@@ -2056,7 +2072,8 @@ export function PerformanceMode({
       case "sections": case "menuChant": basculerMenu("reperes"); return;
       case "metronome": basculerMenu("metronome"); return;
       case "outils": basculerMenu("outils"); return;
-      case "chants": case "rechercher": case "setlists": {
+      case "chants": setPopoverOuvert(null); setPanneauG(panneauG === "chants" ? null : "chants"); return;
+      case "rechercher": case "setlists": {
         const onglet = b === "setlists" || !onJouerChant ? "setlist" : "chants";
         if (popoverOuvert === "setlist" && ongletSetlist === onglet) { fermerMenu("setlist"); return; }
         setOngletSetlist(onglet);
@@ -2211,6 +2228,7 @@ export function PerformanceMode({
         "--couleur-icones": couleurIcones,
         ...couleursAccords,
         ...(reserveD ? { right: reserveD } : {}),
+        ...(reserveG ? { left: reserveG } : {}),
       } as React.CSSProperties}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -2771,7 +2789,7 @@ export function PerformanceMode({
             barreRef={barreHautRef}
             visible={showChrome}
             telephone={telephone}
-            etroit={telephone}
+            etroit={telephone || reserveG > 0}
             ligne1={<>{titreIlot}{!telephone && songPageCount > 0 && <span className="font-normal">, {t("appMusiciens.ilots.pageDe", { n: songPageIdx + 1, total: songPageCount })}</span>}</>}
             ligne2={ligne2Ilot}
             ouvert={boutonOuvert}
@@ -2883,6 +2901,15 @@ export function PerformanceMode({
       <MenuLouange id="outils" titre={t("performance.toolsMenu")} ouvert={popoverOuvert === "outils"} onOuvertChange={(o) => !o && fermerMenu("outils")} couleur={couleurMenus}>
         {contenuOutils}
       </MenuLouange>
+
+      {app && panneauG === "chants" && (
+        <PanneauChants
+          epingle={panneauEpingle}
+          slugCourant={currentEntry?.block.songSlug}
+          onFermer={() => setPanneauG(null)}
+          onJouer={() => { if (!panneauEpingle) setPanneauG(null); }}
+        />
+      )}
 
       <VoletHarmonieLouange volet={peutHarmonie && !annotateMode ? voletHarmonie : null} onClose={() => setVoletHarmonie(null)} />
     </div>
