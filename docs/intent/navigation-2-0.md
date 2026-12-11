@@ -336,8 +336,8 @@ seulement » ; inscription des extérieurs après accord du responsable. Ne rien
 **Première réponse (12/12/2026)** : « noel et paque et baptême c'est pas tant des fêtes mais des évènements comme les
 autres je pense mais où y'a pas besoin d'inscription peut être ajouter une section besoin d'inscription ou non je
 pense ». Retenu comme piste (« je pense », « peut-être » : à confirmer) : un réglage **« Inscription nécessaire »
-oui / non** à la création. Non = la fiche dit « Entrée libre, sans inscription », sans bouton, compteur ni réglages de
-places. Constat : l'app n'a aujourd'hui que le mode « Fermées », qui affiche « Les inscriptions sont fermées » et un
+oui / non** à la création. Non = la fiche n'affiche **rien** sur l'inscription (Timothée, 12/12 : « je pense on affiche
+rien ») : ni mention « Entrée libre », ni bouton, ni compteur, ni réglages de places. Constat : l'app n'a aujourd'hui que le mode « Fermées », qui affiche « Les inscriptions sont fermées » et un
 compteur d'inscrits, comme si on arrivait trop tard.
 
 Reste ouvert : qui accepte un extérieur quand il faut s'inscrire, et quel contact on lui demande.
