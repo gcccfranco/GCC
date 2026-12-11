@@ -62,9 +62,10 @@ Une seule suite Playwright à la fois (ports 3100 et 3101). Commandes de test ra
 - **Dépôt public** : aucun nom réel de membre dans les tests, fixtures, specs ou commits.
 - **Où travailler** (Timothée, 11/12/2026) : **en local**, dans une session Claude Desktop sur son Mac, pour avoir le
   simulateur iOS, le plus fiable. Une session cloud n'a ni Mac ni simulateur : elle le dit.
-- **Secrets et base** : aucune lecture ni écriture de la vraie base (partagée avec le site en ligne), aucune vraie
-  notification : tout se simule (`tests/helpers/fakeSession.ts`). En session cloud, seules les variables
-  `NEXT_PUBLIC_*` existent.
+- **Base et secrets** : les tests ne touchent jamais la vraie base (partagée avec le site en ligne) ni de vraies
+  notifications : tout se simule (`tests/helpers/fakeSession.ts`). Pour regarder l'app à l'œil, Timothée se connecte
+  lui-même (aucun mot de passe tapé par Claude) et rien ne s'écrit dans la base. En session cloud, seules les
+  variables `NEXT_PUBLIC_*` existent.
 - **Gestes sur les quatre systèmes** (Windows, Android, iOS, macOS) : raccourcis par les évènements du navigateur
   (copy, paste), jamais par ⌘ seul ; Suppr et ⌫ font la même chose ; tout ce qui s'offre au survol a un équivalent au
   toucher ; les libellés disent ⌘ sur Apple, Ctrl ailleurs.
