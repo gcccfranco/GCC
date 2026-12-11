@@ -282,4 +282,5 @@ Chacune a une proposition, qui vaut si personne ne répond autrement (décision 
 | Date | Tranche | Commit | Tests (durée) | Note |
 |------|---------|--------|---------------|------|
 | 06/12/2026 | Spec | — | — | Écrite après le go de Timothée. Attend le go pour coder. |
+| 11/12/2026 | Go | — | — | Go de Timothée pour ce lot seul (« juste pour l'app musicien ») ; il le lance dans une session neuve. Domaine et base pas encore branchés : tout se code et se teste en local (`/musiciens`, Firestore simulé). Q2, Q4, Q5 : propositions appliquées. Le back-office (Coulisses) attend. |
 | 06/12/2026 | Spec | — | — | Réponses de Timothée : noms GCC / GCC Louange (D18), réglages sur le compte (D19), choristes et présidence (D20). |
