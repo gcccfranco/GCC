@@ -15,11 +15,11 @@
 |----|-------------|------------------------|
 | V1 | L'onglet s'appelle « Louange » (敬拜) à côté de l'app « GCC Louange » | appliqué ; le bouton vers l'app dit toujours « GCC Louange » en entier |
 | V2 | La page d'un service (`/mes-services/[date]`) disparaît ; un service ouvre une feuille : l'équipe, puis la setlist (P1) | appliqué en E3 ; l'adresse reste et ouvre la feuille (§ 4) |
-| V3 | Plus de logo dans les en-têtes, seulement à la connexion et sur l'icône (**le logo est gelé** : ton accord) | appliqué en N1 ; la barre latérale garde le mot « GCC » sans image |
+| V3 | Plus de logo dans les en-têtes, seulement à la connexion et sur l'icône | **corrigé par Timothée (12/12)** : le logo reste sur ordinateur (barre latérale), suivi de « GCC » pour un membre et de « Grace Church » pour un visiteur ; plus de logo dans les en-têtes au téléphone et à la tablette |
 | V4 | « Seulement mes dates » allumé au départ, sauf si la personne n'a aucune date dans ce planning ; choix retenu | appliqué en E2, retenu par planning sur l'appareil |
 | V5 | Mode dimanche de 8:00 à la fin du dernier service du jour | appliqué en D1 : de 8:00 à 17:00 (fin de l'EDD et du culte sinophone, `emploi.ts`) |
 | V6 | D'une app à l'autre sur iPhone et iPad installés : une feuille « touche l'autre app sur ton écran d'accueil » | appliqué en N2, **seulement quand l'autre app a sa propre adresse** (§ 2.3) |
-| V7 | Avec ce lot : salutation, mode dimanche, carte « Active les notifications », mes dates dans mon calendrier | appliqué (E1, D1, C1, C2) |
+| V7 | Avec ce lot : salutation, mode dimanche, carte « Active les notifications », mes dates dans mon calendrier | appliqué (E1, D1, C1) ; **l'abonnement « Mes dates » (C2) sort du lot** (Timothée, 12/12 : « on laisse de côté si besoin on ajoutera plus tard ») |
 
 ## 1. Objectif et critères de succès
 
@@ -153,7 +153,7 @@ Allumé. « Onglet » = l'entrée de barre qui s'allume.
 | Notifier, Admin (`/moi`, menu du compte ; `BACK_OFFICE` coupé) | Profil, même condition que `/moi` aujourd'hui (l'écart avec `MenuCompte.tsx:61` disparaît avec le menu) |
 | Menu du compte (ordinateur : Profil, Équipes, Guide, Avis, Notifier, Admin, Déconnexion) | le cercle ouvre le Profil, qui porte tout cela |
 | Sélecteur App · Musiciens · Back-Office | Profil › Mes applis (GCC Louange aux musiciens, Back-Office aux responsables) |
-| Barre du haut : logo, « GCC + section », sections (ordinateur), langue, thème, connexion | retirée au téléphone et à la tablette ; la barre latérale garde « GCC » en texte ; langue et thème au Profil ; visiteur : langue et « Se connecter » dans l'en-tête |
+| Barre du haut : logo, « GCC + section », sections (ordinateur), langue, thème, connexion | retirée au téléphone et à la tablette ; la barre latérale garde le logo et « GCC » (visiteur : « Grace Church ») ; langue et thème au Profil ; visiteur : langue et « Se connecter » dans l'en-tête |
 | Cloche | en-tête des pages principales, toutes tailles |
 | Icône Messages du Back-Office | inchangée (espace `/back-office`) |
 | Mes services en deux volets (grand écran) | Mes dates en une colonne, feuille centrée en grand |
@@ -218,7 +218,8 @@ salle, de `TEMPS_DE_GROUPE[variante]`.
 | Compte sans groupe, ou visiteur | « Temps de groupe », sans en choisir un, sans salle |
 
 Avant 13:00, le groupe est dans « Ensuite aujourd'hui » ; après 14:30, la carte passe au service suivant. Fidélité
-finit à 14:30 dans le mode dimanche, comme dans les salles (Q2).
+finit à 14:30, comme les autres groupes (Timothée, 12/12 : « 14h30 ») : le libellé `planning.horaires.fidelite`
+(« de 13:00 à 14:00 ») est corrigé en F1, et la page Groupes lit la même heure pour tous.
 
 **Correction de la planche (§ 3.4)** : la planche ne montre un groupe qu'à ceux qui y servent ; c'est cette règle qui
 vaut, pour tous les membres.
@@ -233,13 +234,15 @@ Sur Église, le dimanche de 8:00 à 17:00 : une carte « Maintenant · en cours 
 - **Un évènement** (feuille d'un évènement, Église) : « Ajouter à mon calendrier » ouvre une feuille Apple · Google ·
   Autre. Apple et Autre : un fichier `.ics` d'un seul évènement, fait dans le navigateur ; Google : le lien
   `calendar.google.com/calendar/render?action=TEMPLATE…`. Rien côté serveur.
-- **Mes dates** (Planning › …, et Mes dates) : un abonnement à une adresse personnelle, secrète et révocable,
+- **Hors lot (Timothée, 12/12)** — **Mes dates** (Planning › …, et Mes dates) : un abonnement à une adresse personnelle, secrète et révocable,
   `/api/calendrier/<jeton>.ics`, que l'agenda relit à son rythme. Le jeton est créé et révoqué par une route API qui
   vérifie le token Firebase et écrit avec le SDK admin dans `calendriers/{jeton}` (aucune lecture client : la règle
   par défaut refuse, **pas de changement de `firestore.rules`** prévu). La route lit le planning comme le fait le
   cron des rappels. Feuille : « S'abonner » (lien `webcal://`), « Copier l'adresse », « Arrêter l'abonnement ».
 - **Correction de la planche (§ 3.4)** : le libellé ne promet pas une mise à jour immédiate : « Ton agenda relit tes
   dates régulièrement (jusqu'à une journée chez Google). »
+- Ce qui précède sur l'abonnement reste écrit pour le jour où il reviendra ; rien n'est codé dans ce lot. Le menu
+  « … » de Planning n'a donc pas « Ajouter mes dates à mon calendrier ».
 - Avant de promettre plus dans les libellés : essai sur un vrai iPhone et un Android (fin de lot, Timothée).
 
 ## 7. Bugs du lot D (vérifiés dans le code le 11/12)
@@ -260,7 +263,7 @@ Sur Église, le dimanche de 8:00 à 17:00 : une carte « Maintenant · en cours 
 
 ## 8. Tranches
 
-Toutes derrière `NAVIGATION_2`. Un commit par tranche, une ligne d'avancement (§ 11). Tests : specs nouvelles
+Toutes derrière `NAVIGATION_2`. Ordre : N1, N2, E1, E2, E3, E4, D1, C1, F1. Un commit par tranche, une ligne d'avancement (§ 11). Tests : specs nouvelles
 `tests/navigation-2-*.spec.ts` sur un serveur de test à l'interrupteur allumé (`BASE_URL_NAV2`) ; à l'interrupteur
 éteint, les specs voisines existantes doivent passer sans retouche. Noms inventés, session simulée
 (`fakeSession.ts`), horloge simulée pour le dimanche.
@@ -274,7 +277,8 @@ Toutes derrière `NAVIGATION_2`. Un commit par tranche, une ligne d'avancement (
   Église : Évènements · Salles.
 - Barre du haut retirée au téléphone et à la tablette portrait, `--nav-h` ramenée à la zone sûre ; `EnTetePage`
   reçoit la cloche et le cercle (pages principales) ; visiteur : langue et « Se connecter ». Logo et sélecteur
-  retirés (barre latérale : « GCC » en texte, sans sélecteur).
+  retirés au téléphone et à la tablette ; la barre latérale (ordinateur, tablette paysage) garde le logo, suivi de
+  « GCC » pour un membre et de « Grace Church » pour un visiteur, sans sélecteur.
 - Barre d'onglets toujours visible (BUG-11) ; + dans l'en-tête.
 - **Critères** : les deux jeux d'onglets par profil, aux quatre dispositions ; l'onglet actif sur chaque adresse du
   § 3.1 ; aucune barre du haut sous 1 024 px tactile ; cloche et cercle présents sur les pages principales, absents
@@ -315,7 +319,7 @@ Toutes derrière `NAVIGATION_2`. Un commit par tranche, une ligne d'avancement (
   à la place du rail ; « Seulement mes dates » (V4) avec « n sur m ce trimestre » ; nom de la personne surligné,
   « À remplir » en rouge, badge « Sainte Cène » là où la donnée existe déjà (sinon rien : la Sainte Cène réglable
   par date est une fonction nouvelle, hors lot).
-- Menu « … » : trimestre, Ajouter mes dates à mon calendrier (C2), Signaler une absence (`MesAbsences` en feuille),
+- Menu « … » : trimestre, Signaler une absence (`MesAbsences` en feuille),
   Comment ça marche (guide).
 - **Critères** : le filtre masque les dates sans la personne, se retient par planning, s'éteint seul sans date ;
   gestes de la grille d'aujourd'hui intacts pour qui peut modifier.
@@ -351,16 +355,16 @@ Toutes derrière `NAVIGATION_2`. Un commit par tranche, une ligne d'avancement (
   Intergroupe pour tous ; Interfranco + Joie → Joie dans sa salle du jour ; sans groupe → « Temps de groupe ») ;
   12:30 « Ensuite aujourd'hui » en tête ; 17:05 retour à la semaine ; visiteur sans aucun nom.
 
-### C1 et C2 — Calendrier
+### C1 — Calendrier (C2 hors lot)
 
 - C1 : feuille Apple · Google · Autre d'un évènement (§ 6). **Critères** : le `.ics` se lit (DTSTART, DTEND,
   LOCATION, SUMMARY, fuseau Europe/Paris), le lien Google porte les mêmes champs.
-- C2 : abonnement à Mes dates (§ 6). **Critères** : la route refuse un jeton inconnu ou révoqué (404), rend les
-  dates à venir de la personne ; un autre compte ne lit jamais ces dates ; tests sur une base simulée seulement.
+- C2 : hors lot (§ 6).
 
 ### F1 — Finition
 
-- Bugs du § 7 restants ; libellés uniques (BUG-10) ; FR et 中文 relus ; thème sombre ; 320 px.
+- **Tous** les bugs du § 7 encore présents, y compris ceux à voir à l'écran (BUG-02, 03, 06, 07, 09) : chacun est
+  reproduit (capture ou test), corrigé, puis vérifié (Timothée, 12/12 : « corrige tout ça ») ; libellés uniques (BUG-10) ; FR et 中文 relus ; thème sombre ; 320 px.
 - Captures des quatre dispositions et 1 440 px, FR et 中文, clair et sombre, trois profils, semaine et dimanche ;
   premier tri par `regard`, puis à l'œil.
 - Relecture par `relecteur` sur le diff du lot ; compte rendu : fait, reste à faire, écarts avec la planche.
@@ -396,8 +400,8 @@ Tous dans `src/locales/fr.json` et `zh-CN.json`, sous `nav2.*` (le nom provisoir
 | Seulement mes dates | 只看我的日期 |
 | {{n}} sur {{m}} ce trimestre | 本季度 {{m}} 次中的 {{n}} 次 |
 | Signaler une absence | 报告缺席 |
-| Ajouter à mon calendrier / Ajouter mes dates à mon calendrier | 添加到我的日历 / 把我的日期添加到日历 |
-| S'abonner / Copier l'adresse / Arrêter l'abonnement | 订阅 / 复制地址 / 停止订阅 |
+| Ajouter à mon calendrier | 添加到我的日历 |
+| Grace Church (visiteur, barre latérale) | Grace Church (Q7) |
 | Mon église / Mes applis / Mes droits / Réglages / Apparence / Aide | 我的教会 / 我的应用 / 我的权限 / 设置 / 外观 / 帮助 |
 | Tu sers à GCC ? Se connecter | 你在 GCC 服事吗？登录 |
 | Ouvre {{app}} depuis ton écran d'accueil | 请从主屏幕打开 {{app}} |
@@ -407,13 +411,14 @@ scripts/build-fonts.py` après tout ajout (CLAUDE.md).
 
 ## 10. Questions restantes (propositions appliquées si Timothée ne dit rien d'autre)
 
-- **Q1 — Les propositions V1 à V7** (§ 0). Proposition : toutes, comme écrites. V3 touche au logo, gelé.
-- **Q2 — Fidélité finit-elle à 14:00 ou à 14:30 ?** Les libellés disent 14:00 (`planning.horaires.fidelite`),
-  les salles 14:30 (`TEMPS_DE_GROUPE`). Proposition : 14:30 dans le mode dimanche ; les libellés ne changent pas
-  sans ta réponse.
-- **Q3 — Abonnement « Mes dates » (C2)** : il ajoute une route qui lit le planning côté serveur avec le SDK admin et
-  une collection `calendriers` (sans règle nouvelle). Proposition : oui, dans ce lot ; si tu préfères attendre,
-  C2 sort du lot et seul C1 (un évènement à la fois) reste.
+- **Q1 — Les propositions V1 à V7** (§ 0) : V3 corrigée par Timothée (logo sur ordinateur), V7 sans C2 ; les autres
+  appliquées telles qu'écrites, sauf objection.
+- ~~Q2 — Fidélité~~ : **tranché**, 14:30 partout (Timothée, 12/12).
+- ~~Q3 — Abonnement « Mes dates »~~ : **tranché**, hors lot, à ajouter plus tard si besoin (Timothée, 12/12).
+- **Q7 — « Grace Church » pour le visiteur** : Timothée hésite sur les capitales. Décision déléguée, 12/12 :
+  « Grace Church », en capitales initiales seulement, du même gras que « GCC » ; les capitales partout se lisent
+  comme un sigle et crient à côté du logo. En chinois aussi « Grace Church », faute d'un nom chinois de l'église
+  dans le code : **à corriger si l'église en a un**.
 - **Q4 — Nom de l'interrupteur** : `NEXT_PUBLIC_NAVIGATION_2`. Décision déléguée, 11/12 : sur le modèle de T9.
 - **Q5 — Bandeau « À remplir »** : compte les plannings que la personne peut modifier qui ont une case vide dans
   les quatre prochains dimanches. Décision déléguée, 11/12 : au-delà, le Back-Office les montre déjà.
@@ -424,4 +429,5 @@ scripts/build-fonts.py` après tout ajout (CLAUDE.md).
 
 | Date | Tranche | Commit | Tests | Note |
 |------|---------|--------|-------|------|
-| 11/12/2026 | Spec | (ce commit) | — | Écrite en session cloud, après lecture du brief, de la planche (modèle A, trois profils, semaine et dimanche) et du code. Attend le go de Timothée. |
+| 11/12/2026 | Spec | 94de8b4 | — | Écrite en session cloud, après lecture du brief, de la planche (modèle A, trois profils, semaine et dimanche) et du code. Attend le go de Timothée. |
+| 12/12/2026 | Spec, reprise | (ce commit) | — | Réponses de Timothée : Fidélité 14:30 ; C2 hors lot ; tous les bugs du lot D à corriger ; logo gardé sur ordinateur, « Grace Church » pour le visiteur. V1, V2, V4 à V7 sans objection : appliquées. Attend le go explicite. |
