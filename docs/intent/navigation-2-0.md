@@ -6,7 +6,7 @@
   iPhone) » (UX-01 à UX-32, BUG-01 à BUG-11).
 - **Consigne de Timothée (11/12/2026)** : « adapte en fonction des décisions du 6 et 7 ». Le brief n'est donc pas
   repris tel quel : la planche du lot AY l'adapte (§ 1), puis la spec, puis le code sur go.
-- **Statut** : brief, pas une spec ; aucun go. Lot AY (feuille de route).
+- **Statut** : modèle A choisi par Timothée le 11/12/2026 (§ 3) ; spec à écrire, aucun go. Lot AY (feuille de route).
 
 ## 1. Écarts avec les décisions des 6 et 7/12 (relevé du 11/12)
 
@@ -269,3 +269,66 @@ Critères de validation de chaque lot :
 - [ ] La setlist du prochain service s'ouvre en mode avion.
 - [ ] BUG-01 à BUG-11 vérifiés.
 - [ ] Un compte rendu par lot : fait, reste à faire, écarts avec la maquette.
+
+## 3. Décisions de Timothée sur la planche (11 et 12/12/2026)
+
+Planche : `docs/planches/planche-navigation-2.html` ([artefact](https://claude.ai/artifact/CgwNviQdow4okwNRcdBsWC)).
+Elle fait foi pour l'organisation du modèle A, sauf les écarts du § 3.4.
+
+### 3.1 Tranché
+
+- **Modèle A** (« je suis ok avec le modèle A ») : quatre onglets Accueil · Planning · Louange (Setlists · Chants) ·
+  Église, cercle du profil à côté de la cloche, « Mes applis » dans le Profil.
+- **Visiteur sans compte : deux onglets, Église puis Chants** (« Oui, deux onglets »). L'app s'ouvre sur Église, qui
+  porte la fête, les évènements, « Tu sers à GCC ? Se connecter » et, le dimanche, le culte en cours. Ni planning, ni
+  setlist, ni nom de membre, ni Salles.
+- **Temps de groupe, dimanche 13:00 – 14:30 : l'accueil suit le groupe de la personne**, même si elle n'y sert pas.
+
+### 3.2 Temps de groupe : règle proposée à Timothée (la spec la reprend, il la relit)
+
+| Situation | « Maintenant », de 13:00 à 14:30 |
+| --- | --- |
+| Membre d'un groupe | son groupe, sa salle, son rôle si elle sert |
+| Sert dans un autre groupe que le sien | le groupe où elle sert |
+| Groupes Amour et Joie | le groupe et la salle, sans équipe (pas de planning dans l'app) |
+| Dimanche Intergroupe | Intergroupe, Grande salle, pour tous |
+| Dimanche Interfranco | Interfranco, Grande salle ; Amour et Joie gardent leur groupe, dans la salle de ce jour-là |
+| Compte sans groupe, ou visiteur | « Temps de groupe », sans en choisir un |
+
+Avant 13:00, le groupe est dans « Ensuite aujourd'hui » ; après 14:30, la carte passe au service suivant. Le code a
+déjà le groupe (`groupeDe`, `src/lib/groupes/organigramme.ts`) et les salles selon le dimanche (`varianteDu`,
+`TEMPS_DE_GROUPE`, `src/lib/salles/emploi.ts`). À confirmer : Fidélité finit à 14:00 dans les libellés
+(`planning.horaires.fidelite`) et à 14:30 dans les salles ; proposition, 14:30.
+
+### 3.3 Propositions de la planche, pas encore confirmées
+
+La spec les applique par défaut et les liste en tête, pour que Timothée les valide avec elle :
+
+- l'onglet s'appelle « Louange », à côté de l'app « GCC Louange » ;
+- la page d'un service (`/mes-services/[date]`) disparaît : toucher un service ouvre une feuille, l'équipe puis le
+  bouton vers la setlist (P1 de `docs/audit-pages-2026-11-29.md`) ;
+- plus de logo dans les en-têtes (il reste à la connexion et sur l'icône) ; le logo étant gelé, il faut son accord ;
+- « Seulement mes dates » allumé au départ, sauf si la personne n'a aucune date dans ce planning ; choix retenu ;
+- mode dimanche de 8:00 à la fin du dernier service du jour ;
+- d'une app à l'autre sur iPhone et iPad installés : une feuille « touche l'autre app sur ton écran d'accueil » ;
+- avec ce lot : salutation, mode dimanche, carte « Active les notifications », mes dates dans mon calendrier.
+  À part, plus tard : visibilité d'une setlist, première ouverture, connexion par lien e-mail.
+
+**Calendrier**, rien n'existe dans le code : deux gestes. Un évènement s'ajoute une fois (feuille Apple · Google ·
+Autre ; fichier .ics, lien Google). « Mes dates » est un abonnement à une adresse personnelle, secrète et révocable,
+que l'agenda relit à son rythme (jusqu'à une journée chez Google, abonnement depuis un ordinateur). À essayer sur un
+vrai iPhone et un Android avant de promettre quoi que ce soit dans les libellés.
+
+### 3.4 Ce que la planche montre de faux
+
+- Le dimanche, elle ne montre un groupe qu'à ceux qui y servent : c'est la règle du § 3.2 qui vaut.
+- Elle dit que l'abonnement au calendrier se met à jour « quand le planning change » : il y a un délai.
+- Elle montre « S'inscrire » au visiteur sur tous les évènements : le bouton n'apparaît que si l'évènement accepte les
+  personnes sans compte (`sansCompte`), comme aujourd'hui.
+
+### 3.5 En attente de Timothée, hors de ce lot (lot BA)
+
+Qui voit un évènement et comment un extérieur s'inscrit (« ça faut qu'on y réfléchisse je reviens vers toi »).
+Constat : « Toute l'église » est en fait public, même sans compte ; un évènement `sansCompte` accepte n'importe quel
+nom, sans contact ni accord (5 par adresse et par 10 minutes, 60 places). Pistes données : ajouter « Membres
+seulement » ; inscription des extérieurs après accord du responsable. Ne rien coder ni spécifier sans sa réponse.
