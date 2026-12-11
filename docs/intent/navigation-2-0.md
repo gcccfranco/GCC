@@ -333,6 +333,19 @@ Constat : « Toute l'église » est en fait public, même sans compte ; un évè
 nom, sans contact ni accord (5 par adresse et par 10 minutes, 60 places). Pistes données : ajouter « Membres
 seulement » ; inscription des extérieurs après accord du responsable. Ne rien coder ni spécifier sans sa réponse.
 
+**Première réponse (12/12/2026)** : « noel et paque et baptême c'est pas tant des fêtes mais des évènements comme les
+autres je pense mais où y'a pas besoin d'inscription peut être ajouter une section besoin d'inscription ou non je
+pense ». Retenu comme piste (« je pense », « peut-être » : à confirmer) : un réglage **« Inscription nécessaire »
+oui / non** à la création. Non = la fiche dit « Entrée libre, sans inscription », sans bouton, compteur ni réglages de
+places. Constat : l'app n'a aujourd'hui que le mode « Fermées », qui affiche « Les inscriptions sont fermées » et un
+compteur d'inscrits, comme si on arrivait trop tard.
+
+Reste ouvert : qui accepte un extérieur quand il faut s'inscrire, et quel contact on lui demande.
+
+**Effet sur AY dès maintenant** : la planche montre « S'inscrire » sur la Veillée de Noël ; dans la spec, une fête
+n'a pas de bouton d'inscription par défaut. La réservation d'un créneau sur scène (Noël, Pâques), réservée aux membres,
+est une autre fonction : elle reste.
+
 **Réponse de Timothée (12/12/2026)**, après avis d'un membre de l'église : tant qu'il n'y a pas de site invité, une
 personne extérieure s'inscrit par un membre qui la déclare en « +1 » (nom, prénom), avec la mention qu'elle est sous
 la responsabilité de la personne qui l'a invitée ; même avec un site invité plus tard, il faut savoir « par qui »
