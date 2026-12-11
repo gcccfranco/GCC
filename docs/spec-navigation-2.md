@@ -364,7 +364,11 @@ Toutes derrière `NAVIGATION_2`. Ordre : N1, N2, E1, E2, E3, E4, D1, C1, F1. Un 
 ### F1 — Finition
 
 - **Tous** les bugs du § 7 encore présents, y compris ceux à voir à l'écran (BUG-02, 03, 06, 07, 09) : chacun est
-  reproduit (capture ou test), corrigé, puis vérifié (Timothée, 12/12 : « corrige tout ça ») ; libellés uniques (BUG-10) ; FR et 中文 relus ; thème sombre ; 320 px.
+  reproduit (capture ou test), corrigé, puis vérifié (Timothée, 12/12 : « corrige tout ça ») ;
+- **tout autre bug vu pendant le lot** se corrige aussi (Timothée, 12/12 : « je veux que tu puisses corriger tous
+  les bugs que tu vois ») : une ligne par bug dans la note de la tranche (où, cause, correction, test), dans la
+  tranche où il est vu ou en F1 ; hors des zones gelées et des lots exclus (BA, apps GCC Louange et Back-Office),
+  où il est seulement signalé ; libellés uniques (BUG-10) ; FR et 中文 relus ; thème sombre ; 320 px.
 - Captures des quatre dispositions et 1 440 px, FR et 中文, clair et sombre, trois profils, semaine et dimanche ;
   premier tri par `regard`, puis à l'œil.
 - Relecture par `relecteur` sur le diff du lot ; compte rendu : fait, reste à faire, écarts avec la planche.
@@ -401,7 +405,7 @@ Tous dans `src/locales/fr.json` et `zh-CN.json`, sous `nav2.*` (le nom provisoir
 | {{n}} sur {{m}} ce trimestre | 本季度 {{m}} 次中的 {{n}} 次 |
 | Signaler une absence | 报告缺席 |
 | Ajouter à mon calendrier | 添加到我的日历 |
-| Grace Church (visiteur, barre latérale) | Grace Church (Q7) |
+| Grace Church (visiteur, barre latérale) | 恩典堂 (Timothée, 12/12) |
 | Mon église / Mes applis / Mes droits / Réglages / Apparence / Aide | 我的教会 / 我的应用 / 我的权限 / 设置 / 外观 / 帮助 |
 | Tu sers à GCC ? Se connecter | 你在 GCC 服事吗？登录 |
 | Ouvre {{app}} depuis ton écran d'accueil | 请从主屏幕打开 {{app}} |
@@ -417,8 +421,7 @@ scripts/build-fonts.py` après tout ajout (CLAUDE.md).
 - ~~Q3 — Abonnement « Mes dates »~~ : **tranché**, hors lot, à ajouter plus tard si besoin (Timothée, 12/12).
 - **Q7 — « Grace Church » pour le visiteur** : Timothée hésite sur les capitales. Décision déléguée, 12/12 :
   « Grace Church », en capitales initiales seulement, du même gras que « GCC » ; les capitales partout se lisent
-  comme un sigle et crient à côté du logo. En chinois aussi « Grace Church », faute d'un nom chinois de l'église
-  dans le code : **à corriger si l'église en a un**.
+  comme un sigle et crient à côté du logo. En chinois : **恩典堂** (Timothée, 12/12).
 - **Q4 — Nom de l'interrupteur** : `NEXT_PUBLIC_NAVIGATION_2`. Décision déléguée, 11/12 : sur le modèle de T9.
 - **Q5 — Bandeau « À remplir »** : compte les plannings que la personne peut modifier qui ont une case vide dans
   les quatre prochains dimanches. Décision déléguée, 11/12 : au-delà, le Back-Office les montre déjà.
@@ -431,3 +434,4 @@ scripts/build-fonts.py` après tout ajout (CLAUDE.md).
 |------|---------|--------|-------|------|
 | 11/12/2026 | Spec | 94de8b4 | — | Écrite en session cloud, après lecture du brief, de la planche (modèle A, trois profils, semaine et dimanche) et du code. Attend le go de Timothée. |
 | 12/12/2026 | Spec, reprise | (ce commit) | — | Réponses de Timothée : Fidélité 14:30 ; C2 hors lot ; tous les bugs du lot D à corriger ; logo gardé sur ordinateur, « Grace Church » pour le visiteur. V1, V2, V4 à V7 sans objection : appliquées. Attend le go explicite. |
+| 12/12/2026 | Spec, reprise | (ce commit) | — | Nom chinois du visiteur : 恩典堂 ; tout bug vu pendant le lot se corrige (F1). |
