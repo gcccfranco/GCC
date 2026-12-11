@@ -189,7 +189,8 @@ app Musiciens.
 
 ## 5. Tranches
 
-Chaque tranche : un commit, sa ligne d'Avancement (§ 7) avec la durée des tests, puis la session suivante. Tests des
+Chaque tranche : un commit, sa ligne d'Avancement (§ 7) avec la durée des tests, puis la suivante, dans la même
+session (refonte du 11/12/2026, `docs/fonctionnement.md`). Tests des
 specs touchées et voisines, sur trois appareils ; specs d'agencement ajoutées à `SPECS_GRAND_ECRAN` (cinq projets).
 
 ### T1 — La porte : route, proxy, manifeste, garde
