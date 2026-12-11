@@ -29,8 +29,8 @@ et avant de pousser ; en cas de conflit dans un § Avancement, garder les deux l
 
 ## Tests
 
-- Au début d'une session cloud qui lance Playwright : `npx playwright install --with-deps chromium` si Chromium
-  manque.
+- Chromium pour Playwright, s'il manque : `npx playwright install chromium` sur le Mac,
+  `npx playwright install --with-deps chromium` en session cloud.
 - Une tranche : les specs qu'elle touche et leurs voisines (celles qui lisent un fichier du diff par texte), sur les
   trois appareils ; après des corrections, seulement celles qui avaient échoué.
 - **Suite complète** (≈ 21 400 tests, ≈ 8 h) : une fois, quand les chantiers en cours sont finis et avant une mise en
@@ -40,17 +40,19 @@ et avant de pousser ; en cas de conflit dans un § Avancement, garder les deux l
 
 ## Regarder l'écran réel
 
-- **agent-desktop** (Timothée, 15/11/2026 : « J'autorise toutes les sessions à installer agent-desktop ») : le regard
-  sur l'écran réel se fait avec agent-desktop, sur `next dev` de la branche. Installation : `npm install -g
+- **agent-desktop**, en session cloud seulement (bureau Linux ; Timothée, 15/11/2026 : « J'autorise toutes les
+  sessions à installer agent-desktop ») : le regard sur l'écran réel se fait avec agent-desktop, sur `next dev` de la branche. Installation : `npm install -g
   agent-desktop`, `apt-get install -y at-spi2-core openbox` (fait d'avance par le script de l'environnement, permis
   dans `.claude/settings.json`). Recette : `docs/spec-corrections-interface.md` § « Tranches et ordre » et
   `docs/parcours-oeil-2026-11-14.md` § Vérification. Compte invité de Timothée (14/11/2026) : lecture seule (la vraie
   base est partagée), identifiants hors dépôt, à lui demander.
-- **Safari d'iPhone et d'iPad : agent-browser** (Timothée, 06/12/2026), sur son Mac (Xcode et simulateurs iOS) :
-  `agent-browser device list`, puis `agent-browser -p ios --device "<nom>" open <adresse>`, `snapshot -i`, `tap`,
-  `swipe`, `screenshot`. Installation : `npm install -g agent-browser appium`, `appium driver install xcuitest`. Une
-  session cloud n'a ni Mac ni Safari : elle le dit et renvoie à une session ouverte sur le Mac. Pas encore essayé ;
-  rien dans sa documentation sur les apps ajoutées à l'écran d'accueil. Les tests Playwright restent sous Chromium.
+- **Safari d'iPhone et d'iPad : le simulateur iOS** (Timothée, 11/12/2026 : « on va passer en local du coup avec
+  xcode pour que ce soit le plus fiable possible »). Session **locale** dans Claude Desktop sur le Mac (Xcode et la
+  plateforme iOS installés) : Claude lance `npm run dev`, ouvre l'adresse dans le Safari d'un iPhone ou d'un iPad
+  simulé et le pilote ; le volet Simulateur montre l'écran en direct (doc d'Anthropic : « Test iOS apps in the
+  simulator », bêta publique). Claude demande l'accord de Timothée la première fois qu'il prend la main sur un
+  appareil. Appareils simulés seulement : le vrai iPhone, Timothée le regarde lui-même. Remplace `agent-browser`
+  (règle du 06/12/2026, jamais essayée).
 
 ## Dépenser moins
 

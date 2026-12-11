@@ -27,6 +27,8 @@ Une seule suite Playwright à la fois (ports 3100 et 3101). Commandes de test ra
 - Toute modification d'interface se regarde à l'œil, une capture par disposition au moins : téléphone, tablette
   portrait, tablette paysage, ordinateur, plus 1 440 px pour une page de lecture.
 - Tester sur au moins un chant FR et un chant ZH avant de valider une étape.
+- **Safari d'iPhone et d'iPad** : dans le simulateur iOS (Xcode), par le volet Simulateur de Claude Desktop, pour ce
+  qui touche à l'iPhone ou à l'iPad (zones sûres, plein écran, app installée, gestes) et en fin de lot.
 
 ## Architecture : ce que le code ne dit pas
 - **Chants** : `.cho` (ChordPro) dans `content/songs/`, parsés au build → `public/songs-index.json` (liste, recherche
@@ -58,8 +60,11 @@ Une seule suite Playwright à la fois (ports 3100 et 3101). Commandes de test ra
   Ne jamais commiter `next-env.d.ts` ni `tsconfig.json` réécrits par un serveur de test, `test-results/`, `.next*/`.
   Un fichier sous `.claude/` s'indexe avec `git add -f`.
 - **Dépôt public** : aucun nom réel de membre dans les tests, fixtures, specs ou commits.
-- **Secrets** : l'environnement cloud n'a que les variables `NEXT_PUBLIC_*` ; aucune lecture de la vraie base, aucune
-  vraie notification : tout se simule (`tests/helpers/fakeSession.ts`).
+- **Où travailler** (Timothée, 11/12/2026) : **en local**, dans une session Claude Desktop sur son Mac, pour avoir le
+  simulateur iOS, le plus fiable. Une session cloud n'a ni Mac ni simulateur : elle le dit.
+- **Secrets et base** : aucune lecture ni écriture de la vraie base (partagée avec le site en ligne), aucune vraie
+  notification : tout se simule (`tests/helpers/fakeSession.ts`). En session cloud, seules les variables
+  `NEXT_PUBLIC_*` existent.
 - **Gestes sur les quatre systèmes** (Windows, Android, iOS, macOS) : raccourcis par les évènements du navigateur
   (copy, paste), jamais par ⌘ seul ; Suppr et ⌫ font la même chose ; tout ce qui s'offre au survol a un équivalent au
   toucher ; les libellés disent ⌘ sur Apple, Ctrl ailleurs.

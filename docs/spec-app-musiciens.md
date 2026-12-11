@@ -282,6 +282,6 @@ Chacune a une proposition, qui vaut si personne ne répond autrement (décision 
 | Date | Tranche | Commit | Tests (durée) | Note |
 |------|---------|--------|---------------|------|
 | 06/12/2026 | Spec | — | — | Écrite après le go de Timothée. Attend le go pour coder. |
-| 11/12/2026 | Go | — | — | Go de Timothée pour ce lot seul (« juste pour l'app musicien ») ; il le lance dans une session neuve. Domaine et base pas encore branchés : tout se code et se teste en local (`/musiciens`, Firestore simulé). Q2, Q4, Q5 : propositions appliquées. Le back-office (Coulisses) attend. |
+| 11/12/2026 | Go | — | — | Go de Timothée pour ce lot seul (« juste pour l'app musicien ») ; il le lance dans une session neuve, **en local** sur son Mac (Claude Desktop), pour regarder Safari d'iPhone et d'iPad dans le simulateur iOS. Domaine et base pas encore branchés : tout se code et se teste en local (`/musiciens`, Firestore simulé). Q2, Q4, Q5 : propositions appliquées. Le back-office (Coulisses) attend. |
 | 06/12/2026 | Spec | — | — | Réponses de Timothée : noms GCC / GCC Louange (D18), réglages sur le compte (D19), choristes et présidence (D20). |
 | 11/12/2026 | Go | — | — | Go de Timothée pour T1 à T9 (« Rien n'est branché (ni domaine ni base) : tout se code et se teste en local. Ne pousse pas sur main. »). Branche `sous-domaines`. Décision déléguée (session « App Musiciens T1-T9 », 11/12) : Q2 selon la proposition (« GCC 敬拜 », icône à pastille, dessinée plus tard : T1 garde l'icône de GCC) ; Q4 et Q5 selon leurs propositions. |
