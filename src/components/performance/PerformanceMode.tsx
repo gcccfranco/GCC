@@ -7,6 +7,8 @@ import { BarreBas } from "./BarreBas";
 import { Ilots, type BoutonIlot } from "@/components/musiciens/Ilots";
 import { BarrePoints } from "@/components/musiciens/BarrePoints";
 import { PanneauChants } from "@/components/musiciens/PanneauChants";
+import { PanneauSetlists } from "@/components/musiciens/PanneauSetlists";
+import { useRouter } from "next/navigation";
 import { ecrirePanneau, lirePanneau, noterRecent, type PanneauGauche } from "@/lib/musiciens/memoire";
 import { BarreAnnotation } from "./BarreAnnotation";
 import { MenuLouange, type MenuId } from "./MenuLouange";
@@ -499,6 +501,7 @@ export function PerformanceMode({
 }: PerformanceModeProps) {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const router = useRouter();
   const [storedRole] = useState<RolePreset | null>(() => getRole(uid));
   // Rôle contredit par les accords choisis juste avant sur la page setlist :
   // désélectionné, et l'affichage reprend celui de la page (paroles comprises).
@@ -2059,6 +2062,7 @@ export function PerformanceMode({
       : `${t("appMusiciens.ilots.positionSetlist", { n: rangJoue + 1, total: chantsJoues.length })} · ${setlistTitle}`;
   const boutonOuvert: BoutonIlot | null = annotateMode ? "annoter"
     : panneauG === "chants" ? "chants"
+    : panneauG === "setlists" ? "setlists"
     : popoverOuvert === "affichage" ? "options"
     : popoverOuvert === "reperes" ? "sections"
     : popoverOuvert === "metronome" ? "metronome"
@@ -2073,8 +2077,9 @@ export function PerformanceMode({
       case "metronome": basculerMenu("metronome"); return;
       case "outils": basculerMenu("outils"); return;
       case "chants": setPopoverOuvert(null); setPanneauG(panneauG === "chants" ? null : "chants"); return;
-      case "rechercher": case "setlists": {
-        const onglet = b === "setlists" || !onJouerChant ? "setlist" : "chants";
+      case "setlists": setPopoverOuvert(null); setPanneauG(panneauG === "setlists" ? null : "setlists"); return;
+      case "rechercher": {
+        const onglet = !onJouerChant ? "setlist" : "chants";
         if (popoverOuvert === "setlist" && ongletSetlist === onglet) { fermerMenu("setlist"); return; }
         setOngletSetlist(onglet);
         setPopoverOuvert("setlist");
@@ -2911,6 +2916,22 @@ export function PerformanceMode({
         />
       )}
 
+      {app && panneauG === "setlists" && (
+        <PanneauSetlists
+          epingle={panneauEpingle}
+          setlistCourante={app.chantSeul ? undefined : setlistId}
+          onFermer={() => setPanneauG(null)}
+          onAllerChant={(id, rang) => {
+            if (!panneauEpingle) setPanneauG(null);
+            const cible = !app.chantSeul && id === setlistId ? chantsJoues[rang - 1] : undefined;
+            const page = cible ? pages.findIndex((p) => p.includes(cible.index)) : -1;
+            if (page >= 0) goToPage(page, pages.length);
+            else router.push(`/musiciens/setlists/${encodeURIComponent(id)}?chant=${rang}`);
+          }}
+          // La setlist jouée a changé : on la relit (le lecteur repart de la setlist en base).
+          onModifiee={(id) => { if (!app.chantSeul && id === setlistId) window.location.reload(); }}
+        />
+      )}
       <VoletHarmonieLouange volet={peutHarmonie && !annotateMode ? voletHarmonie : null} onClose={() => setVoletHarmonie(null)} />
     </div>
     {/* Marge « Affichage » (RU-5) : Je joue et Options fusionnés. Hors de la racine du mode, qui se raccourcit de sa place

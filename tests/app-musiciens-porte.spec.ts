@@ -28,10 +28,12 @@ test.describe("app Musiciens : la porte", () => {
     await attendreMiseEnPage(page);
   });
 
-  test("un musicien sans dernier voit la liste et ouvre une setlist dans le lecteur", async ({ page }) => {
+  test("un musicien sans dernier arrive sur le panneau Setlists, dossier « À venir » (D13), et ouvre une setlist dans le lecteur", async ({ page }) => {
     await signInAs(page, MUSICIEN, docs, "/musiciens");
-    await expect(page.getByRole("heading", { name: "Setlists · À venir" })).toBeVisible({ timeout: 30_000 });
-    await page.getByRole("link", { name: /Culte de la porte/ }).click();
+    const panneau = page.locator('[data-panneau-musiciens="panneau-setlists"]');
+    await expect(panneau.getByRole("heading", { name: "À venir" })).toBeVisible({ timeout: 30_000 });
+    await panneau.locator(`[data-setlist="${SETLIST_ID}"]`).click();
+    await panneau.locator('[data-chant-setlist="一切歌颂赞美"] button').first().click();
     await expect(page).toHaveURL(new RegExp(`/musiciens/setlists/${SETLIST_ID}`), { timeout: 30_000 });
     await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 30_000 });
     await attendreMiseEnPage(page);

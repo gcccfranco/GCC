@@ -18,6 +18,7 @@ export function PanneauLateral({
   cote = "gauche",
   largeur = 323,
   epingle,
+  plein = false,
   titre,
   actions,
   onFermer,
@@ -28,20 +29,22 @@ export function PanneauLateral({
   cote?: "gauche" | "droite";
   largeur?: number;
   epingle: boolean;
+  /** Écran d'accueil (D13) : le panneau seul, sur toute la largeur au téléphone, sans voile ni bouton Fermer. */
+  plein?: boolean;
   titre: ReactNode;
   /** Boutons à droite du titre. */
   actions?: ReactNode;
-  onFermer: () => void;
+  onFermer?: () => void;
   labelFermer: string;
   children: ReactNode;
 }) {
   const racine = useRef<HTMLElement>(null);
-  const fermerRef = useRef(onFermer);
-  useEffect(() => { fermerRef.current = onFermer; }, [onFermer]);
+  const fermerRef = useRef(onFermer ?? (() => {}));
+  useEffect(() => { fermerRef.current = onFermer ?? (() => {}); }, [onFermer]);
   // Échap ferme le panneau, avant le lecteur (capture), et le marque traité : le lecteur ne le relit pas.
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (e.key !== "Escape" || e.defaultPrevented || plein) return;
       const dans = racine.current?.contains(document.activeElement);
       if (epingle && !dans) return;
       e.preventDefault();
@@ -50,10 +53,10 @@ export function PanneauLateral({
     };
     document.addEventListener("keydown", h, true);
     return () => document.removeEventListener("keydown", h, true);
-  }, [epingle]);
+  }, [epingle, plein]);
   return (
     <>
-      {!epingle && <div data-voile-panneau aria-hidden="true" onClick={onFermer} onPointerDown={arreter} onPointerUp={arreter} className="fixed inset-0 z-[10000] bg-black/35" />}
+      {!epingle && !plein && <div data-voile-panneau aria-hidden="true" onClick={onFermer} onPointerDown={arreter} onPointerUp={arreter} className="fixed inset-0 z-[10000] bg-black/35" />}
       <aside
         ref={racine}
         id={id}
@@ -64,16 +67,16 @@ export function PanneauLateral({
         aria-labelledby={`${id}-titre`}
         onPointerDown={arreter}
         onPointerUp={arreter}
-        className={`panneau-musiciens fixed bottom-0 top-0 z-[10001] flex flex-col ${SOMBRE} ${cote === "gauche" ? "left-0 panneau-entre-gauche" : "right-0 panneau-entre-droite"} ${epingle ? "" : "shadow-[0_0_40px_rgba(0,0,0,0.4)]"}`}
-        style={{ width: `min(${largeur}px, calc(100vw - 48px))`, paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+        className={`panneau-musiciens fixed bottom-0 top-0 z-[10001] flex flex-col ${SOMBRE} ${cote === "gauche" ? "left-0 panneau-entre-gauche" : "right-0 panneau-entre-droite"} ${epingle ? "" : "shadow-[0_0_40px_rgba(0,0,0,0.4)]"} ${plein ? "w-screen md:w-[var(--largeur-panneau)]" : ""}`}
+        style={{ width: plein ? undefined : `min(${largeur}px, calc(100vw - 48px))`, "--largeur-panneau": `${largeur}px`, paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" } as React.CSSProperties}
       >
         <div className="flex min-h-[52px] shrink-0 items-center justify-between gap-2 pl-4 pr-3">
           <h2 id={`${id}-titre`} className="flex min-w-0 items-center gap-2 truncate text-[17px] font-bold tracking-[-0.01em]">{titre}</h2>
           <div className="flex shrink-0 items-center gap-1">
             {actions}
-            <button type="button" onClick={onFermer} aria-label={labelFermer} title={labelFermer} className="grid h-9 w-9 place-items-center rounded-full bg-[#2c2c2e] text-[#f2f2f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+            {onFermer && !plein && <button type="button" onClick={onFermer} aria-label={labelFermer} title={labelFermer} className="grid h-9 w-9 place-items-center rounded-full bg-[#2c2c2e] text-[#f2f2f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
               <Icone nom="fermer" taille={18} />
-            </button>
+            </button>}
           </div>
         </div>
         {children}

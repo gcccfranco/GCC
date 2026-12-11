@@ -5,10 +5,16 @@ import { attendreMiseEnPage } from "./louange";
 /** App Musiciens (docs/spec-app-musiciens.md) : ouvre `adresse` en musicien, barre déjà vue (elle s'ouvre masquée) et
  *  rôle déjà demandé (sinon « Je joue » s'ouvre seul), puis attend le lecteur mis en page et montre les îlots. */
 export async function ouvrirApp(page: Page, profil: FakeProfile, docs: Parameters<typeof signInAs>[2], adresse: string) {
-  await page.addInitScript((uid) => { localStorage.setItem("perf-barre-vue", "1"); localStorage.setItem(`perf-role-asked-${uid}`, "1"); }, profil.uid);
-  await signInAs(page, profil, docs, adresse);
+  const db = await entrerApp(page, profil, docs, adresse);
   await attendreLecteur(page);
   await montrerIlots(page);
+  return db;
+}
+
+/** Comme `ouvrirApp`, sans attendre le lecteur (accueil de l'app, panneau Setlists). */
+export async function entrerApp(page: Page, profil: FakeProfile, docs: Parameters<typeof signInAs>[2], adresse: string) {
+  await page.addInitScript((uid) => { localStorage.setItem("perf-barre-vue", "1"); localStorage.setItem(`perf-role-asked-${uid}`, "1"); }, profil.uid);
+  return signInAs(page, profil, docs, adresse);
 }
 
 export async function attendreLecteur(page: Page) {

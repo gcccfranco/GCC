@@ -3166,8 +3166,6 @@
   "appMusiciens": {
     "reserve": "Réservé aux musiciens",
     "ouvrirGcc": "Ouvrir GCC",
-    "aVenir": "Setlists · À venir",
-    "aucune": "Aucune setlist à venir.",
     "erreur": "Impossible de lire les setlists.",
     "ilots": {
       "chants": "Chants",
@@ -3214,7 +3212,39 @@
         "themes": "Thèmes",
         "sections": "Sections"
       }
-    }
+    },
+    "ok": "OK",
+    "setlists": {
+      "dossiers": {
+        "aVenir": "À venir",
+        "passees": "Passées",
+        "miennes": "Mes setlists"
+      },
+      "nombre_one": "{{count}} setlist",
+      "nombre_other": "{{count}} setlists",
+      "nombreChants_one": "{{count}} chant",
+      "nombreChants_other": "{{count}} chants",
+      "aucune": "Aucune setlist.",
+      "vide": "Aucun chant dans cette setlist.",
+      "creer": "Créer une setlist",
+      "nomNouvelle": "Nom de la nouvelle setlist",
+      "renommer": "Renommer",
+      "reordonner": "Réordonner",
+      "ordreFini": "Terminé",
+      "monter": "Monter",
+      "descendre": "Descendre",
+      "ajouterChant": "Ajouter un chant",
+      "ajouterCe": "Ajouter « {{titre}} »",
+      "dejaDedans": "dans la setlist",
+      "chercher": "Chercher un chant",
+      "echecEcriture": "L’enregistrement a échoué. Réessayez.",
+      "tousDossiers": "Tous les dossiers",
+      "volets": {
+        "setlist": "Setlist",
+        "chants": "Chants"
+      }
+    },
+    "accueil": "Choisissez une setlist pour la jouer."
   },
   "musiciens": {
     "entrees": {

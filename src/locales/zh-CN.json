@@ -3130,8 +3130,6 @@
   "appMusiciens": {
     "reserve": "仅限乐手",
     "ouvrirGcc": "打开 GCC",
-    "aVenir": "歌单 · 即将到来",
-    "aucune": "没有即将到来的歌单。",
     "erreur": "无法读取歌单。",
     "ilots": {
       "chants": "诗歌",
@@ -3178,7 +3176,39 @@
         "themes": "主题",
         "sections": "段落"
       }
-    }
+    },
+    "ok": "好",
+    "setlists": {
+      "dossiers": {
+        "aVenir": "即将到来",
+        "passees": "已过",
+        "miennes": "我的歌单"
+      },
+      "nombre_one": "{{count}} 个歌单",
+      "nombre_other": "{{count}} 个歌单",
+      "nombreChants_one": "{{count}} 首诗歌",
+      "nombreChants_other": "{{count}} 首诗歌",
+      "aucune": "没有歌单。",
+      "vide": "这个歌单里没有诗歌。",
+      "creer": "新建歌单",
+      "nomNouvelle": "新歌单的名称",
+      "renommer": "重命名",
+      "reordonner": "调整顺序",
+      "ordreFini": "完成",
+      "monter": "上移",
+      "descendre": "下移",
+      "ajouterChant": "添加诗歌",
+      "ajouterCe": "添加「{{titre}}」",
+      "dejaDedans": "已在歌单中",
+      "chercher": "搜索诗歌",
+      "echecEcriture": "保存失败，请重试。",
+      "tousDossiers": "所有文件夹",
+      "volets": {
+        "setlist": "歌单",
+        "chants": "诗歌"
+      }
+    },
+    "accueil": "选择一个歌单开始弹奏。"
   },
   "musiciens": {
     "entrees": {

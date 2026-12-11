@@ -21,6 +21,8 @@ const SPECS_GRAND_ECRAN = [
   /app-musiciens-ilots\.spec\.ts/,
   // App Musiciens, T3 : panneau Chants épinglé ou en tiroir.
   /app-musiciens-chants\.spec\.ts/,
+  // App Musiciens, T4 : panneau Setlists.
+  /app-musiciens-setlists\.spec\.ts/,
   // Lot AS, T5 (docs/spec-reserver-unique-fetes.md) : la carte de la fête dans Évènements et la fête passée dans « Passés ».
   /evenements-fete\.spec\.ts/,
   // Lot AS, T6 : l'évènement épinglé en grand (une ou plusieurs cartes, rangée qui défile, avec ou sans image).
