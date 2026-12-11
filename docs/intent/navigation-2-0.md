@@ -339,7 +339,6 @@ la responsabilité de la personne qui l'a invitée ; même avec un site invité 
 elle vient. Pour inviter des extérieurs (badminton, etc.), c'est toujours un membre qui invite. Et : « on retire la
 page pour les invités quand on arrive sur le site faudra directement se connecter » (repris par le lot AY,
 `spec-navigation-2.md` § 2.5 ; le « +1 » reste au lot BA, spec à écrire).
-Suite du même échange (12/12) : **le site invité est abandonné** (« je vais le dégager » ; les informations pour
-l'extérieur iront sur le site vitrine de l'église si besoin). Le « +1 » est gardé, et devient un **« +N »** : un
+Suite du même échange (12/12) : **le site invité est abandonné** (« je vais le dégager »). Le « +1 » est gardé, et devient un **« +N »** : un
 membre s'inscrit et ajoute un ou plusieurs invités ; une semaine plus tard il peut en ajouter encore, rattachés à
 lui ; on sait toujours qui vient par qui.

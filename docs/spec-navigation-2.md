@@ -124,7 +124,7 @@ remplace la décision du 11/12 (« deux onglets, Église puis Chants ») et le �
   s'ouvre sur la connexion si la session a expiré).
 - **Lot BA, réponse de Timothée (12/12, après avis d'un membre de l'église)** : une personne extérieure vient
   toujours par un membre, qui l'inscrit en « +1 » (nom, prénom, « sous la responsabilité de la personne qui l'a
-  invité »). Le site invité est abandonné (les infos pour l'extérieur iront sur le site vitrine de l'église) ; le
+  invité »). Le site invité est abandonné (le site vitrine de l'église n'est pas de ce projet) ; le
   « +1 » devient un « +N » : le membre ajoute ses invités à son inscription, encore plus tard si besoin, tous
   rattachés à lui. **Hors de ce lot** : BA aura sa spec.
 
