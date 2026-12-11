@@ -422,6 +422,8 @@ interface PerformanceModeProps {
   rolePlanning?: RolePreset | null;
   /** Ouverture sur le chant de cet item (sa `position`, celle de son en-tête), une seule fois ; absent ou sans en-tête : page 0. */
   chantInitial?: number;
+  /** App Musiciens : reçoit la `position` du chant lu à chaque changement de chant. */
+  onChantCourant?: (position: number) => void;
   /** Ma partition (docs/spec-ma-partition.md) : quelle partition se lit, par chant ; sert aux signes et à la rubrique « Partition » de « Je joue ». */
   lectures?: Record<string, Lecture>;
   onChoisirLecture?: (slug: string, valeur: string) => void;
@@ -473,6 +475,7 @@ export function PerformanceMode({
   horsLigne = false,
   rolePlanning = null,
   chantInitial,
+  onChantCourant,
   lectures,
   onChoisirLecture,
   onChangerEquipe,
@@ -1241,6 +1244,11 @@ export function PerformanceMode({
   );
   const currentEntry = songEntries[currentSongEntryIdx];
   const nextEntry = songEntries[currentSongEntryIdx + 1];
+  const positionLue = currentEntry?.block.position;
+  useEffect(() => {
+    if (positionLue != null && Number.isInteger(positionLue)) onChantCourant?.(positionLue);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seulement au changement de chant
+  }, [positionLue]);
   // Capo du chant courant — une page ne chevauche jamais deux chants
   const currentCapo = capoActive ? capos[currentEntry?.block.songSlug ?? ""] ?? 0 : 0;
   const currentPersonalKey = currentEntry?.block.setlistKey ? currentEntry.block.songKey : "";

@@ -149,7 +149,7 @@ type EditBase = {
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export function SetlistDetailClient() {
+export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
   const { t, i18n } = useTranslation();
   const params = useParams();
   const router = useRouter();
@@ -666,7 +666,7 @@ export function SetlistDetailClient() {
     requestAnimationFrame(() => loadContents(items));
   }, [setlist, loadContents]);
 
-  useEntreeLouange({ setlist, loadContents, entrerEnLouange, ouvrirSurChant: setChantInitial });
+  useEntreeLouange({ setlist, loadContents, entrerEnLouange, ouvrirSurChant: setChantInitial, app: !!app });
 
   // Vue lue dans l'adresse à l'ouverture (lien, rechargement) et au retour du
   // navigateur (Q9).
@@ -1817,6 +1817,9 @@ export function SetlistDetailClient() {
     return <EcranSansAcces />;
   }
 
+  // App Musiciens : jamais le détail de setlist, le lecteur s'ouvre seul (sauf chants manquants : le bandeau a besoin de la page).
+  if (app && !performanceMode && !chantsManquants) return <EcranChargement />;
+
   // Modification : le créateur, son équipe, les admins (SC1, docs/spec-createur-corbeille-absences.md)
   // Copie hors ligne : rien ne s'écrit en base pendant ce temps (modifier, supprimer, dupliquer, versions…).
   const horsLigne = copieLueLe !== null;
@@ -2689,13 +2692,18 @@ export function SetlistDetailClient() {
           echecTraits={echecTraits}
           traitsEnAttente={mesPartitions.enAttente}
           chargerToutesSetlists={user ? chargerToutesSetlists : undefined}
-          onOuvrirSetlist={(autre) => router.push(`/setlists/${autre}?louange=1`)}
+          onChantCourant={app ? (position) => {
+            const n = setlist.items.filter((it) => it.type !== "transition" && it.type !== "proposition").findIndex((it) => it.position === position) + 1;
+            if (n >= 1) try { localStorage.setItem("musiciens-dernier", JSON.stringify({ setlistId: id, chant: n })); } catch { /* stockage refusé */ }
+          } : undefined}
+          onOuvrirSetlist={(autre) => router.push(app ? `/musiciens/setlists/${autre}` : `/setlists/${autre}?louange=1`)}
           onClose={() => {
             envoyerTraits();
             if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
             setPerformanceMode(false);
             setAjoutsLocaux([]);
             setChantInitial(undefined);
+            if (app) router.push("/musiciens?liste=1");
           }}
         />
       )}

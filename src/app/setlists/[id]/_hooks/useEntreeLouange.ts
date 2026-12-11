@@ -4,12 +4,14 @@ import type { FSSetlist, SetlistItem } from "@/types/setList";
 /** « Mode louange » de l'accueil (lot U4 bis, B1, docs/spec-pages-en-grand.md, Q14) : arrive
  *  avec `?louange=1`. `entrerEnLouange` est lue dans le corps de l'effet, version du rendu
  *  où il s'exécute (comme avant l'extraction). */
-export function useEntreeLouange({ setlist, loadContents, entrerEnLouange, ouvrirSurChant }: {
+export function useEntreeLouange({ setlist, loadContents, entrerEnLouange, ouvrirSurChant, app = false }: {
   setlist: FSSetlist | null;
   loadContents: (items: SetlistItem[]) => Promise<string[]>;
   entrerEnLouange: (pleinEcran: boolean) => Promise<boolean>;
   /** Reçoit la `position` de l'item du chant demandé par `?chant=<n>` (valide seulement). */
   ouvrirSurChant: (position: number) => void;
+  /** App Musiciens : le mode louange s'ouvre sans `?louange=1` (`?chant=<n>` reste lu). */
+  app?: boolean;
 }) {
   // « Mode louange » de l'accueil (lot U4 bis, B1, docs/spec-pages-en-grand.md, Q14) arrive
   // avec `?louange=1` : le mode louange s'ouvre dès la setlist lue, sans plein écran natif
@@ -18,7 +20,7 @@ export function useEntreeLouange({ setlist, loadContents, entrerEnLouange, ouvri
   useEffect(() => {
     if (!setlist || louangeDemandee.current) return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get("louange") !== "1") return;
+    if (!app && params.get("louange") !== "1") return;
     louangeDemandee.current = true;
     // `chant=<n>` (1-based, hors transitions) : entier de 1 au nombre de chants, sinon ignoré (chant 1).
     const brut = params.get("chant") ?? "";

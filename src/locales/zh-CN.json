@@ -3127,6 +3127,13 @@
     "toutesTonalites": "所有调",
     "seule": "仅 {{key}}"
   },
+  "appMusiciens": {
+    "reserve": "仅限乐手",
+    "ouvrirGcc": "打开 GCC",
+    "aVenir": "歌单 · 即将到来",
+    "aucune": "没有即将到来的歌单。",
+    "erreur": "无法读取歌单。"
+  },
   "musiciens": {
     "entrees": {
       "accords": "和弦",

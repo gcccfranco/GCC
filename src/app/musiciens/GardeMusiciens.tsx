@@ -1,0 +1,30 @@
+"use client";
+
+import Link from "next/link";
+import { useTranslation } from "react-i18next";
+import { useProfile } from "@/lib/firebase/users";
+import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie";
+
+/** Garde d'accès de /musiciens et /musiciens/setlists/[id] (§ 4.2) : côté client, comme `canSeeSetlist`.
+ *  Plein écran : couvre la barre de navigation, la barre latérale et la barre d'onglets du layout racine. */
+export function GardeMusiciens({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation();
+  const { user, loading } = useProfile();
+  const { musicien, chargement } = useAccesHarmonie();
+
+  const ecran = (contenu: React.ReactNode) => (
+    <div className="fixed inset-0 z-[9998] overflow-auto bg-[var(--background)]">{contenu}</div>
+  );
+  const message = (texte: string, lien: { href: string; label: string }) => (
+    <div className="flex min-h-full flex-col items-center justify-center gap-3 px-4">
+      <p className="text-sm text-muted-foreground">{texte}</p>
+      <Link href={lien.href} className="text-sm text-foreground hover:underline">{lien.label}</Link>
+    </div>
+  );
+
+  if (loading || (user && chargement)) return ecran(<div className="flex min-h-full items-center justify-center"><p className="text-sm text-muted-foreground">{t("common.loading")}</p></div>);
+  // Non connecté : la connexion habituelle (lien vers /login, comme les autres pages protégées).
+  if (!user) return ecran(message(t("setlists.detail.loginRequired"), { href: "/login?from=/musiciens", label: t("common.header.login") }));
+  if (!musicien) return ecran(message(t("appMusiciens.reserve"), { href: "/", label: t("appMusiciens.ouvrirGcc") }));
+  return ecran(children);
+}

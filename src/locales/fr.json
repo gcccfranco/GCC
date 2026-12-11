@@ -3163,6 +3163,13 @@
     "toutesTonalites": "Toutes les tonalités",
     "seule": "{{key}} seul"
   },
+  "appMusiciens": {
+    "reserve": "Réservé aux musiciens",
+    "ouvrirGcc": "Ouvrir GCC",
+    "aVenir": "Setlists · À venir",
+    "aucune": "Aucune setlist à venir.",
+    "erreur": "Impossible de lire les setlists."
+  },
   "musiciens": {
     "entrees": {
       "accords": "Accords",

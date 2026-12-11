@@ -16,12 +16,12 @@ import { SCRIPT_MARQUE_CONNECTE } from "@/lib/marqueConnecteScript";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "GCC Louange",
+  title: "GCC",
   description: "Partitions et setlists de louange — église GCC",
-  applicationName: "GCC Louange",
+  applicationName: "GCC",
   appleWebApp: {
     capable: true,
-    title: "GCC Louange",
+    title: "GCC",
     // La page s'arrête sous la barre d'état. `black-translucent` la faisait monter
     // jusque sous l'heure (V7, T6), mais iOS pose alors SON propre voile derrière
     // l'heure et la batterie pour les garder lisibles — un flou qu'on ne peut pas

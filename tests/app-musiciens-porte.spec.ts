@@ -1,0 +1,74 @@
+import { expect, test } from "@playwright/test";
+import type { SetlistItem } from "../src/types/setList";
+import { musicien, signInAs, type FakeProfile } from "./helpers/fakeSession";
+import { attendreMiseEnPage } from "./helpers/louange";
+
+// App Musiciens, T1 « La porte » (docs/spec-app-musiciens.md, § 4.1, § 4.2) : garde d'accès, reprise du dernier chant,
+// manifeste de la porte, proxy sur l'hôte `musiciens.*`. Firestore simulé, noms fictifs.
+
+const SETLIST_ID = "setlist-porte-musiciens";
+const MUSICIEN: FakeProfile = { uid: "uid-salome", email: "salome@example.com", firstName: "Salomé", lastName: "D.", planningName: "Salomé D.", ...musicien("piano") };
+const NON_MUSICIEN: FakeProfile = { uid: "uid-gaspard", email: "gaspard@example.com", firstName: "Gaspard", lastName: "V.", planningName: "Gaspard V." };
+
+const item = (slug: string, position: number, cle: string): SetlistItem =>
+  ({ songSlug: slug, position, keyOverride: cle, showChords: true, showPinyin: true, useJianpu: false, jianpuSheet: false, structureOverride: null, sectionNotes: {}, notes: "" });
+const setlist = {
+  title: "Culte de la porte", leader: "Présidence", category: "Culte Francophone", date: "2099-01-03", language: "mixed", notes: "",
+  ownerId: "uid-owner", isPrivate: false,
+  items: [item("a-jamais-tu-es-saint", 1, "C#"), item("一切歌颂赞美", 2, "E")],
+};
+const docs = { [`setlists/${SETLIST_ID}`]: setlist };
+
+test.describe("app Musiciens : la porte", () => {
+  test("un musicien avec un dernier chant arrive sur le lecteur", async ({ page }) => {
+    await page.addInitScript((id) => localStorage.setItem("musiciens-dernier", JSON.stringify({ setlistId: id, chant: 2 })), SETLIST_ID);
+    await signInAs(page, MUSICIEN, docs, "/musiciens");
+    await expect(page).toHaveURL(new RegExp(`/musiciens/setlists/${SETLIST_ID}`), { timeout: 30_000 });
+    await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 30_000 });
+    await attendreMiseEnPage(page);
+  });
+
+  test("un musicien sans dernier voit la liste et ouvre une setlist dans le lecteur", async ({ page }) => {
+    await signInAs(page, MUSICIEN, docs, "/musiciens");
+    await expect(page.getByRole("heading", { name: "Setlists · À venir" })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("link", { name: /Culte de la porte/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/musiciens/setlists/${SETLIST_ID}`), { timeout: 30_000 });
+    await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 30_000 });
+    await attendreMiseEnPage(page);
+    // Le dernier chant ouvert est retenu.
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("musiciens-dernier"))).toContain(SETLIST_ID);
+  });
+
+  test("un non-musicien voit « Réservé aux musiciens » et le lien vers GCC", async ({ page }) => {
+    await signInAs(page, NON_MUSICIEN, docs, "/musiciens");
+    await expect(page.getByText("Réservé aux musiciens")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Ouvrir GCC" })).toHaveAttribute("href", "/");
+  });
+
+  test("le manifeste de la porte est servi, et /musiciens n'a que ce lien", async ({ request }) => {
+    const res = await request.get("/musiciens/manifest.webmanifest");
+    expect(res.ok()).toBe(true);
+    const m = await res.json();
+    expect(m.name).toBe("GCC Louange");
+    expect(m.start_url).toBe("/musiciens");
+    expect(m.scope).toBe("/musiciens");
+    const html = await (await request.get("/musiciens/")).text();
+    expect(html.match(/<link[^>]*rel="manifest"[^>]*>/g) ?? []).toHaveLength(1);
+    expect(html).toContain("/musiciens/manifest.webmanifest");
+  });
+
+  test("le proxy : `/` sert la porte sur musiciens.*, un autre chemin renvoie au site principal", async ({ request, baseURL }) => {
+    const port = new URL(baseURL!).port;
+    const host = `musiciens.localhost:${port}`;
+    const racine = await request.get("/", { headers: { host }, maxRedirects: 0 });
+    expect(racine.status()).toBe(200);
+    expect(await racine.text()).toContain("/musiciens/manifest.webmanifest");
+    // `trailingSlash` : `/planning` serait d'abord redirigé (308) vers `/planning/` par Next, avant le proxy.
+    const planning = await request.get("/planning/", { headers: { host }, maxRedirects: 0 });
+    expect(planning.status()).toBe(307);
+    // En local, l'URL de la requête reste `localhost` (seul l'en-tête Host est simulé) : Next rend le renvoi relatif.
+    expect(planning.headers()["location"]).toMatch(new RegExp(`^(http://localhost:${port})?/planning/$`));
+    // Hôte principal : rien ne change.
+    expect((await request.get("/musiciens/", { maxRedirects: 0 })).status()).toBe(200);
+  });
+});
