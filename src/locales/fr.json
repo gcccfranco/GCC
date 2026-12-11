@@ -3244,7 +3244,29 @@
         "chants": "Chants"
       }
     },
-    "accueil": "Choisissez une setlist pour la jouer."
+    "accueil": "Choisissez une setlist pour la jouer.",
+    "options": {
+      "mode": "Mode d’affichage",
+      "pages": "Pages",
+      "options": "Options",
+      "theme": "Thème : {{theme}}",
+      "themes": {
+        "clair": "Clair",
+        "sombre": "Sombre",
+        "sepia": "Sépia"
+      },
+      "vue": "Vue",
+      "ordreJoue": "Ordre joué",
+      "sectionsUniques": "Sections uniques",
+      "structure": "Structure",
+      "partition": "Partition",
+      "texte": "Texte",
+      "contenu": "Contenu",
+      "couleurs": "Couleurs",
+      "couleurAccords": "Accords",
+      "couleurBoutons": "Boutons",
+      "style": "Style de la partition"
+    }
   },
   "musiciens": {
     "entrees": {

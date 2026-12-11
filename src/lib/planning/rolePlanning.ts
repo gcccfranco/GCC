@@ -70,3 +70,19 @@ export function presideLeService(
     && (e.setlistDate ?? e.date) === setlist.date
     && !(e.moment && setlist.moment && e.moment !== setlist.moment))
 }
+
+/** Vues d'un musicien dans l'app Musiciens (Timothée, 11/12/2026 : « c'est juste pour les musiciens ») : ni présidence
+ *  ni choriste. */
+export const VUES_MUSICIEN = ["pianiste", "guitariste", "batteur"] as const satisfies readonly RolePreset[]
+
+/** App Musiciens : la vue du musicien à l'ouverture du lecteur. Celle de son service (planning) si c'est un instrument,
+ *  sinon celle de son premier instrument (profil `joue` : piano, guitare, batterie/cajon ; la basse lit les accords
+ *  comme le piano), sinon Pianiste (accords et paroles). */
+export function vueMusicien(rolePlanning: RolePreset | null | undefined, joue?: string[]): RolePreset {
+  if (rolePlanning && (VUES_MUSICIEN as readonly string[]).includes(rolePlanning)) return rolePlanning
+  for (const v of joue ?? []) {
+    const vue = VUE_DU_JOUE[v]
+    if (vue) return vue
+  }
+  return "pianiste"
+}

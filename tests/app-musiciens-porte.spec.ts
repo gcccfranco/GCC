@@ -41,6 +41,16 @@ test.describe("app Musiciens : la porte", () => {
     await expect.poll(() => page.evaluate(() => localStorage.getItem("musiciens-dernier"))).toContain(SETLIST_ID);
   });
 
+  test("le lecteur s'ouvre sur la vue de l'instrument du musicien, même si l'appareil avait retenu Choriste", async ({ page }) => {
+    const guitariste: FakeProfile = { ...MUSICIEN, uid: "uid-gautier", email: "gautier@example.com", ...musicien("guitare") };
+    await page.addInitScript(() => { localStorage.setItem("perf-role-preset-uid-gautier", "choriste"); localStorage.setItem("perf-role-asked-uid-gautier", "1"); });
+    await signInAs(page, guitariste, docs, `/musiciens/setlists/${SETLIST_ID}?chant=1`);
+    await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("perf-role-preset-uid-gautier"))).toBe("guitariste");
+    // Aucune question « Je joue » à l'entrée.
+    await expect(page.locator("#marge-affichage[data-ouvert=true]")).toHaveCount(0);
+  });
+
   test("un non-musicien voit « Réservé aux musiciens » et le lien vers GCC", async ({ page }) => {
     await signInAs(page, NON_MUSICIEN, docs, "/musiciens");
     await expect(page.getByText("Réservé aux musiciens")).toBeVisible();

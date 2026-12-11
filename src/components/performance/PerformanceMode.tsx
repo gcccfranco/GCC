@@ -8,6 +8,7 @@ import { Ilots, type BoutonIlot } from "@/components/musiciens/Ilots";
 import { BarrePoints } from "@/components/musiciens/BarrePoints";
 import { PanneauChants } from "@/components/musiciens/PanneauChants";
 import { PanneauSetlists } from "@/components/musiciens/PanneauSetlists";
+import { OptionsAffichage, type ThemeLecteur } from "@/components/musiciens/OptionsAffichage";
 import { useRouter } from "next/navigation";
 import { ecrirePanneau, lirePanneau, noterRecent, type PanneauGauche } from "@/lib/musiciens/memoire";
 import { BarreAnnotation } from "./BarreAnnotation";
@@ -76,6 +77,7 @@ import { useTaper } from "@/components/performance/hooks/useTaper";
 import { TEMPO_DEPART } from "@/lib/performance/tempo";
 import { getTailleAnnotee } from "@/lib/performance/tailleAnnotee";
 import { ROLE_IDS, getRole, roleDemande, setRole, type RolePreset } from "@/lib/performance/roleCompte";
+import { VUES_MUSICIEN } from "@/lib/planning/rolePlanning";
 import { barreDejaVue, marquerBarreVue } from "@/lib/performance/barreVue";
 import { useCouleursAccords } from "@/lib/couleurAccords";
 import { FOND_CLAIR, FOND_SOMBRE, SURFACE_MENU_CLAIRE, SURFACE_MENU_SOMBRE, TEINTES, garderContraste, getCouleurIcones, setCouleurIcones } from "@/lib/performance/couleurIcones";
@@ -432,7 +434,7 @@ interface PerformanceModeProps {
   onChantCourant?: (position: number) => void;
   /** App Musiciens (docs/spec-app-musiciens.md) : le lecteur est l'écran racine, ses barres sont les trois îlots.
    *  `chantSeul` : un chant joué seul, hors setlist (D12). */
-  app?: { chantSeul?: boolean };
+  app?: { chantSeul?: boolean; vue?: RolePreset };
   /** Ma partition (docs/spec-ma-partition.md) : quelle partition se lit, par chant ; sert aux signes et à la rubrique « Partition » de « Je joue ». */
   lectures?: Record<string, Lecture>;
   onChoisirLecture?: (slug: string, valeur: string) => void;
@@ -657,6 +659,16 @@ export function PerformanceMode({
 
   // ── Thème scène (indépendant du thème du site, mémorisé) ──
   const { stageTheme, setTheme } = useThemeScene();
+  // App Musiciens (D7) : Sépia, un thème clair au fond crème, dans le lecteur seulement (`perf-sepia`).
+  const [sepia, setSepiaEtat] = useState(() => { try { return !!app && localStorage.getItem("perf-sepia") === "1"; } catch { return false; } });
+  const themeLecteur: ThemeLecteur = stageTheme === "dark" ? "sombre" : sepia ? "sepia" : "clair";
+  const choisirTheme = (th: ThemeLecteur) => {
+    compter("cmd.louange.themeScene");
+    setTheme(th === "sombre" ? "dark" : "light");
+    setSepiaEtat(th === "sepia");
+    try { localStorage.setItem("perf-sepia", th === "sepia" ? "1" : "0"); } catch { /* stockage indisponible */ }
+  };
+  const [optionsApp, setOptionsApp] = useState(false);
   // La couleur affichée : le choix, corrigé pour garder 4,5:1 contre le fond. Posée sur la racine du mode et sur chaque menu (Portal).
   const couleursAccords = useCouleursAccords(uid, stageTheme, disposition);
   // Fond de la page : garde de lisibilité des traits (AN-4) et aperçu des préréglages.
@@ -714,7 +726,7 @@ export function PerformanceMode({
   // désigne un rôle : il s'applique à l'ouverture, avec une ligne « Réglé pour… / Changer » au lieu du popover.
   // Figé à l'ouverture, comme le rôle du planning ci-dessus.
   const [premiereEntree] = useState<RolePreset | null>(() =>
-    !roleDemande(uid) && initialShowChords === undefined && !horsLigne ? rolePlanning : null);
+    !app && !roleDemande(uid) && initialShowChords === undefined && !horsLigne ? rolePlanning : null);
   const [ligneEntree, setLigneEntree] = useState(premiereEntree !== null);
   const ligneVisible = ligneEntree && !annotateMode && popoverOuvert === null;
   // Sous un menu ouvert, la pastille s'efface : un toucher ne doit pas à la fois fermer le menu et choisir un rôle.
@@ -752,10 +764,17 @@ export function PerformanceMode({
 
   // Première ouverture de ce compte : « Je joue » s'ouvre seul avec la phrase d'accueil ; le rôle choisi (ou « Aucun »)
   // est retenu ensuite. Fermer sans répondre reporte la question à la prochaine ouverture.
-  const [accueilRole, setAccueilRole] = useState(() => !roleDemande(uid));
+  // App Musiciens : jamais de question, le lecteur s'ouvre sur la vue du musicien (ci-dessous).
+  const [accueilRole, setAccueilRole] = useState(() => !app && !roleDemande(uid));
 
   // L'ouverture automatique ancre le popover sous son icône : la barre de titre doit être visible.
   useEffect(() => {
+    // App Musiciens (Timothée, 11/12/2026) : directement sur la vue de son instrument, à chaque ouverture.
+    if (app?.vue) {
+      applyRolePreset(app.vue);
+      setEtatPastille("fini");
+      return;
+    }
     if (premiereEntree) {
       applyRolePreset(premiereEntree);
       compterRole(premiereEntree);
@@ -2061,6 +2080,7 @@ export function PerformanceMode({
       ? currentEntry?.block.artist || undefined
       : `${t("appMusiciens.ilots.positionSetlist", { n: rangJoue + 1, total: chantsJoues.length })} · ${setlistTitle}`;
   const boutonOuvert: BoutonIlot | null = annotateMode ? "annoter"
+    : optionsApp ? "options"
     : panneauG === "chants" ? "chants"
     : panneauG === "setlists" ? "setlists"
     : popoverOuvert === "affichage" ? "options"
@@ -2072,7 +2092,7 @@ export function PerformanceMode({
   const boutonIlot = (b: BoutonIlot) => {
     switch (b) {
       case "annoter": if (crayonIndispo) signalerCrayonIndispo(); else basculerAnnotation(); return;
-      case "options": basculerMenu("affichage"); return;
+      case "options": setPopoverOuvert(null); setOptionsApp((o) => !o); return;
       case "sections": case "menuChant": basculerMenu("reperes"); return;
       case "metronome": basculerMenu("metronome"); return;
       case "outils": basculerMenu("outils"); return;
@@ -2209,6 +2229,65 @@ export function PerformanceMode({
     />
   );
 
+  // Couleur des boutons (FS-A) : dans la marge Affichage et, dans l'app Musiciens, dans les Options (D3).
+  const paletteIcones = (
+    <div className="space-y-2">
+      <TitreRubrique id="perf-couleur-icones">{t("performance.iconColor")}</TitreRubrique>
+      <div
+        role="radiogroup"
+        aria-labelledby="perf-couleur-icones"
+        className="grid grid-cols-4 justify-items-center gap-1"
+        onKeyDown={(e) => {
+          // Radiogroup standard : ← ↑ et → ↓ passent à la teinte voisine en la choisissant (« Autre couleur » en dernier).
+          const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+          if (d === 0) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const ids = [...TEINTES.map((c) => c.id), "autre"];
+          const suivant = ids[(ids.indexOf(teinteChoisie) + d + ids.length) % ids.length];
+          if (suivant === "autre") setCercleOuvert(true);
+          else {
+            setCercleOuvert(false);
+            choisirCouleur(TEINTES.find((c) => c.id === suivant)!.hex);
+          }
+          e.currentTarget.querySelector<HTMLElement>(`[data-teinte="${suivant}"]`)?.focus();
+        }}
+      >
+        {TEINTES.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            role="radio"
+            aria-checked={teinteChoisie === c.id}
+            aria-label={t(`performance.iconColors.${c.id}`)}
+            data-teinte={c.id}
+            tabIndex={teinteChoisie === c.id ? 0 : -1}
+            onClick={() => { setCercleOuvert(false); choisirCouleur(c.hex); }}
+            className={`h-11 w-11 rounded-full border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              teinteChoisie === c.id ? PASTILLE_CHOISIE : ""
+            }`}
+            // La pastille montre la couleur telle qu'elle sera dans la barre, sur le thème courant.
+            style={{ background: garderContraste(c.hex, stageTheme === "dark" ? FOND_SOMBRE : FOND_CLAIR) }}
+          />
+        ))}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={teinteChoisie === "autre"}
+          aria-label={t("performance.iconColors.autre")}
+          data-teinte="autre"
+          tabIndex={teinteChoisie === "autre" ? 0 : -1}
+          onClick={() => setCercleOuvert((o) => !o)}
+          className={`h-11 w-11 rounded-full border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            teinteChoisie === "autre" ? PASTILLE_CHOISIE : ""
+          }`}
+          style={{ background: "conic-gradient(hsl(0 70% 50%), hsl(60 70% 50%), hsl(120 70% 50%), hsl(180 70% 50%), hsl(240 70% 50%), hsl(300 70% 50%), hsl(360 70% 50%))" }}
+        />
+      </div>
+      {cercleOuvert && <CercleChromatique valeur={couleurChoix} fond={stageTheme === "dark" ? FOND_SOMBRE : FOND_CLAIR} onChange={choisirCouleur} />}
+    </div>
+  );
+
   return (
     <FournisseurIcis value={icisDuLouange}>
     <FournisseurNoms value={ideesActives && !annotateMode}>
@@ -2219,6 +2298,7 @@ export function PerformanceMode({
       data-deux-colonnes={twoColumns || undefined}
       data-barre-ouverte={showChrome ? "" : undefined}
       data-demi-page={demiActif ? "" : undefined}
+      data-sepia={sepia && stageTheme !== "dark" ? "" : undefined}
       data-annotation={annotateMode ? "" : undefined}
       data-cle-ancienne={cleAncienne ?? undefined}
       data-cle-page={currentPageKey}
@@ -2916,6 +2996,26 @@ export function PerformanceMode({
         />
       )}
 
+      {app && optionsApp && (
+        <OptionsAffichage
+          onFermer={() => setOptionsApp(false)}
+          sombre={stageTheme === "dark"}
+          deuxColonnes={twoColumnsAvailable ? { on: twoColumnsPref !== "0", basculer: toggleTwoColumns } : undefined}
+          demi={{ on: demiOn, basculer: basculerDemi }}
+          theme={themeLecteur}
+          choisirTheme={choisirTheme}
+          ordre={affichageVu}
+          choisirOrdre={changeAffichage}
+          jianpu={hasJianpuSheets && !structureMode ? { on: interrupteurAllume(jianpuPrefVu), set: (v) => onJianpuPrefChange(prefDepuisInterrupteur(v)) } : undefined}
+          accords={rolePreset === "choriste" || rolePreset === "presidence" ? undefined : { on: chordsShown, set: (v) => { clearRolePreset(); quitterStructureSeule(); setShowChords(v); } }}
+          paroles={{ on: !lyricsHidden, set: (v) => { clearRolePreset(); quitterStructureSeule(); toggleHideLyrics(!v); } }}
+          pinyin={aPinyin ? { on: showPinyin, set: toggleShowPinyin } : undefined}
+          taille={{ valeur: fontScale, plus: () => changeFontScale(0.1), moins: () => changeFontScale(-0.1), min: fontScale <= MIN_FONT_SCALE || annotateMode, max: fontScale >= MAX_FONT_SCALE || annotateMode }}
+          couleurAccords={rolePreset === "choriste" || rolePreset === "presidence" ? undefined : <ChoixCouleurAccords variante="panneau" theme={stageTheme} sansMention />}
+          couleurBoutons={paletteIcones}
+          disposition={<ChoixDisposition variante="panneau" souple langue={currentEntry?.block.language === "zh" ? "zh" : "fr"} couleur="var(--couleur-icones)" disposition={disposition} changeDisposition={changeDisposition} />}
+        />
+      )}
       {app && panneauG === "setlists" && (
         <PanneauSetlists
           epingle={panneauEpingle}
@@ -2965,7 +3065,7 @@ export function PerformanceMode({
               </p>
             )}
             <div className="flex flex-col">
-              {ROLE_IDS.map((id) => {
+              {ROLE_IDS.filter((id) => !app || (VUES_MUSICIEN as readonly string[]).includes(id)).map((id) => {
                 const Icone = ICONES_ROLE[id];
                 const actif = rolePreset === id;
                 return (
@@ -3118,61 +3218,7 @@ export function PerformanceMode({
               </div>
             </SettingRow>
 
-            <div className="space-y-2">
-              <TitreRubrique id="perf-couleur-icones">{t("performance.iconColor")}</TitreRubrique>
-              <div
-                role="radiogroup"
-                aria-labelledby="perf-couleur-icones"
-                className="grid grid-cols-4 justify-items-center gap-1"
-                onKeyDown={(e) => {
-                  // Radiogroup standard : ← ↑ et → ↓ passent à la teinte voisine en la choisissant (« Autre couleur » en dernier).
-                  const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-                  if (d === 0) return;
-                  e.preventDefault();
-                  e.stopPropagation();
-                  const ids = [...TEINTES.map((c) => c.id), "autre"];
-                  const suivant = ids[(ids.indexOf(teinteChoisie) + d + ids.length) % ids.length];
-                  if (suivant === "autre") setCercleOuvert(true);
-                  else {
-                    setCercleOuvert(false);
-                    choisirCouleur(TEINTES.find((c) => c.id === suivant)!.hex);
-                  }
-                  e.currentTarget.querySelector<HTMLElement>(`[data-teinte="${suivant}"]`)?.focus();
-                }}
-              >
-                {TEINTES.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={teinteChoisie === c.id}
-                    aria-label={t(`performance.iconColors.${c.id}`)}
-                    data-teinte={c.id}
-                    tabIndex={teinteChoisie === c.id ? 0 : -1}
-                    onClick={() => { setCercleOuvert(false); choisirCouleur(c.hex); }}
-                    className={`h-11 w-11 rounded-full border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      teinteChoisie === c.id ? PASTILLE_CHOISIE : ""
-                    }`}
-                    // La pastille montre la couleur telle qu'elle sera dans la barre, sur le thème courant.
-                    style={{ background: garderContraste(c.hex, stageTheme === "dark" ? FOND_SOMBRE : FOND_CLAIR) }}
-                  />
-                ))}
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={teinteChoisie === "autre"}
-                  aria-label={t("performance.iconColors.autre")}
-                  data-teinte="autre"
-                  tabIndex={teinteChoisie === "autre" ? 0 : -1}
-                  onClick={() => setCercleOuvert((o) => !o)}
-                  className={`h-11 w-11 rounded-full border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                    teinteChoisie === "autre" ? PASTILLE_CHOISIE : ""
-                  }`}
-                  style={{ background: "conic-gradient(hsl(0 70% 50%), hsl(60 70% 50%), hsl(120 70% 50%), hsl(180 70% 50%), hsl(240 70% 50%), hsl(300 70% 50%), hsl(360 70% 50%))" }}
-                />
-              </div>
-              {cercleOuvert && <CercleChromatique valeur={couleurChoix} fond={stageTheme === "dark" ? FOND_SOMBRE : FOND_CLAIR} onChange={choisirCouleur} />}
-            </div>
+            {paletteIcones}
           </div>
         }
       />

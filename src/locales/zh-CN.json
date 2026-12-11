@@ -3208,7 +3208,29 @@
         "chants": "诗歌"
       }
     },
-    "accueil": "选择一个歌单开始弹奏。"
+    "accueil": "选择一个歌单开始弹奏。",
+    "options": {
+      "mode": "显示模式",
+      "pages": "分页",
+      "options": "选项",
+      "theme": "主题：{{theme}}",
+      "themes": {
+        "clair": "浅色",
+        "sombre": "深色",
+        "sepia": "米色"
+      },
+      "vue": "视图",
+      "ordreJoue": "演奏顺序",
+      "sectionsUniques": "段落不重复",
+      "structure": "结构",
+      "partition": "乐谱",
+      "texte": "文字",
+      "contenu": "内容",
+      "couleurs": "颜色",
+      "couleurAccords": "和弦",
+      "couleurBoutons": "按钮",
+      "style": "乐谱样式"
+    }
   },
   "musiciens": {
     "entrees": {

@@ -1206,3 +1206,6 @@
   .panneau-entre-droite { animation: panneau-entre-droite 0.38s cubic-bezier(0.32, 0.72, 0, 1); }
   .popover-entre { animation: popover-entre 0.22s cubic-bezier(0.32, 0.72, 0, 1); }
 }
+/* App Musiciens, thème Sépia (D7) : le fond crème de la planche (#f7f1e3), dans le lecteur seulement ; les couleurs de
+   section (--sec-*, zone gelée) ne changent pas. */
+[data-performance-mode][data-sepia] { --background: 42 55.6% 92.94%; }

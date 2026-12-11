@@ -6,7 +6,8 @@ import { useTranslation } from "react-i18next";
 import { PerformanceMode } from "@/components/performance/PerformanceMode";
 import { usePreferencesAffichage } from "@/app/setlists/[id]/_hooks/usePreferencesAffichage";
 import { fetchSongAST, type SongContent } from "@/lib/api/songs";
-import { useAuth } from "@/lib/firebase/auth";
+import { useProfile } from "@/lib/firebase/users";
+import { vueMusicien } from "@/lib/planning/rolePlanning";
 import { ecrireDernier } from "@/lib/musiciens/memoire";
 import type { SetlistItem } from "@/types/setList";
 
@@ -15,7 +16,7 @@ import type { SetlistItem } from "@/types/setList";
 export function LecteurChantSeul({ slug }: { slug: string }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { user, loading } = useAuth();
+  const { user, profile, loading } = useProfile();
   const [contenu, setContenu] = useState<SongContent | null | undefined>(undefined);
   const { layout, jianpuPref, changeLayout, changeJianpuPref } = usePreferencesAffichage(user?.uid ?? null, loading);
 
@@ -43,7 +44,7 @@ export function LecteurChantSeul({ slug }: { slug: string }) {
       onAffichageChange={changeLayout}
       jianpuPref={jianpuPref}
       onJianpuPrefChange={changeJianpuPref}
-      app={{ chantSeul: true }}
+      app={{ chantSeul: true, vue: vueMusicien(null, profile?.joue) }}
       onOuvrirSetlist={(id) => router.push(`/musiciens/setlists/${id}`)}
       onClose={() => router.push("/musiciens?liste=1")}
     />

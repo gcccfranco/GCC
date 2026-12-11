@@ -72,13 +72,15 @@ test.describe("app Musiciens : les îlots", () => {
   test("chaque bouton ouvre son menu et le marque ouvert", async ({ page }, info) => {
     await ouvrir(page);
     await montrerBarres(page);
-    for (const [b, cible] of [["options", "#marge-affichage[data-ouvert=true]"], ["metronome", "[data-panneau-metronome]"], ["outils", "[data-menu-louange]"], ["setlists", "[data-menu-louange]"]] as const) {
+    for (const [b, cible] of [["options", "[data-options-affichage]"], ["metronome", "[data-panneau-metronome]"], ["outils", "[data-menu-louange]"], ["setlists", "[data-panneau-musiciens=panneau-setlists]"]] as const) {
       await page.locator(`[data-ilot-bouton="${b}"]`).click();
       await expect(page.locator(`[data-ilot-bouton="${b}"]`)).toHaveAttribute("aria-expanded", "true");
       await expect(page.locator(cible).first()).toBeVisible();
       if (b === "options") await page.screenshot({ path: test.info().outputPath(`options-${info.project.name}.png`) });
       await page.keyboard.press("Escape");
       await expect(page.locator(`[data-ilot-bouton="${b}"]`)).toHaveAttribute("aria-expanded", "false");
+      // Le menu précédent a fini de se fermer (Radix écoute encore Échap pendant sa sortie).
+      await expect(page.locator("[data-menu-louange]:visible")).toHaveCount(0);
     }
   });
 

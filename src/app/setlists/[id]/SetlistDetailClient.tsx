@@ -84,6 +84,7 @@ import { getRoleSansMigrer } from "@/lib/performance/roleCompte";
 import { aDesRetouches } from "@/lib/jianpu/retouches";
 import { fetchSongAST, type SongContent} from "@/lib/api/songs";
 import { ecrireDernier } from "@/lib/musiciens/memoire";
+import { vueMusicien } from "@/lib/planning/rolePlanning";
 import { PerformanceMode } from "@/components/performance/PerformanceMode";
 import { choixScanDesAjouts, itemsAvecAjouts, positionApres, type AjoutLocal } from "@/lib/performance/ajoutsLocaux";
 import { EditLineSheet, type EditLineTarget } from "@/components/setlists/EditLineSheet";
@@ -2693,7 +2694,7 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
           echecTraits={echecTraits}
           traitsEnAttente={mesPartitions.enAttente}
           chargerToutesSetlists={user ? chargerToutesSetlists : undefined}
-          app={app ? {} : undefined}
+          app={app ? { vue: vueMusicien(rolePlanning, profile?.joue) } : undefined}
           onChantCourant={app ? (position) => {
             const n = setlist.items.filter((it) => it.type !== "transition" && it.type !== "proposition").findIndex((it) => it.position === position) + 1;
             if (n >= 1) ecrireDernier({ setlistId: id, chant: n });
