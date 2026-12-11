@@ -93,9 +93,11 @@ function Pastilles({ label, valeurs, choisie, onChoix }: { label: string; valeur
 export function PanneauMetronome({
   ouvert, onFermer, tempo, tempoAppareil, tempoFichier, fixerTempo, effacerTempo, mesure, mesureTexte, changerMesure,
   accents, tournerAccent, subdivision, changerSubdivision, decompte, changerDecompte, marche, onMarche, bande, setBande, son, setSon, sonType, changerSonType, volume, changerVolume, couleur,
-  taper, clavier, entrOuvert, setEntrOuvert, cases, changerCase, valeursEntr, changerValeursEntr, appui,
+  taper, clavier, entrOuvert, setEntrOuvert, cases, changerCase, valeursEntr, changerValeursEntr, appui, sansCadre = false,
 }: {
   ouvert: boolean;
+  /** App Musiciens (T7) : le corps seul, rendu dans l'onglet Métronome du popover de l'îlot. */
+  sansCadre?: boolean;
   onFermer: () => void;
   tempo: number;
   tempoAppareil: number | null;
@@ -163,8 +165,7 @@ export function PanneauMetronome({
     { id: "2", nom: t("panneauMetronome.mesure2") },
   ];
 
-  return (
-    <MenuLouange id="metronome" titre={t("panneauMetronome.titre")} ouvert={ouvert} onOuvertChange={(o) => !o && onFermer()} couleur={couleur} labelFermer={t("panneauMetronome.fermer")}>
+  const corps = (
     <div
       data-panneau-metronome
       data-testid="panneau-metronome"
@@ -417,6 +418,11 @@ export function PanneauMetronome({
           </div>
         </div>
     </div>
+  );
+  if (sansCadre) return corps;
+  return (
+    <MenuLouange id="metronome" titre={t("panneauMetronome.titre")} ouvert={ouvert} onOuvertChange={(o) => !o && onFermer()} couleur={couleur} labelFermer={t("panneauMetronome.fermer")}>
+      {corps}
     </MenuLouange>
   );
 }

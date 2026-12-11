@@ -3258,6 +3258,14 @@
       "ceChant": "本首诗歌",
       "chants": "诗歌",
       "aucun": "没有找到诗歌。"
+    },
+    "diapason": {
+      "tonique": "{{cle}} 的主音（当前调）",
+      "sansTonalite": "这首诗歌没有调性：A 440",
+      "jouer": "播放",
+      "arreter": "停止",
+      "autreNote": "其他音",
+      "toniqueCourte": "（主音）"
     }
   },
   "musiciens": {

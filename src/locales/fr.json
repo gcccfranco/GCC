@@ -3294,6 +3294,14 @@
       "ceChant": "Ce chant",
       "chants": "Chants",
       "aucun": "Aucun chant trouvé."
+    },
+    "diapason": {
+      "tonique": "Tonique de {{cle}}, la tonalité jouée",
+      "sansTonalite": "Ce chant n'a pas de tonalité : la 440",
+      "jouer": "Jouer la note",
+      "arreter": "Arrêter",
+      "autreNote": "Autre note",
+      "toniqueCourte": "(tonique)"
     }
   },
   "musiciens": {

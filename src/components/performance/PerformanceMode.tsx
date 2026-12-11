@@ -11,6 +11,7 @@ import { PanneauSetlists } from "@/components/musiciens/PanneauSetlists";
 import { PanneauSections } from "@/components/musiciens/PanneauSections";
 import { MenuChant, type AjoutSetlist } from "@/components/musiciens/MenuChant";
 import { Rechercher } from "@/components/musiciens/Rechercher";
+import { PopoverMetronome, type OngletMetronome } from "@/components/musiciens/PopoverMetronome";
 import { basculerPageMarquee, pagesMarquees } from "@/lib/musiciens/pagesMarquees";
 import { ajouterChantASetlist } from "@/lib/musiciens/ajoutSetlist";
 import { OptionsAffichage, type ThemeLecteur } from "@/components/musiciens/OptionsAffichage";
@@ -678,7 +679,11 @@ export function PerformanceMode({
   };
   const [optionsApp, setOptionsApp] = useState(false);
   // App Musiciens (T6) : popover ouvert sous un bouton des îlots ; pages marquées du chant lu ; ajout à une setlist.
-  const [menuApp, setMenuApp] = useState<"menuChant" | "rechercher" | null>(null);
+  const [menuApp, setMenuApp] = useState<"menuChant" | "rechercher" | "metronome" | null>(null);
+  const [ongletMetro, setOngletMetro] = useState<OngletMetronome>(() => {
+    try { return localStorage.getItem("musiciens-metro-onglet") === "diapason" ? "diapason" : "metronome"; } catch { return "metronome"; }
+  });
+  const choisirOngletMetro = (o: OngletMetronome) => { setOngletMetro(o); try { localStorage.setItem("musiciens-metro-onglet", o); } catch { /* stockage refusé */ } };
   const [marques, setMarques] = useState<{ slug: string; pages: number[] } | null>(null);
   const [ajoutApp, setAjoutApp] = useState<{ slug: string; etat: AjoutSetlist["etat"]; dedans: boolean } | null>(null);
   const [aAjouterApp, setAAjouterApp] = useState<{ slug: string; titre: string; cle?: string | null } | null>(null);
@@ -2109,13 +2114,55 @@ export function PerformanceMode({
       case "options": setPopoverOuvert(null); setMenuApp(null); setOptionsApp((o) => !o); return;
       case "sections": setPopoverOuvert(null); setMenuApp(null); setPanneauG(panneauG === "sections" ? null : "sections"); return;
       case "menuChant": case "rechercher": setPopoverOuvert(null); setMenuApp(menuApp === b ? null : b); return;
-      case "metronome": basculerMenu("metronome"); return;
+      case "metronome": setPopoverOuvert(null); setMenuApp(menuApp === "metronome" ? null : "metronome"); return;
       case "outils": basculerMenu("outils"); return;
       case "chants": setPopoverOuvert(null); setMenuApp(null); setPanneauG(panneauG === "chants" ? null : "chants"); return;
       case "setlists": setPopoverOuvert(null); setMenuApp(null); setAAjouterApp(null); setPanneauG(panneauG === "setlists" ? null : "setlists"); return;
     }
   };
   // Panneau Sections, Rechercher, menu du chant (T6). Les pages se comptent dans le chant lu.
+  // Métronome : le panneau du mode louange ; dans l'app, l'onglet Métronome du popover de l'îlot (T7).
+  const panneauMetronome = (
+  <PanneauMetronome
+    sansCadre={!!app}
+    ouvert={popoverOuvert === "metronome"}
+    onFermer={() => fermerMenu("metronome")}
+    tempo={tempoLiseret ?? TEMPO_DEPART}
+    tempoAppareil={tempoAppareil}
+    tempoFichier={tempoFichier}
+    fixerTempo={fixerTempo}
+    effacerTempo={effacerTempo}
+    mesure={mesureBande}
+    mesureTexte={mesureTexte}
+    changerMesure={changerMesure}
+    accents={accents}
+    tournerAccent={tournerAccent}
+    subdivision={subdivision}
+    changerSubdivision={changerSubdivision}
+    decompte={decompte}
+    changerDecompte={changerDecompte}
+    marche={metroMarche}
+    onMarche={() => setMetroMarche((m) => !m)}
+    bande={metronome}
+    setBande={setMetronome}
+    couleur={couleurMenus}
+    son={son}
+    setSon={setSon}
+    sonType={sonType}
+    changerSonType={changerSonType}
+    volume={volume}
+    changerVolume={changerVolume}
+    taper={taper}
+    clavier={clavierVu || pointeurFin}
+    entrOuvert={entrOuvert}
+    setEntrOuvert={setEntrOuvert}
+    cases={casesEntr}
+    changerCase={changerCaseEntr}
+    valeursEntr={valeursEntr}
+    changerValeursEntr={changerValeursEntr}
+    appui={appuiMetro}
+  />
+  );
   const allerApp = (page: number) => { goToPage(page, pages.length); if (!panneauEpingle && panneauG !== null) setPanneauG(null); };
   const sectionsApp = reperes.map((r) => ({ uid: r.uid, nom: formatSectionName(r.section, t), cle: paletteKeyOf(r.section), page: r.page }));
   const marquesChant = entreeSlug && marques?.slug === entreeSlug ? marques.pages : entreeSlug && app ? pagesMarquees(entreeSlug) : [];
@@ -2923,6 +2970,7 @@ export function PerformanceMode({
             ligne2={ligne2Ilot}
             ouvert={boutonOuvert}
             annoter={!!(user && !horsLigne && (crayonPret || crayonIndispo))}
+            iconeMetronome={ongletMetro}
             onBouton={boutonIlot}
           />
         ) : (
@@ -2989,44 +3037,9 @@ export function PerformanceMode({
       </MenuLouange>
 
       {/* Panneau Métronome : remplace la feuille Tempo ; il remplacera la marge « Affichage » quand elle sera montée en louange (RU-5). */}
-      <PanneauMetronome
-        ouvert={popoverOuvert === "metronome"}
-        onFermer={() => fermerMenu("metronome")}
-        tempo={tempoLiseret ?? TEMPO_DEPART}
-        tempoAppareil={tempoAppareil}
-        tempoFichier={tempoFichier}
-        fixerTempo={fixerTempo}
-        effacerTempo={effacerTempo}
-        mesure={mesureBande}
-        mesureTexte={mesureTexte}
-        changerMesure={changerMesure}
-        accents={accents}
-        tournerAccent={tournerAccent}
-        subdivision={subdivision}
-        changerSubdivision={changerSubdivision}
-        decompte={decompte}
-        changerDecompte={changerDecompte}
-        marche={metroMarche}
-        onMarche={() => setMetroMarche((m) => !m)}
-        bande={metronome}
-        setBande={setMetronome}
-        couleur={couleurMenus}
-        son={son}
-        setSon={setSon}
-        sonType={sonType}
-        changerSonType={changerSonType}
-        volume={volume}
-        changerVolume={changerVolume}
-        taper={taper}
-        clavier={clavierVu || pointeurFin}
-        entrOuvert={entrOuvert}
-        setEntrOuvert={setEntrOuvert}
-        cases={casesEntr}
-        changerCase={changerCaseEntr}
-        valeursEntr={valeursEntr}
-        changerValeursEntr={changerValeursEntr}
-        appui={appuiMetro}
-      />
+      {app ? menuApp === "metronome" && (
+        <PopoverMetronome onglet={ongletMetro} setOnglet={choisirOngletMetro} cle={cleJouee} couleur={garderContraste(couleurChoix, SURFACE_MENU_SOMBRE)} metronome={panneauMetronome} onFermer={() => setMenuApp(null)} />
+      ) : panneauMetronome}
       <MenuLouange id="outils" titre={t("performance.toolsMenu")} ouvert={popoverOuvert === "outils"} onOuvertChange={(o) => !o && fermerMenu("outils")} couleur={couleurMenus}>
         {contenuOutils}
       </MenuLouange>

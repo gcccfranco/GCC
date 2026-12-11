@@ -27,6 +27,8 @@ const SPECS_GRAND_ECRAN = [
   /app-musiciens-options\.spec\.ts/,
   // App Musiciens, T6 : menu du chant, Sections, Rechercher.
   /app-musiciens-sections\.spec\.ts/,
+  // App Musiciens, T7 : Métronome et Diapason.
+  /app-musiciens-metronome\.spec\.ts/,
   // Lot AS, T5 (docs/spec-reserver-unique-fetes.md) : la carte de la fête dans Évènements et la fête passée dans « Passés ».
   /evenements-fete\.spec\.ts/,
   // Lot AS, T6 : l'évènement épinglé en grand (une ou plusieurs cartes, rangée qui défile, avec ou sans image).
