@@ -382,7 +382,7 @@ Specs dans `docs/` ; « archive § 3.X » = `grep -n '^### X\.' docs/archive/feu
 | AU | Trop de pages, contenus répétés (Timothée, 29/11, capture de la page d'un service : « je pense qu'elle peut être supprimé ça fait trop redondant ») | `audit-pages-2026-11-29.md` (audit, huit propositions P1 à P8) | audit rendu le 29/11 ; P8 (« Ton avis ») : retrait décidé par Timothée le 29/11 ; deux planches avant / après demandées (« Fait pour toutes les modifications ») ; aucune spec, aucun go |
 | AW | Refonte du fonctionnement des sessions (Timothée, 11/12 : « ça te limite trop et je dépense plus de tokens que je ne devrais ») | `spec-refonte-fonctionnement.md` | fait 11/12/2026 (branche `sous-domaines`) |
 | AX | Suite Playwright complète dans GitHub Actions (gratuit, dépôt public), à la place des 32 morceaux confiés à des sessions | à spécifier (AW, décision 4) | spec à écrire ; code sur go |
-| AY | Design de l'app principale allégé (Timothée, 11/12 : « elle est un peu surchargée ») ; suite de AU | planche interactive (artefact), puis spec | planche en cours |
+| AY | Design de l'app principale allégé (Timothée, 11/12 : « elle est un peu surchargée ») ; brief Navigation 2.0 du 9/12 à adapter aux décisions des 06-07/12 (`docs/intent/navigation-2-0.md`) ; suite de AU | planche interactive (artefact, plusieurs modèles), puis spec | planche à faire dans une session neuve |
 
 **Chantiers sans lettre** (journal, archive § 6) : 简谱 par défaut puis piste A partout (`spec-jianpu-integration.md`,
 lot 1 en ligne, lot 3 codé 12–18/10) ; relevé des écarts et corrections (`spec-corrections-apres-releve.md`, 08–11/10) ;
