@@ -332,3 +332,14 @@ Qui voit un évènement et comment un extérieur s'inscrit (« ça faut qu'on y 
 Constat : « Toute l'église » est en fait public, même sans compte ; un évènement `sansCompte` accepte n'importe quel
 nom, sans contact ni accord (5 par adresse et par 10 minutes, 60 places). Pistes données : ajouter « Membres
 seulement » ; inscription des extérieurs après accord du responsable. Ne rien coder ni spécifier sans sa réponse.
+
+**Réponse de Timothée (12/12/2026)**, après avis d'un membre de l'église : tant qu'il n'y a pas de site invité, une
+personne extérieure s'inscrit par un membre qui la déclare en « +1 » (nom, prénom), avec la mention qu'elle est sous
+la responsabilité de la personne qui l'a invitée ; même avec un site invité plus tard, il faut savoir « par qui »
+elle vient. Pour inviter des extérieurs (badminton, etc.), c'est toujours un membre qui invite. Et : « on retire la
+page pour les invités quand on arrive sur le site faudra directement se connecter » (repris par le lot AY,
+`spec-navigation-2.md` § 2.5 ; le « +1 » reste au lot BA, spec à écrire).
+Suite du même échange (12/12) : **le site invité est abandonné** (« je vais le dégager » ; les informations pour
+l'extérieur iront sur le site vitrine de l'église si besoin). Le « +1 » est gardé, et devient un **« +N »** : un
+membre s'inscrit et ajoute un ou plusieurs invités ; une semaine plus tard il peut en ajouter encore, rattachés à
+lui ; on sait toujours qui vient par qui.

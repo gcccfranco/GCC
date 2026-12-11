@@ -15,7 +15,7 @@
 |----|-------------|------------------------|
 | V1 | L'onglet s'appelle « Louange » (敬拜) à côté de l'app « GCC Louange » | appliqué ; le bouton vers l'app dit toujours « GCC Louange » en entier |
 | V2 | La page d'un service (`/mes-services/[date]`) disparaît ; un service ouvre une feuille : l'équipe, puis la setlist (P1) | appliqué en E3 ; l'adresse reste et ouvre la feuille (§ 4) |
-| V3 | Plus de logo dans les en-têtes, seulement à la connexion et sur l'icône | **corrigé par Timothée (12/12)** : le logo reste sur ordinateur (barre latérale), suivi de « GCC » pour un membre et de « Grace Church » pour un visiteur ; plus de logo dans les en-têtes au téléphone et à la tablette |
+| V3 | Plus de logo dans les en-têtes, seulement à la connexion et sur l'icône | **corrigé par Timothée (12/12)** : le logo reste sur ordinateur (barre latérale), suivi de « GCC » ; plus de logo dans les en-têtes au téléphone et à la tablette |
 | V4 | « Seulement mes dates » allumé au départ, sauf si la personne n'a aucune date dans ce planning ; choix retenu | appliqué en E2, retenu par planning sur l'appareil |
 | V5 | Mode dimanche de 8:00 à la fin du dernier service du jour | appliqué en D1 : de 8:00 à 17:00 (fin de l'EDD et du culte sinophone, `emploi.ts`) |
 | V6 | D'une app à l'autre sur iPhone et iPad installés : une feuille « touche l'autre app sur ton écran d'accueil » | appliqué en N2, **seulement quand l'autre app a sa propre adresse** (§ 2.3) |
@@ -24,7 +24,7 @@
 ## 1. Objectif et critères de succès
 
 Une seule barre de quatre onglets, **Accueil · Planning · Louange · Église**, et le profil en cercle à côté de la
-cloche. Un visiteur sans compte a deux onglets, **Église · Chants**. Une personne qui sert ouvre l'app et lit tout de
+cloche. **Il n'y a plus de visiteur** (§ 2.5) : sans session, on arrive sur la connexion. Une personne qui sert ouvre l'app et lit tout de
 suite ce qui la concerne ; le dimanche, le service en cours passe en tête.
 
 Critères (vérifiables en local, interrupteur allumé, Firestore simulé) :
@@ -32,7 +32,7 @@ Critères (vérifiables en local, interrupteur allumé, Firestore simulé) :
    visible, aucune barre du haut ; chaque page principale a son grand titre à gauche, la cloche et le cercle du
    profil à droite. Ordinateur et tablette paysage : la barre latérale porte les mêmes quatre entrées.
 2. Le sélecteur App · Musiciens · Back-Office n'apparaît nulle part ; le Profil a « Mes applis » pour qui y a droit.
-3. Un visiteur arrive sur Église, voit Église · Chants, aucun nom de membre, ni planning, ni setlist, ni Salles.
+3. Sans session, toute adresse de l'app ouvre la connexion, puis revient à l'adresse demandée une fois connecté.
 4. Aucune fonction d'aujourd'hui ne manque : chaque ligne du § 3 se retrouve à sa nouvelle place.
 5. Toutes les anciennes adresses et les liens des notifications déjà envoyées ouvrent une page utile (§ 4).
 6. Interrupteur éteint : l'app est **exactement** celle d'aujourd'hui (les specs existantes passent sans retouche).
@@ -105,7 +105,28 @@ calendrier (.ics, abonnement), un « Bonsoir » ou « Bon dimanche », un compte
    modification de setlist, en plein écran (partition, mode louange) et à la première ouverture.
 6. Zones de clic de 44 × 44 au moins ; un bouton qu'on n'a pas le droit d'utiliser ne s'affiche pas.
 7. Le cercle du profil porte l'initiale ; un point rouge s'y ajoute pour un responsable qui a des plannings à remplir.
-8. Visiteur : à la place du cercle, « Se connecter », et la langue (FR · 中文), qu'il a aujourd'hui dans la barre du haut.
+8. La langue (FR · 中文) reste sur l'écran de connexion, pour qui n'a pas encore de compte.
+
+### 2.5 Plus de visiteur : on se connecte d'abord (Timothée, 12/12)
+
+Ses mots : « on retire la page pour les invités quand on arrive sur le site faudra directement se connecter ». Cela
+remplace la décision du 11/12 (« deux onglets, Église puis Chants ») et le § 3.4 du brief sur « S'inscrire ».
+
+- Interrupteur allumé, toute page de l'app demande une session : sans elle, `/login?from=<adresse>`, puis retour à
+  l'adresse demandée. Restent ouvertes : `/login`, `/signup`, la page de mot de passe oublié, les routes API, les
+  fichiers (`songs-index.json`, polices, icônes), et l'app GCC Louange (qui a déjà sa garde, hors lot).
+- La garde est côté navigateur (la session Firebase n'est connue que là), comme `RequireAuth` ; la marque « était
+  connecté » (`data-connecte`) évite qu'un membre voie la connexion passer au chargement.
+- Ce qui ferme avec elle : les chants et le calendrier publics, la fiche publique d'un évènement, et l'inscription
+  d'une personne sans compte (`sansCompte`, route `api/evenements/inscription`). La route API n'est pas modifiée dans
+  ce lot : sans page, elle n'est plus appelée ; elle sera revue avec le lot BA.
+- Ce qui ne change pas : les droits (aucune règle Firestore ne bouge), la création de compte, l'app installée (qui
+  s'ouvre sur la connexion si la session a expiré).
+- **Lot BA, réponse de Timothée (12/12, après avis d'un membre de l'église)** : une personne extérieure vient
+  toujours par un membre, qui l'inscrit en « +1 » (nom, prénom, « sous la responsabilité de la personne qui l'a
+  invité »). Le site invité est abandonné (les infos pour l'extérieur iront sur le site vitrine de l'église) ; le
+  « +1 » devient un « +N » : le membre ajoute ses invités à son inscription, encore plus tard si besoin, tous
+  rattachés à lui. **Hors de ce lot** : BA aura sa spec.
 
 ## 3. Où va chaque page et chaque fonction (rien ne disparaît sans être listé)
 
@@ -115,7 +136,7 @@ Allumé. « Onglet » = l'entrée de barre qui s'allume.
 
 | Aujourd'hui | Demain | Onglet |
 |-------------|--------|--------|
-| `/` (renvoi : membre → `/planning`, visiteur → `/songs`) | membre → `/accueil`, visiteur → `/evenements` (sans `BACK_OFFICE` : `/songs`) | — |
+| `/` (renvoi : membre → `/planning`, visiteur → `/songs`) | connecté → `/accueil`, sinon → `/login` | — |
 | `/planning` (Pour moi, Ce dimanche, évènements, verset) | contenu repris et refait dans **`/accueil`** (nouvelle route) ; `/planning` ouvre le dernier planning vu (défaut `/planning/culte`) | Accueil / Planning |
 | `/planning/culte`, `groupes`, `edd`, `table`, `campus`, `intergroupe`, `interfranco` | mêmes pages, rail remplacé par des pastilles défilantes à point de couleur, « Seulement mes dates », menu « … » | Planning |
 | `/mes-services` (liste, deux volets en grand) | **Mes dates**, page empilée de l'Accueil et du Profil ; une ligne ouvre une feuille (équipe + setlist) | Accueil |
@@ -153,7 +174,7 @@ Allumé. « Onglet » = l'entrée de barre qui s'allume.
 | Notifier, Admin (`/moi`, menu du compte ; `BACK_OFFICE` coupé) | Profil, même condition que `/moi` aujourd'hui (l'écart avec `MenuCompte.tsx:61` disparaît avec le menu) |
 | Menu du compte (ordinateur : Profil, Équipes, Guide, Avis, Notifier, Admin, Déconnexion) | le cercle ouvre le Profil, qui porte tout cela |
 | Sélecteur App · Musiciens · Back-Office | Profil › Mes applis (GCC Louange aux musiciens, Back-Office aux responsables) |
-| Barre du haut : logo, « GCC + section », sections (ordinateur), langue, thème, connexion | retirée au téléphone et à la tablette ; la barre latérale garde le logo et « GCC » (visiteur : « Grace Church ») ; langue et thème au Profil ; visiteur : langue et « Se connecter » dans l'en-tête |
+| Barre du haut : logo, « GCC + section », sections (ordinateur), langue, thème, connexion | retirée au téléphone et à la tablette ; la barre latérale garde le logo et « GCC » ; langue et thème au Profil ; langue aussi sur l'écran de connexion |
 | Cloche | en-tête des pages principales, toutes tailles |
 | Icône Messages du Back-Office | inchangée (espace `/back-office`) |
 | Mes services en deux volets (grand écran) | Mes dates en une colonne, feuille centrée en grand |
@@ -215,7 +236,7 @@ salle, de `TEMPS_DE_GROUPE[variante]`.
 | Groupes Amour et Joie | le groupe et la salle, sans équipe ni rôle (pas de planning dans l'app) |
 | Dimanche Intergroupe | Intergroupe, Grande salle, pour tous |
 | Dimanche Interfranco | Interfranco, Grande salle ; Amour et Joie gardent leur groupe, dans la salle de ce jour-là |
-| Compte sans groupe, ou visiteur | « Temps de groupe », sans en choisir un, sans salle |
+| Compte sans groupe | « Temps de groupe », sans en choisir un, sans salle |
 
 Avant 13:00, le groupe est dans « Ensuite aujourd'hui » ; après 14:30, la carte passe au service suivant. Fidélité
 finit à 14:30, comme les autres groupes (Timothée, 12/12 : « 14h30 ») : le libellé `planning.horaires.fidelite`
@@ -226,8 +247,7 @@ vaut, pour tous les membres.
 
 ### 5.5 Visiteur
 
-Sur Église, le dimanche de 8:00 à 17:00 : une carte « Maintenant · en cours » avec le titre, les heures et la salle,
-**sans rôle, sans équipe, sans setlist**. Au temps de groupe : « Temps de groupe », sans groupe.
+Sans objet : plus de visiteur (§ 2.5).
 
 ## 6. Calendrier (rien n'existe)
 
@@ -270,15 +290,15 @@ Toutes derrière `NAVIGATION_2`. Ordre : N1, N2, E1, E2, E3, E4, D1, C1, F1. Un 
 
 ### N1 — L'interrupteur et la barre
 
-- `NAVIGATION_2` ; entrées Accueil · Planning · Louange · Église (visiteur : Église · Chants) dans `navigation.ts`,
+- `NAVIGATION_2` ; entrées Accueil · Planning · Louange · Église dans `navigation.ts`,
   lues par `MobileTabBar` et `BarreLaterale` ; « Église » seulement avec `BACK_OFFICE` (comme aujourd'hui).
 - Route `/accueil` (contenu actuel de `/planning` en attendant E1) ; `/` et `/planning` renvoyés (§ 3.1).
 - Louange : contrôle segmenté Setlists · Chants en tête de `/setlists` et `/songs`, l'onglet rouvre le dernier vu ;
   Église : Évènements · Salles.
 - Barre du haut retirée au téléphone et à la tablette portrait, `--nav-h` ramenée à la zone sûre ; `EnTetePage`
-  reçoit la cloche et le cercle (pages principales) ; visiteur : langue et « Se connecter ». Logo et sélecteur
+  reçoit la cloche et le cercle (pages principales). Porte de connexion du § 2.5. Logo et sélecteur
   retirés au téléphone et à la tablette ; la barre latérale (ordinateur, tablette paysage) garde le logo, suivi de
-  « GCC » pour un membre et de « Grace Church » pour un visiteur, sans sélecteur.
+  « GCC », sans sélecteur.
 - Barre d'onglets toujours visible (BUG-11) ; + dans l'en-tête.
 - **Critères** : les deux jeux d'onglets par profil, aux quatre dispositions ; l'onglet actif sur chaque adresse du
   § 3.1 ; aucune barre du haut sous 1 024 px tactile ; cloche et cercle présents sur les pages principales, absents
@@ -340,20 +360,18 @@ Toutes derrière `NAVIGATION_2`. Ordre : N1, N2, E1, E2, E3, E4, D1, C1, F1. Un 
   Signaler une erreur, ce qui existe aujourd'hui seulement). Fiche d'un chant : lecture, tonalité, Accords ; retour
   vers l'origine (BUG-04).
 - Église : carte de la fête (« Réserver un créneau », « Voir la fête »), liste du mois ; feuille d'un évènement avec
-  « S'inscrire » **seulement si l'évènement l'accepte** (`sansCompte` pour un visiteur, comme aujourd'hui ;
-  correction de la planche, § 3.4) et « Ajouter à mon calendrier » (C1). Visiteur : « Tu sers à GCC ? Se connecter ».
+  « S'inscrire » comme aujourd'hui pour un membre, et « Ajouter à mon calendrier » (C1). Rien pour un visiteur (§ 2.5).
   Salles : inchangées dans leur rôle.
-- **Critères** : 320 px sans libellé coupé ; aucun nom de membre pour un visiteur ; « S'inscrire » absent d'un
-  évènement sans `sansCompte` pour un visiteur.
+- **Critères** : 320 px sans libellé coupé ; les inscriptions d'un membre marchent comme aujourd'hui.
 
 ### D1 — Mode dimanche
 
-- § 5 entier : Accueil du membre, carte du visiteur sur Église ; exporter `TEMPS_DE_GROUPE` (ou une fonction
+- § 5 entier : Accueil du membre ; exporter `TEMPS_DE_GROUPE` (ou une fonction
   `tempsDeGroupe(date, variante)`), table des heures.
 - **Critères** (horloge simulée, dimanche) : 10:50 culte en cours avec la progression ; 13:10 le groupe de la
   personne (membre de Paix sans rôle ; sert à Fidélité → Fidélité ; Amour → Amour sans équipe ; Intergroupe →
   Intergroupe pour tous ; Interfranco + Joie → Joie dans sa salle du jour ; sans groupe → « Temps de groupe ») ;
-  12:30 « Ensuite aujourd'hui » en tête ; 17:05 retour à la semaine ; visiteur sans aucun nom.
+  12:30 « Ensuite aujourd'hui » en tête ; 17:05 retour à la semaine.
 
 ### C1 — Calendrier (C2 hors lot)
 
@@ -405,7 +423,6 @@ Tous dans `src/locales/fr.json` et `zh-CN.json`, sous `nav2.*` (le nom provisoir
 | {{n}} sur {{m}} ce trimestre | 本季度 {{m}} 次中的 {{n}} 次 |
 | Signaler une absence | 报告缺席 |
 | Ajouter à mon calendrier | 添加到我的日历 |
-| Grace Church (visiteur, barre latérale) | 恩典堂 (Timothée, 12/12) |
 | Mon église / Mes applis / Mes droits / Réglages / Apparence / Aide | 我的教会 / 我的应用 / 我的权限 / 设置 / 外观 / 帮助 |
 | Tu sers à GCC ? Se connecter | 你在 GCC 服事吗？登录 |
 | Ouvre {{app}} depuis ton écran d'accueil | 请从主屏幕打开 {{app}} |
@@ -419,9 +436,8 @@ scripts/build-fonts.py` après tout ajout (CLAUDE.md).
   appliquées telles qu'écrites, sauf objection.
 - ~~Q2 — Fidélité~~ : **tranché**, 14:30 partout (Timothée, 12/12).
 - ~~Q3 — Abonnement « Mes dates »~~ : **tranché**, hors lot, à ajouter plus tard si besoin (Timothée, 12/12).
-- **Q7 — « Grace Church » pour le visiteur** : Timothée hésite sur les capitales. Décision déléguée, 12/12 :
-  « Grace Church », en capitales initiales seulement, du même gras que « GCC » ; les capitales partout se lisent
-  comme un sigle et crient à côté du logo. En chinois : **恩典堂** (Timothée, 12/12).
+- ~~Q7 — « Grace Church » pour le visiteur~~ : **sans objet**, plus de visiteur (§ 2.5). Le nom reste noté (« Grace
+  Church », 恩典堂, capitales initiales) pour l'écran de connexion, si Timothée le veut là.
 - **Q4 — Nom de l'interrupteur** : `NEXT_PUBLIC_NAVIGATION_2`. Décision déléguée, 11/12 : sur le modèle de T9.
 - **Q5 — Bandeau « À remplir »** : compte les plannings que la personne peut modifier qui ont une case vide dans
   les quatre prochains dimanches. Décision déléguée, 11/12 : au-delà, le Back-Office les montre déjà.
@@ -433,5 +449,6 @@ scripts/build-fonts.py` après tout ajout (CLAUDE.md).
 | Date | Tranche | Commit | Tests | Note |
 |------|---------|--------|-------|------|
 | 11/12/2026 | Spec | 94de8b4 | — | Écrite en session cloud, après lecture du brief, de la planche (modèle A, trois profils, semaine et dimanche) et du code. Attend le go de Timothée. |
-| 12/12/2026 | Spec, reprise | (ce commit) | — | Réponses de Timothée : Fidélité 14:30 ; C2 hors lot ; tous les bugs du lot D à corriger ; logo gardé sur ordinateur, « Grace Church » pour le visiteur. V1, V2, V4 à V7 sans objection : appliquées. Attend le go explicite. |
-| 12/12/2026 | Spec, reprise | (ce commit) | — | Nom chinois du visiteur : 恩典堂 ; tout bug vu pendant le lot se corrige (F1). |
+| 12/12/2026 | Spec, reprise | 038b297 | — | Réponses de Timothée : Fidélité 14:30 ; C2 hors lot ; tous les bugs du lot D à corriger ; logo gardé sur ordinateur, « Grace Church » pour le visiteur. V1, V2, V4 à V7 sans objection : appliquées. Attend le go explicite. |
+| 12/12/2026 | Spec, reprise | d7e586b | — | Nom chinois du visiteur : 恩典堂 ; tout bug vu pendant le lot se corrige (F1). |
+| 12/12/2026 | Spec, reprise | (ce commit) | — | Plus de visiteur : connexion d'abord (§ 2.5) ; réponse sur le lot BA notée (« +1 » par un membre), hors lot. |
