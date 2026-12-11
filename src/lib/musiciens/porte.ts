@@ -2,7 +2,8 @@
 import { hoteMusiciens } from "@/lib/musiciens/retrait";
 export const PREFIXE_HOTE_MUSICIENS = "musiciens.";
 
-const PREFIXES_PERMIS = ["/musiciens", "/songs", "/api/", "/_next/", "/sw.js", "/jianpu/", "/fonts/"];
+// La connexion se fait sur l'hôte de l'app : la session Firebase Auth est rangée par origine (relecture de fin de lot).
+const PREFIXES_PERMIS = ["/musiciens", "/songs", "/api/", "/_next/", "/sw.js", "/jianpu/", "/fonts/", "/login", "/signup", "/profil"];
 
 /** Que faire d'une requête : `null` = laisser passer, sinon réécrire vers un chemin ou rediriger vers l'hôte principal. */
 export function aiguiller(host: string, pathname: string): null | { reecrire: string } | { hotePrincipal: string } {

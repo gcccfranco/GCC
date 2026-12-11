@@ -18,6 +18,10 @@ export const CLES_REGLAGES = [
 
 export type Reglages = Record<string, string>;
 
+/** Clés que leur module ne lit que suffixées du compte (`<clé>-<uid>`) : sur un appareil neuf (l'app Musiciens sur son
+ *  sous-domaine), `appliquer` doit les poser suffixées, sinon le lecteur ne les voit pas. */
+const PAR_COMPTE = new Set(["accords-couleurs", "accords-notation", "perf-idees-harmonie", "partition-layout", "perf-couleur-icones", "perf-role-preset", "perf-role-asked"]);
+
 /** Les valeurs de l'appareil pour ce compte : la clé suffixée `-<uid>` l'emporte sur la clé de l'appareil. */
 export function instantane(uid: string): Reglages {
   const r: Reglages = {};
@@ -36,7 +40,7 @@ export function appliquer(uid: string, r: Reglages) {
     for (const [k, v] of Object.entries(r)) {
       if (!(CLES_REGLAGES as readonly string[]).includes(k)) continue;
       localStorage.setItem(k, v);
-      if (localStorage.getItem(`${k}-${uid}`) !== null) localStorage.setItem(`${k}-${uid}`, v);
+      if (PAR_COMPTE.has(k) || localStorage.getItem(`${k}-${uid}`) !== null) localStorage.setItem(`${k}-${uid}`, v);
     }
   } catch { /* stockage indisponible */ }
 }
@@ -55,6 +59,7 @@ export async function lireCompte(uid: string): Promise<Reglages | null> {
 export async function ecrireCompte(uid: string, r: Reglages): Promise<void> {
   const res = await fetch(chemin(uid), {
     method: "PATCH",
+    keepalive: true, // la poussée au passage en arrière-plan survit à la fermeture de l'app
     headers: { "Content-Type": "application/json", ...(await authHeader()) },
     body: JSON.stringify({ fields: { valeurs: { stringValue: JSON.stringify(r) }, majLe: { timestampValue: new Date().toISOString() } } }),
   });
@@ -82,23 +87,28 @@ export async function envoyerDepuisGcc(uid: string) {
  *  `pret` est appelé une fois les valeurs du compte posées dans le cache (ou après l'échec de la lecture). */
 export function synchroniser(uid: string, pret: () => void): () => void {
   let arrete = false;
-  let envoye = "";
+  // Dernières valeurs connues du compte (lues ou envoyées) : seules les clés qui en diffèrent partent, posées sur le
+  // compte relu, pour ne pas écraser ce qu'un autre appareil a réglé entre-temps (le dernier qui écrit une clé gagne).
+  let base: Reglages = {};
   let minuterie: ReturnType<typeof setInterval> | undefined;
   const pousser = () => {
+    if (arrete) return;
     const r = instantane(uid);
-    const s = JSON.stringify(r);
-    if (arrete || s === envoye) return;
-    envoye = s;
-    void ecrireCompte(uid, r).catch(() => { envoye = ""; });
+    const change = Object.fromEntries(Object.entries(r).filter(([k, v]) => base[k] !== v));
+    if (!Object.keys(change).length) return;
+    base = r;
+    // Échec (hors ligne, règle) : pas de nouvel essai en boucle ; le prochain changement repartira.
+    void lireCompte(uid).then((c) => ecrireCompte(uid, { ...(c ?? {}), ...change })).catch(() => {});
   };
   const cache = () => { if (document.visibilityState === "hidden") pousser(); };
   void lireCompte(uid)
     .then((r) => {
       if (arrete) return;
-      if (r) { appliquer(uid, r); envoye = JSON.stringify(instantane(uid)); }
-      else pousser();
+      if (r) { appliquer(uid, r); base = instantane(uid); }
+      else pousser(); // compte sans réglages : l'appareil les donne
     })
-    .catch(() => { /* hors ligne : le cache de l'appareil sert */ })
+    // Lecture en échec : l'appareil sert, et son état ne part pas sur le compte (il écraserait celui d'un autre appareil).
+    .catch(() => { base = instantane(uid); })
     .finally(() => {
       if (arrete) return;
       pret();

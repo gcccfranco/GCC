@@ -13,17 +13,11 @@ import { entreesMusiciens, type EntreeMusiciens } from "@/lib/navigation";
 import { aujourdhuiLocal } from "@/lib/setlist/liste";
 import { Icone, type NomIcone } from "./Icones";
 import { PanneauLateral } from "./PanneauLateral";
+import { adresseGcc } from "@/lib/musiciens/retrait";
 
 const CHEMINS: Record<EntreeMusiciens, string> = { accords: "/accords", harmonie: "/harmonie", theorie: "/harmonie/cours", rd2000: "/harmonie/rd2000" };
 const ICONES: Record<EntreeMusiciens, NomIcone> = { accords: "accords", harmonie: "harmonie", theorie: "theorie", rd2000: "rd2000" };
 const ZH: Record<EntreeMusiciens, string | undefined> = { accords: "和弦", harmonie: "和声", theorie: "乐理", rd2000: undefined };
-
-/** Adresse de GCC (l'app principale) : l'hôte sans `musiciens.` sur le sous-domaine, sinon le même site. */
-function adresseGcc(): string {
-  if (typeof window === "undefined") return "/planning/";
-  const { protocol, host } = window.location;
-  return host.startsWith("musiciens.") ? `${protocol}//${host.slice("musiciens.".length)}/planning/` : "/planning/";
-}
 
 /** Outils (D4, planche bande 6) : tiroir droit de 280 px. Ce chant ; Musiciens (filtré par les accès) ; Pratique ;
  *  Réglages ; « Ouvrir GCC » tout en bas. */

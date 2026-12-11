@@ -22,7 +22,7 @@ export function jouerNote(index: number, onFin?: () => void): () => void {
   osc.stop(t0 + DUREE);
   osc.onended = () => { gain.disconnect(); onFin?.(); };
   return () => {
-    osc.onended = null;
+    osc.onended = () => gain.disconnect(); // pas de onFin à l'arrêt voulu, mais le nœud se débranche
     const t = ctx.currentTime;
     gain.gain.cancelScheduledValues(t);
     gain.gain.setValueAtTime(gain.gain.value, t);

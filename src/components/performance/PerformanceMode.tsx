@@ -2125,6 +2125,8 @@ export function PerformanceMode({
     : popoverOuvert === "setlist" ? (ongletSetlist === "chants" ? "chants" : "setlists")
     : null);
   const boutonIlot = (b: BoutonIlot) => {
+    // Un autre îlot (ou son raccourci) ferme le tiroir Outils : deux tiroirs ne s'empilent pas (relecture de fin de lot).
+    if (b !== "outils" && b !== "annoter") setOutilsApp(false);
     switch (b) {
       case "annoter": if (crayonIndispo) signalerCrayonIndispo(); else basculerAnnotation(); return;
       case "options": setPopoverOuvert(null); setMenuApp(null); setOptionsApp((o) => !o); return;

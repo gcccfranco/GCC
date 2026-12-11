@@ -54,7 +54,7 @@ test.describe("app Musiciens : la porte", () => {
   test("un non-musicien voit « Réservé aux musiciens » et le lien vers GCC", async ({ page }) => {
     await signInAs(page, NON_MUSICIEN, docs, "/musiciens");
     await expect(page.getByText("Réservé aux musiciens")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Ouvrir GCC" })).toHaveAttribute("href", "/");
+    await expect(page.getByRole("link", { name: "Ouvrir GCC" })).toHaveAttribute("href", "/planning/");
   });
 
   test("le manifeste de la porte est servi, et /musiciens n'a que ce lien", async ({ request }) => {

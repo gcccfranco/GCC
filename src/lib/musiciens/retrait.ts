@@ -16,3 +16,11 @@ export function adresseApp(chemin: string, loc: { protocol: string; host: string
   const hote = hoteMusiciens(loc.host);
   return hote ? `${loc.protocol}//${hote}${chemin}` : chemin;
 }
+
+/** Adresse de GCC (l'app principale) depuis l'app Musiciens : l'hôte sans `musiciens.` sur le sous-domaine, sinon le
+ *  même site (en local). */
+export function adresseGcc(): string {
+  if (typeof window === "undefined") return "/planning/";
+  const { protocol, host } = window.location;
+  return host.startsWith("musiciens.") ? `${protocol}//${host.slice("musiciens.".length)}/planning/` : "/planning/";
+}

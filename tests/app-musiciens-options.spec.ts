@@ -114,4 +114,20 @@ test.describe("app Musiciens : Options d'affichage", () => {
       return v ? JSON.parse(typeof v === "string" ? v : String(Object.values(v as object)[0]))["perf-font-scale"] : null;
     }, { timeout: 10_000 }).toBe("1.1");
   });
+  test("réglages sur le compte : une clé que le lecteur lit par compte (couleurs des accords) est posée sur un appareil neuf, et un changement n'écrase pas ce qu'un autre appareil a réglé", async ({ page }) => {
+    const couleurs = JSON.stringify({ fr: "#7a3fb0", zh: null });
+    const chemin = `users/${MUSICIEN.uid}/reglages/louange`;
+    const avecCompte = { ...docs, [chemin]: { valeurs: JSON.stringify({ "accords-couleurs": couleurs, "perf-font-scale": "1.2" }) } };
+    const db = await ouvrirApp(page, MUSICIEN, avecCompte, adresse);
+    expect(await lire(page, `accords-couleurs-${MUSICIEN.uid}`), "clé du compte posée").toBe(couleurs);
+    // Un autre appareil règle le thème pendant ce temps ; ici, la taille change : le thème de l'autre reste.
+    const autre = JSON.parse(String(db.doc(chemin)?.valeurs ?? "{}"));
+    db.set(chemin, { valeurs: JSON.stringify({ ...autre, "perf-theme": "sepia" }) });
+    await ouvrirOptions(page);
+    await options(page).locator('[data-option="moins"]').click();
+    const valeurs = () => JSON.parse(String(db.doc(chemin)?.valeurs ?? "{}"));
+    await expect.poll(() => valeurs()["perf-font-scale"], { timeout: 10_000 }).toBe("1.1");
+    expect(valeurs()["perf-theme"]).toBe("sepia");
+    expect(valeurs()["accords-couleurs"]).toBe(couleurs);
+  });
 });

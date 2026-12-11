@@ -22,6 +22,7 @@ import { jianpuImageUrl, loadJianpuManifest, type JianpuManifest } from "@/lib/j
 import { getJianpuPref, sheetEnabled, type JianpuPref } from "@/lib/jianpu/preference"
 import { KeyPill } from "@/components/ui/key-pill"
 import { compter } from "@/lib/usage"
+import { useJouerDansApp } from "@/components/musiciens/JouerDansApp"
 
 const locale = (lang: string) => (lang === "zh-CN" ? "zh-CN" : "fr-FR")
 const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -56,6 +57,7 @@ export function Pupitre({
   }, [vignettes])
   // « Je joue » de la personne, pas le rôle du planning (spec-jianpu-deux-volets.md, JV-1).
   const [roleJoue, setRoleJoue] = useState<RolePreset | null>(null)
+  const jouerApp = useJouerDansApp(setlist.id)
   useEffect(() => { setRoleJoue(getRoleSansMigrer(uid)) }, [uid])
 
   const jour = new Date(`${services[0].date}T12:00:00`)
@@ -66,7 +68,10 @@ export function Pupitre({
     const titre = fusion ? it.fusionSongs!.map((f) => songsMap[f.songSlug]?.title ?? f.songSlug).join(" / ") : (song?.title ?? it.songSlug)
     return { it, song, fusion, titre, n: i + 1, tonalite: it.keyOverride ?? song?.originalKey }
   })
-  const lien = (n: number) => `/setlists/${setlist.id}?louange=1&chant=${n}`
+  // T9 (spec-app-musiciens, § 4.5), retrait en place : « Jouer » et chaque chant mènent à l'app Musiciens pour un
+  // musicien ; les autres ouvrent la setlist (le bouton « Jouer » leur est retiré).
+  const lien = (n: number) => jouerApp ? (jouerApp.montrer ? `${jouerApp.href}${n > 1 ? `?chant=${n}` : ""}` : `/setlists/${setlist.id}`) : `/setlists/${setlist.id}?louange=1&chant=${n}`
+  const surChant = (n: number) => (e: React.MouseEvent) => { if (jouerApp?.montrer) jouerApp.surClic(e, n) }
 
   return (
     <section data-pupitre aria-labelledby="pupitre-titre" className="min-w-0">
@@ -95,15 +100,16 @@ export function Pupitre({
             </p>
           )}
         </div>
-        <Link
+        {(!jouerApp || jouerApp.montrer) && <Link
           data-pupitre-jouer
-          href={`/setlists/${setlist.id}?louange=1`}
-          onClick={() => compter("cmd.setlist.pupitre.jouer")}
+          href={jouerApp ? jouerApp.href : `/setlists/${setlist.id}?louange=1`}
+          onClick={(e) => { compter("cmd.setlist.pupitre.jouer"); jouerApp?.surClic(e) }}
           className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-4 text-sm font-semibold text-background transition-transform duration-150 active:scale-[.97]"
         >
           <Play className="h-4 w-4" aria-hidden />
           {t("setlists.pupitre.jouer")}
-        </Link>
+        </Link>}
+        {jouerApp?.feuille}
       </div>
       {vignettes ? (
         <ol className="mt-3 grid grid-cols-3 gap-3">
@@ -113,7 +119,7 @@ export function Pupitre({
             const sections = song?.sections ?? []
             return (
               <li key={it.position}>
-                <Link data-pupitre-chant data-vignette href={lien(n)} className="carte-groupe block overflow-hidden rounded-2xl transition-transform duration-150 active:scale-[.98]">
+                <Link data-pupitre-chant data-vignette href={lien(n)} onClick={surChant(n)} className="carte-groupe block overflow-hidden rounded-2xl transition-transform duration-150 active:scale-[.98]">
                   {scan ? (
                     <div data-vignette-scan className="aspect-[16/9] overflow-hidden border-b border-border bg-white">
                       {/* eslint-disable-next-line @next/next/no-img-element -- scan servi tel quel, déjà en cache hors ligne */}
@@ -138,7 +144,7 @@ export function Pupitre({
         <ol className="mt-2">
           {chants.map(({ song, fusion, titre, n, tonalite }) => (
             <li key={n} className="border-t border-border/70">
-              <Link data-pupitre-chant href={lien(n)} className="flex min-h-10 items-center gap-2.5 py-1 text-base">
+              <Link data-pupitre-chant href={lien(n)} onClick={surChant(n)} className="flex min-h-10 items-center gap-2.5 py-1 text-base">
                 <span className="w-3.5 shrink-0 text-xs font-bold tabular-nums text-muted-foreground">{n}</span>
                 <span className="min-w-0 flex-1 truncate font-semibold">{titre}</span>
                 {!fusion && tonalite && <KeyPill tonalite={tonalite} langue={song?.language === "zh" ? "zh" : "fr"} />}

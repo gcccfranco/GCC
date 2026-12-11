@@ -124,4 +124,16 @@ test.describe("app Musiciens : retrait du site principal", () => {
     expect(h.status()).toBe(307);
     expect(h.headers().location).toMatch(/\/musiciens\/harmonie\/$/);
   });
+  test("Pupitre de l'onglet Setlists : « Jouer » et chaque chant mènent à l'app ; un choriste ouvre la setlist", async ({ page, browser }) => {
+    await ouvrir(page, "/setlists");
+    const pupitre = page.locator("[data-pupitre]");
+    await expect(pupitre.locator("[data-pupitre-jouer]")).toHaveAttribute("href", VERS_APP, { timeout: 30_000 });
+    await expect(pupitre.locator("[data-pupitre-chant]").nth(1)).toHaveAttribute("href", /^\/musiciens\/setlists\/sl-1\/\?chant=2$/);
+    const autre = await browser.newPage({ baseURL: BASE_URL_RETRAIT });
+    await ouvrir(autre, "/setlists", NOE);
+    const sien = autre.locator("[data-pupitre]");
+    await expect(sien.locator("[data-pupitre-chant]").first()).toHaveAttribute("href", /^\/setlists\/sl-1\/?$/, { timeout: 30_000 });
+    await expect(sien.locator("[data-pupitre-jouer]")).toHaveCount(0);
+    await autre.close();
+  });
 });

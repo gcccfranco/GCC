@@ -28,16 +28,19 @@ export function useJouerDansApp(setlistId: string) {
   const [feuille, setFeuille] = useState(false);
   if (!RETRAIT_LOUANGE) return null;
   const href = `/musiciens/setlists/${encodeURIComponent(setlistId)}/`;
-  const surClic = (e: MouseEvent) => {
+  /** `chant` : rang du chant (1-based) sur lequel ouvrir ; le lien correspondant est `adresseChant(chant)`. */
+  const surClic = (e: MouseEvent, chant = 1) => {
     if (appleInstallee()) {
       e.preventDefault();
-      if (user) void noterSurCompte(user.uid, "musiciens-dernier", JSON.stringify({ setlistId, chant: 1 }));
+      if (user) void noterSurCompte(user.uid, "musiciens-dernier", JSON.stringify({ setlistId, chant }));
       setFeuille(true);
       return;
     }
-    const adresse = adresseApp(href);
-    if (adresse !== href) { e.preventDefault(); window.location.assign(adresse); }
+    const lien = chant > 1 ? `${href}?chant=${chant}` : href;
+    const adresse = adresseApp(lien);
+    if (adresse !== lien) { e.preventDefault(); window.location.assign(adresse); }
   };
+
   return {
     montrer: musicien,
     href,
