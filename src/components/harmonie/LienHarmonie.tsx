@@ -8,15 +8,17 @@ import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Sparkles } from "lucide-react";
 import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie";
+import { usePrefixeMusiciens } from "@/lib/musiciens/prefixe";
 
 export function LienHarmonie() {
   const { t } = useTranslation();
+  const prefixe = usePrefixeMusiciens();
   const acces = useAccesHarmonie();
   if (acces.chargement || !acces.peut) return null;
 
   return (
     <Link
-      href="/harmonie"
+      href={`${prefixe}/harmonie`}
       data-lien-harmonie
       className="mt-4 flex items-center gap-3 rounded-xl bg-card px-4 py-3 transition-colors duration-150 active:bg-secondary/70"
     >

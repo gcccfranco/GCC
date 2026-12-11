@@ -24,7 +24,7 @@ export function GardeMusiciens({ children }: { children: React.ReactNode }) {
   }, [uid]);
 
   const ecran = (contenu: React.ReactNode) => (
-    <div className="fixed inset-0 z-[9998] overflow-auto bg-background">{contenu}</div>
+    <div data-garde-musiciens className="fixed inset-0 z-[9998] overflow-auto bg-background">{contenu}</div>
   );
   const message = (texte: string, lien: { href: string; label: string }) => (
     <div className="flex min-h-full flex-col items-center justify-center gap-3 px-4">

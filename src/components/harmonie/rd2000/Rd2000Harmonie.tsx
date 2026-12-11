@@ -11,7 +11,6 @@
 // filtres restent d'un son à l'autre : ils vivent ici.
 
 import { useMemo, useState } from "react";
-import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { DeuxVolets } from "@/components/layout/DeuxVolets";
 import { ChampRecherche } from "@/components/layout/ChampRecherche";
@@ -25,6 +24,7 @@ import { etoiles, pourChercher, useRd2000, type Rd2000, type Son } from "@/lib/h
 import { cn } from "@/lib/utils";
 import { AvisLangue, useTerme } from "@/components/harmonie/AvisLangue";
 import { ImpasseHarmonie } from "@/components/harmonie/ImpasseHarmonie";
+import { useCheminSansPrefixe, usePrefixeMusiciens } from "@/lib/musiciens/prefixe";
 
 type Vue = "moment" | "sons" | "parametres" | "legende";
 
@@ -52,6 +52,7 @@ function sonDeLAdresse(chemin: string): string | undefined {
 
 export function Rd2000Harmonie({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
+  const prefixe = usePrefixeMusiciens();
   const acces = useAccesHarmonie();
   const { donnees, chargement } = useRd2000();
   const [vue, setVue] = useState<Vue>("moment");
@@ -72,7 +73,7 @@ export function Rd2000Harmonie({ children }: { children: React.ReactNode }) {
     <ContexteRd2000.Provider value={valeur}>
       <DeuxVolets
         fond="blanc"
-        racine="/harmonie/rd2000"
+        racine={`${prefixe}/harmonie/rd2000`}
         largeurListe={420}
         liste={<ListeRd2000 vue={vue} setVue={setVue} filtres={filtres} setFiltres={setFiltres} parCategorie={parCategorie} premier={premier} />}
         premier={premier ? <SonRd2000 n={premier} /> : null}
@@ -86,8 +87,9 @@ export function Rd2000Harmonie({ children }: { children: React.ReactNode }) {
 /** Un son, touchable vers sa page : le N° à taper d'abord, en gros. */
 function LigneSon({ son, layer, actif }: { son: Son; layer?: boolean; actif?: boolean }) {
   const { t } = useTranslation();
+  const prefixe = usePrefixeMusiciens();
   return (
-    <GroupRow href={`/harmonie/rd2000/${son.n}`} chevron actif={actif}>
+    <GroupRow href={`${prefixe}/harmonie/rd2000/${son.n}`} chevron actif={actif}>
       <span className="flex flex-wrap items-start gap-x-2.5 gap-y-1">
         {layer && (
           <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs leading-4 font-medium", actif ? "bg-background text-foreground" : "bg-secondary text-foreground")} data-layer>
@@ -276,7 +278,7 @@ function ListeRd2000({ vue, setVue, filtres, setFiltres, parCategorie, premier }
   const { t } = useTranslation();
   const deuxVolets = useDeuxVolets();
   // En grand, le son montré à droite s'allume : celui de l'adresse, ou le premier (Q3).
-  const ouvert = sonDeLAdresse(usePathname() ?? "/harmonie/rd2000") ?? (deuxVolets ? premier : undefined);
+  const ouvert = sonDeLAdresse(useCheminSansPrefixe() ?? "/harmonie/rd2000") ?? (deuxVolets ? premier : undefined);
   const cartes = !deuxVolets;
 
   return (

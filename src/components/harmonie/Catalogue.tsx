@@ -12,7 +12,6 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { ChevronDown } from "lucide-react";
 import { DeuxVolets } from "@/components/layout/DeuxVolets";
@@ -28,6 +27,7 @@ import { getSetlists } from "@/lib/firebase/setlists";
 import { cn } from "@/lib/utils";
 import { RESSENTIS, USAGES, type Fiche, type HarmonieIndex, type Instrument, type Ressenti, type Usage } from "@/types/harmonie";
 import { ImpasseHarmonie } from "@/components/harmonie/ImpasseHarmonie";
+import { useCheminSansPrefixe, usePrefixeMusiciens } from "@/lib/musiciens/prefixe";
 
 const RANG_NIVEAU = ["facile", "intermediaire", "avance"];
 
@@ -42,6 +42,7 @@ function ficheDeLAdresse(chemin: string): string | null {
 
 export function HarmonieCatalogue({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
+  const prefixe = usePrefixeMusiciens();
   const acces = useAccesHarmonie();
   const { fiches, parcours, chargement } = useCatalogue();
   const [instrument, setInstrument] = useInstrument(acces);
@@ -104,7 +105,7 @@ export function HarmonieCatalogue({ children }: { children: React.ReactNode }) {
     <ContexteCatalogue.Provider value={valeur}>
       <DeuxVolets
         fond="blanc"
-        racine="/harmonie"
+        racine={`${prefixe}/harmonie`}
         largeurListe={280}
         liste={
           <ListeCatalogue
@@ -134,10 +135,11 @@ function ListeCatalogue({
   setFiltres: (f: Filtres) => void;
 }) {
   const { t } = useTranslation();
+  const prefixe = usePrefixeMusiciens();
   const terme = useTerme();
   const { acces, fiches, instrument, setInstrument } = useCatalogueHarmonie();
   const deuxVolets = useDeuxVolets();
-  const ouverte = ficheDeLAdresse(usePathname() ?? "/harmonie") ?? (deuxVolets ? visibles[0]?.id : null);
+  const ouverte = ficheDeLAdresse(useCheminSansPrefixe() ?? "/harmonie") ?? (deuxVolets ? visibles[0]?.id : null);
   const [toutLeParcours, setToutLeParcours] = useState(false);
   // Le parcours est replié au départ en une ligne qui se déplie sur place.
   const [parcoursOuvert, setParcoursOuvert] = useState(false);
@@ -213,7 +215,7 @@ function ListeCatalogue({
                 </span>
               );
               return (
-                <GroupRow key={e.n} href={`/harmonie/${fiche.id}`} chevron className={cn(carte, cartes && "md:hover:bg-secondary-fond md:active:bg-secondary-fond md:flex-col md:items-start md:gap-2 md:[&>svg]:hidden")}>
+                <GroupRow key={e.n} href={`${prefixe}/harmonie/${fiche.id}`} chevron className={cn(carte, cartes && "md:hover:bg-secondary-fond md:active:bg-secondary-fond md:flex-col md:items-start md:gap-2 md:[&>svg]:hidden")}>
                   <span className="flex items-center gap-3">
                     {numero}
                     <span className="min-w-0">
@@ -252,7 +254,7 @@ function ListeCatalogue({
           <p className="-mb-3 text-sm text-muted-foreground">{t("harmonie.duPlusSimple")}</p>
           <div className={cn(cartes && "md:grid md:grid-cols-2 md:gap-3")}>
             {visibles.map((f) => (
-              <GroupRow key={f.id} href={`/harmonie/${f.id}`} chevron actif={f.id === ouverte} className={cn(carte, cartes && f.id !== ouverte && "md:hover:bg-secondary-fond md:active:bg-secondary-fond", cartes && "md:items-center")}>
+              <GroupRow key={f.id} href={`${prefixe}/harmonie/${f.id}`} chevron actif={f.id === ouverte} className={cn(carte, cartes && f.id !== ouverte && "md:hover:bg-secondary-fond md:active:bg-secondary-fond", cartes && "md:items-center")}>
                 <span className="flex items-center gap-2">
                   <span className="line-clamp-2 font-medium" lang="fr">{f.nom}</span>
                   {badgeARelire && f.statut !== "validee" && (

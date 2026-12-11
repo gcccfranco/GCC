@@ -30,6 +30,7 @@ import { ALL_KEYS, getTransposedKey, semitonesTo, transposeLabel } from "@/lib/t
 import { cn } from "@/lib/utils";
 import { TOUCHER_44 } from "@/lib/toucher44";
 import type { Instrument } from "@/types/harmonie";
+import { usePrefixeMusiciens } from "@/lib/musiciens/prefixe";
 
 /** Titre comparable : sans accents, sans casse, ponctuation réduite à des espaces. */
 const titreNormalise = (t: string) =>
@@ -44,6 +45,7 @@ const CARTE = "bloc-info rounded-2xl pt-3.5 pb-1 [&>h2]:px-4";
 
 export function FicheHarmonie({ id }: { id: string }) {
   const { t } = useTranslation();
+  const prefixe = usePrefixeMusiciens();
   const terme = useTerme();
   const { acces, fiches, instrument, setInstrument, comptesDesChants, ordre } = useCatalogueHarmonie();
   const deuxVolets = useDeuxVolets();
@@ -103,7 +105,7 @@ export function FicheHarmonie({ id }: { id: string }) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-10 text-center">
         <p className="text-muted-foreground">{t("harmonie.aucuneFiche")}</p>
-        {!deuxVolets && <Link href="/harmonie" className="mt-3 inline-block underline underline-offset-4">{t("harmonie.retour")}</Link>}
+        {!deuxVolets && <Link href={`${prefixe}/harmonie`} className="mt-3 inline-block underline underline-offset-4">{t("harmonie.retour")}</Link>}
       </div>
     );
   }
@@ -155,7 +157,7 @@ export function FicheHarmonie({ id }: { id: string }) {
       data-fiche={fiche.id}
     >
       {!deuxVolets && (
-        <Retour href="/harmonie">{t("harmonie.retour")}</Retour>
+        <Retour href={`${prefixe}/harmonie`}>{t("harmonie.retour")}</Retour>
       )}
 
       <header className="space-y-3">
@@ -373,13 +375,13 @@ export function FicheHarmonie({ id }: { id: string }) {
       )}
       <nav className="flex items-center justify-between gap-4 border-t border-border pt-3" data-fiche-nav>
         {precedente ? (
-          <Link href={`/harmonie/${precedente.id}`} aria-label={t("harmonie.fichePrecedente")} className={cn("min-w-0 text-sm font-medium underline-offset-4 hover:underline", TOUCHER_44)}>
+          <Link href={`${prefixe}/harmonie/${precedente.id}`} aria-label={t("harmonie.fichePrecedente")} className={cn("min-w-0 text-sm font-medium underline-offset-4 hover:underline", TOUCHER_44)}>
             <span className="block text-xs font-normal text-muted-foreground">{t("harmonie.precedente")}</span>
             <span lang="fr">‹ {precedente.nom}</span>
           </Link>
         ) : <span />}
         {suivante && (
-          <Link href={`/harmonie/${suivante.id}`} aria-label={t("harmonie.ficheSuivante")} className={cn("min-w-0 text-right text-sm font-medium underline-offset-4 hover:underline", TOUCHER_44)}>
+          <Link href={`${prefixe}/harmonie/${suivante.id}`} aria-label={t("harmonie.ficheSuivante")} className={cn("min-w-0 text-right text-sm font-medium underline-offset-4 hover:underline", TOUCHER_44)}>
             <span className="block text-xs font-normal text-muted-foreground">{t("harmonie.suivante")}</span>
             <span lang="fr">{suivante.nom} ›</span>
           </Link>

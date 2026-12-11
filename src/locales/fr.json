@@ -3302,6 +3302,20 @@
       "arreter": "Arrêter",
       "autreNote": "Autre note",
       "toniqueCourte": "(tonique)"
+    },
+    "outils": {
+      "ceChant": "Ce chant",
+      "idees": "Idées d'harmonie",
+      "musiciens": "Musiciens",
+      "pratique": "Pratique",
+      "horsLigne": "Hors-ligne",
+      "copiees_one": "{{count}} copiée",
+      "copiees_other": "{{count}} copiées",
+      "reglages": "Réglages",
+      "ouvrirGcc": "Ouvrir GCC",
+      "ouvrirGccSous": "planning, mes services",
+      "safari": "s'ouvre dans Safari",
+      "retourLecteur": "Lecteur"
     }
   },
   "musiciens": {

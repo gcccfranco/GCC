@@ -23,6 +23,7 @@ import { positionsGuitare } from "@/lib/accords/guitare";
 import type { Accord } from "@/lib/accords/analyse";
 import type { Instrument } from "@/types/harmonie";
 import { decrire, grilleDe, nombreDeRenversements, notesEnLettres, pianoDe } from "./outils";
+import { usePrefixeMusiciens } from "@/lib/musiciens/prefixe";
 
 type Variante = "feuille" | "bulle" | "carte";
 
@@ -197,6 +198,7 @@ export function PanneauAccord({
   onSignaler?: () => void;
 }) {
   const { t } = useTranslation();
+  const prefixe = usePrefixeMusiciens();
   // Ouvert depuis la page d'un chant : le lien du dictionnaire le dit (`?depuis=<slug>`) pour le retour.
   const depuisChant = /^\/songs\/([^/]+)\/?$/.exec(usePathname() ?? "")?.[1];
   const bulle = variante === "bulle";
@@ -396,7 +398,7 @@ export function PanneauAccord({
       {!carte && (
         <div className="mt-4 text-center">
           <Link
-            href={`/accords?accord=${encodeURIComponent(accord.texte)}${depuisChant ? `&depuis=${depuisChant}` : ""}`}
+            href={`${prefixe}/accords?accord=${encodeURIComponent(accord.texte)}${depuisChant ? `&depuis=${depuisChant}` : ""}`}
             onClick={onFermer}
             className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-[color:var(--chord-color)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >

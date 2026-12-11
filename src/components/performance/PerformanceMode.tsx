@@ -12,6 +12,7 @@ import { PanneauSections } from "@/components/musiciens/PanneauSections";
 import { MenuChant, type AjoutSetlist } from "@/components/musiciens/MenuChant";
 import { Rechercher } from "@/components/musiciens/Rechercher";
 import { PopoverMetronome, type OngletMetronome } from "@/components/musiciens/PopoverMetronome";
+import { PanneauOutils } from "@/components/musiciens/PanneauOutils";
 import { basculerPageMarquee, pagesMarquees } from "@/lib/musiciens/pagesMarquees";
 import { ajouterChantASetlist } from "@/lib/musiciens/ajoutSetlist";
 import { OptionsAffichage, type ThemeLecteur } from "@/components/musiciens/OptionsAffichage";
@@ -473,6 +474,9 @@ interface PerformanceModeProps {
   onClose: () => void;
 }
 
+/** App Musiciens (D17) : C Chants, S Sections, L Setlists, O Outils, / Rechercher. */
+const RACCOURCIS_APP: Record<string, BoutonIlot> = { c: "chants", s: "sections", l: "setlists", o: "outils", "/": "rechercher" };
+
 /** Le bouton Affichage de la barre : le focus lui revient à la fermeture de la marge. */
 const RETOUR_AFFICHAGE = { get current() { return document.querySelector<HTMLElement>('[data-menu-declencheur="affichage"]'); } };
 
@@ -680,6 +684,7 @@ export function PerformanceMode({
   const [optionsApp, setOptionsApp] = useState(false);
   // App Musiciens (T6) : popover ouvert sous un bouton des îlots ; pages marquées du chant lu ; ajout à une setlist.
   const [menuApp, setMenuApp] = useState<"menuChant" | "rechercher" | "metronome" | null>(null);
+  const [outilsApp, setOutilsApp] = useState(false);
   const [ongletMetro, setOngletMetro] = useState<OngletMetronome>(() => {
     try { return localStorage.getItem("musiciens-metro-onglet") === "diapason" ? "diapason" : "metronome"; } catch { return "metronome"; }
   });
@@ -1725,7 +1730,8 @@ export function PerformanceMode({
     setCurrentPage(p);
   }, []);
   const { ongletSetlist, setOngletSetlist, focusRecherche, jouer, retirer, retour } = useJouerChant({
-    songEntries, pages, goToPage, positionCourante: currentEntry?.block.position ?? 0, onJouerChant, popoverOuvert, setPopoverOuvert, annotateMode,
+    // App Musiciens : « / » ouvre Rechercher (D17), pas le menu « Tous les chants » du mode louange.
+    songEntries, pages, goToPage, positionCourante: currentEntry?.block.position ?? 0, onJouerChant: app ? undefined : onJouerChant, popoverOuvert, setPopoverOuvert, annotateMode,
     onRetirerChant, slugCourant: currentEntry?.block.songSlug, pageDansChant: currentPage - (currentEntry ? pages.findIndex((p) => p.includes(currentEntry.index)) : 0),
     misEnPage: () => layoutBlocksRef.current === blocks,
   });
@@ -1806,6 +1812,15 @@ export function PerformanceMode({
         e.preventDefault();
         defaireCrayon(e.key.toLowerCase() === "z" && !e.shiftKey ? "annuler" : "retablir");
         return;
+      }
+      // App Musiciens (D17) : touches simples, hors champ de saisie, sans ⌘ ni Ctrl ; rien quand une fenêtre est ouverte.
+      if (app && !e.ctrlKey && !e.metaKey && !e.altKey && !annotateMode && !popoverOuvert && !optionsApp && !cible?.closest("[role=dialog], select, [contenteditable]")) {
+        const b = RACCOURCIS_APP[e.key.toLowerCase()];
+        if (b) {
+          e.preventDefault();
+          boutonIlot(b);
+          return;
+        }
       }
       // Métronome (MT-4) : Espace = Marche / Arrêt, T = Taper, quand la bande est affichée ou la fenêtre Métronome ouverte
       // (sinon Espace garde son rôle). Rien dans un champ ; un bouton qui a le focus au clavier garde Espace (natif).
@@ -2099,6 +2114,7 @@ export function PerformanceMode({
       : `${t("appMusiciens.ilots.positionSetlist", { n: rangJoue + 1, total: chantsJoues.length })} · ${setlistTitle}`;
   const boutonOuvert: BoutonIlot | null = annotateMode ? "annoter"
     : optionsApp ? "options"
+    : outilsApp ? "outils"
     : menuApp ?? (panneauG === "chants" ? "chants"
     : panneauG === "sections" ? "sections"
     : panneauG === "setlists" ? "setlists"
@@ -2115,7 +2131,7 @@ export function PerformanceMode({
       case "sections": setPopoverOuvert(null); setMenuApp(null); setPanneauG(panneauG === "sections" ? null : "sections"); return;
       case "menuChant": case "rechercher": setPopoverOuvert(null); setMenuApp(menuApp === b ? null : b); return;
       case "metronome": setPopoverOuvert(null); setMenuApp(menuApp === "metronome" ? null : "metronome"); return;
-      case "outils": basculerMenu("outils"); return;
+      case "outils": setPopoverOuvert(null); setMenuApp(null); setOutilsApp((o) => !o); return;
       case "chants": setPopoverOuvert(null); setMenuApp(null); setPanneauG(panneauG === "chants" ? null : "chants"); return;
       case "setlists": setPopoverOuvert(null); setMenuApp(null); setAAjouterApp(null); setPanneauG(panneauG === "setlists" ? null : "setlists"); return;
     }
@@ -3129,6 +3145,18 @@ export function PerformanceMode({
           onSections={telephone || reserveG > 0 ? () => setPanneauG("sections") : undefined}
           onAfficherDansChants={() => setPanneauG("chants")}
           onFermer={() => setMenuApp(null)}
+        />
+      )}
+      {app && outilsApp && (
+        <PanneauOutils
+          epingle={false}
+          onAnnoter={user && !horsLigne && (crayonPret || crayonIndispo) ? (crayonIndispo ? signalerCrayonIndispo : basculerAnnotation) : undefined}
+          onMaVersion={onMaVersion && entreeSlug && dansSetlistLue ? () => onMaVersion(entreeSlug) : undefined}
+          idees={peutHarmonie ? { allume: reglageIdees, set: (v) => { ecrireReglageIdees(uid, v); setReglageIdees(v); } } : undefined}
+          onMetronome={() => { choisirOngletMetro("metronome"); setMenuApp("metronome"); }}
+          onDiapason={() => { choisirOngletMetro("diapason"); setMenuApp("metronome"); }}
+          onReglages={() => basculerMenu("affichage")}
+          onFermer={() => setOutilsApp(false)}
         />
       )}
       {app && menuApp === "rechercher" && (

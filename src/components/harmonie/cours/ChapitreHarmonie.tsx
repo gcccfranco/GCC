@@ -21,9 +21,11 @@ import { PanneauSommaire, useCoursCharge } from "@/components/harmonie/cours/Som
 import { useDeuxVolets } from "@/hooks/useDeuxVolets";
 import { leconsDansLOrdre, useChapitre } from "@/lib/harmonie/useCours";
 import { cn } from "@/lib/utils";
+import { usePrefixeMusiciens } from "@/lib/musiciens/prefixe";
 
 export function ChapitreHarmonie({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
+  const prefixe = usePrefixeMusiciens();
   const deuxVolets = useDeuxVolets();
   const { chapitre, chargement } = useChapitre(id);
   const { chapitres, fini, marquer } = useCoursCharge();
@@ -42,7 +44,7 @@ export function ChapitreHarmonie({ id }: { id: string }) {
     >
       {!deuxVolets && (
         <div className="space-y-4">
-          <Retour href="/harmonie/cours">{t("harmonie.cours.retour")}</Retour>
+          <Retour href={`${prefixe}/harmonie/cours`}>{t("harmonie.cours.retour")}</Retour>
           {/* Tablette debout : la liste du cours par-dessus la leçon (planche `harmonie-cours-tablette`). */}
           <div className="hidden md:block">
             <button
@@ -116,6 +118,7 @@ function JaiFini({ date, marquer, prochain }: {
   prochain?: { id: string; numero: number | null; titre: string };
 }) {
   const { t, i18n } = useTranslation();
+  const prefixe = usePrefixeMusiciens();
   const jour = date && new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short" }).format(new Date(date));
   return (
     <div className="space-y-3 border-t border-border pt-5" data-j-ai-fini>
@@ -133,7 +136,7 @@ function JaiFini({ date, marquer, prochain }: {
       )}
       {date && prochain && (
         <Group>
-          <GroupRow href={`/harmonie/cours/${prochain.id}`} chevron>
+          <GroupRow href={`${prefixe}/harmonie/cours/${prochain.id}`} chevron>
             <span className="block text-sm text-muted-foreground">{t("harmonie.cours.prochain")}</span>
             <span className="block truncate font-medium">{prochain.numero}. {prochain.titre}</span>
           </GroupRow>

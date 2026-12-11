@@ -16,6 +16,7 @@ import { useAccesHarmonie, useInstrument } from "@/lib/harmonie/useHarmonie";
 import { noteToIndex } from "@/lib/transpose";
 import { ChoixInstrument, PanneauAccord } from "./PanneauAccord";
 import { cleDeAccord } from "./outils";
+import { usePrefixeMusiciens } from "@/lib/musiciens/prefixe";
 
 const NOTES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 const PLUS_JOUES = ["", "m", "7", "m7", "sus4", "2", "maj7", "sus2"];
@@ -30,6 +31,7 @@ function lire(saisie: string): Accord | null {
 
 export function PageAccords() {
   const { t } = useTranslation();
+  const prefixe = usePrefixeMusiciens();
   const router = useRouter();
   const params = useSearchParams();
   const acces = useAccesHarmonie();
@@ -58,7 +60,7 @@ export function PageAccords() {
   function choisir(nouveau: string, depuisLaSaisie = false) {
     setTexte(nouveau);
     if (!depuisLaSaisie) setSaisie("");
-    router.replace(`/accords?accord=${encodeURIComponent(nouveau)}${depuis ? `&depuis=${encodeURIComponent(depuis)}` : ""}`, { scroll: false });
+    router.replace(`${prefixe}/accords?accord=${encodeURIComponent(nouveau)}${depuis ? `&depuis=${encodeURIComponent(depuis)}` : ""}`, { scroll: false });
   }
 
   // Les basses de la note : sa tierce, sa quinte, sa seconde, sa septième mineure, sa sixte, épelées

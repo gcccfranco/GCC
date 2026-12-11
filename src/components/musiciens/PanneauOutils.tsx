@@ -1,0 +1,126 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useTranslation } from "react-i18next";
+import { useProfile } from "@/lib/firebase/users";
+import { canSeeSetlist } from "@/lib/access";
+import { getSetlistsFrom } from "@/lib/firebase/setlists";
+import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie";
+import { useJianpuManifest } from "@/lib/jianpu/images";
+import { copierAVenir } from "@/lib/musiciens/horsLigne";
+import { entreesMusiciens, type EntreeMusiciens } from "@/lib/navigation";
+import { aujourdhuiLocal } from "@/lib/setlist/liste";
+import { Icone, type NomIcone } from "./Icones";
+import { PanneauLateral } from "./PanneauLateral";
+
+const CHEMINS: Record<EntreeMusiciens, string> = { accords: "/accords", harmonie: "/harmonie", theorie: "/harmonie/cours", rd2000: "/harmonie/rd2000" };
+const ICONES: Record<EntreeMusiciens, NomIcone> = { accords: "accords", harmonie: "harmonie", theorie: "theorie", rd2000: "rd2000" };
+const ZH: Record<EntreeMusiciens, string | undefined> = { accords: "和弦", harmonie: "和声", theorie: "乐理", rd2000: undefined };
+
+/** Adresse de GCC (l'app principale) : l'hôte sans `musiciens.` sur le sous-domaine, sinon le même site. */
+function adresseGcc(): string {
+  if (typeof window === "undefined") return "/planning/";
+  const { protocol, host } = window.location;
+  return host.startsWith("musiciens.") ? `${protocol}//${host.slice("musiciens.".length)}/planning/` : "/planning/";
+}
+
+/** Outils (D4, planche bande 6) : tiroir droit de 280 px. Ce chant ; Musiciens (filtré par les accès) ; Pratique ;
+ *  Réglages ; « Ouvrir GCC » tout en bas. */
+export function PanneauOutils({ epingle, onAnnoter, onMaVersion, idees, onMetronome, onDiapason, onReglages, onFermer }: {
+  epingle: boolean;
+  onAnnoter?: () => void;
+  onMaVersion?: () => void;
+  /** Idées d'harmonie sur ce chant : interrupteur ; absent sans l'accès Harmonie. */
+  idees?: { allume: boolean; set: (v: boolean) => void };
+  onMetronome: () => void;
+  onDiapason: () => void;
+  onReglages: () => void;
+  onFermer: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const zh = i18n.language.startsWith("zh");
+  const { user, profile } = useProfile();
+  const acces = useAccesHarmonie();
+  const manifest = useJianpuManifest();
+  const [copie, setCopie] = useState<"" | "enCours" | number | "echec">("");
+  const [gcc, setGcc] = useState("/planning/");
+  const [iPhone, setIPhone] = useState(false);
+  useEffect(() => {
+    setGcc(adresseGcc());
+    setIPhone(/iPhone/.test(navigator.userAgent) && (navigator as Navigator & { standalone?: boolean }).standalone === true);
+  }, []);
+
+  const copier = async () => {
+    if (!user) return;
+    setCopie("enCours");
+    try {
+      const aujourdhui = aujourdhuiLocal();
+      const avenir = (await getSetlistsFrom(aujourdhui, 30, { strict: true })).filter((s) => !s.isDraft && (!s.isPrivate || s.ownerId === user.uid) && canSeeSetlist(user, profile, s));
+      setCopie(await copierAVenir(user.uid, avenir, manifest ?? {}));
+    } catch {
+      setCopie("echec");
+    }
+  };
+
+  const ligne = (icone: NomIcone, libelle: string, sous: string | undefined, contenu: { onClick?: () => void; href?: string; droite?: ReactNode; data: string }) => {
+    const corps = (
+      <>
+        <Icone nom={icone} taille={20} trait={1.6} className="shrink-0 text-[#98989f]" />
+        <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{libelle}{sous && !zh ? <span className="ml-1.5 text-[13px] font-normal text-[#98989f]">{sous}</span> : null}</span>
+        {contenu.droite}
+      </>
+    );
+    const classe = "flex min-h-11 w-full items-center gap-3 px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-[#3a3a3c]";
+    return (
+      <li key={contenu.data}>
+        {contenu.href
+          ? <Link href={contenu.href} data-outil={contenu.data} onClick={onFermer} className={classe}>{corps}</Link>
+          : <button type="button" data-outil={contenu.data} onClick={contenu.onClick} className={classe}>{corps}</button>}
+      </li>
+    );
+  };
+  const groupe = (titre: ReactNode, lignes: ReactNode[]) => (
+    <section className="mb-4">
+      {titre && <h3 className="px-4 pb-1.5 text-[13px] font-semibold text-[#98989f]">{titre}</h3>}
+      <ul className="mx-3 divide-y divide-[#3a3a3c] overflow-hidden rounded-[12px] bg-[#2c2c2e]">{lignes}</ul>
+    </section>
+  );
+  const entrees = entreesMusiciens(acces);
+  const etatCopie = copie === "enCours" ? "…" : copie === "echec" ? t("appMusiciens.erreur") : typeof copie === "number" ? t("appMusiciens.outils.copiees", { count: copie }) : undefined;
+
+  return (
+    <PanneauLateral id="panneau-outils" cote="droite" largeur={280} epingle={epingle} onFermer={onFermer} labelFermer={t("appMusiciens.fermer")} titre={<>{t("appMusiciens.ilots.outils")}{!zh && <small className="text-[13px] font-normal text-[#98989f]">工具</small>}</>}>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1">
+        {(onAnnoter || onMaVersion || idees) && groupe(t("appMusiciens.outils.ceChant"), [
+          onAnnoter && ligne("annoter", t("appMusiciens.ilots.annoter"), "标注", { onClick: () => { onFermer(); onAnnoter(); }, data: "annoter" }),
+          onMaVersion && ligne("maVersion", t("appMusiciens.menuChant.maVersion"), undefined, { onClick: () => { onFermer(); onMaVersion(); }, data: "maVersion" }),
+          idees && ligne("idee", t("appMusiciens.outils.idees"), undefined, {
+            onClick: () => idees.set(!idees.allume),
+            data: "idees",
+            droite: <span aria-hidden="true" className={`flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 ${idees.allume ? "justify-end bg-[#34c759]" : "justify-start bg-[#48484a]"}`}><span className="h-5 w-5 rounded-full bg-white" /></span>,
+          }),
+        ])}
+        {entrees.length > 0 && groupe(<>{t("appMusiciens.outils.musiciens")}{!zh && <span className="ml-1 font-normal">乐手</span>}</>, entrees.map((e) =>
+          ligne(ICONES[e], t(`musiciens.entrees.${e}`), ZH[e], { href: `/musiciens${CHEMINS[e]}/`, data: e })))}
+        {groupe(t("appMusiciens.outils.pratique"), [
+          ligne("metronome", t("appMusiciens.ilots.metronome"), "节拍器", { onClick: () => { onFermer(); onMetronome(); }, data: "metronome" }),
+          ligne("diapason", t("appMusiciens.ilots.diapason"), undefined, { onClick: () => { onFermer(); onDiapason(); }, data: "diapason" }),
+          ligne("horsLigne", t("appMusiciens.outils.horsLigne"), undefined, {
+            onClick: () => void copier(),
+            data: "horsLigne",
+            droite: etatCopie && <span role="status" className="shrink-0 text-[13px] text-[#98989f]">{etatCopie}</span>,
+          }),
+        ])}
+        {groupe(null, [ligne("reglages", t("appMusiciens.outils.reglages"), undefined, { onClick: () => { onFermer(); onReglages(); }, data: "reglages" })])}
+      </div>
+      <a href={gcc} data-ouvrir-gcc className="flex shrink-0 items-center gap-3 border-t border-[#3a3a3c] px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-white"><img src="/logo.png" alt="" className="h-8 w-8 object-contain" /></span>
+        <span className="min-w-0">
+          <b className="block text-[15px]">{t("appMusiciens.outils.ouvrirGcc")}</b>
+          <small className="block text-[13px] text-[#98989f]">{t("appMusiciens.outils.ouvrirGccSous")}{iPhone ? <><br />{t("appMusiciens.outils.safari")}</> : null}</small>
+        </span>
+      </a>
+    </PanneauLateral>
+  );
+}

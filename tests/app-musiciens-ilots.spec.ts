@@ -72,7 +72,7 @@ test.describe("app Musiciens : les îlots", () => {
   test("chaque bouton ouvre son menu et le marque ouvert", async ({ page }, info) => {
     await ouvrir(page);
     await montrerBarres(page);
-    for (const [b, cible] of [["options", "[data-options-affichage]"], ["metronome", "[data-panneau-metronome]"], ["outils", "[data-menu-louange]"], ["setlists", "[data-panneau-musiciens=panneau-setlists]"]] as const) {
+    for (const [b, cible] of [["options", "[data-options-affichage]"], ["metronome", "[data-panneau-metronome]"], ["outils", "[data-panneau-musiciens=panneau-outils]"], ["setlists", "[data-panneau-musiciens=panneau-setlists]"]] as const) {
       await page.locator(`[data-ilot-bouton="${b}"]`).click();
       await expect(page.locator(`[data-ilot-bouton="${b}"]`)).toHaveAttribute("aria-expanded", "true");
       await expect(page.locator(cible).first()).toBeVisible();

@@ -1,0 +1,106 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { SetlistItem } from "../src/types/setList";
+import { musicien, type FakeProfile } from "./helpers/fakeSession";
+import { montrerIlots, ouvrirApp } from "./helpers/musiciens";
+
+// App Musiciens, T8 (docs/spec-app-musiciens.md, D4, D17) : tiroir Outils, pages Accords et Harmonie dans l'app,
+// raccourcis clavier. Spec d'agencement (cinq projets). Noms fictifs.
+
+const ID = "setlist-outils-musiciens";
+const PIANISTE: FakeProfile = { uid: "uid-outils-piano", email: "outils-piano@example.com", firstName: "Gaspard", lastName: "O.", planningName: "Gaspard O.", ...musicien("piano") };
+const BATTEUR: FakeProfile = { uid: "uid-outils-batterie", email: "outils-batterie@example.com", firstName: "Hortense", lastName: "O.", planningName: "Hortense O.", ...musicien("batterie") };
+const item = (slug: string, position: number, cle: string): SetlistItem =>
+  ({ songSlug: slug, position, keyOverride: cle, showChords: true, showPinyin: true, useJianpu: false, jianpuSheet: false, structureOverride: null, sectionNotes: {}, notes: "" });
+const docs = {
+  [`setlists/${ID}`]: {
+    title: "Culte des outils", leader: "Présidence", category: "Culte Francophone", date: "2099-07-04", language: "mixed", notes: "",
+    ownerId: "uid-owner", isPrivate: false, items: [item("a-jamais-tu-es-saint", 1, "C#"), item("一切歌颂赞美", 2, "E")],
+  },
+};
+const outils = (page: Page) => page.locator('[data-panneau-musiciens="panneau-outils"]');
+
+async function ouvrirOutils(page: Page) {
+  await montrerIlots(page);
+  await page.locator('[data-ilot-bouton="outils"]').click();
+  await expect(outils(page)).toBeVisible();
+}
+
+test.describe("app Musiciens : Outils", () => {
+  test("tiroir droit de 280 px : Ce chant, Musiciens (accès du pianiste), Pratique, Réglages, Ouvrir GCC", async ({ page }, info) => {
+    await ouvrirApp(page, PIANISTE, docs, `/musiciens/setlists/${ID}?chant=1`);
+    await ouvrirOutils(page);
+    const v = page.viewportSize()!;
+    // Contre le bord droit, une fois entré (il glisse depuis la droite).
+    await expect.poll(async () => { const b = (await outils(page).boundingBox())!; return Math.round(b.x + b.width); }).toBe(v.width);
+    expect((await outils(page).boundingBox())!.width).toBeLessThanOrEqual(Math.min(280, v.width - 48) + 1);
+    for (const o of ["maVersion", "accords", "harmonie", "theorie", "rd2000", "metronome", "diapason", "horsLigne", "reglages"]) {
+      await expect(outils(page).locator(`[data-outil="${o}"]`)).toBeVisible();
+    }
+    await expect(outils(page).locator("[data-ouvrir-gcc]")).toHaveAttribute("href", "/planning/");
+    await page.screenshot({ path: test.info().outputPath(`outils-${info.project.name}.png`) });
+    // Diapason : le popover s'ouvre sur son onglet.
+    await outils(page).locator('[data-outil="diapason"]').click();
+    await expect(outils(page)).toHaveCount(0);
+    await expect(page.locator('[data-popover-ilot="metronome"] [data-onglet-metronome="diapason"]')).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("accès filtrés : un batteur n'a que les Accords", async ({ page }) => {
+    await ouvrirApp(page, BATTEUR, docs, `/musiciens/setlists/${ID}?chant=1`);
+    await ouvrirOutils(page);
+    await expect(outils(page).locator('[data-outil="accords"]')).toBeVisible();
+    for (const o of ["harmonie", "theorie", "rd2000"]) await expect(outils(page).locator(`[data-outil="${o}"]`)).toHaveCount(0);
+  });
+
+  test("Accords et Harmonie s'ouvrent dans l'app, sous /musiciens, avec un retour au lecteur", async ({ page }) => {
+    await ouvrirApp(page, PIANISTE, docs, `/musiciens/setlists/${ID}?chant=1`);
+    await ouvrirOutils(page);
+    await outils(page).locator('[data-outil="harmonie"]').click();
+    await expect(page).toHaveURL(/\/musiciens\/harmonie\/$/);
+    await expect(page.locator("[data-retour-lecteur]")).toBeVisible({ timeout: 30_000 });
+    // Un lien du catalogue reste dans l'app (la navigation du site, cachée sous l'app, n'est pas comptée).
+    const app = page.locator("[data-garde-musiciens]");
+    await expect(app.locator('a[href^="/musiciens/harmonie/"]').filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
+    expect(await app.locator('a[href^="/harmonie"]').count()).toBe(0);
+    await page.screenshot({ path: test.info().outputPath(`harmonie-${test.info().project.name}.png`) });
+    await page.locator("[data-retour-lecteur] a").click();
+    await expect(page).toHaveURL(new RegExp(`/musiciens/setlists/${ID}`));
+    await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 30_000 });
+    // Accords.
+    await page.goto("/musiciens/accords/");
+    await expect(page.locator("[data-retour-lecteur]")).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("[data-garde-musiciens]").getByRole("searchbox")).toBeVisible();
+    expect(await page.locator("[data-garde-musiciens]").locator('a[href^="/accords"]').count()).toBe(0);
+  });
+
+  test("raccourcis : C Chants, S Sections, L Setlists, O Outils, / Rechercher ; rien dans un champ ni avec ⌘ ou Ctrl", async ({ page }) => {
+    await ouvrirApp(page, PIANISTE, docs, `/musiciens/setlists/${ID}?chant=1`);
+    const panneau = (id: string) => page.locator(`[data-panneau-musiciens="${id}"]`);
+    const fermer = async () => { await page.keyboard.press("Escape"); };
+    await page.keyboard.press("c");
+    await expect(panneau("panneau-chants")).toBeVisible();
+    await fermer();
+    await expect(panneau("panneau-chants")).toHaveCount(0);
+    await page.keyboard.press("l");
+    await expect(panneau("panneau-setlists")).toBeVisible();
+    await fermer();
+    await expect(panneau("panneau-setlists")).toHaveCount(0);
+    await page.keyboard.press("s");
+    await expect(panneau("panneau-sections")).toBeVisible();
+    await fermer();
+    await expect(panneau("panneau-sections")).toHaveCount(0);
+    await page.keyboard.press("o");
+    await expect(panneau("panneau-outils")).toBeVisible();
+    await fermer();
+    await expect(panneau("panneau-outils")).toHaveCount(0);
+    // ⌘ ou Ctrl : rien.
+    await page.keyboard.press("Control+c");
+    await page.keyboard.press("Meta+l");
+    await expect(page.locator("[data-panneau-musiciens]")).toHaveCount(0);
+    // « / » ouvre Rechercher ; taper « c » dans le champ n'ouvre pas Chants.
+    await page.keyboard.press("/");
+    await expect(page.locator("[data-champ-recherche]")).toBeFocused();
+    await page.keyboard.type("c");
+    await expect(page.locator("[data-champ-recherche]")).toHaveValue("c");
+    await expect(panneau("panneau-chants")).toHaveCount(0);
+  });
+});

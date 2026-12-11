@@ -15,6 +15,7 @@ import { useRd2000Charge } from "@/components/harmonie/rd2000/contexte";
 import { useDeuxVolets } from "@/hooks/useDeuxVolets";
 import { couperEnDeuxColonnes, etoiles, parEcran, type Fiche, type Reglage } from "@/lib/harmonie/rd2000";
 import { cn } from "@/lib/utils";
+import { usePrefixeMusiciens } from "@/lib/musiciens/prefixe";
 
 const CARTE = "bloc-info rounded-2xl px-4 pt-3.5 pb-1";
 
@@ -64,11 +65,12 @@ function Reglages({ fiche }: { fiche: Fiche }) {
 
 function Recettes() {
   const { t } = useTranslation();
+  const prefixe = usePrefixeMusiciens();
   const { donnees } = useRd2000Charge();
   return (
     <Group title={t("harmonie.rd2000.recettes")} className={cn(CARTE, "pb-2")}>
       {donnees.recettes.map((r) => (
-        <GroupRow key={r.n} href={`/harmonie/rd2000/${r.n}`} chevron>
+        <GroupRow key={r.n} href={`${prefixe}/harmonie/rd2000/${r.n}`} chevron>
           <span className="flex items-baseline gap-2.5">
             <span className="shrink-0 font-semibold tabular-nums">{r.n}</span>
             <span className="truncate font-medium">{r.nom}</span>
@@ -81,6 +83,7 @@ function Recettes() {
 
 export function SonRd2000({ n }: { n: string }) {
   const { t } = useTranslation();
+  const prefixe = usePrefixeMusiciens();
   const deuxVolets = useDeuxVolets();
   const { donnees, parN } = useRd2000Charge();
 
@@ -97,7 +100,7 @@ export function SonRd2000({ n }: { n: string }) {
       data-son-page={n}
     >
       {!deuxVolets && (
-        <Retour href="/harmonie/rd2000">{t("harmonie.rd2000.retour")}</Retour>
+        <Retour href={`${prefixe}/harmonie/rd2000`}>{t("harmonie.rd2000.retour")}</Retour>
       )}
 
       {!son && !recette ? (
@@ -156,7 +159,7 @@ export function SonRd2000({ n }: { n: string }) {
                   const s = parN.get(x);
                   return s
                     ? [(
-                      <GroupRow key={x} href={`/harmonie/rd2000/${x}`} chevron>
+                      <GroupRow key={x} href={`${prefixe}/harmonie/rd2000/${x}`} chevron>
                         <span className="flex items-baseline gap-2.5">
                           <span className="shrink-0 font-semibold tabular-nums">{s.n}</span>
                           <span className="truncate">{s.nom}</span>

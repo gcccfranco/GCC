@@ -8,7 +8,7 @@
 // titre et son « ‹ » : l'en-tête de la section s'efface alors. Sans accès (ni piano ni guitare), pas
 // d'en-tête : la page dit seulement qu'elle est réservée aux musiciens.
 
-import { usePathname } from "next/navigation";
+import { useCheminSansPrefixe } from "@/lib/musiciens/prefixe";
 import { useTranslation } from "react-i18next";
 import { EnTetePage } from "@/components/layout/EnTetePage";
 import { useDeuxVolets } from "@/hooks/useDeuxVolets";
@@ -63,7 +63,7 @@ export function EnTeteHarmonie() {
   const { t } = useTranslation();
   const acces = useAccesHarmonie();
   const deuxVolets = useDeuxVolets();
-  const chemin = (usePathname() ?? "/harmonie").replace(/\/+$/, "");
+  const chemin = (useCheminSansPrefixe() ?? "/harmonie").replace(/\/+$/, "");
 
   if (!deuxVolets && !LISTES.includes(chemin)) return null;
   if (!acces.chargement && !acces.peut) return null;

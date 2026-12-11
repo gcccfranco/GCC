@@ -13,9 +13,9 @@ import { ContexteCours, SommaireCours, chapitreEnCours } from "@/components/harm
 import { useDeuxVolets } from "@/hooks/useDeuxVolets";
 import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie";
 import { useCoursIndex, useCoursProgres } from "@/lib/harmonie/useCours";
-import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { ImpasseHarmonie } from "@/components/harmonie/ImpasseHarmonie";
+import { useCheminSansPrefixe, usePrefixeMusiciens } from "@/lib/musiciens/prefixe";
 
 /** Le chapitre de l'adresse (`/harmonie/cours/les-cadences`), ou rien sur la liste. */
 function chapitreDeLAdresse(chemin: string): string | undefined {
@@ -25,9 +25,10 @@ function chapitreDeLAdresse(chemin: string): string | undefined {
 
 export function CoursHarmonie({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
+  const prefixe = usePrefixeMusiciens();
   const acces = useAccesHarmonie();
   const deuxVolets = useDeuxVolets();
-  const chemin = usePathname() ?? "/harmonie/cours";
+  const chemin = useCheminSansPrefixe() ?? "/harmonie/cours";
   const { chapitres, chargement } = useCoursIndex();
   const { fini, chargement: progresEnCours, marquer } = useCoursProgres();
   const valeur = useMemo(() => ({ chapitres, fini, marquer }), [chapitres, fini, marquer]);
@@ -44,7 +45,7 @@ export function CoursHarmonie({ children }: { children: React.ReactNode }) {
     <ContexteCours.Provider value={valeur}>
       <DeuxVolets
         fond="blanc"
-        racine="/harmonie/cours"
+        racine={`${prefixe}/harmonie/cours`}
         liste={
           <div className={cn(deuxVolets ? "px-5 pt-4 pb-10" : "mx-auto max-w-2xl px-[var(--marge-page)] pb-10 md:max-w-none")}>
             <SommaireCours ouvert={ouvert} />

@@ -11,6 +11,9 @@ export type BoutonIlot = "chants" | "sections" | "setlists" | "options" | "menuC
 /** Repère lu par le lecteur (`data-menu-declencheur`) : un toucher sur ce bouton ne ferme pas le menu qu'il ouvre. */
 const DECLENCHEUR: Partial<Record<BoutonIlot, string>> = { options: "affichage" };
 
+/** Raccourcis clavier (D17), montrés dans les infobulles. */
+const TOUCHE: Partial<Record<BoutonIlot, string>> = { chants: "C", sections: "S", setlists: "L", outils: "O", rechercher: "/" };
+
 export const VERRE_ILOT = "border border-[color:hsl(var(--foreground)/0.12)] bg-[color:hsl(var(--background)/0.72)] backdrop-blur-xl backdrop-saturate-150 text-foreground";
 
 /** Barre du haut de l'app Musiciens (D1, D15) : trois îlots en pilule. Gauche Chants · Sections · Setlists ; centre
@@ -50,7 +53,8 @@ export function Ilots({
       data-ilot-bouton={b}
       data-menu-declencheur={DECLENCHEUR[b] ?? b}
       aria-label={label}
-      title={label}
+      title={TOUCHE[b] ? `${label} (${TOUCHE[b]})` : label}
+      aria-keyshortcuts={TOUCHE[b]}
       aria-haspopup={b === "annoter" ? undefined : popup}
       aria-expanded={b === "annoter" ? undefined : ouvert === b}
       aria-pressed={b === "annoter" ? ouvert === b : undefined}

@@ -43,6 +43,7 @@ import { useNotationDuCompte } from "@/components/song/NotationAccordsProvider";
 import { NotationAccordsContext } from "@/lib/notationAccords";
 import { BoutonEcouter } from "@/components/harmonie/BoutonEcouter";
 import { useTexteFiche } from "@/components/harmonie/AvisLangue";
+import { usePrefixeMusiciens } from "@/lib/musiciens/prefixe";
 
 type Props = {
   open: boolean;
@@ -348,6 +349,7 @@ function grilleDuPassage(p: Passage) {
 
 function Contenu({ slug, titre, sections, tonalite, tonaliteOrigine, instrument, onEssayer, suivant, onModuler, onClose, portee, disposition, sansTitre, passage, louange, sansFormes }: Props) {
   const { t } = useTranslation();
+  const prefixe = usePrefixeMusiciens();
   const texteFiche = useTexteFiche();
   const { user, profile } = useProfile();
   const { fiches, chargement } = useCatalogue();
@@ -499,7 +501,7 @@ function Contenu({ slug, titre, sections, tonalite, tonaliteOrigine, instrument,
     : [];
   const carteModulation = ({ m, prop, fiche }: (typeof modulations)[number]) => (
     <li key={m.fiche} className="rounded-xl bg-card p-3" data-modulation={m.fiche}>
-      <Link href={`/harmonie/${fiche.id}`} lang={texteFiche(fiche).lang} className="font-semibold underline-offset-4 hover:underline">
+      <Link href={`${prefixe}/harmonie/${fiche.id}`} lang={texteFiche(fiche).lang} className="font-semibold underline-offset-4 hover:underline">
         {texteFiche(fiche).nom}
       </Link>
       <p className="mt-0.5 text-sm text-muted-foreground">
@@ -585,7 +587,7 @@ function Contenu({ slug, titre, sections, tonalite, tonaliteOrigine, instrument,
                     return (
                       <li key={s.id} className="rounded-xl bg-card p-3" data-suggestion={s.id}>
                         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                          <Link href={`/harmonie/${s.fiche.id}`} lang={texteFiche(s.fiche).lang} className="text-sm font-semibold underline-offset-4 hover:underline">
+                          <Link href={`${prefixe}/harmonie/${s.fiche.id}`} lang={texteFiche(s.fiche).lang} className="text-sm font-semibold underline-offset-4 hover:underline">
                             {texteFiche(s.fiche).nom}
                           </Link>
                         </div>
@@ -731,7 +733,7 @@ function Contenu({ slug, titre, sections, tonalite, tonaliteOrigine, instrument,
           <div className="rounded-xl bg-card p-3">
             <p className="text-base">
               {ficheTransition ? (
-                <Link href={`/harmonie/${ficheTransition.id}`} lang={texteFiche(ficheTransition).lang} className="font-semibold underline-offset-4 hover:underline">
+                <Link href={`${prefixe}/harmonie/${ficheTransition.id}`} lang={texteFiche(ficheTransition).lang} className="font-semibold underline-offset-4 hover:underline">
                   {texteFiche(ficheTransition).nom}
                 </Link>
               ) : (
@@ -827,6 +829,7 @@ function useEquipe({
 /** Une idée écrite par l'équipe. */
 function CarteIdee({ i, fiches, eq }: { i: Idee; fiches: Fiche[]; eq: Equipe }) {
   const { t } = useTranslation();
+  const prefixe = usePrefixeMusiciens();
   const texteFiche = useTexteFiche();
   const { moi, lire } = eq;
   return (
@@ -840,7 +843,7 @@ function CarteIdee({ i, fiches, eq }: { i: Idee; fiches: Fiche[]; eq: Equipe }) 
         </p>
       )}
       {i.ficheId && fiches.some((f) => f.id === i.ficheId) && (
-        <Link href={`/harmonie/${i.ficheId}`} lang={texteFiche(fiches.find((f) => f.id === i.ficheId)!).lang} className="mt-0.5 block text-sm underline underline-offset-4">
+        <Link href={`${prefixe}/harmonie/${i.ficheId}`} lang={texteFiche(fiches.find((f) => f.id === i.ficheId)!).lang} className="mt-0.5 block text-sm underline underline-offset-4">
           {texteFiche(fiches.find((f) => f.id === i.ficheId)!).nom}
         </Link>
       )}

@@ -19,6 +19,7 @@ import { listProfiles } from "@/lib/firebase/users";
 import { leconsDansLOrdre } from "@/lib/harmonie/useCours";
 import { cn } from "@/lib/utils";
 import type { ChapitreResume } from "@/types/cours";
+import { usePrefixeMusiciens } from "@/lib/musiciens/prefixe";
 
 const NIVEAUX = [1, 2, 3, 4] as const;
 
@@ -64,10 +65,11 @@ function PartiesDuChapitre({ parties, surLien, className }: { parties: string[];
 
 function LigneChapitre({ chapitre, fini, ouvert, surLien }: { chapitre: ChapitreResume; fini: boolean; ouvert: boolean; surLien?: () => void }) {
   const { t } = useTranslation();
+  const prefixe = usePrefixeMusiciens();
   return (
     <>
       <GroupRow
-        href={`/harmonie/cours/${chapitre.id}`}
+        href={`${prefixe}/harmonie/cours/${chapitre.id}`}
         chevron={!ouvert}
         actif={ouvert}
         leading={
@@ -170,6 +172,7 @@ export function SommaireCours({
   surLien?: () => void;
 }) {
   const { t } = useTranslation();
+  const prefixe = usePrefixeMusiciens();
   const { user } = useAuth();
   const { chapitres, fini } = useCoursCharge();
 
@@ -182,7 +185,7 @@ export function SommaireCours({
     <div className="space-y-6" data-cours>
       <Group>
         {prochain ? (
-          <GroupRow href={`/harmonie/cours/${prochain.id}`} chevron>
+          <GroupRow href={`${prefixe}/harmonie/cours/${prochain.id}`} chevron>
             <span className="block text-sm text-muted-foreground">{t("harmonie.cours.prochain")}</span>
             <span className="block font-medium" data-prochain>{prochain.numero}. {prochain.titre}</span>
           </GroupRow>
@@ -190,7 +193,7 @@ export function SommaireCours({
           <p className="py-2 text-base">{t("harmonie.cours.tousFinis")}</p>
         )}
         {modeEmploi && (
-          <GroupRow href={`/harmonie/cours/${modeEmploi.id}`} chevron actif={ouvert === modeEmploi.id}>
+          <GroupRow href={`${prefixe}/harmonie/cours/${modeEmploi.id}`} chevron actif={ouvert === modeEmploi.id}>
             <span className="font-medium">{t("harmonie.cours.modeEmploi")}</span>
           </GroupRow>
         )}

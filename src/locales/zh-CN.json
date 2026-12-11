@@ -3266,6 +3266,20 @@
       "arreter": "停止",
       "autreNote": "其他音",
       "toniqueCourte": "（主音）"
+    },
+    "outils": {
+      "ceChant": "本首诗歌",
+      "idees": "和声建议",
+      "musiciens": "乐手",
+      "pratique": "练习",
+      "horsLigne": "离线",
+      "copiees_one": "已保存 {{count}} 个",
+      "copiees_other": "已保存 {{count}} 个",
+      "reglages": "设置",
+      "ouvrirGcc": "打开 GCC",
+      "ouvrirGccSous": "排班、我的服事",
+      "safari": "将在 Safari 中打开",
+      "retourLecteur": "阅读器"
     }
   },
   "musiciens": {
