@@ -28,7 +28,7 @@ toute l'assemblée a un compte ; sans compte on voit les chants et le calendrier
 Refonte décidée par Timothée (AU, `spec-refonte-fonctionnement.md`) : **une session fait son lot de bout en bout** et
 code elle-même ; plus de pilote, de file des chantiers, de sessions orchestratrices ni de passation écrite ; Fable
 relit une fois par lot. Ce qui suit dans « État au 10/11/2026 » sur le pilote, la file et les plafonds est de
-l'histoire. Branche active : `sous-domaines` (Timothée, 06/12/2026) ; `claude/corrections-design` n'avance plus depuis
+l'histoire. Branche de travail commune : `sous-domaines` (Timothée, 11/12/2026) ; `claude/corrections-design` n'avance plus depuis
 le 29/11/2026. Mode d'emploi : `CLAUDE.md` et `fonctionnement.md`.
 
 ## État au 10/11/2026

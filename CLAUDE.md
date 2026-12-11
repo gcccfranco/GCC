@@ -52,7 +52,8 @@ Une seule suite Playwright à la fois (ports 3100 et 3101). Commandes de test ra
   à une autre question n'en est pas un). Le hook `.claude/hooks/garde-git.py` lui demande de confirmer chaque push
   vers `main` et refuse `push --force`, la suppression de branche et l'indexation en bloc.
 - **`firestore.rules`** se publie à la main par Timothée : le lui dire à chaque modification.
-- **Git** : travailler sur la branche du chantier (nommée dans sa spec ; sinon celle que la session a reçue) ;
+- **Git** : branche de travail commune **`sous-domaines`** (Timothée, 11/12/2026) ; une session qui a reçu une autre
+  branche bascule dessus avant de travailler ;
   `git pull --rebase` avant chaque push ; indexer par nom ; un commit par lot ou par tranche, message en français.
   Ne jamais commiter `next-env.d.ts` ni `tsconfig.json` réécrits par un serveur de test, `test-results/`, `.next*/`.
   Un fichier sous `.claude/` s'indexe avec `git add -f`.

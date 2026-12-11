@@ -21,8 +21,8 @@ est ; rien d'autre à écrire.
 
 ## Lancer une autre session
 
-Pour un chantier vraiment parallèle (`create_session`) : `source_revision` et `outcome_branch` = la branche du
-chantier, modèle Opus, une consigne courte (la spec, la section à lire, ce qui reste). Cinq sessions de code au plus en
+Pour un chantier vraiment parallèle (`create_session`) : `source_revision` et `outcome_branch` = `sous-domaines`
+(branche commune), modèle Opus, une consigne courte (la spec, la section à lire, ce qui reste). Cinq sessions de code au plus en
 même temps (`list_sessions` pour compter). Deux sessions peuvent travailler dans un même fichier si elles sont dans
 des zones différentes : ajouts courts, aucun reformatage, `git pull --rebase` avant de coder, avant les tests finaux
 et avant de pousser ; en cas de conflit dans un § Avancement, garder les deux lignes.

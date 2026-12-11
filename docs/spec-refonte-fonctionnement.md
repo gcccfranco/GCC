@@ -189,6 +189,6 @@ autre fichier, soit listée ici comme retirée ; le hook est essayé sur un faux
     fois en fin de lot ». `/tranche` : relecture seulement avec `relire: true`.
   - `docs/orchestration.md` (§ 1, 3, 5, 6), `docs/reference-technique.md`, feuille de route (AU, AV, § « Fonctionnement
     depuis le 11/12/2026 ») mis à jour.
-  - Changement de fait, à confirmer par Timothée : la règle de branche devient « la branche du chantier, nommée dans
-    sa spec », puisque `sous-domaines` est active depuis le 06/12 et que `claude/corrections-design` n'avance plus.
+  - Branche : **`sous-domaines` devient la branche de travail commune** (Timothée, 11/12/2026 : « on va travailler
+    sur celle là ») ; `claude/corrections-design` n'avance plus depuis le 29/11.
 - **Reste** : mesurer avec `/usage` et `/doctor prompt-audit` dans une session sur le Mac ; spécifier AV.
