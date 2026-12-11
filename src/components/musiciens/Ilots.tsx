@@ -9,7 +9,7 @@ export type BoutonIlot = "chants" | "sections" | "setlists" | "options" | "menuC
 
 /** Verre des îlots et de la barre de points (planche, « Matières » (1)) : clair sur une page claire, sombre en thème sombre. */
 /** Repère lu par le lecteur (`data-menu-declencheur`) : un toucher sur ce bouton ne ferme pas le menu qu'il ouvre. */
-const DECLENCHEUR: Partial<Record<BoutonIlot, string>> = { options: "affichage", sections: "reperes", menuChant: "reperes", setlists: "setlist", chants: "setlist", rechercher: "setlist" };
+const DECLENCHEUR: Partial<Record<BoutonIlot, string>> = { options: "affichage" };
 
 export const VERRE_ILOT = "border border-[color:hsl(var(--foreground)/0.12)] bg-[color:hsl(var(--background)/0.72)] backdrop-blur-xl backdrop-saturate-150 text-foreground";
 

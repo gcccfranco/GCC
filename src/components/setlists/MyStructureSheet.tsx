@@ -37,13 +37,15 @@ type Props = {
   onClose: () => void;
   /** `null` = revenir à la structure de la présidence. */
   onSave: (structure: string[] | null) => void;
+  /** App Musiciens (« Ma version », menu du chant) : la feuille s'ouvre par-dessus le lecteur plein écran. */
+  surLecteur?: boolean;
 };
 
-export function MyStructureSheet({ target, saving, onClose, onSave }: Props) {
+export function MyStructureSheet({ target, saving, onClose, onSave, surLecteur }: Props) {
   useStandaloneScrollLock(!!target);
   return (
     <Drawer open={!!target} onOpenChange={(o) => !o && onClose()}>
-      <DrawerContent className="max-h-[88vh] md:max-w-3xl md:mx-auto">
+      <DrawerContent className={`max-h-[88vh] md:max-w-3xl md:mx-auto ${surLecteur ? "z-[10011]" : ""}`} overlayClassName={surLecteur ? "z-[10010]" : undefined}>
         {target && <SheetBody key={target.ast.metadata.title} target={target} saving={saving} onSave={onSave} />}
       </DrawerContent>
     </Drawer>

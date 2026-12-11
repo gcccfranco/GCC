@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
@@ -50,6 +50,13 @@ export function PanneauChants({ epingle, slugCourant, onFermer, onJouer }: {
   const [groupe, setGroupe] = useState<string | null>(null);
   const [fiche, setFiche] = useState<SongIndexEntry | null>(null);
   const liste = useRef<HTMLDivElement>(null);
+  // À l'ouverture, le chant lu est en vue dans la liste (« Afficher dans les chants », menu du chant).
+  const montre = useRef(false);
+  useEffect(() => {
+    if (montre.current || !songs || !slugCourant) return;
+    montre.current = true;
+    liste.current?.querySelector(`[data-chant="${CSS.escape(slugCourant)}"]`)?.scrollIntoView({ block: "center" });
+  }, [songs, slugCourant]);
   const tries = useMemo(() => (songs ? [...songs].sort((a, b) => cleDeTri(a).localeCompare(cleDeTri(b)) || (a.language === "zh" ? 1 : 0) - (b.language === "zh" ? 1 : 0)) : []), [songs]);
   // Latins d'abord, puis chinois (par pinyin).
   const ordonnes = useMemo(() => [...tries.filter((s) => !estChinois(s.title)), ...tries.filter((s) => estChinois(s.title))], [tries]);

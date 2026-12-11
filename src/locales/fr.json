@@ -3266,6 +3266,34 @@
       "couleurAccords": "Accords",
       "couleurBoutons": "Boutons",
       "style": "Style de la partition"
+    },
+    "sections": {
+      "onglets": {
+        "sections": "Sections",
+        "reperes": "Repères",
+        "setlist": "Setlist"
+      },
+      "aucuneSection": "Ce chant n'a pas de sections à montrer.",
+      "aucunRepere": "Aucune page marquée : menu du chant › Marquer la page.",
+      "retirer": "Retirer le repère de la {{page}}"
+    },
+    "menuChant": {
+      "tonaliteCapo": "Tonalité et capo",
+      "maVersion": "Ma version",
+      "marquer": "Marquer la page",
+      "demarquer": "Retirer le repère de la page",
+      "ajouterA": "Ajouter à « {{titre}} »",
+      "dejaDedans": "Déjà dedans",
+      "ajouterAutre": "Ajouter à une setlist…",
+      "afficherDansChants": "Afficher dans les chants",
+      "ajouterIci": "Ajouter « {{titre}} » ici",
+      "dejaIci": "« {{titre}} » est dans cette setlist"
+    },
+    "recherche": {
+      "placeholder": "Titre, auteur, paroles de ce chant",
+      "ceChant": "Ce chant",
+      "chants": "Chants",
+      "aucun": "Aucun chant trouvé."
     }
   },
   "musiciens": {

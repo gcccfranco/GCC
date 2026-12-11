@@ -3230,6 +3230,34 @@
       "couleurAccords": "和弦",
       "couleurBoutons": "按钮",
       "style": "乐谱样式"
+    },
+    "sections": {
+      "onglets": {
+        "sections": "段落",
+        "reperes": "书签",
+        "setlist": "歌单"
+      },
+      "aucuneSection": "这首诗歌没有可显示的段落。",
+      "aucunRepere": "没有标记的页面：诗歌菜单 › 标记此页。",
+      "retirer": "移除{{page}}的书签"
+    },
+    "menuChant": {
+      "tonaliteCapo": "调性与变调夹",
+      "maVersion": "我的版本",
+      "marquer": "标记此页",
+      "demarquer": "移除此页书签",
+      "ajouterA": "加入「{{titre}}」",
+      "dejaDedans": "已在其中",
+      "ajouterAutre": "加入歌单…",
+      "afficherDansChants": "在诗歌中显示",
+      "ajouterIci": "将「{{titre}}」加入此歌单",
+      "dejaIci": "「{{titre}}」已在此歌单中"
+    },
+    "recherche": {
+      "placeholder": "标题、作者、本首歌词",
+      "ceChant": "本首诗歌",
+      "chants": "诗歌",
+      "aucun": "没有找到诗歌。"
     }
   },
   "musiciens": {

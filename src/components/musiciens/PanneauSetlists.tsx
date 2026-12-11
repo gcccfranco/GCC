@@ -7,6 +7,7 @@ import { createSetlist, getMySetlists, getSetlist, getSetlists, getSetlistsFrom,
 import { canEditSetlist, canSeeSetlist, creatableCategories } from "@/lib/access";
 import { datesServies, loadPlanningData } from "@/lib/planning/names";
 import { aujourdhuiLocal } from "@/lib/setlist/liste";
+import { itemDeChant } from "@/lib/musiciens/ajoutSetlist";
 import { formatDate, langueCourte } from "@/lib/utils/formatDate";
 import { titreAffiche } from "@/lib/fetes/droits";
 import { useSongsIndex } from "@/hooks/useSongsIndex";
@@ -25,12 +26,14 @@ const estChant = (it: SetlistItem) => it.type !== "transition" && it.type !== "p
 /** Panneau Setlists (D2, D10, T4) : dossiers automatiques (À venir, Passées, Mes setlists), sans nouvelle donnée ;
  *  setlist ouverte (toucher un chant l'ouvre dans le lecteur), renommer, réordonner, ajouter un chant (feuille à
  *  deux volets), créer une setlist (privée, dans « Mes setlists »). Écritures par `src/lib/firebase/setlists.ts`. */
-export function PanneauSetlists({ epingle, plein = false, setlistCourante, onFermer, onAllerChant, onModifiee }: {
+export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjouter, onFermer, onAllerChant, onModifiee }: {
   epingle: boolean;
   /** Écran d'accueil de l'app (D13) : le panneau seul, sur toute la largeur au téléphone, sans bouton Fermer. */
   plein?: boolean;
   /** Setlist jouée par le lecteur : elle s'ouvre directement dans le panneau. */
   setlistCourante?: string;
+  /** Menu du chant, « Ajouter à une setlist… » (T6) : une setlist ouverte offre d'y ajouter ce chant. */
+  aAjouter?: { slug: string; titre: string; cle?: string | null };
   onFermer?: () => void;
   /** Ouvre le lecteur dans cette setlist, sur son n-ième chant (1-based). */
   onAllerChant: (id: string, rang: number) => void;
@@ -103,15 +106,8 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, onFer
     const items = ouverte.items.map((it) => (it === a ? { ...it, position: b.position } : it === b ? { ...it, position: a.position } : it));
     void ecrire(ouverte, { items });
   };
-  const ajouter = async (chant: SongIndexEntry) => {
-    if (!ouverte) return false;
-    const position = Math.max(0, ...ouverte.items.map((it) => it.position)) + 1;
-    const item: SetlistItem = {
-      songSlug: chant.slug, position, keyOverride: chant.recommendedKey ?? null, showChords: true, showPinyin: true,
-      useJianpu: false, jianpuSheet: false, structureOverride: null, sectionNotes: {}, notes: "",
-    };
-    return ecrire(ouverte, { items: [...ouverte.items, item] });
-  };
+  const ajouterSlug = (slug: string, cle?: string | null) => (ouverte ? ecrire(ouverte, { items: [...ouverte.items, itemDeChant(slug, cle, ouverte.items)] }) : Promise.resolve(false));
+  const ajouter = (chant: SongIndexEntry) => ajouterSlug(chant.slug, chant.recommendedKey);
   const creer = async () => {
     if (!user) return;
     const titre = window.prompt(t("appMusiciens.setlists.nomNouvelle"))?.trim();
@@ -159,6 +155,15 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, onFer
             <button type="submit" className="rounded-full bg-white px-4 text-[14px] font-semibold text-[#1c1c1e]">{t("appMusiciens.ok")}</button>
           </form>
         )}
+        {aAjouter && (() => {
+          const dedans = chants.some((it) => it.songSlug === aAjouter.slug);
+          return (
+            <button type="button" data-ajouter-ici disabled={dedans || !peutModifier || ecriture === "enCours"} onClick={() => void ajouterSlug(aAjouter.slug, aAjouter.cle)} className="mx-2 mb-3 flex min-h-11 w-[calc(100%-1rem)] items-center gap-2 rounded-[10px] bg-white px-3 text-left text-[14px] font-semibold text-[#1c1c1e] disabled:bg-[#2c2c2e] disabled:text-[#98989f]">
+              <Icone nom={dedans ? "coche" : "plus"} taille={18} />
+              <span className="min-w-0 flex-1 truncate">{t(dedans ? "appMusiciens.menuChant.dejaIci" : "appMusiciens.menuChant.ajouterIci", { titre: aAjouter.titre })}</span>
+            </button>
+          );
+        })()}
         {chants.length === 0 && <p className="px-3 py-2 text-sm text-[#98989f]">{t("appMusiciens.setlists.vide")}</p>}
         <ol>
           {chants.map((it, i) => (

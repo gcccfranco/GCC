@@ -8,9 +8,14 @@ import { Ilots, type BoutonIlot } from "@/components/musiciens/Ilots";
 import { BarrePoints } from "@/components/musiciens/BarrePoints";
 import { PanneauChants } from "@/components/musiciens/PanneauChants";
 import { PanneauSetlists } from "@/components/musiciens/PanneauSetlists";
+import { PanneauSections } from "@/components/musiciens/PanneauSections";
+import { MenuChant, type AjoutSetlist } from "@/components/musiciens/MenuChant";
+import { Rechercher } from "@/components/musiciens/Rechercher";
+import { basculerPageMarquee, pagesMarquees } from "@/lib/musiciens/pagesMarquees";
+import { ajouterChantASetlist } from "@/lib/musiciens/ajoutSetlist";
 import { OptionsAffichage, type ThemeLecteur } from "@/components/musiciens/OptionsAffichage";
 import { useRouter } from "next/navigation";
-import { ecrirePanneau, lirePanneau, noterRecent, type PanneauGauche } from "@/lib/musiciens/memoire";
+import { ecrirePanneau, lireDerniereSetlist, lirePanneau, noterRecent, type PanneauGauche } from "@/lib/musiciens/memoire";
 import { BarreAnnotation } from "./BarreAnnotation";
 import { MenuLouange, type MenuId } from "./MenuLouange";
 import { LigneFeuilleDeRoute } from "./FeuilleDeRoute";
@@ -45,7 +50,7 @@ import { SectionView, StructureStrip, rangLibelle, TransitionNote, KaiTiFont, ge
 import { TempoPartition } from "@/components/song/NoteNoire";
 import { pinyin_font } from "@/components/song/pinyinFont";
 import type { SectionOccurrence } from "@/lib/setlist/sectionSteps";
-import { dpOrigin } from "@/lib/setlist/dp";
+import { dpOrigin, paletteKeyOf } from "@/lib/setlist/dp";
 import { AnnotationCanvas, StrokesLayer, MAX_ZOOM, ZOOM_STEP, clampPan } from "./AnnotationCanvas";
 import { ANCIEN_RAPPEL, type AnnotationData, type Stroke } from "@/lib/annotations/strokes";
 import { INDICES_TELEPHONE, ecrirePrereglages, lirePrereglages, type Prereglage } from "@/lib/annotations/prereglages";
@@ -61,7 +66,7 @@ import { ChoixDisposition } from "@/components/song/ChoixDisposition";
 import { ChoixCouleurAccords } from "@/components/song/ChoixCouleurAccords";
 import { getPersonalKeys, setPersonalKey } from "@/lib/setlist/personalKeys";
 import { noteToIndex } from "@/lib/transpose";
-import { Armure, CarreTonalite } from "@/components/song/Armure";
+import { Armure, CarreTonalite, FenetreTonalite } from "@/components/song/Armure";
 import { MargeAffichage, usePlace } from "@/components/song/MargeAffichage";
 import { Switch } from "@/components/ui/switch";
 import { itemAst } from "@/lib/chordpro/itemContent";
@@ -435,6 +440,8 @@ interface PerformanceModeProps {
   /** App Musiciens (docs/spec-app-musiciens.md) : le lecteur est l'écran racine, ses barres sont les trois îlots.
    *  `chantSeul` : un chant joué seul, hors setlist (D12). */
   app?: { chantSeul?: boolean; vue?: RolePreset };
+  /** App Musiciens, menu du chant, « Ma version » : ouvre la feuille de ma structure de ce chant (absent : pas d'entrée). */
+  onMaVersion?: (slug: string) => void;
   /** Ma partition (docs/spec-ma-partition.md) : quelle partition se lit, par chant ; sert aux signes et à la rubrique « Partition » de « Je joue ». */
   lectures?: Record<string, Lecture>;
   onChoisirLecture?: (slug: string, valeur: string) => void;
@@ -488,6 +495,7 @@ export function PerformanceMode({
   chantInitial,
   onChantCourant,
   app,
+  onMaVersion,
   lectures,
   onChoisirLecture,
   onChangerEquipe,
@@ -669,6 +677,11 @@ export function PerformanceMode({
     try { localStorage.setItem("perf-sepia", th === "sepia" ? "1" : "0"); } catch { /* stockage indisponible */ }
   };
   const [optionsApp, setOptionsApp] = useState(false);
+  // App Musiciens (T6) : popover ouvert sous un bouton des îlots ; pages marquées du chant lu ; ajout à une setlist.
+  const [menuApp, setMenuApp] = useState<"menuChant" | "rechercher" | null>(null);
+  const [marques, setMarques] = useState<{ slug: string; pages: number[] } | null>(null);
+  const [ajoutApp, setAjoutApp] = useState<{ slug: string; etat: AjoutSetlist["etat"]; dedans: boolean } | null>(null);
+  const [aAjouterApp, setAAjouterApp] = useState<{ slug: string; titre: string; cle?: string | null } | null>(null);
   // La couleur affichée : le choix, corrigé pour garder 4,5:1 contre le fond. Posée sur la racine du mode et sur chaque menu (Portal).
   const couleursAccords = useCouleursAccords(uid, stageTheme, disposition);
   // Fond de la page : garde de lisibilité des traits (AN-4) et aperçu des préréglages.
@@ -2081,31 +2094,62 @@ export function PerformanceMode({
       : `${t("appMusiciens.ilots.positionSetlist", { n: rangJoue + 1, total: chantsJoues.length })} · ${setlistTitle}`;
   const boutonOuvert: BoutonIlot | null = annotateMode ? "annoter"
     : optionsApp ? "options"
-    : panneauG === "chants" ? "chants"
+    : menuApp ?? (panneauG === "chants" ? "chants"
+    : panneauG === "sections" ? "sections"
     : panneauG === "setlists" ? "setlists"
     : popoverOuvert === "affichage" ? "options"
     : popoverOuvert === "reperes" ? "sections"
     : popoverOuvert === "metronome" ? "metronome"
     : popoverOuvert === "outils" ? "outils"
     : popoverOuvert === "setlist" ? (ongletSetlist === "chants" ? "chants" : "setlists")
-    : null;
+    : null);
   const boutonIlot = (b: BoutonIlot) => {
     switch (b) {
       case "annoter": if (crayonIndispo) signalerCrayonIndispo(); else basculerAnnotation(); return;
-      case "options": setPopoverOuvert(null); setOptionsApp((o) => !o); return;
-      case "sections": case "menuChant": basculerMenu("reperes"); return;
+      case "options": setPopoverOuvert(null); setMenuApp(null); setOptionsApp((o) => !o); return;
+      case "sections": setPopoverOuvert(null); setMenuApp(null); setPanneauG(panneauG === "sections" ? null : "sections"); return;
+      case "menuChant": case "rechercher": setPopoverOuvert(null); setMenuApp(menuApp === b ? null : b); return;
       case "metronome": basculerMenu("metronome"); return;
       case "outils": basculerMenu("outils"); return;
-      case "chants": setPopoverOuvert(null); setPanneauG(panneauG === "chants" ? null : "chants"); return;
-      case "setlists": setPopoverOuvert(null); setPanneauG(panneauG === "setlists" ? null : "setlists"); return;
-      case "rechercher": {
-        const onglet = !onJouerChant ? "setlist" : "chants";
-        if (popoverOuvert === "setlist" && ongletSetlist === onglet) { fermerMenu("setlist"); return; }
-        setOngletSetlist(onglet);
-        setPopoverOuvert("setlist");
-      }
+      case "chants": setPopoverOuvert(null); setMenuApp(null); setPanneauG(panneauG === "chants" ? null : "chants"); return;
+      case "setlists": setPopoverOuvert(null); setMenuApp(null); setAAjouterApp(null); setPanneauG(panneauG === "setlists" ? null : "setlists"); return;
     }
   };
+  // Panneau Sections, Rechercher, menu du chant (T6). Les pages se comptent dans le chant lu.
+  const allerApp = (page: number) => { goToPage(page, pages.length); if (!panneauEpingle && panneauG !== null) setPanneauG(null); };
+  const sectionsApp = reperes.map((r) => ({ uid: r.uid, nom: formatSectionName(r.section, t), cle: paletteKeyOf(r.section), page: r.page }));
+  const marquesChant = entreeSlug && marques?.slug === entreeSlug ? marques.pages : entreeSlug && app ? pagesMarquees(entreeSlug) : [];
+  const reperesApp = marquesChant.map((rang) => songStartPage + rang).filter((p) => p >= songStartPage && p <= songEndPage)
+    .map((page) => ({ page, nom: [...sectionsApp].reverse().find((s) => s.page <= page)?.nom }));
+  const sommaireApp = app?.chantSeul ? undefined : songEntries.map(({ block, index }, i) => ({
+    uid: block.uid, titre: block.title, sous: block.titlePinyin || block.artist || undefined, cle: block.songKey,
+    rang: Number.isInteger(block.position) ? block.position : undefined, page: pages.findIndex((p) => p.includes(index)), courant: i === currentSongEntryIdx,
+  })).filter((c) => c.page >= 0);
+  const sectionsCherchables = currentEntry ? blocks.flatMap((b, i) => {
+    if (b.kind !== "section" || i <= currentEntry.index || (nextEntry && i >= nextEntry.index)) return [];
+    const page = pages.findIndex((p) => p.includes(i));
+    const texte = b.section.lines.map((l) => [l.tokens.filter((tk) => tk.type === "lyric").map((tk) => tk.value).join("").trim(), l.pinyin].filter(Boolean).join(" ")).filter(Boolean).join(" / ");
+    return page >= 0 ? [{ uid: b.uid, nom: formatSectionName(b.section, t), cle: paletteKeyOf(b.section), texte, page }] : [];
+  }) : [];
+  const basculerMarque = () => {
+    if (!entreeSlug || songStartPage < 0) return;
+    setMarques({ slug: entreeSlug, pages: basculerPageMarquee(entreeSlug, currentPage - songStartPage) });
+  };
+  // « Ajouter à « … » » : la setlist lue, sinon (chant joué seul) la dernière setlist vue.
+  const cibleAjout = !app ? null : app.chantSeul ? lireDerniereSetlist() : { id: setlistId, titre: setlistTitle };
+  const dansSetlistLue = !app?.chantSeul && !!currentEntry && Number.isInteger(currentEntry.block.position);
+  const ajoutMenu: AjoutSetlist | undefined = cibleAjout && entreeSlug ? {
+    titre: cibleAjout.titre,
+    dedans: dansSetlistLue || (ajoutApp?.slug === entreeSlug && ajoutApp.dedans),
+    etat: ajoutApp?.slug === entreeSlug ? ajoutApp.etat : "",
+    onAjouter: () => {
+      const slug = entreeSlug;
+      setAjoutApp({ slug, etat: "enCours", dedans: false });
+      ajouterChantASetlist(cibleAjout.id, slug, astArmure?.metadata.recommendedKey ?? cleJouee)
+        .then((r) => setAjoutApp({ slug, etat: r === "fait" ? "fait" : "", dedans: r === "deja" }))
+        .catch(() => setAjoutApp({ slug, etat: "echec", dedans: false }));
+    },
+  } : undefined;
   // Préréglage pris, replié au 1er si l'écran est celui d'un téléphone et que le pris n'y est pas affiché.
   const prereglageActif = telephone && !INDICES_TELEPHONE.includes(prereglageBrut) ? 0 : prereglageBrut;
 
@@ -3020,7 +3064,8 @@ export function PerformanceMode({
         <PanneauSetlists
           epingle={panneauEpingle}
           setlistCourante={app.chantSeul ? undefined : setlistId}
-          onFermer={() => setPanneauG(null)}
+          aAjouter={aAjouterApp ?? undefined}
+          onFermer={() => { setPanneauG(null); setAAjouterApp(null); }}
           onAllerChant={(id, rang) => {
             if (!panneauEpingle) setPanneauG(null);
             const cible = !app.chantSeul && id === setlistId ? chantsJoues[rang - 1] : undefined;
@@ -3030,6 +3075,56 @@ export function PerformanceMode({
           }}
           // La setlist jouée a changé : on la relit (le lecteur repart de la setlist en base).
           onModifiee={(id) => { if (!app.chantSeul && id === setlistId) window.location.reload(); }}
+        />
+      )}
+      {app && panneauG === "sections" && (
+        <PanneauSections
+          epingle={panneauEpingle}
+          sections={sectionsApp}
+          reperes={reperesApp}
+          sommaire={sommaireApp}
+          pageCourante={currentPage}
+          debutChant={Math.max(0, songStartPage)}
+          onAller={allerApp}
+          onRetirerRepere={(page) => { if (entreeSlug) setMarques({ slug: entreeSlug, pages: basculerPageMarquee(entreeSlug, page - songStartPage) }); }}
+          onFermer={() => setPanneauG(null)}
+        />
+      )}
+      {app && menuApp === "menuChant" && (
+        <MenuChant
+          cle={cleModifiable ? cleJouee : undefined}
+          tonalite={armure && astArmure?.metadata.key && currentEntry ? (
+            <FenetreTonalite
+              titre={currentEntry.block.title}
+              langue={currentEntry.block.language === "zh" ? "zh" : "fr"}
+              tonaliteOrigine={astArmure.metadata.key}
+              tonaliteReco={astArmure.metadata.recommendedKey}
+              tonaliteEquipe={cleBase}
+              tonalite={cleJouee!}
+              onChange={poserCle}
+              portee="appareil"
+              capo={capoActive ? currentCapo : undefined}
+              onCapo={capoActive ? (n) => setCapo(entreeSlug!, Math.min(11, n)) : undefined}
+              onChangerEquipe={onChangerEquipe ? (k) => onChangerEquipe(entreeSlug!, k) : undefined}
+            />
+          ) : undefined}
+          onMaVersion={onMaVersion && entreeSlug && dansSetlistLue ? () => onMaVersion(entreeSlug) : undefined}
+          marquee={songStartPage >= 0 && marquesChant.includes(currentPage - songStartPage)}
+          onMarquer={basculerMarque}
+          ajout={ajoutMenu}
+          onAjouterAutre={entreeSlug ? () => { setAAjouterApp({ slug: entreeSlug, titre: currentEntry?.block.title ?? entreeSlug, cle: astArmure?.metadata.recommendedKey ?? cleJouee }); setPanneauG("setlists"); } : undefined}
+          onSections={telephone || reserveG > 0 ? () => setPanneauG("sections") : undefined}
+          onAfficherDansChants={() => setPanneauG("chants")}
+          onFermer={() => setMenuApp(null)}
+        />
+      )}
+      {app && menuApp === "rechercher" && (
+        <Rechercher
+          sections={sectionsCherchables}
+          debutChant={Math.max(0, songStartPage)}
+          slugCourant={entreeSlug}
+          onAller={allerApp}
+          onFermer={() => setMenuApp(null)}
         />
       )}
       <VoletHarmonieLouange volet={peutHarmonie && !annotateMode ? voletHarmonie : null} onClose={() => setVoletHarmonie(null)} />

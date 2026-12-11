@@ -50,3 +50,18 @@ export function lirePanneau(): PanneauGauche | null {
 export function ecrirePanneau(p: PanneauGauche | null) {
   try { if (p) sessionStorage.setItem(PANNEAU, p); else sessionStorage.removeItem(PANNEAU); } catch { /* stockage refusé */ }
 }
+
+/** Dernière setlist ouverte dans le lecteur : « Ajouter à « … » » du menu du chant, pour un chant joué seul (T6). */
+const DERNIERE_SETLIST = "musiciens-derniere-setlist";
+export type SetlistVue = { id: string; titre: string };
+
+export function lireDerniereSetlist(): SetlistVue | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(DERNIERE_SETLIST) ?? "null");
+    return d && typeof d.id === "string" && typeof d.titre === "string" ? { id: d.id, titre: d.titre } : null;
+  } catch { return null; }
+}
+
+export function ecrireDerniereSetlist(s: SetlistVue) {
+  try { localStorage.setItem(DERNIERE_SETLIST, JSON.stringify(s)); } catch { /* stockage refusé */ }
+}

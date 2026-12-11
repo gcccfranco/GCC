@@ -11,7 +11,7 @@ export const CLES_REGLAGES = [
   "perf-two-columns", "perf-demi-page", "perf-demi-page-part", "perf-hide-lyrics", "gcc.showPinyin", "partition-layout",
   "jianpu-sheet-pref", "perf-capos", "perf-personal-keys", "perf-role-preset", "perf-role-asked", "perf-idees-harmonie",
   "perf-metronome", "perf-metro-decompte", "perf-metro-son", "perf-metro-volume", "perf-metro-entrainement",
-  "annot-doigt-libre", "annot-barre-position",
+  "annot-doigt-libre", "annot-barre-position", "perf-pages-marquees",
 ] as const;
 
 export type Reglages = Record<string, string>;
