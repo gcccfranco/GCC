@@ -4,6 +4,18 @@ import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, use
 import { useTranslation } from "react-i18next";
 import { BarreHaut, ICONES_ROLE } from "./BarreHaut";
 import { BarreBas } from "./BarreBas";
+import { Ilots, type BoutonIlot } from "@/components/musiciens/Ilots";
+import { BarrePoints } from "@/components/musiciens/BarrePoints";
+import { PanneauChants } from "@/components/musiciens/PanneauChants";
+import { PanneauSetlists } from "@/components/musiciens/PanneauSetlists";
+import { PanneauSections } from "@/components/musiciens/PanneauSections";
+import { MenuChant, type AjoutSetlist } from "@/components/musiciens/MenuChant";
+import { Rechercher } from "@/components/musiciens/Rechercher";
+import { basculerPageMarquee, pagesMarquees } from "@/lib/musiciens/pagesMarquees";
+import { ajouterChantASetlist } from "@/lib/musiciens/ajoutSetlist";
+import { OptionsAffichage, type ThemeLecteur } from "@/components/musiciens/OptionsAffichage";
+import { useRouter } from "next/navigation";
+import { ecrirePanneau, lireDerniereSetlist, lirePanneau, noterRecent, type PanneauGauche } from "@/lib/musiciens/memoire";
 import { BarreAnnotation } from "./BarreAnnotation";
 import { MenuLouange, type MenuId } from "./MenuLouange";
 import { LigneFeuilleDeRoute } from "./FeuilleDeRoute";
@@ -38,7 +50,7 @@ import { SectionView, StructureStrip, rangLibelle, TransitionNote, KaiTiFont, ge
 import { TempoPartition } from "@/components/song/NoteNoire";
 import { pinyin_font } from "@/components/song/pinyinFont";
 import type { SectionOccurrence } from "@/lib/setlist/sectionSteps";
-import { dpOrigin } from "@/lib/setlist/dp";
+import { dpOrigin, paletteKeyOf } from "@/lib/setlist/dp";
 import { AnnotationCanvas, StrokesLayer, MAX_ZOOM, ZOOM_STEP, clampPan } from "./AnnotationCanvas";
 import { ANCIEN_RAPPEL, type AnnotationData, type Stroke } from "@/lib/annotations/strokes";
 import { INDICES_TELEPHONE, ecrirePrereglages, lirePrereglages, type Prereglage } from "@/lib/annotations/prereglages";
@@ -54,7 +66,7 @@ import { ChoixDisposition } from "@/components/song/ChoixDisposition";
 import { ChoixCouleurAccords } from "@/components/song/ChoixCouleurAccords";
 import { getPersonalKeys, setPersonalKey } from "@/lib/setlist/personalKeys";
 import { noteToIndex } from "@/lib/transpose";
-import { Armure, CarreTonalite } from "@/components/song/Armure";
+import { Armure, CarreTonalite, FenetreTonalite } from "@/components/song/Armure";
 import { MargeAffichage, usePlace } from "@/components/song/MargeAffichage";
 import { Switch } from "@/components/ui/switch";
 import { itemAst } from "@/lib/chordpro/itemContent";
@@ -70,6 +82,7 @@ import { useTaper } from "@/components/performance/hooks/useTaper";
 import { TEMPO_DEPART } from "@/lib/performance/tempo";
 import { getTailleAnnotee } from "@/lib/performance/tailleAnnotee";
 import { ROLE_IDS, getRole, roleDemande, setRole, type RolePreset } from "@/lib/performance/roleCompte";
+import { VUES_MUSICIEN } from "@/lib/planning/rolePlanning";
 import { barreDejaVue, marquerBarreVue } from "@/lib/performance/barreVue";
 import { useCouleursAccords } from "@/lib/couleurAccords";
 import { FOND_CLAIR, FOND_SOMBRE, SURFACE_MENU_CLAIRE, SURFACE_MENU_SOMBRE, TEINTES, garderContraste, getCouleurIcones, setCouleurIcones } from "@/lib/performance/couleurIcones";
@@ -424,6 +437,11 @@ interface PerformanceModeProps {
   chantInitial?: number;
   /** App Musiciens : reçoit la `position` du chant lu à chaque changement de chant. */
   onChantCourant?: (position: number) => void;
+  /** App Musiciens (docs/spec-app-musiciens.md) : le lecteur est l'écran racine, ses barres sont les trois îlots.
+   *  `chantSeul` : un chant joué seul, hors setlist (D12). */
+  app?: { chantSeul?: boolean; vue?: RolePreset };
+  /** App Musiciens, menu du chant, « Ma version » : ouvre la feuille de ma structure de ce chant (absent : pas d'entrée). */
+  onMaVersion?: (slug: string) => void;
   /** Ma partition (docs/spec-ma-partition.md) : quelle partition se lit, par chant ; sert aux signes et à la rubrique « Partition » de « Je joue ». */
   lectures?: Record<string, Lecture>;
   onChoisirLecture?: (slug: string, valeur: string) => void;
@@ -476,6 +494,8 @@ export function PerformanceMode({
   rolePlanning = null,
   chantInitial,
   onChantCourant,
+  app,
+  onMaVersion,
   lectures,
   onChoisirLecture,
   onChangerEquipe,
@@ -491,6 +511,7 @@ export function PerformanceMode({
 }: PerformanceModeProps) {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const router = useRouter();
   const [storedRole] = useState<RolePreset | null>(() => getRole(uid));
   // Rôle contredit par les accords choisis juste avant sur la page setlist :
   // désélectionné, et l'affichage reprend celui de la page (paroles comprises).
@@ -646,6 +667,21 @@ export function PerformanceMode({
 
   // ── Thème scène (indépendant du thème du site, mémorisé) ──
   const { stageTheme, setTheme } = useThemeScene();
+  // App Musiciens (D7) : Sépia, un thème clair au fond crème, dans le lecteur seulement (`perf-sepia`).
+  const [sepia, setSepiaEtat] = useState(() => { try { return !!app && localStorage.getItem("perf-sepia") === "1"; } catch { return false; } });
+  const themeLecteur: ThemeLecteur = stageTheme === "dark" ? "sombre" : sepia ? "sepia" : "clair";
+  const choisirTheme = (th: ThemeLecteur) => {
+    compter("cmd.louange.themeScene");
+    setTheme(th === "sombre" ? "dark" : "light");
+    setSepiaEtat(th === "sepia");
+    try { localStorage.setItem("perf-sepia", th === "sepia" ? "1" : "0"); } catch { /* stockage indisponible */ }
+  };
+  const [optionsApp, setOptionsApp] = useState(false);
+  // App Musiciens (T6) : popover ouvert sous un bouton des îlots ; pages marquées du chant lu ; ajout à une setlist.
+  const [menuApp, setMenuApp] = useState<"menuChant" | "rechercher" | null>(null);
+  const [marques, setMarques] = useState<{ slug: string; pages: number[] } | null>(null);
+  const [ajoutApp, setAjoutApp] = useState<{ slug: string; etat: AjoutSetlist["etat"]; dedans: boolean } | null>(null);
+  const [aAjouterApp, setAAjouterApp] = useState<{ slug: string; titre: string; cle?: string | null } | null>(null);
   // La couleur affichée : le choix, corrigé pour garder 4,5:1 contre le fond. Posée sur la racine du mode et sur chaque menu (Portal).
   const couleursAccords = useCouleursAccords(uid, stageTheme, disposition);
   // Fond de la page : garde de lisibilité des traits (AN-4) et aperçu des préréglages.
@@ -703,7 +739,7 @@ export function PerformanceMode({
   // désigne un rôle : il s'applique à l'ouverture, avec une ligne « Réglé pour… / Changer » au lieu du popover.
   // Figé à l'ouverture, comme le rôle du planning ci-dessus.
   const [premiereEntree] = useState<RolePreset | null>(() =>
-    !roleDemande(uid) && initialShowChords === undefined && !horsLigne ? rolePlanning : null);
+    !app && !roleDemande(uid) && initialShowChords === undefined && !horsLigne ? rolePlanning : null);
   const [ligneEntree, setLigneEntree] = useState(premiereEntree !== null);
   const ligneVisible = ligneEntree && !annotateMode && popoverOuvert === null;
   // Sous un menu ouvert, la pastille s'efface : un toucher ne doit pas à la fois fermer le menu et choisir un rôle.
@@ -741,10 +777,17 @@ export function PerformanceMode({
 
   // Première ouverture de ce compte : « Je joue » s'ouvre seul avec la phrase d'accueil ; le rôle choisi (ou « Aucun »)
   // est retenu ensuite. Fermer sans répondre reporte la question à la prochaine ouverture.
-  const [accueilRole, setAccueilRole] = useState(() => !roleDemande(uid));
+  // App Musiciens : jamais de question, le lecteur s'ouvre sur la vue du musicien (ci-dessous).
+  const [accueilRole, setAccueilRole] = useState(() => !app && !roleDemande(uid));
 
   // L'ouverture automatique ancre le popover sous son icône : la barre de titre doit être visible.
   useEffect(() => {
+    // App Musiciens (Timothée, 11/12/2026) : directement sur la vue de son instrument, à chaque ouverture.
+    if (app?.vue) {
+      applyRolePreset(app.vue);
+      setEtatPastille("fini");
+      return;
+    }
     if (premiereEntree) {
       applyRolePreset(premiereEntree);
       compterRole(premiereEntree);
@@ -816,7 +859,15 @@ export function PerformanceMode({
   const placeMarge = usePlace();
   const margeOuverte = popoverOuvert === "affichage";
   const reserveD = margeOuverte && placeMarge === "colonne" ? 320 : 0;
-  const zoneL = ecran.largeur - reserveD;
+  // App Musiciens (D15) : un panneau de gauche (Chants, Sections, Setlists) est épinglé en paysage et à l'ordinateur ; il
+  // pousse alors la page de 323 px. Ouvert épinglé, il le reste d'un chant à l'autre (même quand l'adresse change).
+  const panneauEpingle = !!app && ecran.largeur >= 1000 && ecran.largeur > ecran.hauteur;
+  const [panneauG, setPanneauGEtat] = useState<PanneauGauche | null>(() => (app && panneauEpingle ? lirePanneau() : null));
+  const setPanneauG = useCallback((p: PanneauGauche | null) => { setPanneauGEtat(p); ecrirePanneau(p); }, []);
+  const reserveG = panneauG && panneauEpingle ? 323 : 0;
+  const reserveGRef = useRef(0);
+  reserveGRef.current = reserveG;
+  const zoneL = ecran.largeur - reserveD - reserveG;
   const zoneH = ecran.hauteur;
   // shortcut: deux colonnes repliées sous 960 px de zone (le seuil d'avant), pas sous 340 px par colonne comme la spec ; à reprendre si le 1 080 px marge ouverte le demande.
   // L'interrupteur de la marge se juge sur l'écran entier (il doit rester là marge ouverte) ; la mise en page, sur la zone qui reste.
@@ -1247,6 +1298,7 @@ export function PerformanceMode({
   const positionLue = currentEntry?.block.position;
   useEffect(() => {
     if (positionLue != null && Number.isInteger(positionLue)) onChantCourant?.(positionLue);
+    if (app && currentEntry?.block.songSlug) noterRecent(currentEntry.block.songSlug);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seulement au changement de chant
   }, [positionLue]);
   // Capo du chant courant — une page ne chevauche jamais deux chants
@@ -1793,6 +1845,8 @@ export function PerformanceMode({
           return;
         }
         if (annotateMode) { basculerAnnotation(); return; }
+        // App Musiciens : le lecteur est l'écran racine, Échap ne le quitte pas ; il ferme le panneau épinglé.
+        if (app) { setPanneauG(null); return; }
         onClose();
       }
   });
@@ -1898,12 +1952,14 @@ export function PerformanceMode({
     if ((e.target as HTMLElement).closest("[data-accord-touchable]")) return;
     let grossier = false;
     try { grossier = window.matchMedia("(pointer: coarse)").matches; } catch { /* sans matchMedia : zones par défaut */ }
-    const largeurMusique = window.innerWidth;
+    // App Musiciens : un panneau épinglé à gauche décale la page (`reserveGRef`).
+    const largeurMusique = window.innerWidth - reserveGRef.current;
+    const x = e.clientX - reserveGRef.current;
     const zone = largeurZoneLaterale(largeurMusique, window.innerHeight, grossier);
 
-    if (e.clientX < largeurMusique * zone) {
+    if (x < largeurMusique * zone) {
       tourner(-1);
-    } else if (e.clientX > largeurMusique * (1 - zone)) {
+    } else if (x > largeurMusique * (1 - zone)) {
       tourner(1);
     } else if (!annotateModeRef.current) {
       setShowChrome(!showChrome);
@@ -2026,6 +2082,74 @@ export function PerformanceMode({
   const aPinyin = blocks.some((b) => b.kind === "section" && b.showPinyin);
   // Sous md la barre n'a que Setlist, Repères, Outils, Affichage : Annoter et le tempo passent dans Outils.
   const telephone = ecran.largeur < 768;
+  // App Musiciens (T2) : boutons des îlots. En attendant leurs panneaux (T3 à T8), ils ouvrent les menus du mode louange.
+  const titreIlot = currentSong?.songTitle ?? currentEntry?.block.title ?? setlistTitle;
+  const chantsJoues = songEntries.filter((e) => Number.isInteger(e.block.position));
+  const rangJoue = currentEntry ? chantsJoues.indexOf(currentEntry) : -1;
+  // Ligne 2 : « p. X de Y » au téléphone ; l'auteur d'un chant seul ; sinon la position dans la setlist (planche, Q6).
+  const ligne2Ilot = telephone
+    ? (songPageCount > 1 ? t("appMusiciens.ilots.pageDe", { n: songPageIdx + 1, total: songPageCount }) : undefined)
+    : app?.chantSeul || rangJoue < 0
+      ? currentEntry?.block.artist || undefined
+      : `${t("appMusiciens.ilots.positionSetlist", { n: rangJoue + 1, total: chantsJoues.length })} · ${setlistTitle}`;
+  const boutonOuvert: BoutonIlot | null = annotateMode ? "annoter"
+    : optionsApp ? "options"
+    : menuApp ?? (panneauG === "chants" ? "chants"
+    : panneauG === "sections" ? "sections"
+    : panneauG === "setlists" ? "setlists"
+    : popoverOuvert === "affichage" ? "options"
+    : popoverOuvert === "reperes" ? "sections"
+    : popoverOuvert === "metronome" ? "metronome"
+    : popoverOuvert === "outils" ? "outils"
+    : popoverOuvert === "setlist" ? (ongletSetlist === "chants" ? "chants" : "setlists")
+    : null);
+  const boutonIlot = (b: BoutonIlot) => {
+    switch (b) {
+      case "annoter": if (crayonIndispo) signalerCrayonIndispo(); else basculerAnnotation(); return;
+      case "options": setPopoverOuvert(null); setMenuApp(null); setOptionsApp((o) => !o); return;
+      case "sections": setPopoverOuvert(null); setMenuApp(null); setPanneauG(panneauG === "sections" ? null : "sections"); return;
+      case "menuChant": case "rechercher": setPopoverOuvert(null); setMenuApp(menuApp === b ? null : b); return;
+      case "metronome": basculerMenu("metronome"); return;
+      case "outils": basculerMenu("outils"); return;
+      case "chants": setPopoverOuvert(null); setMenuApp(null); setPanneauG(panneauG === "chants" ? null : "chants"); return;
+      case "setlists": setPopoverOuvert(null); setMenuApp(null); setAAjouterApp(null); setPanneauG(panneauG === "setlists" ? null : "setlists"); return;
+    }
+  };
+  // Panneau Sections, Rechercher, menu du chant (T6). Les pages se comptent dans le chant lu.
+  const allerApp = (page: number) => { goToPage(page, pages.length); if (!panneauEpingle && panneauG !== null) setPanneauG(null); };
+  const sectionsApp = reperes.map((r) => ({ uid: r.uid, nom: formatSectionName(r.section, t), cle: paletteKeyOf(r.section), page: r.page }));
+  const marquesChant = entreeSlug && marques?.slug === entreeSlug ? marques.pages : entreeSlug && app ? pagesMarquees(entreeSlug) : [];
+  const reperesApp = marquesChant.map((rang) => songStartPage + rang).filter((p) => p >= songStartPage && p <= songEndPage)
+    .map((page) => ({ page, nom: [...sectionsApp].reverse().find((s) => s.page <= page)?.nom }));
+  const sommaireApp = app?.chantSeul ? undefined : songEntries.map(({ block, index }, i) => ({
+    uid: block.uid, titre: block.title, sous: block.titlePinyin || block.artist || undefined, cle: block.songKey,
+    rang: Number.isInteger(block.position) ? block.position : undefined, page: pages.findIndex((p) => p.includes(index)), courant: i === currentSongEntryIdx,
+  })).filter((c) => c.page >= 0);
+  const sectionsCherchables = currentEntry ? blocks.flatMap((b, i) => {
+    if (b.kind !== "section" || i <= currentEntry.index || (nextEntry && i >= nextEntry.index)) return [];
+    const page = pages.findIndex((p) => p.includes(i));
+    const texte = b.section.lines.map((l) => [l.tokens.filter((tk) => tk.type === "lyric").map((tk) => tk.value).join("").trim(), l.pinyin].filter(Boolean).join(" ")).filter(Boolean).join(" / ");
+    return page >= 0 ? [{ uid: b.uid, nom: formatSectionName(b.section, t), cle: paletteKeyOf(b.section), texte, page }] : [];
+  }) : [];
+  const basculerMarque = () => {
+    if (!entreeSlug || songStartPage < 0) return;
+    setMarques({ slug: entreeSlug, pages: basculerPageMarquee(entreeSlug, currentPage - songStartPage) });
+  };
+  // « Ajouter à « … » » : la setlist lue, sinon (chant joué seul) la dernière setlist vue.
+  const cibleAjout = !app ? null : app.chantSeul ? lireDerniereSetlist() : { id: setlistId, titre: setlistTitle };
+  const dansSetlistLue = !app?.chantSeul && !!currentEntry && Number.isInteger(currentEntry.block.position);
+  const ajoutMenu: AjoutSetlist | undefined = cibleAjout && entreeSlug ? {
+    titre: cibleAjout.titre,
+    dedans: dansSetlistLue || (ajoutApp?.slug === entreeSlug && ajoutApp.dedans),
+    etat: ajoutApp?.slug === entreeSlug ? ajoutApp.etat : "",
+    onAjouter: () => {
+      const slug = entreeSlug;
+      setAjoutApp({ slug, etat: "enCours", dedans: false });
+      ajouterChantASetlist(cibleAjout.id, slug, astArmure?.metadata.recommendedKey ?? cleJouee)
+        .then((r) => setAjoutApp({ slug, etat: r === "fait" ? "fait" : "", dedans: r === "deja" }))
+        .catch(() => setAjoutApp({ slug, etat: "echec", dedans: false }));
+    },
+  } : undefined;
   // Préréglage pris, replié au 1er si l'écran est celui d'un téléphone et que le pris n'y est pas affiché.
   const prereglageActif = telephone && !INDICES_TELEPHONE.includes(prereglageBrut) ? 0 : prereglageBrut;
 
@@ -2149,6 +2273,65 @@ export function PerformanceMode({
     />
   );
 
+  // Couleur des boutons (FS-A) : dans la marge Affichage et, dans l'app Musiciens, dans les Options (D3).
+  const paletteIcones = (
+    <div className="space-y-2">
+      <TitreRubrique id="perf-couleur-icones">{t("performance.iconColor")}</TitreRubrique>
+      <div
+        role="radiogroup"
+        aria-labelledby="perf-couleur-icones"
+        className="grid grid-cols-4 justify-items-center gap-1"
+        onKeyDown={(e) => {
+          // Radiogroup standard : ← ↑ et → ↓ passent à la teinte voisine en la choisissant (« Autre couleur » en dernier).
+          const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+          if (d === 0) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const ids = [...TEINTES.map((c) => c.id), "autre"];
+          const suivant = ids[(ids.indexOf(teinteChoisie) + d + ids.length) % ids.length];
+          if (suivant === "autre") setCercleOuvert(true);
+          else {
+            setCercleOuvert(false);
+            choisirCouleur(TEINTES.find((c) => c.id === suivant)!.hex);
+          }
+          e.currentTarget.querySelector<HTMLElement>(`[data-teinte="${suivant}"]`)?.focus();
+        }}
+      >
+        {TEINTES.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            role="radio"
+            aria-checked={teinteChoisie === c.id}
+            aria-label={t(`performance.iconColors.${c.id}`)}
+            data-teinte={c.id}
+            tabIndex={teinteChoisie === c.id ? 0 : -1}
+            onClick={() => { setCercleOuvert(false); choisirCouleur(c.hex); }}
+            className={`h-11 w-11 rounded-full border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              teinteChoisie === c.id ? PASTILLE_CHOISIE : ""
+            }`}
+            // La pastille montre la couleur telle qu'elle sera dans la barre, sur le thème courant.
+            style={{ background: garderContraste(c.hex, stageTheme === "dark" ? FOND_SOMBRE : FOND_CLAIR) }}
+          />
+        ))}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={teinteChoisie === "autre"}
+          aria-label={t("performance.iconColors.autre")}
+          data-teinte="autre"
+          tabIndex={teinteChoisie === "autre" ? 0 : -1}
+          onClick={() => setCercleOuvert((o) => !o)}
+          className={`h-11 w-11 rounded-full border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            teinteChoisie === "autre" ? PASTILLE_CHOISIE : ""
+          }`}
+          style={{ background: "conic-gradient(hsl(0 70% 50%), hsl(60 70% 50%), hsl(120 70% 50%), hsl(180 70% 50%), hsl(240 70% 50%), hsl(300 70% 50%), hsl(360 70% 50%))" }}
+        />
+      </div>
+      {cercleOuvert && <CercleChromatique valeur={couleurChoix} fond={stageTheme === "dark" ? FOND_SOMBRE : FOND_CLAIR} onChange={choisirCouleur} />}
+    </div>
+  );
+
   return (
     <FournisseurIcis value={icisDuLouange}>
     <FournisseurNoms value={ideesActives && !annotateMode}>
@@ -2159,6 +2342,7 @@ export function PerformanceMode({
       data-deux-colonnes={twoColumns || undefined}
       data-barre-ouverte={showChrome ? "" : undefined}
       data-demi-page={demiActif ? "" : undefined}
+      data-sepia={sepia && stageTheme !== "dark" ? "" : undefined}
       data-annotation={annotateMode ? "" : undefined}
       data-cle-ancienne={cleAncienne ?? undefined}
       data-cle-page={currentPageKey}
@@ -2173,6 +2357,7 @@ export function PerformanceMode({
         "--couleur-icones": couleurIcones,
         ...couleursAccords,
         ...(reserveD ? { right: reserveD } : {}),
+        ...(reserveG ? { left: reserveG } : {}),
       } as React.CSSProperties}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -2728,6 +2913,18 @@ export function PerformanceMode({
             onDoigtLibre={reglerDoigtLibre}
             etat={etatTraits}
           />
+        ) : app ? (
+          <Ilots
+            barreRef={barreHautRef}
+            visible={showChrome}
+            telephone={telephone}
+            etroit={telephone || reserveG > 0}
+            ligne1={<>{titreIlot}{!telephone && songPageCount > 0 && <span className="font-normal">, {t("appMusiciens.ilots.pageDe", { n: songPageIdx + 1, total: songPageCount })}</span>}</>}
+            ligne2={ligne2Ilot}
+            ouvert={boutonOuvert}
+            annoter={!!(user && !horsLigne && (crayonPret || crayonIndispo))}
+            onBouton={boutonIlot}
+          />
         ) : (
         <BarreHaut
           barreRef={barreHautRef}
@@ -2750,7 +2947,14 @@ export function PerformanceMode({
         />
         )}
 
-        {!(annotateMode && telephone) && <BarreBas
+        {app && !(annotateMode && telephone) ? <BarrePoints
+          barreRef={barreBasRef}
+          visible={showChrome}
+          pageCount={pages.length}
+          currentPage={currentPage}
+          reperesChants={reperesChants}
+          goToPage={goToPage}
+        /> : !(annotateMode && telephone) && <BarreBas
           barreRef={barreBasRef}
           showChrome={showChrome}
           pageCount={pages.length}
@@ -2827,6 +3031,102 @@ export function PerformanceMode({
         {contenuOutils}
       </MenuLouange>
 
+      {app && panneauG === "chants" && (
+        <PanneauChants
+          epingle={panneauEpingle}
+          slugCourant={currentEntry?.block.songSlug}
+          onFermer={() => setPanneauG(null)}
+          onJouer={() => { if (!panneauEpingle) setPanneauG(null); }}
+        />
+      )}
+
+      {app && optionsApp && (
+        <OptionsAffichage
+          onFermer={() => setOptionsApp(false)}
+          sombre={stageTheme === "dark"}
+          deuxColonnes={twoColumnsAvailable ? { on: twoColumnsPref !== "0", basculer: toggleTwoColumns } : undefined}
+          demi={{ on: demiOn, basculer: basculerDemi }}
+          theme={themeLecteur}
+          choisirTheme={choisirTheme}
+          ordre={affichageVu}
+          choisirOrdre={changeAffichage}
+          jianpu={hasJianpuSheets && !structureMode ? { on: interrupteurAllume(jianpuPrefVu), set: (v) => onJianpuPrefChange(prefDepuisInterrupteur(v)) } : undefined}
+          accords={rolePreset === "choriste" || rolePreset === "presidence" ? undefined : { on: chordsShown, set: (v) => { clearRolePreset(); quitterStructureSeule(); setShowChords(v); } }}
+          paroles={{ on: !lyricsHidden, set: (v) => { clearRolePreset(); quitterStructureSeule(); toggleHideLyrics(!v); } }}
+          pinyin={aPinyin ? { on: showPinyin, set: toggleShowPinyin } : undefined}
+          taille={{ valeur: fontScale, plus: () => changeFontScale(0.1), moins: () => changeFontScale(-0.1), min: fontScale <= MIN_FONT_SCALE || annotateMode, max: fontScale >= MAX_FONT_SCALE || annotateMode }}
+          couleurAccords={rolePreset === "choriste" || rolePreset === "presidence" ? undefined : <ChoixCouleurAccords variante="panneau" theme={stageTheme} sansMention />}
+          couleurBoutons={paletteIcones}
+          disposition={<ChoixDisposition variante="panneau" souple langue={currentEntry?.block.language === "zh" ? "zh" : "fr"} couleur="var(--couleur-icones)" disposition={disposition} changeDisposition={changeDisposition} />}
+        />
+      )}
+      {app && panneauG === "setlists" && (
+        <PanneauSetlists
+          epingle={panneauEpingle}
+          setlistCourante={app.chantSeul ? undefined : setlistId}
+          aAjouter={aAjouterApp ?? undefined}
+          onFermer={() => { setPanneauG(null); setAAjouterApp(null); }}
+          onAllerChant={(id, rang) => {
+            if (!panneauEpingle) setPanneauG(null);
+            const cible = !app.chantSeul && id === setlistId ? chantsJoues[rang - 1] : undefined;
+            const page = cible ? pages.findIndex((p) => p.includes(cible.index)) : -1;
+            if (page >= 0) goToPage(page, pages.length);
+            else router.push(`/musiciens/setlists/${encodeURIComponent(id)}?chant=${rang}`);
+          }}
+          // La setlist jouée a changé : on la relit (le lecteur repart de la setlist en base).
+          onModifiee={(id) => { if (!app.chantSeul && id === setlistId) window.location.reload(); }}
+        />
+      )}
+      {app && panneauG === "sections" && (
+        <PanneauSections
+          epingle={panneauEpingle}
+          sections={sectionsApp}
+          reperes={reperesApp}
+          sommaire={sommaireApp}
+          pageCourante={currentPage}
+          debutChant={Math.max(0, songStartPage)}
+          onAller={allerApp}
+          onRetirerRepere={(page) => { if (entreeSlug) setMarques({ slug: entreeSlug, pages: basculerPageMarquee(entreeSlug, page - songStartPage) }); }}
+          onFermer={() => setPanneauG(null)}
+        />
+      )}
+      {app && menuApp === "menuChant" && (
+        <MenuChant
+          cle={cleModifiable ? cleJouee : undefined}
+          tonalite={armure && astArmure?.metadata.key && currentEntry ? (
+            <FenetreTonalite
+              titre={currentEntry.block.title}
+              langue={currentEntry.block.language === "zh" ? "zh" : "fr"}
+              tonaliteOrigine={astArmure.metadata.key}
+              tonaliteReco={astArmure.metadata.recommendedKey}
+              tonaliteEquipe={cleBase}
+              tonalite={cleJouee!}
+              onChange={poserCle}
+              portee="appareil"
+              capo={capoActive ? currentCapo : undefined}
+              onCapo={capoActive ? (n) => setCapo(entreeSlug!, Math.min(11, n)) : undefined}
+              onChangerEquipe={onChangerEquipe ? (k) => onChangerEquipe(entreeSlug!, k) : undefined}
+            />
+          ) : undefined}
+          onMaVersion={onMaVersion && entreeSlug && dansSetlistLue ? () => onMaVersion(entreeSlug) : undefined}
+          marquee={songStartPage >= 0 && marquesChant.includes(currentPage - songStartPage)}
+          onMarquer={basculerMarque}
+          ajout={ajoutMenu}
+          onAjouterAutre={entreeSlug ? () => { setAAjouterApp({ slug: entreeSlug, titre: currentEntry?.block.title ?? entreeSlug, cle: astArmure?.metadata.recommendedKey ?? cleJouee }); setPanneauG("setlists"); } : undefined}
+          onSections={telephone || reserveG > 0 ? () => setPanneauG("sections") : undefined}
+          onAfficherDansChants={() => setPanneauG("chants")}
+          onFermer={() => setMenuApp(null)}
+        />
+      )}
+      {app && menuApp === "rechercher" && (
+        <Rechercher
+          sections={sectionsCherchables}
+          debutChant={Math.max(0, songStartPage)}
+          slugCourant={entreeSlug}
+          onAller={allerApp}
+          onFermer={() => setMenuApp(null)}
+        />
+      )}
       <VoletHarmonieLouange volet={peutHarmonie && !annotateMode ? voletHarmonie : null} onClose={() => setVoletHarmonie(null)} />
     </div>
     {/* Marge « Affichage » (RU-5) : Je joue et Options fusionnés. Hors de la racine du mode, qui se raccourcit de sa place
@@ -2860,7 +3160,7 @@ export function PerformanceMode({
               </p>
             )}
             <div className="flex flex-col">
-              {ROLE_IDS.map((id) => {
+              {ROLE_IDS.filter((id) => !app || (VUES_MUSICIEN as readonly string[]).includes(id)).map((id) => {
                 const Icone = ICONES_ROLE[id];
                 const actif = rolePreset === id;
                 return (
@@ -3013,61 +3313,7 @@ export function PerformanceMode({
               </div>
             </SettingRow>
 
-            <div className="space-y-2">
-              <TitreRubrique id="perf-couleur-icones">{t("performance.iconColor")}</TitreRubrique>
-              <div
-                role="radiogroup"
-                aria-labelledby="perf-couleur-icones"
-                className="grid grid-cols-4 justify-items-center gap-1"
-                onKeyDown={(e) => {
-                  // Radiogroup standard : ← ↑ et → ↓ passent à la teinte voisine en la choisissant (« Autre couleur » en dernier).
-                  const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-                  if (d === 0) return;
-                  e.preventDefault();
-                  e.stopPropagation();
-                  const ids = [...TEINTES.map((c) => c.id), "autre"];
-                  const suivant = ids[(ids.indexOf(teinteChoisie) + d + ids.length) % ids.length];
-                  if (suivant === "autre") setCercleOuvert(true);
-                  else {
-                    setCercleOuvert(false);
-                    choisirCouleur(TEINTES.find((c) => c.id === suivant)!.hex);
-                  }
-                  e.currentTarget.querySelector<HTMLElement>(`[data-teinte="${suivant}"]`)?.focus();
-                }}
-              >
-                {TEINTES.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={teinteChoisie === c.id}
-                    aria-label={t(`performance.iconColors.${c.id}`)}
-                    data-teinte={c.id}
-                    tabIndex={teinteChoisie === c.id ? 0 : -1}
-                    onClick={() => { setCercleOuvert(false); choisirCouleur(c.hex); }}
-                    className={`h-11 w-11 rounded-full border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      teinteChoisie === c.id ? PASTILLE_CHOISIE : ""
-                    }`}
-                    // La pastille montre la couleur telle qu'elle sera dans la barre, sur le thème courant.
-                    style={{ background: garderContraste(c.hex, stageTheme === "dark" ? FOND_SOMBRE : FOND_CLAIR) }}
-                  />
-                ))}
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={teinteChoisie === "autre"}
-                  aria-label={t("performance.iconColors.autre")}
-                  data-teinte="autre"
-                  tabIndex={teinteChoisie === "autre" ? 0 : -1}
-                  onClick={() => setCercleOuvert((o) => !o)}
-                  className={`h-11 w-11 rounded-full border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                    teinteChoisie === "autre" ? PASTILLE_CHOISIE : ""
-                  }`}
-                  style={{ background: "conic-gradient(hsl(0 70% 50%), hsl(60 70% 50%), hsl(120 70% 50%), hsl(180 70% 50%), hsl(240 70% 50%), hsl(300 70% 50%), hsl(360 70% 50%))" }}
-                />
-              </div>
-              {cercleOuvert && <CercleChromatique valeur={couleurChoix} fond={stageTheme === "dark" ? FOND_SOMBRE : FOND_CLAIR} onChange={choisirCouleur} />}
-            </div>
+            {paletteIcones}
           </div>
         }
       />

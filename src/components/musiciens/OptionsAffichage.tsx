@@ -1,0 +1,153 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Icone, type NomIcone } from "./Icones";
+
+export type ThemeLecteur = "clair" | "sombre" | "sepia";
+type Interrupteur = { on: boolean; set: (v: boolean) => void };
+
+/** Options d'affichage de l'app Musiciens (D3, planche bande 4) : un dépoli plein écran (flou 30 px, voile à 55 %, blanc
+ *  sur une page claire, noir sur une page sombre), une colonne de 246 px. Mode d'affichage ; Options (deux colonnes,
+ *  demi-page, thème) ; Vue (ordre joué, sections uniques, structure ; texte ou 简谱) ; Contenu (accords, paroles,
+ *  pinyin) ; Couleurs (accords, boutons) et style de la partition, ouverts dans la colonne ; taille du texte.
+ *  Toucher le flou ou Échap ferme. Les réglages sont ceux du mode louange, avec le même effet. */
+export function OptionsAffichage(props: {
+  onFermer: () => void;
+  sombre: boolean;
+  deuxColonnes?: { on: boolean; basculer: () => void };
+  demi: { on: boolean; basculer: () => void };
+  theme: ThemeLecteur;
+  choisirTheme: (t: ThemeLecteur) => void;
+  ordre: "played" | "unique" | "structure";
+  choisirOrdre: (o: "played" | "unique" | "structure") => void;
+  /** Le chant a un scan 简谱 : Texte ou 简谱. */
+  jianpu?: Interrupteur;
+  accords?: Interrupteur;
+  paroles: Interrupteur;
+  pinyin?: Interrupteur;
+  taille: { valeur: number; plus: () => void; moins: () => void; min: boolean; max: boolean };
+  couleurAccords?: ReactNode;
+  couleurBoutons: ReactNode;
+  disposition: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const { onFermer, sombre } = props;
+  const [sous, setSous] = useState<null | "accords" | "boutons" | "style">(null);
+  const fermerRef = useRef(onFermer);
+  useEffect(() => { fermerRef.current = onFermer; }, [onFermer]);
+  const colonne = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    colonne.current?.querySelector<HTMLElement>("button")?.focus();
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      e.stopPropagation();
+      fermerRef.current();
+    };
+    document.addEventListener("keydown", h, true);
+    return () => document.removeEventListener("keydown", h, true);
+  }, []);
+
+  const tuile = (id: string, icone: NomIcone, label: string, on: boolean, onClick: () => void, large = false, role: "radio" | "switch" | "button" = "switch") => (
+    <button
+      key={id}
+      type="button"
+      data-option={id}
+      role={role === "button" ? undefined : role}
+      aria-checked={role === "button" ? undefined : on}
+      onClick={onClick}
+      className={`flex h-[61px] ${large ? "w-[119px]" : "w-[76px]"} flex-col items-center justify-center gap-1 rounded-[14px] px-1 text-center text-[11px] font-medium leading-[1.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] ${on ? "bg-white text-[#1c1c1e] shadow-[0_0_0_1px_rgba(60,60,67,0.22)]" : "bg-[#2c2c2e] text-[#f2f2f7]"}`}
+    >
+      <Icone nom={icone} taille={22} trait={1.6} />
+      <span>{label}</span>
+    </button>
+  );
+  const ligne = (id: string, label: string, i: Interrupteur) => (
+    <div key={id} className="flex h-[38px] items-center justify-between text-[13px]">
+      <span>{label}</span>
+      <button type="button" role="switch" data-option={id} aria-checked={i.on} aria-label={label} onClick={() => i.set(!i.on)} className={`relative h-[22px] w-[38px] rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] ${i.on ? "bg-[#30d158]" : "bg-[#48484a]"}`}>
+        <span className={`absolute top-[2px] h-[18px] w-[18px] rounded-full bg-white shadow transition-[left] ${i.on ? "left-[18px]" : "left-[2px]"}`} />
+      </button>
+    </div>
+  );
+  const titre = (k: string) => <h3 className={`mx-0.5 mt-1.5 text-[12px] font-semibold ${sombre ? "text-[#f2f2f7]" : "text-[#1c1c1e]"}`}>{t(k)}</h3>;
+  const themeSuivant: Record<ThemeLecteur, ThemeLecteur> = { clair: "sombre", sombre: "sepia", sepia: "clair" };
+
+  let contenu: ReactNode;
+  if (sous) {
+    contenu = (
+      <div data-options-sous={sous} className="dark flex flex-col gap-2">
+        <button type="button" onClick={() => setSous(null)} className="flex h-9 items-center gap-1 self-start rounded-full bg-[#2c2c2e] pl-2 pr-3 text-[13px] font-semibold text-[#f2f2f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff]">
+          <Icone nom="retour" taille={18} />{t("appMusiciens.retour")}
+        </button>
+        <div className="rounded-[14px] bg-[#1c1c1e] p-3 text-[#f2f2f7]">
+          {sous === "accords" ? props.couleurAccords : sous === "boutons" ? props.couleurBoutons : props.disposition}
+        </div>
+      </div>
+    );
+  } else {
+    contenu = (
+      <>
+        {titre("appMusiciens.options.mode")}
+        <div className="flex gap-2">{tuile("pages", "pages", t("appMusiciens.options.pages"), true, () => {}, true, "radio")}</div>
+        {titre("appMusiciens.options.options")}
+        <div className="flex gap-2">
+          {props.deuxColonnes && tuile("deuxColonnes", "deuxColonnes", t("performance.twoColumns"), props.deuxColonnes.on, props.deuxColonnes.basculer)}
+          {tuile("demiPage", "demiPage", t("performance.halfPage"), props.demi.on, props.demi.basculer)}
+          {tuile("theme", "theme", t("appMusiciens.options.theme", { theme: t(`appMusiciens.options.themes.${props.theme}`) }), false, () => props.choisirTheme(themeSuivant[props.theme]), false, "button")}
+        </div>
+        {titre("appMusiciens.options.vue")}
+        <div role="radiogroup" className="flex gap-2">
+          {tuile("played", "ordre", t("appMusiciens.options.ordreJoue"), props.ordre === "played", () => props.choisirOrdre("played"), false, "radio")}
+          {tuile("unique", "unique", t("appMusiciens.options.sectionsUniques"), props.ordre === "unique", () => props.choisirOrdre("unique"), false, "radio")}
+          {tuile("structure", "structure", t("appMusiciens.options.structure"), props.ordre === "structure", () => props.choisirOrdre("structure"), false, "radio")}
+        </div>
+        {props.jianpu && (
+          <div role="radiogroup" aria-label={t("appMusiciens.options.partition")} className="flex rounded-full bg-[#2c2c2e] p-0.5">
+            {([false, true] as const).map((v) => (
+              <button key={String(v)} type="button" role="radio" aria-checked={props.jianpu!.on === v} data-option={v ? "jianpu" : "texte"} onClick={() => props.jianpu!.set(v)} className={`h-[30px] flex-1 rounded-full text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] ${props.jianpu!.on === v ? "bg-white text-[#1c1c1e]" : "text-[#f2f2f7]"}`}>
+                {v ? "简谱" : t("appMusiciens.options.texte")}
+              </button>
+            ))}
+          </div>
+        )}
+        {titre("appMusiciens.options.contenu")}
+        <div className="rounded-[14px] bg-[#2c2c2e] px-3 text-[#f2f2f7] [&>div+div]:border-t [&>div+div]:border-white/10">
+          {props.accords && ligne("accords", t("performance.chords"), props.accords)}
+          {ligne("paroles", t("performance.lyrics"), props.paroles)}
+          {props.pinyin && ligne("pinyin", t("performance.pinyin"), props.pinyin)}
+        </div>
+        {titre("appMusiciens.options.couleurs")}
+        <div className="flex gap-2">
+          {props.couleurAccords && tuile("couleurAccords", "accords", t("appMusiciens.options.couleurAccords"), false, () => setSous("accords"), false, "button")}
+          {tuile("couleurBoutons", "theme", t("appMusiciens.options.couleurBoutons"), false, () => setSous("boutons"), false, "button")}
+          {tuile("style", "pages", t("appMusiciens.options.style"), false, () => setSous("style"), false, "button")}
+        </div>
+        <div className="mt-1 flex h-11 items-center justify-between rounded-[14px] bg-[#2c2c2e] px-2 text-[#f2f2f7]">
+          <button type="button" data-option="moins" onClick={props.taille.moins} disabled={props.taille.min} aria-label={t("performance.textSmaller")} className="h-9 w-12 rounded-full text-[13px] font-bold disabled:opacity-35">A−</button>
+          <b data-taille className="text-[14px] tabular-nums">{Math.round(props.taille.valeur * 100)} %</b>
+          <button type="button" data-option="plus" onClick={props.taille.plus} disabled={props.taille.max} aria-label={t("performance.textLarger")} className="h-9 w-12 rounded-full text-[15px] font-bold disabled:opacity-35">A+</button>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <div
+      data-options-affichage
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("appMusiciens.ilots.options")}
+      className={`fixed inset-0 z-[10001] flex items-center justify-center overflow-y-auto backdrop-blur-[30px] ${sombre ? "bg-black/55" : "bg-white/55"}`}
+      style={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+      onClick={(e) => { if (e.target === e.currentTarget) onFermer(); }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onPointerUp={(e) => e.stopPropagation()}
+    >
+      <div ref={colonne} data-options-colonne className={`popover-entre my-6 flex ${sous ? "w-[min(300px,calc(100vw-32px))]" : "w-[246px]"} flex-col gap-2 text-[11px] text-[#f2f2f7]`}>
+        {contenu}
+      </div>
+    </div>
+  );
+}

@@ -3166,9 +3166,135 @@
   "appMusiciens": {
     "reserve": "Réservé aux musiciens",
     "ouvrirGcc": "Ouvrir GCC",
-    "aVenir": "Setlists · À venir",
-    "aucune": "Aucune setlist à venir.",
-    "erreur": "Impossible de lire les setlists."
+    "erreur": "Impossible de lire les setlists.",
+    "ilots": {
+      "chants": "Chants",
+      "sections": "Sections",
+      "setlists": "Setlists",
+      "options": "Options d'affichage",
+      "menuChant": "Menu du chant",
+      "annoter": "Annoter",
+      "rechercher": "Rechercher",
+      "metronome": "Métronome",
+      "diapason": "Diapason",
+      "outils": "Outils",
+      "pageDe": "p. {{n}} de {{total}}",
+      "positionSetlist": "{{n}} de {{total}}"
+    },
+    "fermer": "Fermer",
+    "retour": "Retour",
+    "chantIntrouvable": "Chant introuvable.",
+    "chants": {
+      "filtre": "Filtrer les chants",
+      "filtres": {
+        "tous": "Tous les chants",
+        "recents": "Récents",
+        "auteurs": "Auteurs",
+        "themes": "Thèmes",
+        "langue": "Langue",
+        "tonalite": "Tonalité"
+      },
+      "langues": {
+        "fr": "Français",
+        "zh": "中文"
+      },
+      "infos": "Informations sur « {{titre}} »",
+      "erreur": "Impossible de lire les chants.",
+      "aucunRecent": "Aucun chant ouvert récemment.",
+      "jouer": "Jouer",
+      "pageChant": "Page du chant",
+      "fiche": {
+        "auteur": "Auteur",
+        "langue": "Langue",
+        "tonalite": "Tonalité",
+        "recommandee": "Recommandée",
+        "tempo": "Tempo",
+        "themes": "Thèmes",
+        "sections": "Sections"
+      }
+    },
+    "ok": "OK",
+    "setlists": {
+      "dossiers": {
+        "aVenir": "À venir",
+        "passees": "Passées",
+        "miennes": "Mes setlists"
+      },
+      "nombre_one": "{{count}} setlist",
+      "nombre_other": "{{count}} setlists",
+      "nombreChants_one": "{{count}} chant",
+      "nombreChants_other": "{{count}} chants",
+      "aucune": "Aucune setlist.",
+      "vide": "Aucun chant dans cette setlist.",
+      "creer": "Créer une setlist",
+      "nomNouvelle": "Nom de la nouvelle setlist",
+      "renommer": "Renommer",
+      "reordonner": "Réordonner",
+      "ordreFini": "Terminé",
+      "monter": "Monter",
+      "descendre": "Descendre",
+      "ajouterChant": "Ajouter un chant",
+      "ajouterCe": "Ajouter « {{titre}} »",
+      "dejaDedans": "dans la setlist",
+      "chercher": "Chercher un chant",
+      "echecEcriture": "L’enregistrement a échoué. Réessayez.",
+      "tousDossiers": "Tous les dossiers",
+      "volets": {
+        "setlist": "Setlist",
+        "chants": "Chants"
+      }
+    },
+    "accueil": "Choisissez une setlist pour la jouer.",
+    "options": {
+      "mode": "Mode d’affichage",
+      "pages": "Pages",
+      "options": "Options",
+      "theme": "Thème : {{theme}}",
+      "themes": {
+        "clair": "Clair",
+        "sombre": "Sombre",
+        "sepia": "Sépia"
+      },
+      "vue": "Vue",
+      "ordreJoue": "Ordre joué",
+      "sectionsUniques": "Sections uniques",
+      "structure": "Structure",
+      "partition": "Partition",
+      "texte": "Texte",
+      "contenu": "Contenu",
+      "couleurs": "Couleurs",
+      "couleurAccords": "Accords",
+      "couleurBoutons": "Boutons",
+      "style": "Style de la partition"
+    },
+    "sections": {
+      "onglets": {
+        "sections": "Sections",
+        "reperes": "Repères",
+        "setlist": "Setlist"
+      },
+      "aucuneSection": "Ce chant n'a pas de sections à montrer.",
+      "aucunRepere": "Aucune page marquée : menu du chant › Marquer la page.",
+      "retirer": "Retirer le repère de la {{page}}"
+    },
+    "menuChant": {
+      "tonaliteCapo": "Tonalité et capo",
+      "maVersion": "Ma version",
+      "marquer": "Marquer la page",
+      "demarquer": "Retirer le repère de la page",
+      "ajouterA": "Ajouter à « {{titre}} »",
+      "dejaDedans": "Déjà dedans",
+      "ajouterAutre": "Ajouter à une setlist…",
+      "afficherDansChants": "Afficher dans les chants",
+      "ajouterIci": "Ajouter « {{titre}} » ici",
+      "dejaIci": "« {{titre}} » est dans cette setlist"
+    },
+    "recherche": {
+      "placeholder": "Titre, auteur, paroles de ce chant",
+      "ceChant": "Ce chant",
+      "chants": "Chants",
+      "aucun": "Aucun chant trouvé."
+    }
   },
   "musiciens": {
     "entrees": {

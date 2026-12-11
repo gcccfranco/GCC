@@ -1,0 +1,117 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { SetlistItem } from "../src/types/setList";
+import { musicien, type FakeProfile } from "./helpers/fakeSession";
+import { ouvrirApp } from "./helpers/musiciens";
+
+// App Musiciens, T5 (docs/spec-app-musiciens.md, D3, D7, D19) : Options d'affichage (dépoli plein écran, colonne de
+// 246 px) ; chaque réglage garde son effet ; Sépia ; réglages gardés sur le compte (Firestore simulé). Spec d'agencement.
+
+const ID = "setlist-options-musiciens";
+const MUSICIEN: FakeProfile = { uid: "uid-options", email: "options@example.com", firstName: "Octave", lastName: "L.", planningName: "Octave L.", ...musicien("piano") };
+const item = (slug: string, position: number, cle: string): SetlistItem =>
+  ({ songSlug: slug, position, keyOverride: cle, showChords: true, showPinyin: true, useJianpu: false, jianpuSheet: false, structureOverride: null, sectionNotes: {}, notes: "" });
+const docs = {
+  [`setlists/${ID}`]: {
+    title: "Culte des options", leader: "Présidence", category: "Culte Francophone", date: "2099-05-02", language: "mixed", notes: "",
+    ownerId: "uid-owner", isPrivate: false, items: [item("a-jamais-tu-es-saint", 1, "C#"), item("一切歌颂赞美", 2, "E")],
+  },
+};
+const adresse = `/musiciens/setlists/${ID}?chant=1`;
+const options = (page: Page) => page.locator("[data-options-affichage]");
+const ouvrirOptions = async (page: Page) => {
+  await page.locator('[data-ilot-bouton="options"]').click();
+  await expect(options(page)).toBeVisible();
+};
+const lire = (page: Page, k: string) => page.evaluate((cle) => localStorage.getItem(cle), k);
+
+test.describe("app Musiciens : Options d'affichage", () => {
+  test("dépoli plein écran, colonne de 246 px ; toucher le flou ou Échap ferme", async ({ page }, info) => {
+    await ouvrirApp(page, MUSICIEN, docs, adresse);
+    await ouvrirOptions(page);
+    expect(await page.locator("[data-options-colonne]").evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(246);
+    await expect(page.locator('[data-ilot-bouton="options"]')).toHaveAttribute("aria-expanded", "true");
+    await page.screenshot({ path: test.info().outputPath(`options-${info.project.name}.png`) });
+    await page.keyboard.press("Escape");
+    await expect(options(page)).toHaveCount(0);
+    await expect(page.locator("[data-performance-mode]")).toBeVisible();
+    await ouvrirOptions(page);
+    await options(page).click({ position: { x: 5, y: 5 } });
+    await expect(options(page)).toHaveCount(0);
+  });
+
+  test("chaque réglage garde l'effet du mode louange (paroles, ordre, demi-page, taille, thème, couleurs, style)", async ({ page }) => {
+    await ouvrirApp(page, MUSICIEN, docs, adresse);
+    await ouvrirOptions(page);
+    const o = options(page);
+    // Paroles : les paroles quittent la page.
+    await expect(page.locator("[data-performance-mode] [data-paroles]").filter({ hasText: /\p{L}/u }).first()).toBeVisible();
+    await o.locator('[data-option="paroles"]').click();
+    await expect(o.locator('[data-option="paroles"]')).toHaveAttribute("aria-checked", "false");
+    expect(await lire(page, "perf-hide-lyrics")).toBe("1");
+    await o.locator('[data-option="paroles"]').click();
+    // Vue : Sections uniques.
+    await o.locator('[data-option="unique"]').click();
+    await expect(o.locator('[data-option="unique"]')).toHaveAttribute("aria-checked", "true");
+    expect(await page.evaluate(() => Object.entries(localStorage).find(([k]) => k.startsWith("partition-layout"))?.[1])).toBe("unique");
+    await o.locator('[data-option="played"]').click();
+    // Demi-page.
+    await o.locator('[data-option="demiPage"]').click();
+    expect(await lire(page, "perf-demi-page")).toBe("1");
+    // Taille du texte.
+    await o.locator('[data-option="plus"]').click();
+    await expect(o.locator("[data-taille]")).toHaveText("110 %");
+    expect(await lire(page, "perf-font-scale")).toBe("1.1");
+    // Thème : Clair → Sombre → Sépia → Clair.
+    await o.locator('[data-option="theme"]').click();
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await o.locator('[data-option="theme"]').click();
+    await expect(page.locator("html")).not.toHaveClass(/dark/);
+    await expect(page.locator("[data-performance-mode]")).toHaveAttribute("data-sepia", "");
+    await o.locator('[data-option="theme"]').click();
+    await expect(page.locator("[data-performance-mode]")).not.toHaveAttribute("data-sepia", "");
+    // Couleurs : boutons, accords, style de la partition, dans la colonne.
+    for (const sous of ["couleurBoutons", "couleurAccords", "style"]) {
+      await o.locator(`[data-option="${sous}"]`).click();
+      await expect(o.locator("[data-options-sous]")).toBeVisible();
+      await o.getByRole("button", { name: "Retour" }).click();
+    }
+    await o.locator('[data-option="couleurBoutons"]').click();
+    await o.locator('[data-teinte]').nth(2).click();
+    expect(await page.evaluate(() => Object.entries(localStorage).find(([k]) => k.startsWith("perf-couleur-icones"))?.[1])).toBeTruthy();
+  });
+
+  test("Sépia : fond #f7f1e3 ; contraste des couleurs de section mesuré (zone gelée, rien n'est changé)", async ({ page }) => {
+    await ouvrirApp(page, MUSICIEN, docs, adresse);
+    await ouvrirOptions(page);
+    await options(page).locator('[data-option="theme"]').click();
+    await options(page).locator('[data-option="theme"]').click();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-performance-mode]")).toHaveCSS("background-color", "rgb(247, 241, 227)");
+    const mesures = await page.evaluate(() => {
+      const L = (rgb: number[]) => { const f = (c: number) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]); };
+      const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.trim().slice(i, i + 2), 16));
+      const racine = getComputedStyle(document.querySelector("[data-performance-mode]")!);
+      const fond = L([247, 241, 227]);
+      return Object.fromEntries(["intro", "verse", "prechorus", "chorus", "bridge"].map((k) => {
+        const c = L(hex(racine.getPropertyValue(`--sec-${k}`)));
+        return [k, Math.round(((Math.max(c, fond) + 0.05) / (Math.min(c, fond) + 0.05)) * 100) / 100];
+      }));
+    });
+    // Relevé du 11/12/2026 : intro 3,71 ; couplet 3,70 ; pré-refrain 2,76 ; refrain 3,39 ; pont 4,45 (signalé à Timothée).
+    expect(mesures).toEqual({ intro: 3.71, verse: 3.7, prechorus: 2.76, chorus: 3.39, bridge: 4.45 });
+  });
+
+  test("réglages sur le compte (D19) : le compte l'emporte à l'ouverture, un changement y est renvoyé", async ({ page }) => {
+    const avecCompte = { ...docs, [`users/${MUSICIEN.uid}/reglages/louange`]: { valeurs: JSON.stringify({ "perf-theme": "dark", "perf-font-scale": "1.2" }) } };
+    const db = await ouvrirApp(page, MUSICIEN, avecCompte, adresse);
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await ouvrirOptions(page);
+    await expect(options(page).locator("[data-taille]")).toHaveText("120 %");
+    await options(page).locator('[data-option="moins"]').click();
+    await expect.poll(() => {
+      const d = db.doc(`users/${MUSICIEN.uid}/reglages/louange`);
+      const v = d?.valeurs;
+      return v ? JSON.parse(typeof v === "string" ? v : String(Object.values(v as object)[0]))["perf-font-scale"] : null;
+    }, { timeout: 10_000 }).toBe("1.1");
+  });
+});

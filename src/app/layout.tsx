@@ -13,6 +13,7 @@ import { NotificationsProvider } from "@/components/layout/NotificationsPartagee
 import { ConfirmerProvider } from "@/components/layout/Confirmer";
 import { SCRIPT_BARRE_REDUITE } from "@/lib/barreLateralePref";
 import { SCRIPT_MARQUE_CONNECTE } from "@/lib/marqueConnecteScript";
+import { EnvoiReglagesCompte } from "@/components/musiciens/EnvoiReglagesCompte";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -86,6 +87,7 @@ export default function RootLayout({
               <ViewportLecture />
             </NotificationsProvider>
             <UsageCompteur />
+            <EnvoiReglagesCompte />
             <LyricsCopyListener />
             <Accueil />
             </ConfirmerProvider>

@@ -1195,3 +1195,17 @@
 :root[data-glisse-vues] .barre-laterale { view-transition-name: barre-laterale; }
 :root[data-glisse-vues] .barre-onglets { view-transition-name: barre-onglets; }
 :root[data-glisse-vues] .barre-haut { view-transition-name: barre-haut; }
+
+/* App Musiciens (docs/spec-app-musiciens.md, D16) : panneaux et tiroirs entrent sur un ressort sans rebond ; la page,
+   elle, ne s'anime jamais. Rien sous prefers-reduced-motion. */
+@keyframes panneau-entre-gauche { from { transform: translateX(-100%); } }
+@keyframes panneau-entre-droite { from { transform: translateX(100%); } }
+@keyframes popover-entre { from { opacity: 0; transform: translateY(-6px) scale(0.98); } }
+@media (prefers-reduced-motion: no-preference) {
+  .panneau-entre-gauche { animation: panneau-entre-gauche 0.38s cubic-bezier(0.32, 0.72, 0, 1); }
+  .panneau-entre-droite { animation: panneau-entre-droite 0.38s cubic-bezier(0.32, 0.72, 0, 1); }
+  .popover-entre { animation: popover-entre 0.22s cubic-bezier(0.32, 0.72, 0, 1); }
+}
+/* App Musiciens, thème Sépia (D7) : le fond crème de la planche (#f7f1e3), dans le lecteur seulement ; les couleurs de
+   section (--sec-*, zone gelée) ne changent pas. */
+[data-performance-mode][data-sepia] { --background: 42 55.6% 92.94%; }

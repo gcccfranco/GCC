@@ -28,15 +28,27 @@ test.describe("app Musiciens : la porte", () => {
     await attendreMiseEnPage(page);
   });
 
-  test("un musicien sans dernier voit la liste et ouvre une setlist dans le lecteur", async ({ page }) => {
+  test("un musicien sans dernier arrive sur le panneau Setlists, dossier « À venir » (D13), et ouvre une setlist dans le lecteur", async ({ page }) => {
     await signInAs(page, MUSICIEN, docs, "/musiciens");
-    await expect(page.getByRole("heading", { name: "Setlists · À venir" })).toBeVisible({ timeout: 30_000 });
-    await page.getByRole("link", { name: /Culte de la porte/ }).click();
+    const panneau = page.locator('[data-panneau-musiciens="panneau-setlists"]');
+    await expect(panneau.getByRole("heading", { name: "À venir" })).toBeVisible({ timeout: 30_000 });
+    await panneau.locator(`[data-setlist="${SETLIST_ID}"]`).click();
+    await panneau.locator('[data-chant-setlist="一切歌颂赞美"] button').first().click();
     await expect(page).toHaveURL(new RegExp(`/musiciens/setlists/${SETLIST_ID}`), { timeout: 30_000 });
     await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 30_000 });
     await attendreMiseEnPage(page);
     // Le dernier chant ouvert est retenu.
     await expect.poll(() => page.evaluate(() => localStorage.getItem("musiciens-dernier"))).toContain(SETLIST_ID);
+  });
+
+  test("le lecteur s'ouvre sur la vue de l'instrument du musicien, même si l'appareil avait retenu Choriste", async ({ page }) => {
+    const guitariste: FakeProfile = { ...MUSICIEN, uid: "uid-gautier", email: "gautier@example.com", ...musicien("guitare") };
+    await page.addInitScript(() => { localStorage.setItem("perf-role-preset-uid-gautier", "choriste"); localStorage.setItem("perf-role-asked-uid-gautier", "1"); });
+    await signInAs(page, guitariste, docs, `/musiciens/setlists/${SETLIST_ID}?chant=1`);
+    await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("perf-role-preset-uid-gautier"))).toBe("guitariste");
+    // Aucune question « Je joue » à l'entrée.
+    await expect(page.locator("#marge-affichage[data-ouvert=true]")).toHaveCount(0);
   });
 
   test("un non-musicien voit « Réservé aux musiciens » et le lien vers GCC", async ({ page }) => {

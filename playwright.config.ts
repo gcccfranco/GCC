@@ -17,6 +17,16 @@ export const BASE_URL_COUPE = `http://localhost:${PORT + 1}`;
 const SPECS_GRAND_ECRAN = [
   // UP-7 : la note « 2ᵉ fois » et le badge « retouché seul » en mode louange.
   /louange-passage-unique\.spec\.ts/,
+  // App Musiciens, T2 (docs/spec-app-musiciens.md) : les trois îlots et la barre de points, aux quatre dispositions et à 1 440 px.
+  /app-musiciens-ilots\.spec\.ts/,
+  // App Musiciens, T3 : panneau Chants épinglé ou en tiroir.
+  /app-musiciens-chants\.spec\.ts/,
+  // App Musiciens, T4 : panneau Setlists.
+  /app-musiciens-setlists\.spec\.ts/,
+  // App Musiciens, T5 : Options d'affichage.
+  /app-musiciens-options\.spec\.ts/,
+  // App Musiciens, T6 : menu du chant, Sections, Rechercher.
+  /app-musiciens-sections\.spec\.ts/,
   // Lot AS, T5 (docs/spec-reserver-unique-fetes.md) : la carte de la fête dans Évènements et la fête passée dans « Passés ».
   /evenements-fete\.spec\.ts/,
   // Lot AS, T6 : l'évènement épinglé en grand (une ou plusieurs cartes, rangée qui défile, avec ou sans image).

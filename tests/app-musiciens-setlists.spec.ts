@@ -1,0 +1,81 @@
+import { expect, test } from "@playwright/test";
+import type { SetlistItem } from "../src/types/setList";
+import { musicien, type FakeProfile } from "./helpers/fakeSession";
+import { entrerApp, ouvrirApp } from "./helpers/musiciens";
+
+// App Musiciens, T4 (docs/spec-app-musiciens.md, D2, D10) : panneau Setlists. Dossiers automatiques, setlist ouverte,
+// réordonner, ajouter un chant, créer ; les écritures passent par Firestore (simulé) et se lisent sur /setlists/[id].
+// Spec d'agencement (cinq projets). Noms fictifs.
+
+const ID = "setlist-panneau-musiciens";
+const MUSICIEN: FakeProfile = { uid: "uid-setlists", email: "setlists@example.com", firstName: "Irène", lastName: "P.", planningName: "Irène P.", ...musicien("basse") };
+const item = (slug: string, position: number, cle: string): SetlistItem =>
+  ({ songSlug: slug, position, keyOverride: cle, showChords: true, showPinyin: true, useJianpu: false, jianpuSheet: false, structureOverride: null, sectionNotes: {}, notes: "" });
+const docs = {
+  [`setlists/${ID}`]: {
+    title: "Culte des setlists", leader: "Présidence", category: "Culte Francophone", date: "2099-04-04", language: "mixed", notes: "",
+    ownerId: MUSICIEN.uid, isPrivate: false, items: [item("a-jamais-tu-es-saint", 1, "C#"), item("一切歌颂赞美", 2, "E")],
+  },
+  "setlists/setlist-passee-musiciens": {
+    title: "Culte d'avant", leader: "Présidence", category: "Culte Francophone", date: "2020-01-05", language: "fr", notes: "",
+    ownerId: "uid-autre", isPrivate: false, items: [item("a-la-croix", 1, "E")],
+  },
+};
+const panneau = (page: import("@playwright/test").Page) => page.locator('[data-panneau-musiciens="panneau-setlists"]');
+
+test.describe("app Musiciens : panneau Setlists", () => {
+  test("dossiers À venir, Passées, Mes setlists ; réordonner écrit l'ordre, lu ensuite sur la page de la setlist", async ({ page }, info) => {
+    const db = await entrerApp(page, MUSICIEN, docs, "/musiciens?liste=1");
+    await expect(panneau(page).locator(`[data-setlist="${ID}"]`)).toBeVisible({ timeout: 30_000 });
+    await page.screenshot({ path: test.info().outputPath(`setlists-${info.project.name}.png`) });
+    await panneau(page).locator("[data-dossier-racine]").click();
+    await panneau(page).locator('[data-dossier="passees"]').click();
+    await expect(panneau(page).locator('[data-setlist="setlist-passee-musiciens"]')).toBeVisible();
+    await panneau(page).locator("[data-retour]").click();
+    await panneau(page).locator('[data-dossier="aVenir"]').click();
+    await panneau(page).locator(`[data-setlist="${ID}"]`).click();
+    await expect(panneau(page).locator("[data-chant-setlist]")).toHaveCount(2);
+    await panneau(page).locator('[data-action="ordre"]').click();
+    await panneau(page).locator("[data-descendre]").first().click();
+    await expect(panneau(page).locator("[data-chant-setlist]").first()).toHaveAttribute("data-chant-setlist", "一切歌颂赞美");
+    await expect.poll(() => db.writes.filter((w) => w.method === "PATCH" && w.path === `setlists/${ID}`).length).toBe(1);
+    const items = (db.doc(`setlists/${ID}`)!.items as SetlistItem[]).sort((a, b) => a.position - b.position).map((i) => i.songSlug);
+    expect(items).toEqual(["一切歌颂赞美", "a-jamais-tu-es-saint"]);
+  });
+
+  test("ajouter un chant (feuille à deux volets) ; il apparaît sur /setlists/[id]", async ({ page }, info) => {
+    const db = await entrerApp(page, MUSICIEN, docs, "/musiciens?liste=1");
+    await panneau(page).locator(`[data-setlist="${ID}"]`).click({ timeout: 30_000 });
+    await panneau(page).locator('[data-action="ajouter"]').click();
+    const feuille = page.locator("[data-feuille-ajout]");
+    await expect(feuille).toBeVisible();
+    if (info.project.name === "telephone") await feuille.getByRole("radio", { name: "Chants" }).click();
+    await feuille.getByRole("searchbox").fill("à la croix");
+    await feuille.locator('[data-ajout-chant="a-la-croix"] button').click();
+    await expect(feuille.locator('[data-ajout-chant="a-la-croix"]')).toContainText("dans la setlist");
+    await page.screenshot({ path: test.info().outputPath(`ajout-${info.project.name}.png`) });
+    await feuille.getByRole("button", { name: "OK" }).click();
+    await expect(panneau(page).locator("[data-chant-setlist]")).toHaveCount(3);
+    expect((db.doc(`setlists/${ID}`)!.items as SetlistItem[]).map((i) => i.songSlug)).toContain("a-la-croix");
+    await page.goto(`/setlists/${ID}/`);
+    await expect(page.getByText("À la croix").first()).toBeVisible({ timeout: 30_000 });
+  });
+
+  test("créer une setlist : privée, dans « Mes setlists », ouverte aussitôt", async ({ page }) => {
+    const db = await entrerApp(page, MUSICIEN, docs, "/musiciens?liste=1");
+    await expect(panneau(page).locator(`[data-setlist="${ID}"]`)).toBeVisible({ timeout: 30_000 });
+    page.once("dialog", (d) => d.accept("Répétition du jeudi"));
+    await panneau(page).locator('[data-action="creer"]').click();
+    await expect(panneau(page).getByRole("heading", { name: "Répétition du jeudi" })).toBeVisible();
+    const creation = db.writes.find((w) => w.method === "POST" && /^setlists\/[^/]+$/.test(w.path));
+    expect(db.doc(creation!.path)).toMatchObject({ title: "Répétition du jeudi", isPrivate: true, ownerId: MUSICIEN.uid });
+  });
+
+  test("depuis le lecteur : le bouton Setlists ouvre la setlist jouée ; toucher un chant y va", async ({ page }) => {
+    await ouvrirApp(page, MUSICIEN, docs, `/musiciens/setlists/${ID}?chant=1`);
+    await page.locator('[data-ilot-bouton="setlists"]').click();
+    await expect(panneau(page).locator(`[data-setlist-ouverte="${ID}"]`)).toBeVisible();
+    await panneau(page).locator('[data-chant-setlist="一切歌颂赞美"] button').first().click();
+    await expect(page.locator("[data-ilot-titre]")).toContainText("一切歌颂赞美");
+  });
+});

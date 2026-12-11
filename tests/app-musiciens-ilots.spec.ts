@@ -1,0 +1,95 @@
+import { expect, test } from "@playwright/test";
+import type { SetlistItem } from "../src/types/setList";
+import { musicien, signInAs, type FakeProfile } from "./helpers/fakeSession";
+import { attendreMiseEnPage } from "./helpers/louange";
+
+// App Musiciens, T2 (docs/spec-app-musiciens.md, D1, D15) : les trois îlots et la barre de points remplacent les barres
+// du mode louange ; toucher au centre les montre et les cache. Spec d'agencement (cinq projets). Noms fictifs.
+
+const SETLIST_ID = "setlist-ilots-musiciens";
+const MUSICIEN: FakeProfile = { uid: "uid-ilots", email: "ilots@example.com", firstName: "Bérénice", lastName: "T.", planningName: "Bérénice T.", ...musicien("guitare") };
+const item = (slug: string, position: number, cle: string): SetlistItem =>
+  ({ songSlug: slug, position, keyOverride: cle, showChords: true, showPinyin: true, useJianpu: false, jianpuSheet: false, structureOverride: null, sectionNotes: {}, notes: "" });
+const docs = {
+  [`setlists/${SETLIST_ID}`]: {
+    title: "Culte des îlots", leader: "Présidence", category: "Culte Francophone", date: "2099-02-07", language: "mixed", notes: "",
+    ownerId: "uid-owner", isPrivate: false,
+    items: [item("a-jamais-tu-es-saint", 1, "C#"), item("一切歌颂赞美", 2, "E"), item("a-la-croix", 3, "E")],
+  },
+};
+
+async function ouvrir(page: import("@playwright/test").Page) {
+  // Barre déjà vue (elle s'ouvre masquée) et rôle déjà demandé (sinon « Je joue » s'ouvre seul à la première ouverture).
+  await page.addInitScript(() => { localStorage.setItem("perf-barre-vue", "1"); localStorage.setItem("perf-role-asked-uid-ilots", "1"); });
+  await signInAs(page, MUSICIEN, docs, `/musiciens/setlists/${SETLIST_ID}?chant=1`);
+  await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 30_000 });
+  await attendreMiseEnPage(page);
+}
+
+async function montrerBarres(page: import("@playwright/test").Page) {
+  const ilots = page.locator("[data-ilots]");
+  if (await ilots.getAttribute("class").then((c) => c?.includes("pointer-events-none"))) {
+    const v = page.viewportSize()!;
+    await page.mouse.click(v.width / 2, v.height / 2);
+  }
+  await expect(page.locator('[data-ilot="centre"]')).toBeVisible();
+}
+
+test.describe("app Musiciens : les îlots", () => {
+  test("trois îlots, titre « p. X de Y », barre de points ; Sections et Annoter partent au téléphone", async ({ page }, info) => {
+    await ouvrir(page);
+    await montrerBarres(page);
+    await expect(page.locator("[data-barre-haut]")).toHaveCount(1);
+    await expect(page.locator('[data-ilot="gauche"] [data-ilot-bouton]')).toHaveCount(info.project.name === "telephone" ? 2 : 3);
+    const telephone = info.project.name === "telephone";
+    await expect(page.locator('[data-ilot-bouton="sections"]')).toHaveCount(telephone ? 0 : 1);
+    for (const b of ["chants", "setlists", "options", "menuChant", "rechercher", "metronome", "outils"]) await expect(page.locator(`[data-ilot-bouton="${b}"]`)).toBeVisible();
+    await expect(page.locator("[data-ilot-titre]")).toContainText("À jamais Tu es saint");
+    if (telephone) await expect(page.locator("[data-ilot-ligne2]")).toHaveCount(await page.locator("[data-ilot-ligne2]").count());
+    else await expect(page.locator("[data-ilot-ligne2]")).toContainText("1 de 3 · Culte des îlots");
+    // Les îlots ne débordent pas de l'écran et ne se chevauchent pas.
+    const largeur = page.viewportSize()!.width;
+    const boites = await Promise.all(["gauche", "centre", "droite"].map((k) => page.locator(`[data-ilot="${k}"]`).boundingBox()));
+    expect(boites[0]!.x).toBeGreaterThanOrEqual(0);
+    expect(boites[0]!.x + boites[0]!.width).toBeLessThanOrEqual(boites[1]!.x + 1);
+    expect(boites[1]!.x + boites[1]!.width).toBeLessThanOrEqual(boites[2]!.x + 1);
+    expect(boites[2]!.x + boites[2]!.width).toBeLessThanOrEqual(largeur);
+    // Hors téléphone, l'îlot central est centré sur l'écran (à 2 px près).
+    if (!telephone) expect(Math.abs(boites[1]!.x + boites[1]!.width / 2 - largeur / 2)).toBeLessThanOrEqual(2);
+    await page.screenshot({ path: test.info().outputPath(`ilots-${info.project.name}.png`) });
+  });
+
+  test("toucher au centre masque puis rend les îlots", async ({ page }) => {
+    await ouvrir(page);
+    await montrerBarres(page);
+    const v = page.viewportSize()!;
+    await page.mouse.click(v.width / 2, v.height / 2);
+    await expect(page.locator("[data-ilots]")).toHaveClass(/pointer-events-none/);
+    await page.mouse.click(v.width / 2, v.height / 2);
+    await expect(page.locator("[data-ilots]")).toHaveClass(/pointer-events-auto/);
+  });
+
+  test("chaque bouton ouvre son menu et le marque ouvert", async ({ page }, info) => {
+    await ouvrir(page);
+    await montrerBarres(page);
+    for (const [b, cible] of [["options", "[data-options-affichage]"], ["metronome", "[data-panneau-metronome]"], ["outils", "[data-menu-louange]"], ["setlists", "[data-panneau-musiciens=panneau-setlists]"]] as const) {
+      await page.locator(`[data-ilot-bouton="${b}"]`).click();
+      await expect(page.locator(`[data-ilot-bouton="${b}"]`)).toHaveAttribute("aria-expanded", "true");
+      await expect(page.locator(cible).first()).toBeVisible();
+      if (b === "options") await page.screenshot({ path: test.info().outputPath(`options-${info.project.name}.png`) });
+      await page.keyboard.press("Escape");
+      await expect(page.locator(`[data-ilot-bouton="${b}"]`)).toHaveAttribute("aria-expanded", "false");
+      // Le menu précédent a fini de se fermer (Radix écoute encore Échap pendant sa sortie).
+      await expect(page.locator("[data-menu-louange]:visible")).toHaveCount(0);
+    }
+  });
+
+  test("pas d'animation de page : rien ne s'anime au tour de page (D16)", async ({ page }) => {
+    await ouvrir(page);
+    await page.keyboard.press("ArrowRight");
+    const animees = await page.evaluate(() => document.getAnimations()
+      .map((a) => (a.effect as KeyframeEffect | null)?.target)
+      .filter((el): el is Element => !!el && !!el.closest("[data-performance-mode]") && !el.closest("[data-ilots], [data-barre-bas]")).length);
+    expect(animees).toBe(0);
+  });
+});

@@ -83,6 +83,8 @@ import { interrupteurAllume, prefPourRole, sheetEnabled } from "@/lib/jianpu/pre
 import { getRoleSansMigrer } from "@/lib/performance/roleCompte";
 import { aDesRetouches } from "@/lib/jianpu/retouches";
 import { fetchSongAST, type SongContent} from "@/lib/api/songs";
+import { ecrireDernier, ecrireDerniereSetlist } from "@/lib/musiciens/memoire";
+import { vueMusicien } from "@/lib/planning/rolePlanning";
 import { PerformanceMode } from "@/components/performance/PerformanceMode";
 import { choixScanDesAjouts, itemsAvecAjouts, positionApres, type AjoutLocal } from "@/lib/performance/ajoutsLocaux";
 import { EditLineSheet, type EditLineTarget } from "@/components/setlists/EditLineSheet";
@@ -2006,10 +2008,10 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
   const supprimer = <MenuSupprimer canDelete={canDelete} onSupprimer={() => setConfirmDelete(true)} />;
   // Les partitions : à droite en deux volets, côté Partitions sur G.
   /** « Ordre » : la structure du chant lu (celui de la page où l'on est, sinon le premier). */
-  function ouvrirOrdre() {
+  function ouvrirOrdre(slug?: string) {
     const chant = (it: SetlistItem) => !!it.songSlug && it.type !== "fusion";
-    const lu = setlist!.items.findIndex((it) => chant(it) && it.position === current);
-    const itemIndex = lu !== -1 ? lu : setlist!.items.findIndex(chant);
+    const lu = setlist!.items.findIndex((it) => chant(it) && (slug ? it.songSlug === slug : it.position === current));
+    const itemIndex = lu !== -1 ? lu : slug ? -1 : setlist!.items.findIndex(chant);
     const item = setlist!.items[itemIndex];
     const ast = item && itemAst(withChosen(item), contents[item.songSlug]);
     if (!ast) return;
@@ -2596,6 +2598,7 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
         saving={savingLine}
         onClose={() => setStructureTarget(null)}
         onSave={handleSaveOrdre}
+        surLecteur={!!app && performanceMode}
       />
 
       {/* « Enregistrer » d'un responsable : Pour moi / Pour tout le culte */}
@@ -2613,7 +2616,7 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
         <BarreCrayon
           cible={viseeCrayon}
           onCible={setViseeCrayon}
-          onOrdre={ouvrirOrdre}
+          onOrdre={() => ouvrirOrdre()}
           onTermine={toggleCrayon}
           deuxVolets={deuxVolets}
         />
@@ -2692,10 +2695,13 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
           echecTraits={echecTraits}
           traitsEnAttente={mesPartitions.enAttente}
           chargerToutesSetlists={user ? chargerToutesSetlists : undefined}
+          app={app ? { vue: vueMusicien(rolePlanning, profile?.joue) } : undefined}
           onChantCourant={app ? (position) => {
             const n = setlist.items.filter((it) => it.type !== "transition" && it.type !== "proposition").findIndex((it) => it.position === position) + 1;
-            if (n >= 1) try { localStorage.setItem("musiciens-dernier", JSON.stringify({ setlistId: id, chant: n })); } catch { /* stockage refusé */ }
+            if (n >= 1) ecrireDernier({ setlistId: id, chant: n });
+            ecrireDerniereSetlist({ id, titre: setlist.title });
           } : undefined}
+          onMaVersion={app && user && !horsLigne ? (slug) => ouvrirOrdre(slug) : undefined}
           onOuvrirSetlist={(autre) => router.push(app ? `/musiciens/setlists/${autre}` : `/setlists/${autre}?louange=1`)}
           onClose={() => {
             envoyerTraits();

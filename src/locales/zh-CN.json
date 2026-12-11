@@ -3130,9 +3130,135 @@
   "appMusiciens": {
     "reserve": "仅限乐手",
     "ouvrirGcc": "打开 GCC",
-    "aVenir": "歌单 · 即将到来",
-    "aucune": "没有即将到来的歌单。",
-    "erreur": "无法读取歌单。"
+    "erreur": "无法读取歌单。",
+    "ilots": {
+      "chants": "诗歌",
+      "sections": "段落",
+      "setlists": "歌单",
+      "options": "显示选项",
+      "menuChant": "诗歌菜单",
+      "annoter": "标注",
+      "rechercher": "搜索",
+      "metronome": "节拍器",
+      "diapason": "定音",
+      "outils": "工具",
+      "pageDe": "第 {{n}} / {{total}} 页",
+      "positionSetlist": "第 {{n}} / {{total}} 首"
+    },
+    "fermer": "关闭",
+    "retour": "返回",
+    "chantIntrouvable": "找不到这首诗歌。",
+    "chants": {
+      "filtre": "筛选诗歌",
+      "filtres": {
+        "tous": "所有诗歌",
+        "recents": "最近",
+        "auteurs": "作者",
+        "themes": "主题",
+        "langue": "语言",
+        "tonalite": "调"
+      },
+      "langues": {
+        "fr": "Français",
+        "zh": "中文"
+      },
+      "infos": "「{{titre}}」的信息",
+      "erreur": "无法读取诗歌。",
+      "aucunRecent": "最近没有打开的诗歌。",
+      "jouer": "弹奏",
+      "pageChant": "诗歌页面",
+      "fiche": {
+        "auteur": "作者",
+        "langue": "语言",
+        "tonalite": "原调",
+        "recommandee": "推荐调",
+        "tempo": "速度",
+        "themes": "主题",
+        "sections": "段落"
+      }
+    },
+    "ok": "好",
+    "setlists": {
+      "dossiers": {
+        "aVenir": "即将到来",
+        "passees": "已过",
+        "miennes": "我的歌单"
+      },
+      "nombre_one": "{{count}} 个歌单",
+      "nombre_other": "{{count}} 个歌单",
+      "nombreChants_one": "{{count}} 首诗歌",
+      "nombreChants_other": "{{count}} 首诗歌",
+      "aucune": "没有歌单。",
+      "vide": "这个歌单里没有诗歌。",
+      "creer": "新建歌单",
+      "nomNouvelle": "新歌单的名称",
+      "renommer": "重命名",
+      "reordonner": "调整顺序",
+      "ordreFini": "完成",
+      "monter": "上移",
+      "descendre": "下移",
+      "ajouterChant": "添加诗歌",
+      "ajouterCe": "添加「{{titre}}」",
+      "dejaDedans": "已在歌单中",
+      "chercher": "搜索诗歌",
+      "echecEcriture": "保存失败，请重试。",
+      "tousDossiers": "所有文件夹",
+      "volets": {
+        "setlist": "歌单",
+        "chants": "诗歌"
+      }
+    },
+    "accueil": "选择一个歌单开始弹奏。",
+    "options": {
+      "mode": "显示模式",
+      "pages": "分页",
+      "options": "选项",
+      "theme": "主题：{{theme}}",
+      "themes": {
+        "clair": "浅色",
+        "sombre": "深色",
+        "sepia": "米色"
+      },
+      "vue": "视图",
+      "ordreJoue": "演奏顺序",
+      "sectionsUniques": "段落不重复",
+      "structure": "结构",
+      "partition": "乐谱",
+      "texte": "文字",
+      "contenu": "内容",
+      "couleurs": "颜色",
+      "couleurAccords": "和弦",
+      "couleurBoutons": "按钮",
+      "style": "乐谱样式"
+    },
+    "sections": {
+      "onglets": {
+        "sections": "段落",
+        "reperes": "书签",
+        "setlist": "歌单"
+      },
+      "aucuneSection": "这首诗歌没有可显示的段落。",
+      "aucunRepere": "没有标记的页面：诗歌菜单 › 标记此页。",
+      "retirer": "移除{{page}}的书签"
+    },
+    "menuChant": {
+      "tonaliteCapo": "调性与变调夹",
+      "maVersion": "我的版本",
+      "marquer": "标记此页",
+      "demarquer": "移除此页书签",
+      "ajouterA": "加入「{{titre}}」",
+      "dejaDedans": "已在其中",
+      "ajouterAutre": "加入歌单…",
+      "afficherDansChants": "在诗歌中显示",
+      "ajouterIci": "将「{{titre}}」加入此歌单",
+      "dejaIci": "「{{titre}}」已在此歌单中"
+    },
+    "recherche": {
+      "placeholder": "标题、作者、本首歌词",
+      "ceChant": "本首诗歌",
+      "chants": "诗歌",
+      "aucun": "没有找到诗歌。"
+    }
   },
   "musiciens": {
     "entrees": {

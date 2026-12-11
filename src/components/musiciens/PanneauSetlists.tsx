@@ -1,0 +1,313 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useProfile } from "@/lib/firebase/users";
+import { createSetlist, getMySetlists, getSetlist, getSetlists, getSetlistsFrom, updateSetlist } from "@/lib/firebase/setlists";
+import { canEditSetlist, canSeeSetlist, creatableCategories } from "@/lib/access";
+import { datesServies, loadPlanningData } from "@/lib/planning/names";
+import { aujourdhuiLocal } from "@/lib/setlist/liste";
+import { itemDeChant } from "@/lib/musiciens/ajoutSetlist";
+import { formatDate, langueCourte } from "@/lib/utils/formatDate";
+import { titreAffiche } from "@/lib/fetes/droits";
+import { useSongsIndex } from "@/hooks/useSongsIndex";
+import type { FSSetlist, SetlistItem } from "@/types/setList";
+import type { SongIndexEntry } from "@/types/song";
+import { Icone } from "./Icones";
+import { PanneauLateral } from "./PanneauLateral";
+
+export type Dossier = "aVenir" | "passees" | "miennes";
+const DOSSIERS: Dossier[] = ["aVenir", "passees", "miennes"];
+/** Passées : les 12 derniers mois au plus, les plus récentes d'abord. */
+const PASSEES_MAX = 40;
+
+const estChant = (it: SetlistItem) => it.type !== "transition" && it.type !== "proposition" && !!it.songSlug;
+
+/** Panneau Setlists (D2, D10, T4) : dossiers automatiques (À venir, Passées, Mes setlists), sans nouvelle donnée ;
+ *  setlist ouverte (toucher un chant l'ouvre dans le lecteur), renommer, réordonner, ajouter un chant (feuille à
+ *  deux volets), créer une setlist (privée, dans « Mes setlists »). Écritures par `src/lib/firebase/setlists.ts`. */
+export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjouter, onFermer, onAllerChant, onModifiee }: {
+  epingle: boolean;
+  /** Écran d'accueil de l'app (D13) : le panneau seul, sur toute la largeur au téléphone, sans bouton Fermer. */
+  plein?: boolean;
+  /** Setlist jouée par le lecteur : elle s'ouvre directement dans le panneau. */
+  setlistCourante?: string;
+  /** Menu du chant, « Ajouter à une setlist… » (T6) : une setlist ouverte offre d'y ajouter ce chant. */
+  aAjouter?: { slug: string; titre: string; cle?: string | null };
+  onFermer?: () => void;
+  /** Ouvre le lecteur dans cette setlist, sur son n-ième chant (1-based). */
+  onAllerChant: (id: string, rang: number) => void;
+  /** Une setlist a été écrite (titre, ordre, chant ajouté). */
+  onModifiee?: (id: string) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const { user, profile } = useProfile();
+  const [listes, setListes] = useState<Record<Dossier, FSSetlist[]> | null>(null);
+  const [echec, setEchec] = useState(false);
+  const [dossier, setDossier] = useState<Dossier | null>(plein ? "aVenir" : null);
+  const [ouverte, setOuverte] = useState<FSSetlist | null>(null);
+  const [idDemande, setIdDemande] = useState<string | null>(setlistCourante ?? null);
+  const [mode, setMode] = useState<"lire" | "ordre" | "renommer">("lire");
+  const [ajout, setAjout] = useState(false);
+  const [ecriture, setEcriture] = useState<"" | "enCours" | "echec">("");
+
+  // Lecture des trois dossiers (une fois par ouverture du panneau).
+  useEffect(() => {
+    if (!user) return;
+    let vivant = true;
+    const aujourdhui = aujourdhuiLocal();
+    Promise.all([
+      getSetlistsFrom(aujourdhui, 30, { strict: true }),
+      getSetlists(true),
+      getMySetlists(user.uid, true),
+      loadPlanningData().catch(() => null),
+    ]).then(([avenir, toutes, miennes, planning]) => {
+      const dates = planning && profile?.planningName ? datesServies(planning, profile.planningName) : undefined;
+      const visible = (s: FSSetlist) => !s.isDraft && (!s.isPrivate || s.ownerId === user.uid) && canSeeSetlist(user, profile, s, dates);
+      const passees = toutes.filter((s) => s.date && s.date < aujourdhui && !s.isPrivate && visible(s)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, PASSEES_MAX);
+      if (vivant) setListes({ aVenir: avenir.filter((s) => s.date >= aujourdhui && !s.isPrivate && visible(s)), passees, miennes });
+    }).catch(() => { if (vivant) setEchec(true); });
+    return () => { vivant = false; };
+  }, [user, profile]);
+
+  // La setlist demandée (celle du lecteur, ou touchée dans un dossier) : relue pour avoir ses chants à jour.
+  useEffect(() => {
+    if (!idDemande) return;
+    let vivant = true;
+    void getSetlist(idDemande).then((s) => { if (vivant) { setOuverte(s); setIdDemande(null); } }).catch(() => { if (vivant) setIdDemande(null); });
+    return () => { vivant = false; };
+  }, [idDemande]);
+
+  const peutModifier = !!(user && ouverte && canEditSetlist(user, profile, ouverte));
+  const chants = useMemo(() => (ouverte ? [...ouverte.items].sort((a, b) => a.position - b.position).filter(estChant) : []), [ouverte]);
+
+  const ecrire = useCallback(async (s: FSSetlist, data: Partial<FSSetlist>) => {
+    setEcriture("enCours");
+    try {
+      await updateSetlist(s.id, data);
+      const maj = { ...s, ...data };
+      setOuverte(maj);
+      setListes((l) => l && (Object.fromEntries(DOSSIERS.map((d) => [d, l[d].map((x) => (x.id === s.id ? maj : x))])) as Record<Dossier, FSSetlist[]>));
+      setEcriture("");
+      onModifiee?.(s.id);
+      return true;
+    } catch {
+      setEcriture("echec");
+      return false;
+    }
+  }, [onModifiee]);
+
+  const deplacer = (i: number, sens: -1 | 1) => {
+    if (!ouverte) return;
+    const j = i + sens;
+    if (j < 0 || j >= chants.length) return;
+    // On échange les positions des deux chants ; transitions et propositions gardent la leur.
+    const a = chants[i], b = chants[j];
+    const items = ouverte.items.map((it) => (it === a ? { ...it, position: b.position } : it === b ? { ...it, position: a.position } : it));
+    void ecrire(ouverte, { items });
+  };
+  const ajouterSlug = (slug: string, cle?: string | null) => (ouverte ? ecrire(ouverte, { items: [...ouverte.items, itemDeChant(slug, cle, ouverte.items)] }) : Promise.resolve(false));
+  const ajouter = (chant: SongIndexEntry) => ajouterSlug(chant.slug, chant.recommendedKey);
+  const creer = async () => {
+    if (!user) return;
+    const titre = window.prompt(t("appMusiciens.setlists.nomNouvelle"))?.trim();
+    if (!titre) return;
+    setEcriture("enCours");
+    try {
+      const data: Omit<FSSetlist, "id" | "createdAt"> = {
+        title: titre, leader: "", category: (profile && creatableCategories(profile)[0]) || "Culte Francophone", date: aujourdhuiLocal(),
+        language: "mixed", notes: "", items: [], isPrivate: true, isDraft: false, ownerId: user.uid,
+      };
+      const id = await createSetlist(data);
+      const nouvelle: FSSetlist = { ...data, id, createdAt: new Date() };
+      setListes((l) => l && { ...l, miennes: [nouvelle, ...l.miennes] });
+      setDossier("miennes");
+      setOuverte(nouvelle);
+      setEcriture("");
+    } catch {
+      setEcriture("echec");
+    }
+  };
+
+  const langue = langueCourte(i18n.language);
+  const retour = () => {
+    if (ajout) { setAjout(false); return; }
+    if (ouverte) { setOuverte(null); setMode("lire"); return; }
+    setDossier(null);
+  };
+  const auRacine = !ouverte && dossier === null;
+  const titre = ouverte ? titreAffiche(ouverte, langue) : dossier ? t(`appMusiciens.setlists.dossiers.${dossier}`) : t("appMusiciens.ilots.setlists");
+  const bouton = "grid h-9 w-9 place-items-center rounded-full bg-[#2c2c2e] text-[#f2f2f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70";
+
+  let corps: React.ReactNode;
+  if (idDemande && !ouverte) corps = <p className="px-4 py-3 text-sm text-[#98989f]">{t("common.loading")}</p>;
+  else if (ouverte) {
+    corps = (
+      <div data-setlist-ouverte={ouverte.id} className="px-2 pb-6">
+        <p className="px-3 pb-2 text-[13px] text-[#98989f]">{ouverte.date ? formatDate(ouverte.date, i18n.language) : ""}</p>
+        {mode === "renommer" && (
+          <form className="mx-2 mb-3 flex gap-2" onSubmit={(e) => {
+            e.preventDefault();
+            const v = new FormData(e.currentTarget).get("titre")?.toString().trim();
+            if (v) void ecrire(ouverte, { title: v }).then((ok) => ok && setMode("lire"));
+          }}>
+            <input name="titre" defaultValue={ouverte.title} autoFocus aria-label={t("appMusiciens.setlists.renommer")} className="min-w-0 flex-1 rounded-lg bg-[#2c2c2e] px-3 py-2 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-white/70" />
+            <button type="submit" className="rounded-full bg-white px-4 text-[14px] font-semibold text-[#1c1c1e]">{t("appMusiciens.ok")}</button>
+          </form>
+        )}
+        {aAjouter && (() => {
+          const dedans = chants.some((it) => it.songSlug === aAjouter.slug);
+          return (
+            <button type="button" data-ajouter-ici disabled={dedans || !peutModifier || ecriture === "enCours"} onClick={() => void ajouterSlug(aAjouter.slug, aAjouter.cle)} className="mx-2 mb-3 flex min-h-11 w-[calc(100%-1rem)] items-center gap-2 rounded-[10px] bg-white px-3 text-left text-[14px] font-semibold text-[#1c1c1e] disabled:bg-[#2c2c2e] disabled:text-[#98989f]">
+              <Icone nom={dedans ? "coche" : "plus"} taille={18} />
+              <span className="min-w-0 flex-1 truncate">{t(dedans ? "appMusiciens.menuChant.dejaIci" : "appMusiciens.menuChant.ajouterIci", { titre: aAjouter.titre })}</span>
+            </button>
+          );
+        })()}
+        {chants.length === 0 && <p className="px-3 py-2 text-sm text-[#98989f]">{t("appMusiciens.setlists.vide")}</p>}
+        <ol>
+          {chants.map((it, i) => (
+            <li key={`${it.songSlug}-${it.position}`} data-chant-setlist={it.songSlug} className="flex items-center gap-1">
+              <button type="button" disabled={mode === "ordre"} onClick={() => onAllerChant(ouverte.id, i + 1)} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-[10px] px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-[#2c2c2e]">
+                <span className="w-5 shrink-0 text-right text-[13px] tabular-nums text-[#98989f]">{i + 1}</span>
+                <TitreChant slug={it.songSlug!} cle={it.keyOverride} />
+              </button>
+              {mode === "ordre" && (
+                <span className="flex shrink-0">
+                  <button type="button" data-monter onClick={() => deplacer(i, -1)} disabled={i === 0 || ecriture === "enCours"} aria-label={t("appMusiciens.setlists.monter")} className="grid h-11 w-10 place-items-center disabled:opacity-30"><Icone nom="chevron" className="rotate-180" /></button>
+                  <button type="button" data-descendre onClick={() => deplacer(i, 1)} disabled={i === chants.length - 1 || ecriture === "enCours"} aria-label={t("appMusiciens.setlists.descendre")} className="grid h-11 w-10 place-items-center disabled:opacity-30"><Icone nom="chevron" /></button>
+                </span>
+              )}
+            </li>
+          ))}
+        </ol>
+        {peutModifier && (
+          <div className="mt-3 flex flex-wrap gap-2 px-2">
+            <button type="button" data-action="ajouter" onClick={() => setAjout(true)} className="flex h-9 items-center gap-1.5 rounded-full bg-[#2c2c2e] px-3 text-[14px] font-semibold"><Icone nom="plus" taille={16} />{t("appMusiciens.setlists.ajouterChant")}</button>
+            <button type="button" data-action="ordre" aria-pressed={mode === "ordre"} onClick={() => setMode(mode === "ordre" ? "lire" : "ordre")} className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold ${mode === "ordre" ? "bg-white text-[#1c1c1e]" : "bg-[#2c2c2e]"}`}><Icone nom="poignee" taille={16} />{t(mode === "ordre" ? "appMusiciens.setlists.ordreFini" : "appMusiciens.setlists.reordonner")}</button>
+            <button type="button" data-action="renommer" onClick={() => setMode(mode === "renommer" ? "lire" : "renommer")} className="flex h-9 items-center rounded-full bg-[#2c2c2e] px-3 text-[14px] font-semibold">{t("appMusiciens.setlists.renommer")}</button>
+          </div>
+        )}
+        {ecriture === "echec" && <p role="alert" className="px-4 pt-3 text-[13px] text-[#f26969]">{t("appMusiciens.setlists.echecEcriture")}</p>}
+      </div>
+    );
+  } else if (echec) corps = <p className="px-4 py-3 text-sm text-[#98989f]">{t("appMusiciens.erreur")}</p>;
+  else if (!listes) corps = <p className="px-4 py-3 text-sm text-[#98989f]">{t("common.loading")}</p>;
+  else if (dossier === null) corps = (
+    <ul className="px-2 pt-1">
+      {DOSSIERS.map((d) => (
+        <li key={d}>
+          <button type="button" data-dossier={d} onClick={() => setDossier(d)} className="flex min-h-12 w-full items-center gap-3 rounded-[10px] px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-[#2c2c2e]">
+            <Icone nom="dossier" taille={24} trait={1.5} className="text-[#98989f]" />
+            <span className="min-w-0 flex-1 text-[15px] font-medium">{t(`appMusiciens.setlists.dossiers.${d}`)}</span>
+            <span className="text-[13px] text-[#98989f]">{t("appMusiciens.setlists.nombre", { count: listes[d].length })}</span>
+            <Icone nom="chevronDroite" taille={18} className="text-[#98989f]" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+  else corps = listes[dossier].length ? (
+    <ul className="px-2 pb-6">
+      {listes[dossier].map((s) => (
+        <li key={s.id}>
+          <button type="button" data-setlist={s.id} onClick={() => { setOuverte(s); setIdDemande(s.id); }} className={`flex min-h-12 w-full flex-col justify-center rounded-[10px] px-3 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-[#2c2c2e] ${s.id === setlistCourante ? "bg-[#3a3a3c] font-bold" : ""}`}>
+            <span className="truncate text-[15px] font-medium">{titreAffiche(s, langue)}</span>
+            <span className="truncate text-[13px] text-[#98989f]">{[s.date ? formatDate(s.date, i18n.language) : "", t("appMusiciens.setlists.nombreChants", { count: s.items.filter(estChant).length })].filter(Boolean).join(" · ")}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  ) : <p className="px-4 py-3 text-sm text-[#98989f]">{t("appMusiciens.setlists.aucune")}</p>;
+
+  return (
+    <PanneauLateral
+      id="panneau-setlists"
+      epingle={epingle}
+      plein={plein}
+      onFermer={onFermer}
+      labelFermer={t("appMusiciens.fermer")}
+      titre={
+        <>
+          {!auRacine && !(plein && dossier === "aVenir" && !ouverte) && (
+            <button type="button" data-retour onClick={retour} aria-label={t("appMusiciens.retour")} title={t("appMusiciens.retour")} className={`-ml-1 shrink-0 ${bouton}`}><Icone nom="retour" /></button>
+          )}
+          <span className="truncate">{titre}</span>
+        </>
+      }
+      actions={auRacine || (dossier === "miennes" && !ouverte) || (plein && dossier === "aVenir" && !ouverte) ? (
+        <button type="button" data-action="creer" onClick={() => void creer()} aria-label={t("appMusiciens.setlists.creer")} title={t("appMusiciens.setlists.creer")} className={bouton}><Icone nom="plus" taille={18} /></button>
+      ) : undefined}
+    >
+      {plein && dossier === "aVenir" && !ouverte && (
+        <button type="button" data-dossier-racine onClick={() => setDossier(null)} className="mx-4 mb-1 self-start text-[13px] font-semibold text-[#98989f] underline-offset-2 hover:underline">{t("appMusiciens.setlists.tousDossiers")}</button>
+      )}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{corps}</div>
+      {ajout && ouverte && <FeuilleAjout setlist={ouverte} chants={chants} onAjouter={ajouter} onFermer={() => setAjout(false)} />}
+    </PanneauLateral>
+  );
+}
+
+/** Titre d'un chant de la setlist, lu dans l'index (le titre n'est pas dans l'item). */
+function TitreChant({ slug, cle }: { slug: string; cle?: string | null }) {
+  const { songs } = useSongsIndex();
+  const s = songs?.find((x) => x.slug === slug);
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="block truncate text-[15px] font-medium">{s?.title ?? slug}</span>
+      <span className="block truncate text-[12px] text-[#98989f]">{[cle || s?.recommendedKey || s?.originalKey, s?.artist].filter(Boolean).join(" · ")}</span>
+    </span>
+  );
+}
+
+/** Feuille « ajouter un chant » (planche, bande 3) : à gauche la setlist, à droite tous les chants avec recherche ; au
+ *  téléphone un seul volet et un segmenté. Feuille centrée sombre sur voile. */
+function FeuilleAjout({ setlist, chants, onAjouter, onFermer }: { setlist: FSSetlist; chants: SetlistItem[]; onAjouter: (c: SongIndexEntry) => Promise<boolean>; onFermer: () => void }) {
+  const { t, i18n } = useTranslation();
+  const { songs } = useSongsIndex();
+  const [requete, setRequete] = useState("");
+  const [volet, setVolet] = useState<"setlist" | "chants">("chants");
+  const dans = new Set(chants.map((c) => c.songSlug));
+  const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const q = norm(requete.trim());
+  const trouves = (songs ?? []).filter((s) => !q || norm(`${s.title} ${s.titlePinyin ?? ""} ${s.artist}`).includes(q)).slice(0, 80);
+  const listeSetlist = (
+    <ol data-volet="setlist" className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+      {chants.map((c, i) => <li key={`${c.songSlug}-${c.position}`} className="flex gap-3 px-2 py-2 text-[14px]"><span className="w-5 text-right tabular-nums text-[#98989f]">{i + 1}</span><TitreChant slug={c.songSlug!} cle={c.keyOverride} /></li>)}
+    </ol>
+  );
+  const listeChants = (
+    <div data-volet="chants" className="flex min-h-0 flex-1 flex-col">
+      <input type="search" value={requete} onChange={(e) => setRequete(e.target.value)} placeholder={t("appMusiciens.setlists.chercher")} aria-label={t("appMusiciens.setlists.chercher")} className="mx-3 mb-2 rounded-lg bg-[#2c2c2e] px-3 py-2 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-white/70" />
+      <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+        {trouves.map((s) => (
+          <li key={s.slug} data-ajout-chant={s.slug} className="flex items-center gap-2 px-2 py-1.5">
+            <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-medium">{s.title}</span><span className="block truncate text-[12px] text-[#98989f]">{s.artist}</span></span>
+            {dans.has(s.slug)
+              ? <span className="text-[12px] text-[#98989f]">{t("appMusiciens.setlists.dejaDedans")}</span>
+              : <button type="button" onClick={() => void onAjouter(s)} aria-label={t("appMusiciens.setlists.ajouterCe", { titre: s.title })} className="grid h-9 w-9 place-items-center rounded-full bg-[#2c2c2e]"><Icone nom="plus" taille={18} /></button>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+  return (
+    <div className="fixed inset-0 z-[10002] flex items-center justify-center bg-black/45 p-3" onClick={(e) => { if (e.target === e.currentTarget) onFermer(); }}>
+      <div role="dialog" aria-modal="true" aria-label={t("appMusiciens.setlists.ajouterChant")} data-feuille-ajout className="flex h-[min(640px,90vh)] w-[min(760px,100%)] flex-col overflow-hidden rounded-2xl bg-[#1c1c1e] text-[#f2f2f7] shadow-[0_20px_60px_rgba(0,0,0,0.5)]">
+        <div className="flex min-h-[52px] items-center justify-between gap-2 px-4">
+          <h3 className="truncate text-[16px] font-bold">{titreAffiche(setlist, langueCourte(i18n.language))}</h3>
+          <button type="button" onClick={onFermer} className="flex h-8 items-center gap-1 rounded-full bg-white px-3 text-[13px] font-bold text-[#1c1c1e]"><Icone nom="coche" taille={16} trait={2.4} />{t("appMusiciens.ok")}</button>
+        </div>
+        <div role="radiogroup" className="mx-3 mb-2 flex rounded-full bg-[#2c2c2e] p-0.5 md:hidden">
+          {(["setlist", "chants"] as const).map((v) => (
+            <button key={v} type="button" role="radio" aria-checked={volet === v} onClick={() => setVolet(v)} className={`h-[30px] flex-1 rounded-full text-[13px] font-semibold ${volet === v ? "bg-white text-[#1c1c1e]" : ""}`}>{t(`appMusiciens.setlists.volets.${v}`)}</button>
+          ))}
+        </div>
+        <div className="flex min-h-0 flex-1">
+          <div className={`min-h-0 flex-1 flex-col border-white/10 md:flex md:border-r ${volet === "setlist" ? "flex" : "hidden"}`}>{listeSetlist}</div>
+          <div className={`min-h-0 flex-1 flex-col md:flex ${volet === "chants" ? "flex" : "hidden"}`}>{listeChants}</div>
+        </div>
+      </div>
+    </div>
+  );
+}

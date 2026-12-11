@@ -199,6 +199,12 @@ service cloud.firestore {
         && (!('motif' in d) || (d.motif is string && d.motif.size() <= 200));
     }
 
+    // App Musiciens, T5 (docs/spec-app-musiciens.md, D19) : les réglages du lecteur gardés sur le compte
+    // (`users/{uid}/reglages/louange`), lus et écrits par leur seul propriétaire. Règle à publier à la main par Timothée.
+    match /users/{uid}/reglages/{doc} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
     match /users/{uid}/absences/{id} {
       allow read, delete: if signedIn() && (request.auth.uid == uid || faitDesPlannings());
       allow create, update: if signedIn() && (request.auth.uid == uid || faitDesPlannings()) && absenceValide();
