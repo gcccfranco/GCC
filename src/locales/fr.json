@@ -3168,7 +3168,21 @@
     "ouvrirGcc": "Ouvrir GCC",
     "aVenir": "Setlists · À venir",
     "aucune": "Aucune setlist à venir.",
-    "erreur": "Impossible de lire les setlists."
+    "erreur": "Impossible de lire les setlists.",
+    "ilots": {
+      "chants": "Chants",
+      "sections": "Sections",
+      "setlists": "Setlists",
+      "options": "Options d'affichage",
+      "menuChant": "Menu du chant",
+      "annoter": "Annoter",
+      "rechercher": "Rechercher",
+      "metronome": "Métronome",
+      "diapason": "Diapason",
+      "outils": "Outils",
+      "pageDe": "p. {{n}} de {{total}}",
+      "positionSetlist": "{{n}} de {{total}}"
+    }
   },
   "musiciens": {
     "entrees": {

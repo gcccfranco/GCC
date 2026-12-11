@@ -2692,6 +2692,7 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
           echecTraits={echecTraits}
           traitsEnAttente={mesPartitions.enAttente}
           chargerToutesSetlists={user ? chargerToutesSetlists : undefined}
+          app={app ? {} : undefined}
           onChantCourant={app ? (position) => {
             const n = setlist.items.filter((it) => it.type !== "transition" && it.type !== "proposition").findIndex((it) => it.position === position) + 1;
             if (n >= 1) try { localStorage.setItem("musiciens-dernier", JSON.stringify({ setlistId: id, chant: n })); } catch { /* stockage refusé */ }

@@ -4,6 +4,8 @@ import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, use
 import { useTranslation } from "react-i18next";
 import { BarreHaut, ICONES_ROLE } from "./BarreHaut";
 import { BarreBas } from "./BarreBas";
+import { Ilots, type BoutonIlot } from "@/components/musiciens/Ilots";
+import { BarrePoints } from "@/components/musiciens/BarrePoints";
 import { BarreAnnotation } from "./BarreAnnotation";
 import { MenuLouange, type MenuId } from "./MenuLouange";
 import { LigneFeuilleDeRoute } from "./FeuilleDeRoute";
@@ -424,6 +426,9 @@ interface PerformanceModeProps {
   chantInitial?: number;
   /** App Musiciens : reçoit la `position` du chant lu à chaque changement de chant. */
   onChantCourant?: (position: number) => void;
+  /** App Musiciens (docs/spec-app-musiciens.md) : le lecteur est l'écran racine, ses barres sont les trois îlots.
+   *  `chantSeul` : un chant joué seul, hors setlist (D12). */
+  app?: { chantSeul?: boolean };
   /** Ma partition (docs/spec-ma-partition.md) : quelle partition se lit, par chant ; sert aux signes et à la rubrique « Partition » de « Je joue ». */
   lectures?: Record<string, Lecture>;
   onChoisirLecture?: (slug: string, valeur: string) => void;
@@ -476,6 +481,7 @@ export function PerformanceMode({
   rolePlanning = null,
   chantInitial,
   onChantCourant,
+  app,
   lectures,
   onChoisirLecture,
   onChangerEquipe,
@@ -2026,6 +2032,38 @@ export function PerformanceMode({
   const aPinyin = blocks.some((b) => b.kind === "section" && b.showPinyin);
   // Sous md la barre n'a que Setlist, Repères, Outils, Affichage : Annoter et le tempo passent dans Outils.
   const telephone = ecran.largeur < 768;
+  // App Musiciens (T2) : boutons des îlots. En attendant leurs panneaux (T3 à T8), ils ouvrent les menus du mode louange.
+  const titreIlot = currentSong?.songTitle ?? currentEntry?.block.title ?? setlistTitle;
+  const chantsJoues = songEntries.filter((e) => Number.isInteger(e.block.position));
+  const rangJoue = currentEntry ? chantsJoues.indexOf(currentEntry) : -1;
+  // Ligne 2 : « p. X de Y » au téléphone ; l'auteur d'un chant seul ; sinon la position dans la setlist (planche, Q6).
+  const ligne2Ilot = telephone
+    ? (songPageCount > 1 ? t("appMusiciens.ilots.pageDe", { n: songPageIdx + 1, total: songPageCount }) : undefined)
+    : app?.chantSeul || rangJoue < 0
+      ? currentEntry?.block.artist || undefined
+      : `${t("appMusiciens.ilots.positionSetlist", { n: rangJoue + 1, total: chantsJoues.length })} · ${setlistTitle}`;
+  const boutonOuvert: BoutonIlot | null = annotateMode ? "annoter"
+    : popoverOuvert === "affichage" ? "options"
+    : popoverOuvert === "reperes" ? "sections"
+    : popoverOuvert === "metronome" ? "metronome"
+    : popoverOuvert === "outils" ? "outils"
+    : popoverOuvert === "setlist" ? (ongletSetlist === "chants" ? "chants" : "setlists")
+    : null;
+  const boutonIlot = (b: BoutonIlot) => {
+    switch (b) {
+      case "annoter": if (crayonIndispo) signalerCrayonIndispo(); else basculerAnnotation(); return;
+      case "options": basculerMenu("affichage"); return;
+      case "sections": case "menuChant": basculerMenu("reperes"); return;
+      case "metronome": basculerMenu("metronome"); return;
+      case "outils": basculerMenu("outils"); return;
+      case "chants": case "rechercher": case "setlists": {
+        const onglet = b === "setlists" || !onJouerChant ? "setlist" : "chants";
+        if (popoverOuvert === "setlist" && ongletSetlist === onglet) { fermerMenu("setlist"); return; }
+        setOngletSetlist(onglet);
+        setPopoverOuvert("setlist");
+      }
+    }
+  };
   // Préréglage pris, replié au 1er si l'écran est celui d'un téléphone et que le pris n'y est pas affiché.
   const prereglageActif = telephone && !INDICES_TELEPHONE.includes(prereglageBrut) ? 0 : prereglageBrut;
 
@@ -2728,6 +2766,18 @@ export function PerformanceMode({
             onDoigtLibre={reglerDoigtLibre}
             etat={etatTraits}
           />
+        ) : app ? (
+          <Ilots
+            barreRef={barreHautRef}
+            visible={showChrome}
+            telephone={telephone}
+            etroit={telephone}
+            ligne1={<>{titreIlot}{!telephone && songPageCount > 0 && <span className="font-normal">, {t("appMusiciens.ilots.pageDe", { n: songPageIdx + 1, total: songPageCount })}</span>}</>}
+            ligne2={ligne2Ilot}
+            ouvert={boutonOuvert}
+            annoter={!!(user && !horsLigne && (crayonPret || crayonIndispo))}
+            onBouton={boutonIlot}
+          />
         ) : (
         <BarreHaut
           barreRef={barreHautRef}
@@ -2750,7 +2800,14 @@ export function PerformanceMode({
         />
         )}
 
-        {!(annotateMode && telephone) && <BarreBas
+        {app && !(annotateMode && telephone) ? <BarrePoints
+          barreRef={barreBasRef}
+          visible={showChrome}
+          pageCount={pages.length}
+          currentPage={currentPage}
+          reperesChants={reperesChants}
+          goToPage={goToPage}
+        /> : !(annotateMode && telephone) && <BarreBas
           barreRef={barreBasRef}
           showChrome={showChrome}
           pageCount={pages.length}
