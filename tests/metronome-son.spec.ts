@@ -101,7 +101,8 @@ async function lancer(page: Page, son = true) {
   await expect(actif(page)).toHaveCount(1);
 }
 async function fermerPanneau(page: Page) {
-  await panneau(page).getByRole("button", { name: "Fermer le métronome" }).click();
+  // Le bouton Fermer est dans l’en-tête du menu (MenuLouange), hors du corps « panneau-metronome ».
+  await page.locator('[data-menu-louange="metronome"]').getByRole("button", { name: "Fermer le métronome" }).click();
   await expect(panneau(page)).toBeHidden();
 }
 const aucunNouveauStart = async (page: Page) => {
