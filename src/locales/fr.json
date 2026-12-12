@@ -2691,6 +2691,8 @@
     "retirerSansNom": "Retirer un invité sans nom",
     "mesInvites": "Mes invités",
     "invitesIllisibles": "Les noms des invités n'ont pas pu être lus. Recharge la page.",
+    "retirerSansNomDe": "Retirer un invité sans nom de {{nom}}",
+    "nomDeja": "« {{nom}} » est déjà dans ta liste.",
     "lienFiche": "Lien de la fiche",
     "partager": "Partager",
     "lienCopie": "Lien copié",

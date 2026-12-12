@@ -1613,7 +1613,7 @@
       "illisible": "暂时无法读取报名。",
       "echec": "保存失败，请重试。",
       "tonNom": "你的名字",
-      "retirerNom": "移除 {{nom}}",
+      "retirerNom": "移除{{nom}}",
       "ajouterNoms": "添加早餐人员",
       "nomsSepares": "一个或多个名字，用逗号分隔"
     },
@@ -2652,6 +2652,8 @@
     "retirerSansNom": "移除一位未留名同行",
     "mesInvites": "我的同行",
     "invitesIllisibles": "无法读取同行的姓名，请刷新页面。",
+    "retirerSansNomDe": "移除 {{nom}} 的一位未留名同行",
+    "nomDeja": "「{{nom}}」已在你的名单中。",
     "lienFiche": "活动链接",
     "partager": "分享",
     "lienCopie": "链接已复制",

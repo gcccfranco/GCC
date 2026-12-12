@@ -158,7 +158,9 @@ Corps : `{ evenementId, ajouter?: string[] }` (les noms) (au plus 10 par appel).
 - Déjà inscrit : **ajoute** les invités donnés à sa liste ; ne retire rien (le retrait passe par `desinscription`).
 - Rejouable (décision déléguée, 12/12, relecture de fin de lot) : un nom déjà dans la liste du membre, à la casse
   près, ne s'ajoute pas deux fois. Une réponse perdue puis « Confirmer » ou « Ajouter » renvoyé ne double donc rien ;
-  deux invités du même nom chez un même membre ne se distinguent pas (cas jugé assez rare pour le payer).
+  deux invités du même nom chez un même membre ne se distinguent pas (cas jugé assez rare pour le payer) : un même
+  nom deux fois dans une requête ne compte qu'une fois, et la feuille le dit avant d'envoyer (« « Léa Martin » est
+  déjà dans ta liste. »).
 - Refus (409, `code` traduit) : ceux de `refusInscription` pour le total après ajout ; `tropDInvites` si la liste
   dépasserait `invitesParMembre` (absent = 5) ; `400` pour un nom vide, d'un seul caractère ou trop long.
 - Une même transaction lit l'évènement, l'inscription et le document `invites`, puis écrit les trois.
@@ -232,7 +234,8 @@ Inchangée : « Camille Bernard · 2 invités ». Aucun nom d'invité.
 
 La case « Les personnes sans compte peuvent s'inscrire » est remplacée par **« Invités par membre »** (menu 0 à 10, 5
 par défaut ; « 0 — membres seulement »). Avec un lien externe, grisé comme les places. Un évènement d'équipe garde le
-menu (décision déléguée, 12/12 : l'équipe choisit, 0 si elle veut rester entre elle).
+menu (décision déléguée, 12/12 : l'équipe choisit, 0 si elle veut rester entre elle). « Dupliquer » un évènement
+qui avait « sans compte » crée un évènement sans (la case n'existe plus pour le voir ; l'original le garde).
 
 ### 6.5 Tout geste a son équivalent au toucher
 
@@ -357,3 +360,4 @@ reste. » Toutes les propositions sont donc retenues, sauf Q7.
 | 12/12/2026 | Réponses et go | (ce commit) | — | Q7 : pas de phrase de responsabilité ; Q8 : aucun évènement n'a d'inscriptions ; Q10 : aucun invité n'a de compte ; le reste retenu. Go pour le lot. |
 | 12/12/2026 | BA1 + BA2 | (ce commit) | `inscription-invites`, `evenements`, `evenements-equipe` sur les trois appareils : 361 passés, 0 échec | Données, serveur (`inscrire` avec `ajouter`, `desinscrire` extrait de la route avec `inviteId`), règle `invites/{uid}` et `canSeeNomsInvites`, purge des noms au cron ; feuille du membre (accolade, lignes « Prénom et nom », ajout plus tard, retrait, désinscription confirmée avec ses invités). Commités ensemble : BA1 seule ne compile pas sans la feuille. **`firestore.rules` à publier par Timothée.** |
 | 12/12/2026 | BA3 + BA4 + relecture | (ce commit) | `inscription-invites` (26 tests) et le test d'équipe repris, verts sur l'ordinateur ; suite des trois appareils en cours au moment du commit (ligne suivante) | BA3 : invités sous leur membre au Back-Office et sur la fiche (« invité par », retrait d'un seul), export une ligne par personne. BA4 : « Invités par membre » à la place de la case, repris par « Dupliquer » ; clé `form.sansCompte` retirée. Relecture de fin de lot (relecteur) : ajout rejouable, remise à zéro au changement de compte, lecture des noms ratée dite (jamais « sans nom »), 400 sur un id mal formé, plafond sans compte tenu, « Retirer » à 44 px et nommés ; tests du parcours du membre, de la purge et du passage à une équipe. Commités ensemble : mêmes fichiers. **`firestore.rules` à publier par Timothée** (inchangé depuis BA1). |
+| 12/12/2026 | Contre-vérification des correctifs | (ce commit) | `inscription-invites` (31 tests) vert sur l'ordinateur ; « petit déj » de `planning-table` vert sur les trois appareils | Deux relecteurs puis deux réfutateurs (workflow) : libellé 中文 du petit déj changé par mégarde (rétabli), alerte « noms illisibles » sans invité sur la fiche (retirée), « Dupliquer » qui recopiait `sansCompte` (coupé), même nom deux fois dans une requête (compté une fois, signalé dans la feuille), « Retirer » sans nom distinct par membre, remise à zéro complète au changement de compte, réponse d'une action ignorée si le compte a changé, liste des inscrits masquée après déconnexion. Non couvert par un test : le changement de compte sur une fiche ouverte (la session simulée ne change pas en place ; vérifié à la lecture). |

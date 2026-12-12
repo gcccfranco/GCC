@@ -113,8 +113,9 @@ export async function inscrire(
     const avant = existing?.exists ? ((existing.data()?.invites as number) ?? 0) : 0;
     // Rejouable : un nom déjà dans la liste du membre ne s'ajoute pas deux fois (réponse perdue, puis
     // « Confirmer » ou « Ajouter » renvoyé ; relecture de fin de lot BA).
+    // Un même nom deux fois dans la requête ne compte qu'une fois (deux invités du même nom ne se distinguent pas).
     const deja = new Set(liste.map((g) => cleNom(g.nom)));
-    ajouter = ajouter.filter((n) => !deja.has(cleNom(n)));
+    ajouter = ajouter.filter((n) => !deja.has(cleNom(n)) && (deja.add(cleNom(n)), true));
     // Un membre déjà inscrit qui n'ajoute personne : rien ne change (le retrait passe par la désinscription).
     if (existing?.exists && !ajouter.length) {
       const mine = { id: iid, uid: user!.uid, nom: existing.data()?.nom as string, invites: avant, createdAt: existing.data()?.createdAt as string };

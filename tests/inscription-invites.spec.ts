@@ -297,16 +297,23 @@ test("BA3 : un autre membre voit le nombre d'invités, jamais leurs noms, et ne 
 
 test("BA3 : sur la fiche, l'organisateur voit les invités de chacun et en retire un", async ({ page }) => {
   await signInAs(page, ORGA, AVEC_INVITES, "/evenements/repas");
-  await page.route(DESINSCRIPTION, (route) => route.fulfill({ json: { ok: true, inscrits: 5, invites: [] } }));
+  let corps: unknown = null;
+  await page.route(DESINSCRIPTION, (route) => {
+    corps = route.request().postDataJSON();
+    return route.fulfill({ json: { ok: true, inscrits: 5, invites: [] } });
+  });
   const panneau = page.getByRole("region", { name: "Inscriptions", exact: true });
   await panneau.getByRole("button", { name: "Voir les inscrits (3)" }).click();
   const hugo = panneau.getByRole("listitem").filter({ hasText: "Hugo Lambert" });
   await expect(hugo).toContainText("1 invité sans nom");
-  await hugo.getByTestId("invites-de").getByRole("button", { name: "Retirer" }).click();
+  await hugo.getByRole("button", { name: "Retirer un invité sans nom de Hugo Lambert", exact: true }).click();
   await expect(fenetreDuSite(page)).toContainText("Retirer un invité sans nom ?");
   await repondreDansLeSite(page, "Retirer");
   await expect(hugo.getByTestId("invites-de")).toHaveCount(0);
   await expect(hugo).not.toContainText("invité");
+  expect(corps).toEqual({ evenementId: "repas", inscriptionId: "uid-hugo", inviteId: SANS_NOM });
+  // Personne n'a pu lire les noms ? Rien à dire tant qu'aucun inscrit n'a d'invité (relecture de fin de lot).
+  await expect(panneau.getByRole("alert")).toHaveCount(0);
 });
 
 // ─── BA4 : « Invités par membre » au formulaire, repris par « Dupliquer » ────
@@ -339,6 +346,18 @@ test("BA4 : « Dupliquer » reprend « Invités par membre » ; sans réglage, 5
   await expect(page.getByLabel("Invités par membre")).toHaveValue("5");
 });
 
+test("relecture BA : « Dupliquer » un évènement « sans compte » d'avant le lot crée un évènement sans « sans compte »", async ({ page }) => {
+  const docs = { "evenements/repas": { ...REPAS, sansCompte: true, invitesParMembre: 2 } };
+  const db = await signInAs(page, ORGA_BO, docs, "/back-office/evenements/nouveau?from=repas");
+  await page.route("**/api/push/notify-evenement", (route) => route.fulfill({ json: { ok: true } }));
+  await expect(page.getByLabel("Nom de l'évènement")).toHaveValue("Repas de Noël");
+  await page.getByLabel("Date", { exact: true }).fill("2099-12-24");
+  await page.getByRole("button", { name: "Créer l'évènement" }).click();
+  await expect.poll(() => db.writes.find((w) => w.method === "POST" && /^evenements\/[^/]+$/.test(w.path))?.data)
+    .toMatchObject({ titre: "Repas de Noël", sansCompte: false, invitesParMembre: 2 });
+  expect(db.doc("evenements/repas")).toMatchObject({ sansCompte: true });
+});
+
 
 // ─── Relecture de fin de lot : appels rejoués, lectures ratées, parcours du membre ─
 
@@ -356,6 +375,41 @@ test("relecture BA : un ajout rejoué (réponse perdue) n'ajoute pas deux fois l
   // Un nom nouveau parmi des anciens s'ajoute seul.
   await ins(db, CAMILLE, ["Paul Durand", "Inès Roux"]);
   expect(docs["evenements/repas"].inscrits).toBe(4);
+});
+
+test("relecture BA : un même nom deux fois dans une requête ne compte qu'une fois", async () => {
+  const docs: Record<string, Record<string, unknown>> = { "evenements/repas": { ...REPAS }, ...profils };
+  const db = base(docs);
+  const r = await ins(db, CAMILLE, ["Léa Martin", "LÉA MARTIN", "Paul Durand"]);
+  expect(r.inscrits).toBe(3);
+  expect(r.invites.map((i) => i.nom)).toEqual(["Léa Martin", "Paul Durand"]);
+});
+
+test("relecture BA : deux lignes du même nom dans la feuille, ou un nom déjà dans sa liste, sont signalés sans rien envoyer", async ({ page }) => {
+  await signInAs(page, SOPHIE, { "evenements/repas": { ...REPAS } }, "/evenements/repas");
+  const envois: unknown[] = [];
+  await page.route(INSCRIPTION, (route) => { envois.push(route.request().postDataJSON()); return route.fulfill({ status: 500, json: {} }); });
+  await page.getByRole("button", { name: "S'inscrire", exact: true }).click();
+  await page.getByRole("button", { name: "Ajouter un invité" }).click();
+  await page.getByRole("textbox", { name: "Prénom et nom" }).last().fill("Léa Martin");
+  await page.getByRole("button", { name: "Ajouter un invité" }).click();
+  await page.getByRole("textbox", { name: "Prénom et nom" }).last().fill("léa  martin");
+  await page.getByRole("button", { name: "Confirmer · 3 places" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "« léa martin » est déjà dans ta liste." })).toBeVisible();
+  expect(envois).toEqual([]);
+});
+
+test("relecture BA : « Ajouter » un nom déjà dans sa liste le dit, sans rien envoyer", async ({ page }) => {
+  await signInAs(page, CAMILLE_P, AVEC_INVITES, "/evenements/repas");
+  const envois: unknown[] = [];
+  await page.route(INSCRIPTION, (route) => { envois.push(route.request().postDataJSON()); return route.fulfill({ status: 500, json: {} }); });
+  const mesInvites = page.getByTestId("mes-invites");
+  await expect(mesInvites.getByRole("listitem")).toHaveCount(2);
+  await mesInvites.getByRole("button", { name: "Ajouter un invité" }).click();
+  await mesInvites.getByRole("textbox", { name: "Prénom et nom" }).fill("Paul Durand");
+  await mesInvites.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "« Paul Durand » est déjà dans ta liste." })).toBeVisible();
+  expect(envois).toEqual([]);
 });
 
 test("relecture BA : un invité sans nom d'une inscription sans compte rend sa place au plafond sans compte", async () => {

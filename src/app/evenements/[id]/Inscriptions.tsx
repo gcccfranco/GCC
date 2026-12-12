@@ -9,7 +9,7 @@
 // fermeture, liste des inscrits et retrait d'une place) vit dans la carte de
 // gestion, au-dessus de la fiche.
 
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { useTranslation } from "react-i18next"
 import { useConfirmer } from "@/components/layout/Confirmer"
@@ -84,7 +84,7 @@ export function ListeInscrits({ liste, invites, pour, busy, onRetirer, onRetirer
                   {sansNom > 0 && (
                     <div className="flex min-h-11 items-center justify-between gap-2">
                       <span className="text-muted-foreground">{t("evenements.invitesSansNom", { count: sansNom })}</span>
-                      {onRetirerInvite && retirer(t("evenements.retirerSansNom"), () => onRetirerInvite(i, SANS_NOM, null))}
+                      {onRetirerInvite && retirer(t("evenements.retirerSansNomDe", { nom: i.nom }), () => onRetirerInvite(i, SANS_NOM, null))}
                     </div>
                   )}
                 </div>
@@ -116,6 +116,18 @@ export function useRetraitGestion(e: Evenement) {
       return (await desinscrire(e.id, i.id, inviteId)).inscrits
     },
   }
+}
+
+/** Le premier nom donné deux fois (à la casse près, espaces réduits), ou null. */
+function doublon(noms: string[]): string | null {
+  const vus = new Set<string>()
+  for (const n of noms) {
+    const nom = n.trim().replace(/\s+/g, " ")
+    const cle = nom.toLocaleLowerCase("fr")
+    if (cle && vus.has(cle)) return nom
+    vus.add(cle)
+  }
+  return null
 }
 
 /** Style de l'accolade (lot BA) : la couleur de la section, l'encre pour toute l'église. */
@@ -172,7 +184,11 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
   const [compte, setCompte] = useState(uid)
   if (compte !== uid) {
     setCompte(uid); setMine(uid ? undefined : null); setMesInvites(null); setInvitesIllisibles(false)
+    setLignes([]); setChoosing(false); setAjout(null); setDone(false); setError("")
   }
+  // Une action partie sous un compte ne pose rien si le compte a changé avant sa réponse.
+  const uidCourant = useRef(uid)
+  useEffect(() => { uidCourant.current = uid }, [uid])
   useEffect(() => {
     let actuel = true
     if (!user) return
@@ -195,6 +211,8 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
   const max = invitesParMembre(e)
   // Sans compte (chemin fermé par l'interrupteur du lot AY) : le nombre d'invités, comme avant le lot BA.
   const demandes = user ? lignes.length : invitesSansCompte
+  // Deux lignes du même nom (à la casse près) : le serveur n'en garderait qu'une ; on le dit avant d'envoyer.
+  const nomEnDouble = doublon(lignes)
   const refus = refusInscription(e, demandes, now)
   const commence = aCommence(e, now)
 
@@ -211,16 +229,20 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
     )
   }
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: (memeCompte: () => boolean) => Promise<void>) {
+    const depart = uidCourant.current
+    const memeCompte = () => uidCourant.current === depart
     setBusy(true); setError("")
-    try { await action() } catch (err) { setError(err instanceof Error ? err.message : t("evenements.inscriptionError")) } finally { setBusy(false) }
+    try { await action(memeCompte) } catch (err) { if (memeCompte()) setError(err instanceof Error ? err.message : t("evenements.inscriptionError")) } finally { setBusy(false) }
   }
   const relireListe = async () => { if (voitInscrits) setListe(await listInscriptions(e.id)) }
 
   function participe(ev: FormEvent) {
     ev.preventDefault()
-    run(async () => {
+    if (user && nomEnDouble) { setError(t("evenements.nomDeja", { nom: nomEnDouble })); return }
+    run(async (memeCompte) => {
       const r = user ? await inscrire(e.id, lignes.map((l) => l.trim())) : await inscrire(e.id, [], { nom: nom.trim(), invites: invitesSansCompte })
+      if (!memeCompte()) return
       compter("cmd.evenement.inscrire")
       onInscrits(r.inscrits)
       if (user) { setMine(r.mine); setMesInvites(r.invites ?? []); setInvitesIllisibles(false) } else setDone(true)
@@ -232,8 +254,11 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
   function ajouterPlusTard(ev: FormEvent) {
     ev.preventDefault()
     if (ajout === null) return
-    run(async () => {
+    const enDouble = doublon([...(mesInvites ?? []).map((i) => i.nom), ajout])
+    if (enDouble) { setError(t("evenements.nomDeja", { nom: enDouble })); return }
+    run(async (memeCompte) => {
       const r = await inscrire(e.id, [ajout.trim()])
+      if (!memeCompte()) return
       onInscrits(r.inscrits)
       setMine(r.mine); setMesInvites(r.invites); setInvitesIllisibles(false); setAjout(null)
       await relireListe()
@@ -243,8 +268,9 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
   async function retirerInvite(inviteId: string, nomInvite: string | null) {
     const titre = nomInvite ? t("evenements.confirmRetirerInvite", { nom: nomInvite }) : t("evenements.confirmRetirerSansNom")
     if (!(await confirmer({ titre, action: t("evenements.retirer"), destructif: true }))) return
-    run(async () => {
+    run(async (memeCompte) => {
       const r = await desinscrire(e.id, undefined, inviteId)
+      if (!memeCompte()) return
       onInscrits(r.inscrits)
       setMesInvites(r.invites); setInvitesIllisibles(false)
       setMine((m) => (m ? { ...m, invites: Math.max(0, m.invites - 1) } : m))
@@ -257,8 +283,9 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
       titre: t("evenements.confirmDesinscrire"), texte: t("evenements.desinscrireAvecInvites", { count: mine.invites }),
       action: t("evenements.meDesinscrire"), destructif: true,
     }))) return
-    run(async () => {
+    run(async (memeCompte) => {
       const r = await desinscrire(e.id)
+      if (!memeCompte()) return
       onInscrits(r.inscrits); setMine(null); setMesInvites([]); setInvitesIllisibles(false)
       await relireListe()
     })
@@ -391,7 +418,7 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
               </span>
             )}
           </p>
-          {liste && liste.length > 0 && (
+          {voitInscrits && liste && liste.length > 0 && (
             <>
               <Button size="sm" variant="ghost" onClick={() => setShowListe((v) => !v)}>
                 {showListe ? t("evenements.masquerInscrits") : t("evenements.voirInscrits", { count: liste.length })}
@@ -473,7 +500,7 @@ export function PanneauInscriptions({ evenement: e, relire, onInscrits, onMode, 
       )}
       {showListe && liste && liste.length > 0 && (
         <>
-        {invites === "erreur" && <p role="alert" className="text-sm text-destructive">{t("evenements.invitesIllisibles")}</p>}
+        {invites === "erreur" && liste.some((i) => i.invites > 0) && <p role="alert" className="text-sm text-destructive">{t("evenements.invitesIllisibles")}</p>}
         <ListeInscrits liste={liste} invites={invites instanceof Map ? invites : undefined} pour={e.pour} busy={busy}
           onRetirer={(i) => run(async () => {
             const n = await retrait.inscription(i)

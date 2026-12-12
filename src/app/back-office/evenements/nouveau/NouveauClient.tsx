@@ -83,7 +83,8 @@ export function NouveauClient({ reunion = false }: { reunion?: boolean }) {
       setSourceDate(e.date)
       const { id, organisateurUid, organisateurNom, inscrits, createdAt, updatedAt, compteRendu, ...rest } = e
       void id; void organisateurUid; void organisateurNom; void inscrits; void createdAt; void updatedAt; void compteRendu
-      setInitial({ ...rest, reunion, date: "", heure: e.heure, heureFin: e.heureFin, dateFin: "", inscriptionDebut: "", inscriptionFin: "" })
+      // Lot BA4 : « sans compte » n'a plus de case ; un nouvel évènement ne le reprend pas (l'original le garde).
+      setInitial({ ...rest, reunion, sansCompte: false, date: "", heure: e.heure, heureFin: e.heureFin, dateFin: "", inscriptionDebut: "", inscriptionFin: "" })
     })
   }, [from, reunion])
 
