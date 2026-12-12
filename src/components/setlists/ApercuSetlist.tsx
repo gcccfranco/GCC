@@ -8,7 +8,6 @@
 // Toucher un chant ouvre la setlist aux partitions de ce chant (U5, Q9).
 
 import { resoudrePropositions } from "@/lib/setlist/propositions";
-import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
@@ -21,16 +20,12 @@ import { categoryColor, categoryLabel } from "@/lib/serviceColors";
 import { serviceButtonFill } from "@/lib/serviceButton";
 import { formatDate, langueCourte } from "@/lib/utils/formatDate";
 import { parsePresentationUrl } from "@/lib/setlist/presentationLink";
-import { equipeDuService } from "@/lib/setlist/equipeDuService";
-import { equipeDeLaSetlist } from "@/lib/setlist/partage";
-import { listProfiles } from "@/lib/firebase/users";
-import type { UserProfile } from "@/types/user";
 import { getJianpuPref, prefPourRole } from "@/lib/jianpu/preference";
 import { getRoleSansMigrer } from "@/lib/performance/roleCompte";
 import { useAuth } from "@/lib/firebase/auth";
 import { ListView } from "@/app/setlists/[id]/_components/ListView";
 import { SetlistHistory } from "@/app/setlists/[id]/_components/SetlistHistory";
-import { CarteEquipe } from "@/components/setlists/CarteEquipe";
+import { CarteEquipeDeSetlist, useEquipeDeSetlist } from "@/components/setlists/EquipeDeSetlist";
 import { CartesFete, usePassageDeLaSetlist } from "@/app/setlists/[id]/_components/FeteDeLaSetlist";
 import { titreAffiche } from "@/lib/fetes/droits";
 
@@ -53,21 +48,8 @@ export function ApercuSetlist({
   const couleur = categoryColor(setlist.category);
   const presentation = setlist.presentationUrl ? parsePresentationUrl(setlist.presentationUrl) : null;
   const chants = setlist.items.filter((i) => i.type !== "transition").length;
-  const duPlanning = useMemo(() => (planning ? equipeDuService(planning, setlist) : []), [planning, setlist]);
-  // L'équipe choisie dans la setlist (PS12) : les profils ne sont lus que si elle en a une.
-  // Les `editeurs` d'une fête sont les ayants droit écrits par le serveur, pas une équipe choisie.
-  const aUneEquipe = !setlist.fete && !!setlist.editeurs?.length;
-  const [profils, setProfils] = useState<UserProfile[]>([]);
-  useEffect(() => {
-    if (!aUneEquipe) return;
-    let vivant = true;
-    listProfiles().then((p) => vivant && setProfils(p)).catch(() => {});
-    return () => { vivant = false; };
-  }, [aUneEquipe]);
-  const equipe = useMemo(
-    () => (aUneEquipe ? equipeDeLaSetlist(duPlanning, setlist, profils) : duPlanning),
-    [aUneEquipe, duPlanning, setlist, profils],
-  );
+  const equipeLue = useEquipeDeSetlist(setlist, planning);
+  const { equipe } = equipeLue;
   const lien = `/setlists/${setlist.id}`;
 
   return (
@@ -128,13 +110,7 @@ export function ApercuSetlist({
           />
         </article>
 
-        {equipe.length > 0 && (
-          aUneEquipe
-            ? duPlanning.length > 0
-              ? <CarteEquipe equipe={equipe} monNom={monNom} sousTitre="setlists.equipe.planningEtChoisie" />
-              : <CarteEquipe equipe={equipe} monNom={monNom} titre="setlists.equipe.titre" sousTitre="setlists.equipe.choisie" />
-            : <CarteEquipe equipe={equipe} monNom={monNom} />
-        )}
+        <CarteEquipeDeSetlist {...equipeLue} monNom={monNom} />
         {passageFete && <CartesFete passage={passageFete} />}
       </div>
     </section>

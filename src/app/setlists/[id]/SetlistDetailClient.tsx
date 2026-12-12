@@ -109,6 +109,8 @@ import { structUidAt, revertSectionOrigins, idDeSection } from "@/lib/setlist/se
 import { pastillesDuPlan, type PastillePassage } from "@/lib/setlist/passages";
 import { TOUCHER_44 } from "@/lib/toucher44";
 import { Retour } from "@/components/layout/EnTetePage";
+import { NAVIGATION_2 } from "@/lib/navigation2";
+import { EquipeDeSetlist } from "@/components/setlists/EquipeDeSetlist";
 
 /** Cible d'édition de ligne + indices source nécessaires à la sauvegarde. */
 type LineEditState = EditLineTarget & {
@@ -2553,7 +2555,11 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
               margeAffichage(
               <div ref={vueRef} data-vue={view}>
                 {view === "liste" ? (
-                  <ListView items={setlist.items} songsMap={songsMap} jianpuPref={jianpuPrefVu} current={current} onOpen={(n) => glisser(-1, () => versPartitions(n))} personalKeys={personalKeys} />
+                  <>
+                    <ListView items={setlist.items} songsMap={songsMap} jianpuPref={jianpuPrefVu} current={current} onOpen={(n) => glisser(-1, () => versPartitions(n))} personalKeys={personalKeys} />
+                    {/* Lot AY (E3) : l'équipe sous les chants, comme sur la planche. */}
+                    {NAVIGATION_2 && <div className="mt-4"><EquipeDeSetlist setlist={setlist} monNom={planningName} /></div>}
+                  </>
                 ) : (
                   partitionsEtColonne
                 )}

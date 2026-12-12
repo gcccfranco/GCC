@@ -33,6 +33,8 @@ import { ListeMesServices, type Onglet } from "./ListeMesServices";
 import { DetailService } from "./DetailService";
 import { FournirMesServices, type Valeur } from "./contexteMesServices";
 import { EcranProfilIllisible } from "@/app/setlists/_components/EcransAccesListe";
+import { NAVIGATION_2 } from "@/lib/navigation2";
+import { MesDatesNav2 } from "@/components/navigation2/MesDates";
 
 /** Date du jour en heure LOCALE (pas UTC) — sinon le partage à venir / passés est décalé
  *  d'un jour quelques heures autour de minuit. */
@@ -139,6 +141,20 @@ export function SectionMesServices({ children }: { children: React.ReactNode }) 
           sortie={{ href: "/profil", label: t("mesServices.myProfile") }}
         />
       </div>
+    );
+  }
+
+  // Lot AY (E3) : Mes dates, une liste en une colonne et la feuille d'une date ; plus de `DetailService`.
+  if (NAVIGATION_2) {
+    return (
+      <MesDatesNav2
+        services={services}
+        aujourdhui={aujourdhui}
+        planning={data}
+        monNom={profile.planningName ?? ""}
+        setlistDe={valeur?.setlistDe}
+        charge={!!data}
+      />
     );
   }
 
