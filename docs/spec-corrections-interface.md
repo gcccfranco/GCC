@@ -751,3 +751,22 @@ centre tombe sur un accord).
   là avant la tranche : `rappel-indice:82` à 1 440 px dépasse parfois 30 s (ouverture du mode louange de 4 à 7 s à
   cette taille, mesures de `ChordLine.tsx` ; chantier de performance à part). Regard : captures Playwright avant /
   après aux cinq tailles (artefact privé), **non vu à l'écran réel** (aucune connexion avec un compte).
+- **12/12/2026, cinq tests rouges hérités repris** (go de Timothée : « oui go pour corriger les cinq tests rouges »).
+  Le commit fautif de chacun a été cherché par `git bisect`, puis lu. **Un défaut du site, quatre tests en retard sur
+  des lots validés.** (1) Site, A13 : `rappel-indice` « A13 (中文) » au téléphone, rouge depuis R6 (`fdce7d13`, 21/11,
+  mesure groupée des lignes d'accords) : la pastille « Ensuite » se pose désormais après le seul calcul de place de
+  l'indice, qui la recouvrait de 24 px en page 2. `IndiceRappel.tsx` se replace quand la page bouge, tant que la bulle
+  est affichée (observateur de mutations, ses propres changements ignorés). (2) `pupitre-partitions` « Mode Louange
+  est un bouton rond », rouge depuis CI-12 (`ca5a307d`) : le bouton a pris la forme `BOUTON_LECTURE`, 36 px de dessin
+  et 44 px de zone de toucher ; le test mesure maintenant les deux. (3) `pupitre-partitions` « le rail nomme chaque
+  chant », même commit : « Louange » est suivi de ⋯ dans l'en-tête ; le test passe par ⋯ avant le bouton du rail.
+  (4) `pupitre-partitions` T5 « le toucher glisse la vue », rouge depuis le lot AT, T1 (`2056374e`) : la bascule glisse
+  par une View Transition ; le test lit le déplacement sur l'image de l'ancienne vue. (5) `louange-parcours-culte`,
+  rouge depuis R9 (`ead00448`) sur l'ordinateur : en colonne, « Affichage » repagine tant qu'il est ouvert (voulu,
+  étape 4 du test) et la page revient en place une image après la fermeture (suivi : « 6 / 7 » puis « 5 / 6 » en
+  moins de 250 ms, stable ensuite) ; le test attend le compteur au lieu de le lire à l'instant. Aucun test affaibli :
+  chacun vérifie toujours l'état final. Tests : les cinq, deux fois sur cinq dispositions, 42 verts ; fichiers
+  entiers et specs du rappel (`rappel-*`, `pupitre-partitions`, `louange-parcours-culte`), 324 verts, 148 sautés,
+  6 rouges qui ne viennent pas de là : `rappel-ordre-joue:449` et `:482` au téléphone (5, déjà notés rouges le 21/11,
+  rouges à l'identique sans la correction) et `rappels-regroupes:84` (tablette, instable : 3 sur 3 au rejeu). tsc et
+  lint propres. **Non vu à l'écran réel** ni sur Safari d'iPhone (session cloud).

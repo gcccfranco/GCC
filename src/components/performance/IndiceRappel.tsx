@@ -55,16 +55,29 @@ export function IndiceRappel({ mode, page }: { mode: "played" | "unique"; page: 
   useLayoutEffect(() => {
     const b = bulle.current;
     if (!b || !scene) return;
-    b.style.bottom = "";
-    const r = b.getBoundingClientRect();
-    const s = scene.getBoundingClientRect();
-    let haut = Infinity;
-    scene.querySelectorAll("[data-suivant]").forEach((el) => {
-      if (el.closest("[aria-hidden=true]") || getComputedStyle(el).visibility === "hidden") return;
-      const p = el.getBoundingClientRect();
-      if (p.width && p.left < r.right && p.right > r.left && p.top < r.bottom && p.bottom > r.top) haut = Math.min(haut, p.top);
+    const placer = () => {
+      b.style.bottom = "";
+      const r = b.getBoundingClientRect();
+      const s = scene.getBoundingClientRect();
+      let haut = Infinity;
+      scene.querySelectorAll("[data-suivant]").forEach((el) => {
+        if (el.closest("[aria-hidden=true]") || getComputedStyle(el).visibility === "hidden") return;
+        const p = el.getBoundingClientRect();
+        if (p.width && p.left < r.right && p.right > r.left && p.top < r.bottom && p.bottom > r.top) haut = Math.min(haut, p.top);
+      });
+      if (haut < Infinity) b.style.bottom = `${s.bottom - haut + 8}px`;
+    };
+    placer();
+    // La pastille « Ensuite » se pose après la mesure groupée des lignes (R6 du 21/11) : la bulle se replace quand la
+    // page bouge, tant qu'elle est affichée. Ses propres changements ne comptent pas.
+    let image = 0;
+    const mo = new MutationObserver((ms) => {
+      if (ms.every((m) => b.contains(m.target))) return;
+      cancelAnimationFrame(image);
+      image = requestAnimationFrame(placer);
     });
-    if (haut < Infinity) b.style.bottom = `${s.bottom - haut + 8}px`;
+    mo.observe(scene, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "class", "aria-hidden"] });
+    return () => { mo.disconnect(); cancelAnimationFrame(image); };
   }, [scene, pageVue]);
   if (!scene) return null;
   return createPortal(

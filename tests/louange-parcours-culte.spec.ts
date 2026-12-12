@@ -189,7 +189,9 @@ test("parcours du culte : ouvrir, tourner, scan annoté, Chiffres, accord au bor
   }, { timeout: 10_000 }).toBeGreaterThanOrEqual(0);
   expect(n, "un accord visible").toBeGreaterThanOrEqual(0);
   expect((await accords.nth(n).boundingBox())!.x, "au bord gauche").toBeLessThan(w * 0.34);
-  const avant = await lireCompteur(page);
+  // Même raison : le compteur se lit une fois la page revenue en place (deux lectures égales à 300 ms d'écart).
+  let avant = await lireCompteur(page);
+  for (let i = 0; i < 10; i++) { await page.waitForTimeout(300); const c = await lireCompteur(page); if (c === avant) break; avant = c; }
   await accords.nth(n).click();
   await expect(panneauAccord(page)).toBeVisible();
   expect(await lireCompteur(page), "la page ne tourne pas").toBe(avant);
@@ -202,7 +204,9 @@ test("parcours du culte : ouvrir, tourner, scan annoté, Chiffres, accord au bor
     await expect(page.getByRole("dialog"), `${nom} : aucun dialogue ouvert`).toHaveCount(0);
     await expect(marge(page), `${nom} : marge fermée`).not.toHaveAttribute("data-ouvert", "true");
     await expect(page.getByTestId("panneau-metronome")).toBeHidden();
-    expect(await lireCompteur(page), `${nom} : la page n'a pas changé`).toBe(avant);
+    // En colonne (≥ 1 024 px), « Affichage » repagine la musique tant qu'il est ouvert (voir l'étape 4) : la page revient
+    // à sa place une image après la fermeture, on attend donc le compteur au lieu de le lire à l'instant.
+    await expect.poll(() => lireCompteur(page), { message: `${nom} : la page n'a pas changé` }).toBe(avant);
   };
   type Cas = { nom: string; ouvrir: () => Promise<Locator>; sortie?: (d: Locator) => Promise<unknown>; dehors?: boolean };
   const dialogue = (menu: Menu) => () => ouvrirMenu(page, menu);

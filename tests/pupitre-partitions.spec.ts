@@ -275,14 +275,20 @@ test("téléphone et tablette debout : Entrée sur la bascule Liste / Partitions
   }
 });
 
-test("téléphone : Mode Louange est un bouton rond de 44 × 44 px, sans texte visible, nommé pour les lecteurs d'écran", async ({ page }, info) => {
+// CI-12 (B7, B8, validée le 15/11/2026) : « Louange » prend la forme des boutons de lecture (`BOUTON_LECTURE`), un rond ▶ de
+// 36 px sous 768 px, et sa zone de toucher reste de 44 px (`TOUCHER_44`, pseudo-élément `::after`).
+test("téléphone : Mode Louange est un bouton rond de 36 × 36 px, zone de toucher de 44 × 44 px, sans texte visible, nommé pour les lecteurs d'écran", async ({ page }, info) => {
   test.skip(info.project.name !== "telephone", "Test propre au téléphone");
   await ouvrir(page, "sjp", "telephone");
   const bouton = page.getByRole("button", { name: "Mode Louange" });
   await expect(bouton).toBeVisible();
   const b = (await bouton.boundingBox())!;
-  expect(Math.abs(b.width - 44), "largeur").toBeLessThanOrEqual(1);
-  expect(Math.abs(b.height - 44), "hauteur").toBeLessThanOrEqual(1);
+  expect(Math.abs(b.width - 36), "largeur").toBeLessThanOrEqual(1);
+  expect(Math.abs(b.height - 36), "hauteur").toBeLessThanOrEqual(1);
+  const zone = await bouton.evaluate((el) => { const a = getComputedStyle(el, "::after"); return { l: parseFloat(a.width), h: parseFloat(a.height), rayon: getComputedStyle(el).borderRadius }; });
+  expect(zone.l, "zone de toucher, largeur").toBeGreaterThanOrEqual(44);
+  expect(zone.h, "zone de toucher, hauteur").toBeGreaterThanOrEqual(44);
+  expect(parseFloat(zone.rayon), "bouton rond").toBeGreaterThanOrEqual(18);
   expect((await bouton.innerText()).trim(), "aucun texte visible").toBe("");
 });
 
@@ -376,8 +382,10 @@ test("grand écran : le rail nomme chaque chant « n. titre », Tab atteint le b
   }
   await expect(numeroRail(page, 1)).toHaveAttribute("aria-current", "true");
   await expect(numeroRail(page, 2)).not.toHaveAttribute("aria-current", "true");
-  // Tab : du dernier bouton de l'en-tête au bouton du rail, puis aux numéros.
+  // Tab : du dernier bouton de l'en-tête au bouton du rail, puis aux numéros. Depuis CI-12, « Louange » est suivi de ⋯.
   await enTeteDeux(page).getByRole("button", { name: "Mode Louange" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(enTeteDeux(page).getByRole("button", { name: "Plus d'actions" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(boutonRail(page)).toBeFocused();
   await page.keyboard.press("Tab");
@@ -595,13 +603,19 @@ test("简谱 : l'image et son calque ont la même largeur, au plus 920 px sous 1
   await page.screenshot({ path: `test-results/t4-pupitre/${info.project.name}-jianpu-clair.png` });
 });
 
-// T5 : le mouvement de la vue Partitions (docs/spec-exemples-usage.md § 4 « Mouvement »).
+// T5 : le mouvement de la vue Partitions (docs/spec-exemples-usage.md § 4 « Mouvement »). Depuis le lot AT (T1, 17/11/2026),
+// le toucher glisse l'ancienne et la nouvelle vue ensemble par une View Transition : le déplacement se lit sur l'image de
+// l'ancienne vue (`::view-transition-old(root)`), plus sur le style de `[data-vue]`, que seul le geste du doigt déplace encore.
 const LECTURE_MOUVEMENT = `new Promise((fin) => {
   const vu = { transforms: [], opacite150: false };
   const fin_ = performance.now() + 1500;
   const tour = () => {
     const v = document.querySelector("[data-vue]");
     if (v && v.style.transform) vu.transforms.push(v.style.transform);
+    if (document.documentElement.dataset.glisseVues) {
+      const t = getComputedStyle(document.documentElement, "::view-transition-old(root)").transform;
+      if (t && t !== "none" && Math.abs(new DOMMatrixReadOnly(t).m41) > 5) vu.transforms.push(t);
+    }
     if (document.getAnimations().some((a) => a.effect && a.effect.getKeyframes().some((k) => "opacity" in k) && a.effect.getTiming().duration === 150)) vu.opacite150 = true;
     performance.now() < fin_ ? requestAnimationFrame(tour) : fin(vu);
   };
