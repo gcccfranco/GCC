@@ -21,7 +21,7 @@ import { useTranslation } from "react-i18next"
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { couleurDe, nomOccupant, occupationsDe, type Occupation } from "@/lib/salles/occupations"
 import { styleTexteService } from "@/lib/couleurSombre"
-import { COULEUR_SALLE, salleLue, SALLES, type SalleId } from "@/lib/salles/salles"
+import { COULEUR_SALLE, nomSalle, salleLue, SALLES, type SalleId } from "@/lib/salles/salles"
 import { useSalles } from "./SallesClient"
 
 type Langue = "fr" | "zh"
@@ -113,7 +113,7 @@ export function GrilleSalles({ occupations, heure, ouvrir, langue, dateLongue }:
                   <span className="text-xs font-semibold">
                     {/* Dans le flux du texte : la pastille reste collée au premier mot quand le nom passe sur deux lignes. */}
                     <span aria-hidden data-couleur-salle className="mr-1.5 inline-block h-[9px] w-[9px] rounded-full bg-[var(--salle)] align-[0.05em]" />
-                    {s.nom}
+                    {nomSalle(s.id, langue)}
                   </span>
                   {s.autreNom && <span className="text-[11px] text-muted-foreground">{s.autreNom}</span>}
                 </div>
@@ -158,7 +158,7 @@ export function GrilleSalles({ occupations, heure, ouvrir, langue, dateLongue }:
                         data-case={h}
                         data-salle={s.id}
                         tabIndex={focus.col === c && focus.h === i ? 0 : -1}
-                        aria-label={t("salles.case", { salle: s.nom, heure: h })}
+                        aria-label={t("salles.case", { salle: nomSalle(s.id, langue), heure: h })}
                         onFocus={() => setFocus({ col: c, h: i })}
                         onKeyDown={(e) => fleches(e, c, i)}
                         onClick={() => {
@@ -188,7 +188,7 @@ export function GrilleSalles({ occupations, heure, ouvrir, langue, dateLongue }:
                             className="absolute inset-x-0.5 rounded-md"
                             style={{ ...style, backgroundImage: "repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 13%, transparent) 0 4px, transparent 4px 8px)" }}
                           >
-                            <span className="sr-only">{t("salles.detail.avec", { salle: SALLES.find((x) => x.id === salleLue(o.salle))?.nom, quoi: nomOccupant(o, langue), debut: o.debut, fin: o.fin })}</span>
+                            <span className="sr-only">{t("salles.detail.avec", { salle: nomSalle(o.salle, langue), quoi: nomOccupant(o, langue), debut: o.debut, fin: o.fin })}</span>
                           </div>
                         )
                       }
@@ -259,7 +259,7 @@ export function Detail({ occupation: o, langue, dateLongue, fermer }: { occupati
           <dl className="space-y-1 px-4 pb-4 text-sm">
             <div>
               <dt className="sr-only">{t("salles.detail.salle")}</dt>
-              <dd className="font-medium">{salle.nom}{salle.autreNom && <span className="ml-1.5 text-muted-foreground">{salle.autreNom}</span>}</dd>
+              <dd className="font-medium">{nomSalle(salle.id, langue)}{salle.autreNom && <span className="ml-1.5 text-muted-foreground">{salle.autreNom}</span>}</dd>
             </div>
             <div>
               <dt className="sr-only">{t("salles.detail.quand")}</dt>

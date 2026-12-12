@@ -36,6 +36,7 @@ import { serviceButtonFill } from "@/lib/serviceButton"
 import { TOUCHER_44 } from "@/lib/toucher44"
 import { isIOS, isPushSupported, isStandalone, isSubscribed, permissionState, subscribeToPush } from "@/lib/push/client"
 import { maintenant, isoLocal, heureLocale } from "@/lib/accueil/horloge"
+import { langueSalle } from "@/lib/salles/salles"
 import { HORAIRES, libelleSalle } from "@/lib/accueil/horaires"
 import {
   creneauxDuDimanche, dimancheAffiche, enModeDimanche, lignesDuDimanche, momentDuDimanche, salutation, tempsDeGroupeDe, type LigneDimanche,
@@ -196,7 +197,7 @@ function CeDimanche({ date, lignes, onOuvrir, titre: titreDonne }: { date: strin
 function FeuilleLigne({ ligne, monNom, petitDejLibre, onFermer }: {
   ligne: LigneDimanche | null; monNom: string; petitDejLibre: boolean; onFermer: () => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const disposition = useDisposition()
   const aDroite = disposition === "grand"
   const h = ligne ? HORAIRES[ligne.horaire] : null
@@ -214,7 +215,7 @@ function FeuilleLigne({ ligne, monNom, petitDejLibre, onFermer }: {
           <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-5 pb-[max(1.25rem,var(--sab,0px))] pt-3">
             <EnTeteFeuille Titre={DrawerTitle} titre={t(`planning.tabs.${ligne.cle}`)} onFermer={onFermer} labelFermer={t("harmonie.fermer")} />
             <p className="-mt-2 text-sm text-muted-foreground">
-              {h.debut} – {h.fin} · {libelleSalle(h.salle, t)}
+              {h.debut} – {h.fin} · {libelleSalle(h.salle, t, langueSalle(i18n.language))}
             </p>
             {equipes.length ? equipes.map((e) => (
               <CarteEquipe key={e.titre} equipe={e.roles} monNom={monNom} titre={ligne.equipes.length > 1 ? e.titre : "nav2.equipe"} sousTitre={null} />

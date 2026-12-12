@@ -131,7 +131,10 @@ test.describe("AR, T2b : Salles en Liste", () => {
     await expect(ongletsRail(page).getByRole("link", { name: "场地" })).toHaveAttribute("aria-current", "page");
     await expect(liste(page).getByRole("heading")).toHaveText(["大厅", "小组教室", "办公室"]);
     await expect(contexte(page)).toContainText("普通主日");
-    await expect(etat(page, "Grande salle")).toHaveText("喜乐团契，至 14:30");
+    // Noms des salles en 中文 (Timothée, 12/12, après le lot AY) ; 小班 et les autres noms restent à côté.
+    await expect(etat(page, "大厅")).toHaveText("喜乐团契，至 14:30");
+    for (const nom of ["信实教室", "和平教室", "仁爱教室", "恩慈教室", "中班教室", "打印室", "会议室"]) await expect(ligne(page, nom)).toHaveCount(1);
+    await expect(liste(page)).not.toContainText("Salle");
   });
 });
 

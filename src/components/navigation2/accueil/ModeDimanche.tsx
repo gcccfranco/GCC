@@ -11,6 +11,7 @@ import { LienJouer } from "@/components/musiciens/JouerDansApp"
 import { libelleRole } from "@/components/mesServices/PastilleRole"
 import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie"
 import { serviceButtonFill } from "@/lib/serviceButton"
+import { langueSalle } from "@/lib/salles/salles"
 import { libelleSalle } from "@/lib/accueil/horaires"
 import type { Creneau, LigneDimanche } from "@/lib/accueil/dimanche"
 import type { FSSetlist } from "@/types/setList"
@@ -44,7 +45,7 @@ export function ModeDimanche({ maintenant, ensuite, heure, setlistDuCulte, onEqu
   const nom = useNomDuCreneau()
   const roles = (c: Creneau) => c.mesRoles.map((r) => libelleRole(r, i18n.language, t)).join(", ")
   const { musicien } = useAccesHarmonie()
-  const salle = (c: Creneau) => (c.salle ? libelleSalle(c.salle, t) : null)
+  const salle = (c: Creneau) => (c.salle ? libelleSalle(c.salle, t, langueSalle(i18n.language)) : null)
 
   const carteMaintenant = maintenant && (() => {
     const total = minutes(maintenant.fin) - minutes(maintenant.debut)

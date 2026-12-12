@@ -1,5 +1,6 @@
 // Les salles de l'église (docs/spec-salles.md, § Modèle, AR6, AR7, AR9) : huit entrées, dans l'ordre de l'écran (AS14 : la Grande salle est la Scène ; AS14 remplace AR6).
-// Noms en français dans les deux langues, sauf 小班, 中班, 大班, 高班 (AR9).
+// Noms : `nom` en français, `nomZh` en 中文 (Timothée, 12/12/2026, après le lot AY : remplace « en français dans les deux
+// langues » d'AR9) ; l'affichage passe par `nomSalle`. Les identifiants et ce qui est stocké (`lieu`) ne changent pas.
 // T7 (AS13, RS8) : `COULEUR_SALLE`, la couleur attitrée de chaque salle, prise par référence à `serviceColors`.
 
 import { categoryColor, CATEGORY_COLORS, PLANNING_COLORS } from "@/lib/serviceColors";
@@ -13,20 +14,22 @@ export type GroupeSalle = "grande" | "groupe" | "bureaux";
 export interface Salle {
   id: SalleId;
   nom: string;
+  /** Le nom en 中文, à l'affichage seulement. */
+  nomZh: string;
   /** Autre nom, selon qui l'occupe (« 小班 » pour la Salle Fidélité). */
   autreNom?: string;
   groupe: GroupeSalle;
 }
 
 export const SALLES: readonly Salle[] = [
-  { id: "grande", nom: "Grande salle", groupe: "grande" },
-  { id: "fidelite", nom: "Salle Fidélité", autreNom: "小班", groupe: "groupe" },
-  { id: "paix", nom: "Salle Paix", autreNom: "高班", groupe: "groupe" },
-  { id: "amour", nom: "Salle Amour", autreNom: "大班", groupe: "groupe" },
-  { id: "bonte", nom: "Salle Bonté", groupe: "groupe" },
-  { id: "zhongban", nom: "Salle 中班", groupe: "groupe" },
-  { id: "imprimante", nom: "Salle imprimante", groupe: "bureaux" },
-  { id: "reunion", nom: "Salle de réunion", groupe: "bureaux" },
+  { id: "grande", nom: "Grande salle", nomZh: "大厅", groupe: "grande" },
+  { id: "fidelite", nom: "Salle Fidélité", nomZh: "信实教室", autreNom: "小班", groupe: "groupe" },
+  { id: "paix", nom: "Salle Paix", nomZh: "和平教室", autreNom: "高班", groupe: "groupe" },
+  { id: "amour", nom: "Salle Amour", nomZh: "仁爱教室", autreNom: "大班", groupe: "groupe" },
+  { id: "bonte", nom: "Salle Bonté", nomZh: "恩慈教室", groupe: "groupe" },
+  { id: "zhongban", nom: "Salle 中班", nomZh: "中班教室", groupe: "groupe" },
+  { id: "imprimante", nom: "Salle imprimante", nomZh: "打印室", groupe: "bureaux" },
+  { id: "reunion", nom: "Salle de réunion", nomZh: "会议室", groupe: "bureaux" },
 ];
 
 /** Couleur attitrée de chaque salle (AS13, RS8) ; "scene" (lecture seule, AS14) a celle de la Grande salle. */
@@ -52,13 +55,27 @@ export function estSalleId(x: unknown): x is SalleId {
   return typeof x === "string" && (x === "scene" || SALLES.some((s) => s.id === x));
 }
 
-/** « Salle Fidélité · 小班 » : le nom et l'autre nom, comme dans le champ « Salle de l'église ». */
-export function nomAvecAutre(id: SalleId): string {
+/** La langue d'affichage d'un nom de salle. */
+export type LangueSalle = "fr" | "zh";
+
+/** « fr » ou « zh » d'après la langue d'i18next (« zh-CN » → « zh »). */
+export const langueSalle = (langue: string | undefined): LangueSalle => (langue?.startsWith("zh") ? "zh" : "fr");
+
+/** Le nom d'une salle dans la langue de l'écran (`nomZh` en 中文) ; une ancienne « scene » est la Grande salle. */
+export function nomSalle(id: SalleId, langue: LangueSalle = "fr"): string {
+  const s = SALLES.find((x) => x.id === salleLue(id));
+  if (!s) return id;
+  return langue === "zh" ? s.nomZh : s.nom;
+}
+
+/** « Salle Fidélité · 小班 » (« 信实教室 · 小班 ») : le nom et l'autre nom, comme dans le champ « Salle de l'église ». */
+export function nomAvecAutre(id: SalleId, langue: LangueSalle = "fr"): string {
   const s = SALLES.find((x) => x.id === salleLue(id))!;
-  return s.autreNom ? `${s.nom} · ${s.autreNom}` : s.nom;
+  const nom = nomSalle(s.id, langue);
+  return s.autreNom ? `${nom} · ${s.autreNom}` : nom;
 }
 
 /** Le lieu à afficher d'un évènement ou d'une réunion (SA12, T4b) : sa salle si elle en porte une, sinon le lieu écrit. */
-export function lieuAffiche(e: { lieu: string; salle?: unknown }): string {
-  return estSalleId(e.salle) ? nomAvecAutre(e.salle) : e.lieu;
+export function lieuAffiche(e: { lieu: string; salle?: unknown }, langue: LangueSalle = "fr"): string {
+  return estSalleId(e.salle) ? nomAvecAutre(e.salle, langue) : e.lieu;
 }

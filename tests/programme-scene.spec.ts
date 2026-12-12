@@ -354,6 +354,8 @@ test("conflit (T5c) : deux réservations de la Grande salle, une clé par paire 
   expect(fr.title).toBe("Salles : chevauchement");
   expect(fr.body).toBe("Dimanche 4 octobre : Grande salle 17:00–18:30 (Chant · EDD 中班, Alice Q.) et Grande salle 18:00–19:00 (Danse · Gp Joie, Jo L.) se chevauchent. Mettez-vous d'accord.");
   expect(conflictMessage(resa("c1", {}), autre, "zh-CN").body).toContain("重叠");
+  // Le nom de la salle en 中文 (Timothée, 12/12, après le lot AY).
+  expect(conflictMessage(resa("c1", {}), autre, "zh-CN").body).toContain("大厅 17:00–18:30");
 });
 
 test("course perdue : un créneau enregistré au même moment chevauche le mien → /api/salles/conflit prévient les deux auteurs", async ({ page }) => {

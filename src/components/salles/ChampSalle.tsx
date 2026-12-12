@@ -16,7 +16,7 @@ import { RefusSalle } from "@/components/salles/RefusSalle"
 import { occupationsPourEvenement } from "@/lib/salles/charger"
 import { chevauchement, decalage, sallesLibres } from "@/lib/salles/conflit"
 import type { Occupation } from "@/lib/salles/occupations"
-import { salleLue, SALLES, type GroupeSalle, type SalleId } from "@/lib/salles/salles"
+import { nomAvecAutre, salleLue, SALLES, type GroupeSalle, type SalleId } from "@/lib/salles/salles"
 import type { Evenement } from "@/types/evenement"
 
 type Valeurs = Pick<Evenement, "date" | "heure" | "heureFin" | "lieu" | "salle">
@@ -94,7 +94,7 @@ export function ChampSalle({ v, set, refus, eglise, setEglise }: {
           {GROUPES.map((g) => (
             <optgroup key={g} label={t(`salles.groupes.${g}`)}>
               {SALLES.filter((s) => s.groupe === g).map((s) => (
-                <option key={s.id} value={s.id}>{s.autreNom ? `${s.nom} · ${s.autreNom}` : s.nom}</option>
+                <option key={s.id} value={s.id}>{nomAvecAutre(s.id, langue)}</option>
               ))}
             </optgroup>
           ))}

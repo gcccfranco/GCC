@@ -28,7 +28,7 @@ import type { Reservation } from "@/lib/firebase/reservations"
 import { chevauchement, decalage, sallesLibres } from "@/lib/salles/conflit"
 import { etatA, etatEnMots, type Occupation } from "@/lib/salles/occupations"
 import { styleTexteService } from "@/lib/couleurSombre"
-import { COULEUR_SALLE, SALLES, type SalleId } from "@/lib/salles/salles"
+import { COULEUR_SALLE, nomSalle, SALLES, type SalleId } from "@/lib/salles/salles"
 import type { Saison } from "@/lib/scene/saison"
 import { PLANNING_COLORS } from "@/lib/serviceColors"
 import { QUI, QUI_RETIRES, QUOI } from "@/types/programme"
@@ -237,7 +237,7 @@ function Formulaire({ ouverture, fermer, today, langue, occupationsDu, feteDu, n
                     className={`couleur-salle h-[9px] w-[9px] shrink-0 self-center rounded-full bg-[var(--salle)] ${raison ? "opacity-40" : ""}`}
                     style={styleTexteService(COULEUR_SALLE[s.id])}
                   />
-                  <span className="font-semibold">{s.nom}</span>
+                  <span className="font-semibold">{nomSalle(s.id, langue)}</span>
                   {s.autreNom && <span className="text-sm text-muted-foreground">{s.autreNom}</span>}
                 </span>
                 {(raison ?? libreDe(s.id)) && (

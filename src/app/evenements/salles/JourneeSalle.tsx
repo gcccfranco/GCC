@@ -15,7 +15,7 @@ import { useDisposition } from "@/hooks/useDisposition"
 import { addDays } from "@/lib/taches/echeances"
 import { couleurDe, type Occupation } from "@/lib/salles/occupations"
 import { Detail } from "./GrilleSalles"
-import { salleLue, SALLES, type SalleId } from "@/lib/salles/salles"
+import { nomSalle, salleLue, SALLES, type SalleId } from "@/lib/salles/salles"
 import { dateLongue, ligneOccupation, occupationsDeLaSalle, RACINE_SALLES, useSalles } from "./SallesClient"
 
 export function JourneeSalle({ salle }: { salle: SalleId }) {
@@ -39,7 +39,7 @@ export function JourneeSalle({ salle }: { salle: SalleId }) {
       )}
       <header className="space-y-0.5">
         <h2 className="text-2xl font-bold tracking-tight">
-          {s.nom}
+          {nomSalle(s.id, langue)}
           {s.autreNom && <span className="ml-2 text-lg font-semibold text-muted-foreground">{s.autreNom}</span>}
         </h2>
         {!grand && <p className="text-sm text-muted-foreground first-letter:uppercase">{dateLongue(date, langue)}</p>}

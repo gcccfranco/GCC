@@ -5,7 +5,7 @@ import fr from "@/locales/fr.json";
 import zh from "@/locales/zh-CN.json";
 import type { Reservation } from "@/lib/firebase/reservations";
 import type { NotifLang } from "@/types/user";
-import { salleLue, SALLES } from "./salles";
+import { nomSalle } from "./salles";
 
 /** « mar. 8 déc. » / « 12月8日周二 », le jour de Paris. */
 function dateCourte(dateISO: string, lang: NotifLang): string {
@@ -15,7 +15,7 @@ function dateCourte(dateISO: string, lang: NotifLang): string {
 
 /** Le texte poussé à l'auteur ; la salle se lit par `salleLue` (une ancienne « scene » est la Grande salle). */
 export function annulationMessage(r: Reservation, motif: string, lang: NotifLang): { title: string; body: string } {
-  const nom = SALLES.find((s) => s.id === salleLue(r.salle))?.nom ?? r.salle;
+  const nom = nomSalle(r.salle, lang === "fr" ? "fr" : "zh");
   const valeurs: Record<string, string> = { salle: lang === "fr" ? `la ${nom}` : nom, date: dateCourte(r.date, lang), de: r.debut, a: r.fin, motif };
   const modele = (lang === "fr" ? fr : zh).salles.annuler.notif;
   return {

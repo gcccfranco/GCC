@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next"
 import { Clock, MapPin } from "lucide-react"
 import { JOUR_MS, versUtc } from "@/lib/dates/iso"
 import { nowIsoParis, refusInscription } from "@/lib/evenements/agenda"
-import { lieuAffiche } from "@/lib/salles/salles"
+import { langueSalle, lieuAffiche } from "@/lib/salles/salles"
 import type { Evenement } from "@/types/evenement"
 import { dateEnLettres, PILULE } from "./CarteFete"
 
@@ -17,7 +17,7 @@ export function CarteEpingle({ evenement: e, today, inscrit = false, actif = fal
   const image = e.images[0]
   const jours = Math.round((versUtc(e.date) - versUtc(today)) / JOUR_MS)
   const fiche = `/evenements/${e.id}`
-  const lieu = lieuAffiche(e)
+  const lieu = lieuAffiche(e, langueSalle(i18n.language))
   const externe = !!e.lienExterne
   // Déjà inscrit : « Voir » (la ligne du mois, qui portait « Inscrit », est retirée).
   const ouvertes = !externe && !inscrit && refusInscription(e, 0, nowIsoParis()) === null

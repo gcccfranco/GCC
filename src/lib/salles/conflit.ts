@@ -7,7 +7,7 @@ import { formatReminderDate } from "@/lib/push/reminderMessage";
 import type { Reservation } from "@/lib/firebase/reservations";
 import type { NotifLang } from "@/types/user";
 import { croise, libellePour, occupationsDe, type Occupation } from "./occupations";
-import { salleLue, SALLES, type SalleId } from "./salles";
+import { nomSalle, salleLue, SALLES, type SalleId } from "./salles";
 
 type Plage = { debut: string; fin: string };
 
@@ -62,14 +62,13 @@ export function conflictKey(reservationIds: string[]): string {
   return `salles-conflit-${[...reservationIds].sort().join("-")}`;
 }
 
-const nomSalle = (id: SalleId) => SALLES.find((s) => s.id === salleLue(id))?.nom ?? id;
 
 function plage(r: Reservation, lang: NotifLang): string {
   const langue = lang === "fr" ? "fr" : "zh";
   const qui = [r.quoi, libellePour(r.pour, langue)].filter(Boolean).join(" · ");
   return lang === "fr"
-    ? `${nomSalle(r.salle)} ${r.debut}–${r.fin} (${qui}, ${r.auteurNom})`
-    : `${nomSalle(r.salle)} ${r.debut}–${r.fin}（${qui}，${r.auteurNom}）`;
+    ? `${nomSalle(r.salle, "fr")} ${r.debut}–${r.fin} (${qui}, ${r.auteurNom})`
+    : `${nomSalle(r.salle, "zh")} ${r.debut}–${r.fin}（${qui}，${r.auteurNom}）`;
 }
 
 export function conflictMessage(a: Reservation, b: Reservation, lang: NotifLang): { title: string; body: string } {

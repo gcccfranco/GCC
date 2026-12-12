@@ -132,7 +132,9 @@ test("message d'annulation : FR et 中文, une ancienne « scene » lue comme la
   const zh = annulationMessage(R, "场地维修", "zh-CN");
   expect(zh.title).toBe("场地：预约已取消");
   expect(zh.body).toContain("19:00–20:00");
-  expect(zh.body).toContain("Grande salle");
+  // Le nom de la salle en 中文 (Timothée, 12/12, après le lot AY).
+  expect(zh.body).toContain("大厅");
+  expect(zh.body).not.toContain("Grande salle");
   expect(zh.body).toMatch(/已被取消：场地维修$/);
   expect(annulationKey("r1")).toBe("annulation-r1");
 });

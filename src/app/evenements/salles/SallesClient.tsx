@@ -41,7 +41,7 @@ import { varianteDu } from "@/lib/salles/emploi"
 import { MotLibre } from "@/components/salles/MotLibre"
 import { styleTexteService } from "@/lib/couleurSombre"
 import { etatA, etatEnMots, nomOccupant, occupationsDe, occupationsDu, type Occupation, type SourcesSalles } from "@/lib/salles/occupations"
-import { COULEUR_SALLE, SALLES, type GroupeSalle, type SalleId } from "@/lib/salles/salles"
+import { COULEUR_SALLE, nomSalle, SALLES, type GroupeSalle, type SalleId } from "@/lib/salles/salles"
 import { useReserver } from "./useReserver"
 import { GrilleSalles, type MomentCase } from "./GrilleSalles"
 import { FeuilleReserver, type Ouverture } from "./FeuilleReserver"
@@ -352,7 +352,7 @@ function Liste({ etat, vue, surGris, choisirVue, repere, setRepere, choisirJour,
                   />
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="font-semibold">{s.nom}</span>
+                      <span className="font-semibold">{nomSalle(s.id, langue)}</span>
                       {s.autreNom && <span className="text-sm text-muted-foreground">{s.autreNom}</span>}
                     </span>
                     <span data-etat className="block text-sm text-muted-foreground">

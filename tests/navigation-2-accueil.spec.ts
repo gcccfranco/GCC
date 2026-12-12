@@ -89,6 +89,17 @@ test("Ce dimanche : une ligne par planning, mon rôle à droite, l'équipe en fe
   await expect(feuille.getByRole("link", { name: "Voir dans le planning" })).toHaveAttribute("href", /^\/planning\/culte\/?$/);
 });
 
+test("中文 : la salle du culte dans la feuille de Ce dimanche se lit 大厅", async ({ page }) => {
+  await feuilles(page);
+  await page.addInitScript(() => { try { localStorage.setItem("i18nextLng", "zh-CN"); } catch { /* stockage indisponible */ } });
+  await page.clock.setFixedTime(new Date("2026-12-11T10:00:00"));
+  await signInAs(page, SERVITEUR, {}, "/accueil");
+  await page.getByTestId("ligne-dimanche").nth(1).click();
+  const feuille = page.getByTestId("feuille-ligne");
+  await expect(feuille.getByText("10:30 – 12:00 · 大厅")).toBeVisible();
+  await expect(feuille).not.toContainText("Grande salle");
+});
+
 test("un compte sans nom de planning : « Relie ton compte au planning » à la place du prochain service", async ({ page }) => {
   await feuilles(page);
   await page.clock.setFixedTime(new Date("2026-12-11T10:00:00"));
