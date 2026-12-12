@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import Link from "next/link";
 import { AlertCircle, X, Send } from "lucide-react";
@@ -33,9 +33,11 @@ export function ReportDialog({ open, onClose, kind, songSlug, songTitle, titreIn
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
 
   // Le composant reste monté entre deux ouvertures → on repart d'un formulaire vierge.
-  useEffect(() => {
+  const [ouvertVu, setOuvertVu] = useState(open);
+  if (ouvertVu !== open) {
+    setOuvertVu(open);
     if (open) setStatus("idle");
-  }, [open]);
+  }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

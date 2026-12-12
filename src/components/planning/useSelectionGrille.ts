@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MutableRefObject } from "react"
+import { useCallback, useEffect, useId, useState, useSyncExternalStore, useInsertionEffect, useRef, type MutableRefObject } from "react"
 
 // Sélection d'une plage de cases au clavier (lot 3, PG22 à PG26, PG31) : une case choisie (l'ancre),
 // une plage avec Maj + clic, les flèches, ⌘C, ⌘V et ⌫. Réservée à un appareil qui a **un** pointeur fin
@@ -34,7 +34,7 @@ export interface Poignees {
 }
 
 // Une seule grille de la page a une sélection (Campus en a deux) : la dernière choisie prend la main.
-let efface: (() => void) | null = null
+let main: { grille: string; effacer: () => void } | null = null
 
 /** Le clavier ne parle qu'au corps de la page ou à ce qui est dans une grille (ni onglets, ni autres boutons). */
 const surLaGrille = (cible: EventTarget | null) =>
@@ -51,7 +51,8 @@ export function useSelectionGrille(
   poignees: MutableRefObject<Poignees>,
 ) {
   const [sel, setSel] = useState<{ ancre: CaseChoisie; fin: CaseChoisie } | null>(null)
-  const effacer = useCallback(() => { setSel(null); if (efface === effacer) efface = null }, [])
+  const grille = useId()
+  const effacer = useCallback(() => { setSel(null); if (main?.grille === grille) main = null }, [grille])
 
   const rang = (c: CaseChoisie) => ({ r: dates.indexOf(c.date), c: cles.indexOf(c.cle) })
   const a = sel && rang(sel.ancre)
@@ -62,8 +63,8 @@ export function useSelectionGrille(
     : null
 
   const choisir = (c: CaseChoisie) => {
-    if (efface && efface !== effacer) efface()
-    efface = effacer
+    if (main && main.grille !== grille) main.effacer()
+    main = { grille, effacer }
     setSel({ ancre: c, fin: c })
   }
   const etendre = (c: CaseChoisie) => setSel((s) => (s ? { ...s, fin: c } : { ancre: c, fin: c }))
@@ -76,7 +77,7 @@ export function useSelectionGrille(
 
   // Les évènements du clavier lisent l'état par une référence : un seul jeu d'écouteurs.
   const etat = useRef({ actif, plage, ancre: sel?.ancre ?? null, deplacer, effacer })
-  etat.current = { actif, plage, ancre: sel?.ancre ?? null, deplacer, effacer }
+  useInsertionEffect(() => { etat.current = { actif, plage, ancre: sel?.ancre ?? null, deplacer, effacer } })
 
   useEffect(() => {
     const pret = () => etat.current.actif && !!etat.current.plage
@@ -134,7 +135,7 @@ export function useSelectionGrille(
     }
   }, [poignees])
 
-  useEffect(() => () => { if (efface === effacer) efface = null }, [effacer])
+  useEffect(() => () => { if (main?.grille === grille) main = null }, [grille])
 
   return { sel, plage, choisir, etendre, effacer }
 }

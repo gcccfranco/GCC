@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useEffect, useInsertionEffect, useMemo, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { arrayMove } from "@dnd-kit/sortable";
 import { Check } from "lucide-react";
@@ -135,8 +135,8 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
   // seulement s'il a déjà existé.
   const [editeurs, setEditeurs] = useState<string[]>(initial?.editeurs ?? []);
   const [rolesPartage, setRolesPartage] = useState<Record<string, RolePartage>>(initial?.rolesPartage ?? {});
-  const equipeEcriteRef = useRef(!!initial?.editeurs);
-  if (editeurs.length > 0) equipeEcriteRef.current = true;
+  const [equipeEcrite, setEquipeEcrite] = useState(!!initial?.editeurs);
+  if (editeurs.length > 0 && !equipeEcrite) setEquipeEcrite(true);
   const peutChangerEquipe =
     !!user &&
     (!isEdit ||
@@ -160,7 +160,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const [autoSaveError, setAutoSaveError] = useState(false);
   const autoSaveIdRef = useRef<string | null>(null);
-  autoSaveIdRef.current = autoSaveId;
+  useInsertionEffect(() => { autoSaveIdRef.current = autoSaveId; });
   // Id réellement publié (clic « Publier ») — distingue un brouillon publié d'un abandonné.
   const committedIdRef = useRef<string | null>(null);
   // Enregistrements du brouillon, l'un après l'autre. « Publier » attend celui en
@@ -211,6 +211,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
   useEffect(() => {
     if (!isEdit || !planning || initApplied.current) return;
     initApplied.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- saisie libre posée une fois, quand le planning arrive
     if (initial?.leader && !categoryLeaders.includes(initial.leader)) setLeaderOther(true);
   }, [isEdit, planning, categoryLeaders, initial]);
 
@@ -291,7 +292,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
     isPrivate,
     // Création : le créateur devient propriétaire. Modification : on conserve le propriétaire.
     ownerId: isEdit ? ownerId : (user?.uid ?? null),
-    ...(peutChangerEquipe && equipeEcriteRef.current
+    ...(peutChangerEquipe && equipeEcrite
       ? { editeurs, rolesPartage: Object.fromEntries(editeurs.map((u) => [u, rolesPartage[u] ?? "musicien"])) }
       : {}),
   };

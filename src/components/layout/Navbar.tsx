@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { useMonte } from "@/hooks/useMonte";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -44,8 +45,7 @@ export function Navbar() {
   const { resolvedTheme, setTheme } = useTheme();
   const { user, loading: authLoading, probablementConnecte } = useAuth();
   const { profile } = useProfile();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useMonte();
   // Lot CH (C1, C2) : pendant que Firebase lit la session, la marque « était connecté » fait dessiner la forme
   // du membre (jamais l'en-tête des visiteurs) ; les éléments qui demandent le compte ou le profil gardent leur place.
   const attente = authLoading && probablementConnecte;
@@ -61,9 +61,11 @@ export function Navbar() {
   const scrollVisible = useScrollDirection();
 
   // Changement de route (barre du bas, retour…) : fermer le menu Louange.
-  useEffect(() => {
+  const [cheminVu, setCheminVu] = useState(pathname);
+  if (cheminVu !== pathname) {
+    setCheminVu(pathname);
     setDropdownOpen(false);
-  }, [pathname]);
+  }
 
   // Close dropdown when clicking outside
   useEffect(() => {

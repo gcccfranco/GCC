@@ -28,6 +28,7 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
   }, [uid]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- autre compte : tout se vide, puis le chargement démarre ici
     setCharges({});
     setEchecs([]);
     essais.current = 0;

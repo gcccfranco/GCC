@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { useProfile } from "@/lib/firebase/users";
@@ -15,6 +15,9 @@ import { aujourdhuiLocal } from "@/lib/setlist/liste";
 import { Icone, type NomIcone } from "./Icones";
 import { PanneauLateral } from "./PanneauLateral";
 import { adresseGcc } from "@/lib/musiciens/retrait";
+import { useLuAuNavigateur } from "@/hooks/useMonte";
+
+const estIPhoneInstalle = () => /iPhone/.test(navigator.userAgent) && (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 const CHEMINS: Record<EntreeMusiciens, string> = { accords: "/accords", harmonie: "/harmonie", theorie: "/harmonie/cours", rd2000: "/harmonie/rd2000" };
 const ICONES: Record<EntreeMusiciens, NomIcone> = { accords: "accords", harmonie: "harmonie", theorie: "theorie", rd2000: "rd2000" };
@@ -39,12 +42,8 @@ export function PanneauOutils({ epingle, onAnnoter, onMaVersion, idees, onMetron
   const acces = useAccesHarmonie();
   const manifest = useJianpuManifest();
   const [copie, setCopie] = useState<"" | "enCours" | number | "echec">("");
-  const [gcc, setGcc] = useState("/planning/");
-  const [iPhone, setIPhone] = useState(false);
-  useEffect(() => {
-    setGcc(adresseGcc());
-    setIPhone(/iPhone/.test(navigator.userAgent) && (navigator as Navigator & { standalone?: boolean }).standalone === true);
-  }, []);
+  const gcc = useLuAuNavigateur(adresseGcc, "/planning/");
+  const iPhone = useLuAuNavigateur(estIPhoneInstalle, false);
 
   const copier = async () => {
     if (!user) return;

@@ -41,6 +41,7 @@ export function PushPrompt({ surGris }: { surGris?: boolean } = {}) {
       /* stockage indisponible */
     }
     if (dismissed) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lu du navigateur après le montage (pas d'écart d'hydratation)
     setNeedsInstall(isIOS() && !isStandalone());
     isSubscribed()
       .then((sub) => setShow(!sub))

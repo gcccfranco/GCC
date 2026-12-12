@@ -155,7 +155,11 @@ export function HarmonieDuChant(props: Props) {
   const miHauteur = !!props.passage?.miHauteur;
   const [cran, setCran] = useState<number | string | null>(0.5);
   const cleOuverture = props.passage?.cle;
-  useEffect(() => { if (props.open) setCran(0.5); }, [props.open, cleOuverture]);
+  const [ouvertureVue, setOuvertureVue] = useState({ open: props.open, cle: cleOuverture });
+  if (ouvertureVue.open !== props.open || ouvertureVue.cle !== cleOuverture) {
+    setOuvertureVue({ open: props.open, cle: cleOuverture });
+    if (props.open) setCran(0.5);
+  }
   // La marge basse posée par `defilerSousLaBarre` part avec la feuille.
   useEffect(() => { if (!props.open) document.body.style.paddingBottom = ""; }, [props.open]);
   if (colonne) {
@@ -792,6 +796,7 @@ function useEquipe({
   // « nouveau » tant qu'on ne les a pas vues sur cet appareil.
   const [vues, setVues] = useState<string[]>([]);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lu une fois après le montage et figé : l'effet suivant réécrit le stockage
     try { setVues(JSON.parse(localStorage.getItem("harmonie-vues") ?? "[]") as string[]); } catch { /* ignore */ }
   }, []);
   useEffect(() => {

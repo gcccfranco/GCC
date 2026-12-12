@@ -265,6 +265,7 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
     // Navigation 2.0 (BUG-04) : la page d'où l'on a ouvert ce chant, et son nom ; sinon la liste des chants.
     const [origineNav2, setOrigineNav2] = useState<{ href: string; libelle: string } | null>(null);
     useEffect(() => {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- lu du stockage après le montage (pas d'écart d'hydratation)
       if (NAVIGATION_2) { setOrigineNav2(origineDuChant(song.slug)); return; }
       const saved = sessionStorage.getItem("lastListPath");
       if (saved) setBackPath(saved);
@@ -350,6 +351,7 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
       // Un majeur sur un chant mineur se lit comme son relatif mineur (et inversement).
       const songKey = keyLike(originalKey, (setlistDOrigine && getPersonalKeys(setlistDOrigine)[song.slug]) || setlistKey);
       const diff = semitonesTo(originalKey, songKey);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- tonalité de départ, posée une fois au montage
       setCustomize(prev => ({ ...prev, currentKey: songKey, semitones: diff }));
       setKeyReady(true);
       // eslint-disable-next-line react-hooks/exhaustive-deps -- une seule fois au montage : la tonalité de départ
@@ -367,6 +369,7 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
       if (setlistDOrigine || searchParams.get("key") !== null) return;
       const k = keyLike(originalKey, cleDeMaPartition);
       cleSuivie.current = k;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- tonalité de ma partition, posée une fois quand elle arrive
       setCustomize(prev => ({ ...prev, currentKey: k, semitones: semitonesTo(originalKey, k) }));
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [keyReady, cleDeMaPartition]);

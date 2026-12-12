@@ -2,7 +2,7 @@
 
 // « Partager ma partition » (docs/spec-ma-partition.md, « Partage ») : feuille du bas au téléphone, popover de 380 px
 // ancré au menu « Je lis » ailleurs. Chaque case s'enregistre aussitôt, par la même file que les retouches.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useInsertionEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import { useDisposition } from "@/hooks/useDisposition";
@@ -62,7 +62,7 @@ function Contenu({ slug, uid, setlistId, mp }: PartageProps) {
   const [recherche, setRecherche] = useState("");
   const mienne = mp.mes[slug];
   const mpRef = useRef(mp);
-  mpRef.current = mp;
+  useInsertionEffect(() => { mpRef.current = mp; });
   const chaine = useRef<Promise<unknown>>(Promise.resolve());
   // Une case après l'autre : chaque écriture part de la partition à jour.
   const enchainer = (f: (m: typeof mp) => Promise<void>) => {

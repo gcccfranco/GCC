@@ -129,6 +129,7 @@ export default function SetlistsPage() {
 
   useEffect(() => {
     if (authLoading) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement : l'état suit la requête lancée ici
     if (!user) { setSetlists([]); setLoading(false); return; }
     setLoading(true);
     setEchecListe(false);
@@ -168,6 +169,7 @@ export default function SetlistsPage() {
   }, [user]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement : l'état suit la requête lancée ici
     if (!user) { setMySetlists([]); setLoadingMine(false); return; }
     setLoadingMine(true);
     setEchecMine(false);
@@ -188,6 +190,7 @@ export default function SetlistsPage() {
   // ce paramètre par `useSetlistsNavState` (replaceState, pas de rechargement).
   useEffect(() => {
     const ids = new URLSearchParams(window.location.search).get("corbeille");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lu de l'adresse après le montage (pas d'écart d'hydratation)
     if (ids) setEnCorbeille(ids.split(",").filter(Boolean));
   }, []);
 

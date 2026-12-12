@@ -18,6 +18,7 @@ export default function MusiciensPage() {
     const d = new URLSearchParams(window.location.search).get("liste") !== "1" ? lireDernier() : null;
     const cible = d ? adresseDernier(d) : null;
     if (cible) router.replace(cible);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- décidé une fois après le montage, avec la redirection (lu du stockage)
     setReprise(cible);
   }, [router]);
 

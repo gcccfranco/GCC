@@ -84,6 +84,7 @@ export function useGrilleApp(key: string, avecComptes: boolean, avecGroupe = fal
   )
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement : l'état suit la requête lancée ici
     setGroupe(undefined)
     const def = TABLE_GROUPES.find((g) => g.planning === key)
     if (!BACK_OFFICE || !avecGroupe || !def) return

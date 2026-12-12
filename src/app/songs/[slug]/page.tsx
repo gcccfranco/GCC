@@ -13,22 +13,23 @@ interface Props {
 export default async function SongPage({ params }: Props) {
   const { slug } = await params;
 
+  let song: ReturnType<typeof loadSong>;
   try {
-    const song = loadSong(slug);
-    return (
-      <Suspense
-        fallback={
-          <div className="min-h-screen bg-background flex items-center justify-center">
-            <p className="text-sm text-muted-foreground">…</p>
-          </div>
-        }
-      >
-        <SongDetailClient song={song} />
-      </Suspense>
-    );
+    song = loadSong(slug);
   } catch {
     notFound();
   }
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-background flex items-center justify-center">
+          <p className="text-sm text-muted-foreground">…</p>
+        </div>
+      }
+    >
+      <SongDetailClient song={song} />
+    </Suspense>
+  );
 }
 
 export async function generateMetadata({ params }: Props) {

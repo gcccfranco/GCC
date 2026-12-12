@@ -60,6 +60,7 @@ export default function ProfilPage() {
   useEffect(() => {
     if (loading || form) return;
     if (profile) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- le formulaire se pose une fois, quand le profil arrive ; la personne le modifie ensuite
       setForm({
         firstName: profile.firstName,
         lastName: profile.lastName,

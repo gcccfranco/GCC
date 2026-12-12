@@ -26,7 +26,7 @@ export function AncienTableau() {
   const sun = currentSundayStr()
   const filtered = filterByTri(rows, tri)
 
-  let lastMonth = ""
+  const mois = filtered.map((row) => moisName(getMois(row[0]), i18n.language))
 
   return (
     <div className="space-y-4">
@@ -51,10 +51,9 @@ export function AncienTableau() {
             {filtered.length === 0 && (
               <tr><td colSpan={2} className="px-4 py-8 text-center text-sm text-muted-foreground">{t("planning.table.noData")}</td></tr>
             )}
-            {filtered.map((row) => {
-              const month = moisName(getMois(row[0]), i18n.language)
-              const showSep = month !== lastMonth
-              if (showSep) lastMonth = month
+            {filtered.map((row, i) => {
+              const month = mois[i]
+              const showSep = month !== (i > 0 ? mois[i - 1] : "")
               const isThis = row[0] === sun
 
               return (

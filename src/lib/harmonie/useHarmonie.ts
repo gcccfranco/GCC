@@ -83,6 +83,7 @@ export function useInstrument(
       if (v === "piano" || v === "guitare") retenu = v;
     } catch { /* stockage refusé : on reste sur le défaut */ }
     // À défaut de choix retenu, on montre l'instrument de la personne.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lu du stockage après le montage (pas d'écart d'hydratation), puis réglé par la personne
     setInstrument(
       retenu ??
         (preference === "guitare"

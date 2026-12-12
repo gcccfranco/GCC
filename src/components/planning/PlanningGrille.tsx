@@ -1,7 +1,7 @@
 "use client"
 
 import { langueCourte } from "@/lib/utils/formatDate";
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from "react"
+import { Fragment, useEffect, useId, useInsertionEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from "react"
 import { ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Copy, Lock, Trash2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { useConfirmer } from "@/components/layout/Confirmer"
@@ -187,7 +187,11 @@ export function PlanningGrille({
   const { mesDates, aUnNom, estMoi } = filtre
 
   // Un autre planning, une autre période : les cases du dernier geste ne sont plus sous les yeux (PG7).
-  useEffect(() => { setGeste(null); setCollage(null); setAvis([]) }, [definition.key, periode])
+  const [grilleVue, setGrilleVue] = useState({ cle: definition.key, periode })
+  if (grilleVue.cle !== definition.key || grilleVue.periode !== periode) {
+    setGrilleVue({ cle: definition.key, periode })
+    setGeste(null); setCollage(null); setAvis([])
+  }
 
   /** La présidence d'un dimanche d'Interfranco ou d'Intergroupe : le nom du service. */
   const imposee = (date: string, c: ColonneGrille) =>
@@ -610,7 +614,8 @@ export function PlanningGrille({
     void appliquer(cases, t("planning.gestes.videes", { count: cases.length }), notes)
   }
 
-  poignees.current = {
+  // Écrites avant les effets, jamais pendant le rendu : le clavier (useSelectionGrille) les lit à chaque touche.
+  useInsertionEffect(() => { poignees.current = {
     occupe: !!choix || !!edition || !!fenetreCopie || enCours,
     apercu: !!collage,
     texte: texteCopie,
@@ -621,7 +626,7 @@ export function PlanningGrille({
       ?? enveloppe.current?.querySelector<HTMLElement>(`[data-case="${c.date}|${c.cle}"] button`))?.click(),
     validerApercu: () => validerCollage(false),
     annulerApercu: () => setCollage(null),
-  }
+  } })
 
   // La barre de sélection se pose sous la dernière case de la plage (PG23).
   const derniere = plage ? `${datesAffichees[plage.r1]}|${clesAffichees[plage.c1]}` : ""

@@ -55,6 +55,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     const savedLanguage = localStorage.getItem("i18nextLng");
     const systemLanguage = navigator.language.startsWith("zh") ? "zh-CN" : "fr";
     const clientLanguage = savedLanguage || systemLanguage;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- langue lue du navigateur après le montage : le serveur rend en français
     if (clientLanguage === "zh-CN") setLanguageState("zh-CN");
   }, []);
 

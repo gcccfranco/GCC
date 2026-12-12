@@ -69,9 +69,11 @@ export function useFiltreNom(): FiltreNom {
   const cleMesDates = `gcc-nav2-mes-dates:${chemin.replace(/\/$/, "")}`
   useEffect(() => {
     if (!NAVIGATION_2) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lu du stockage après le montage (pas d'écart d'hydratation), puis réglé par la personne
     try { setMesDates(localStorage.getItem(cleMesDates) !== "0") } catch { /* stockage indisponible */ }
   }, [cleMesDates])
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- le nom suit le profil ou le stockage, puis la personne le change
     if (NAVIGATION_2) { setNom(profile?.planningName ?? ""); return }
     try {
       // Un nom effacé (enregistré vide) le reste : seul un appareil qui n'a rien noté prend celui du profil.

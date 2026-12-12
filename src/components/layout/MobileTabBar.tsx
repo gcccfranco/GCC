@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useMonte } from "@/hooks/useMonte";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BACK_OFFICE } from "@/lib/backOffice";
@@ -38,14 +39,14 @@ export function MobileTabBar() {
   const chezLesMusiciens = espace === "musiciens";
   const permises = auBackOffice ? forme.entrees : [];
   const app = useDernierePage("app");
-  const [mounted, setMounted] = useState(false);
+  const mounted = useMonte();
   const [fullscreen, setFullscreen] = useState(false);
   // Comme la navbar du haut : masquée au scroll vers le bas, réaffichée dès
   // qu'on remonte — plus d'espace de lecture pendant la navigation.
   // Navigation 2.0 (BUG-11, § 2.4) : la barre ne se cache plus au défilement.
   const scrollVisible = useScrollDirection() || NAVIGATION_2;
 
-  useEffect(() => setMounted(true), []);
+
 
   useEffect(() => {
     const onChange = () => setFullscreen(!!document.fullscreenElement);

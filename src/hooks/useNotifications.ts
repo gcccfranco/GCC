@@ -170,6 +170,7 @@ export function useNotifications() {
       itemsRef.current = [];
       latestTsRef.current = 0;
       derniereRef.current = 0;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- compte quitté : tout se vide ; sinon la relève démarre ici
       setItems([]);
       setUnreadCount(0);
       return;

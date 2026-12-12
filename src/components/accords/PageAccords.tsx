@@ -42,15 +42,16 @@ export function PageAccords() {
   // Retour au chant d'où l'on vient (`?depuis=<slug>`) : seulement si ce slug est un chant de l'index,
   // jamais une valeur libre recopiée dans un lien. Ouvert par l'onglet des Musiciens : pas de retour.
   const depuis = params.get("depuis");
-  const [chantDOrigine, setChantDOrigine] = useState<string | null>(null);
+  const [connu, setConnu] = useState<string | null>(null);
   useEffect(() => {
-    if (!depuis) { setChantDOrigine(null); return; }
+    if (!depuis) return;
     let vivant = true;
     chargerIndexChants()
-      .then((songs) => { if (vivant) setChantDOrigine(songs.some((s) => s.slug === depuis) ? depuis : null); })
+      .then((songs) => { if (vivant) setConnu(songs.some((s) => s.slug === depuis) ? depuis : null); })
       .catch(() => { /* pas de retour */ });
     return () => { vivant = false; };
   }, [depuis]);
+  const chantDOrigine = depuis && connu === depuis ? depuis : null;
 
   const accord = useMemo(() => analyserAccord(texte) as Accord, [texte]);
   const note = NOTES.find((n) => noteToIndex(n) === noteToIndex(accord.fondamentale)) ?? "C";

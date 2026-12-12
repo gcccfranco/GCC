@@ -29,6 +29,7 @@ export function useChapitre(id: string): { chapitre: Chapitre | null; chargement
   const [chargement, setChargement] = useState(true);
   useEffect(() => {
     let vivant = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement : l'état suit la requête lancée ici
     setChargement(true);
     fetch(`/harmonie-cours/${encodeURIComponent(id)}.json`)
       .then((r) => (r.ok ? r.json() : null))
@@ -52,6 +53,7 @@ export function useCoursProgres(): { fini: Progres; chargement: boolean; marquer
 
   useEffect(() => {
     if (loading) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement : l'état suit la requête lancée ici
     if (!uid) { setChargement(false); return; }
     let vivant = true;
     getCoursProgres(uid)

@@ -221,6 +221,7 @@ export function useProfile() {
 
   useEffect(() => {
     if (authLoading) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement : l'état suit la requête lancée ici
     setEchec(false);
     if (!user) {
       setProfile(null);

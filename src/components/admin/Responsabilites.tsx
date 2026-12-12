@@ -66,6 +66,7 @@ export function Responsabilites() {
       setErreur(t("responsabilites.erreurLecture"));
     }
   }, [t]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement : l'état suit la requête lancée ici
   useEffect(() => { void lire(); }, [lire]);
 
   const parUid = useMemo(() => new Map((profils ?? []).map((p) => [p.uid, p])), [profils]);

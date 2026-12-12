@@ -36,6 +36,7 @@ export function ExtraitVisite({ extrait }: { extrait: Extrait }) {
 
   // Choix de la disposition une seule fois, au montage.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- disposition choisie une fois après le montage et figée : la vidéo ne change pas en cours de lecture
     setDispo(disposition());
   }, []);
 
@@ -45,6 +46,7 @@ export function ExtraitVisite({ extrait }: { extrait: Extrait }) {
     if (!dispo || !video) return;
     const economie = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || economie) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- réglages du système lus avec la vidéo (mouvement réduit, économie de données)
       setEtat("arret");
       return;
     }

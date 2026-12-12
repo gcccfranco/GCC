@@ -162,6 +162,7 @@ export function Entrainements({ programme, creneaux, user, profile, onChanged, s
         const l = lignesDuJour(saison, d, creneaux, autresDu(d), horloge).find((x) => x.type === "libre")
         if (l) { moment = { date: d, debut: l.debut, fin: l.fin }; break }
       }
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- ouvert une fois, quand les sources arrivent (`?reserver=`)
       setOuverture({ ...moment, salle: "grande", pourFete: true })
     }
     const q = new URLSearchParams(params.toString())

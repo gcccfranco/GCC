@@ -142,7 +142,7 @@ function StatistiquesContenu() {
   const [etat, setEtat] = useState<Etat>(() =>
     typeof window === "undefined" ? ETAT_PAR_DEFAUT : lireAdresse(window.location.search));
   // Sans le droit, une présidence venue de l'adresse est ignorée (D5).
-  useEffect(() => { if (!loading && !peutFiltrerPresidence) setEtat((e) => (e.presidence === null ? e : { ...e, presidence: null })); }, [loading, peutFiltrerPresidence]);
+  if (!loading && !peutFiltrerPresidence && etat.presidence !== null) setEtat({ ...etat, presidence: null });
   const [lecture, setLecture] = useState<Lecture>({ etat: "calcul" });
   useEffect(() => { window.history.replaceState(null, "", ecrireAdresse(etat)); }, [etat]);
   const changer = (modif: Partial<Etat>) => setEtat((e) => ({ ...e, ...modif }));

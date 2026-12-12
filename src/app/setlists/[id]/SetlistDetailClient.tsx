@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useRef } from "react";
+import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useState, useRef } from "react";
 import Link from "next/link";
 import { useJouerDansApp } from "@/components/musiciens/JouerDansApp";
 import { useParams, useRouter } from "next/navigation";
@@ -504,6 +504,7 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
   useEffect(() => {
     const saved = sessionStorage.getItem("lastListPath");
     if (saved && (saved.startsWith("/setlists?") || saved === "/setlists")) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- lu du stockage après le montage (pas d'écart d'hydratation)
       setBackPath(saved);
     }
     sessionStorage.setItem("lastListPath", window.location.pathname);
@@ -1197,6 +1198,7 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
     if (!grandEcran || !colonnePref || !harmonieVue || !affichePartitions) return;
     if (ideesTarget !== null && !change) return;
     const i = setlist.items.findIndex((it) => !!it.songSlug && it.type !== "fusion" && it.position === lu);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- la colonne Harmonie suit le chant lu : réglée quand il change (ref `dernierLu`)
     if (i !== -1) { setIdeesTarget(i); setIdeesChant(null); setPassageIci(undefined); }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seul un changement de chant lu ou de préférence rouvre la colonne
   }, [grandEcran, colonnePref, harmonieVue, affichePartitions, current, setlist?.items.length]);
@@ -1433,7 +1435,7 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
       void enregistrerTraitsRef.current(slug, en.traits);
     }
   }
-  envoyerTraitsRef.current = envoyerTraits;
+  useInsertionEffect(() => { envoyerTraitsRef.current = envoyerTraits; });
   async function enregistrerTraits(slug: string, traits: ElementTrait[]): Promise<boolean> {
     const item = setlist?.items.find((i) => i.songSlug === slug);
     if (!user || !item) return false;
@@ -1462,7 +1464,7 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
       return false;
     }
   }
-  enregistrerTraitsRef.current = enregistrerTraits;
+  useInsertionEffect(() => { enregistrerTraitsRef.current = enregistrerTraits; });
 
   /** Réécrit ma partition de ce chant (`partitions/{uid}__{slug}`, créée au besoin) : `base` = la couche du dessous
    *  (celle du culte, sinon le .cho) quand le texte change, sinon celle d'avant — la fusion ne prend pas pour miennes des
@@ -1777,6 +1779,7 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
   useLayoutEffect(() => {
     if (cleBarreVue.current !== cleBarre) {
       cleBarreVue.current = cleBarre;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- mesure de la barre rendue : le repli se règle sur ce qui vient d'être mis en page
       if (replies !== 0) { setReplies(0); return; }
     }
     const r = rangeeRef.current;

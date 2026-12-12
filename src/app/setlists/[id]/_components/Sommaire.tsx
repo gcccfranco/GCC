@@ -168,6 +168,7 @@ export function RailSommaire({ className, style, ...sommaire }: ComponentProps<t
   useLayoutEffect(() => {
     if (phase !== "entree") return;
     panneauRef.current?.getBoundingClientRect(); // reflow : la position fermée est peinte avant la transition
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- après le reflow forcé : la position fermée est peinte avant la transition
     setPhase("ouvert");
   }, [phase]);
   useEffect(() => {

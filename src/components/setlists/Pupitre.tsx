@@ -8,6 +8,7 @@
 // « Prêt hors-ligne » quand la copie et le cache du service sont là (rien sinon).
 
 import { useEffect, useState } from "react"
+import { useLuAuNavigateur } from "@/hooks/useMonte"
 import Link from "next/link"
 import { useTranslation } from "react-i18next"
 import { CloudCheck, Play } from "lucide-react"
@@ -48,18 +49,17 @@ export function Pupitre({
   const [manifeste, setManifeste] = useState<JianpuManifest>({})
   const { user } = useAuth()
   const uid = user?.uid ?? null
-  const [pref, setPref] = useState<JianpuPref>("auto")
+  const pref = useLuAuNavigateur<JianpuPref>(getJianpuPref, "auto")
   useEffect(() => {
     if (!vignettes) return
-    setPref(getJianpuPref())
     let vivant = true
     loadJianpuManifest().then((m) => { if (vivant) setManifeste(m) })
     return () => { vivant = false }
   }, [vignettes])
   // « Je joue » de la personne, pas le rôle du planning (spec-jianpu-deux-volets.md, JV-1).
-  const [roleJoue, setRoleJoue] = useState<RolePreset | null>(null)
+  const roleJoue = useLuAuNavigateur<RolePreset | null>(() => getRoleSansMigrer(uid), null)
   const jouerApp = useJouerDansApp(setlist.id)
-  useEffect(() => { setRoleJoue(getRoleSansMigrer(uid)) }, [uid])
+
 
   const jour = new Date(`${services[0].date}T12:00:00`)
   const dateLongue = majuscule(new Intl.DateTimeFormat(locale(i18n.language), { weekday: "long", day: "numeric", month: "long" }).format(jour))

@@ -50,6 +50,7 @@ export function PublishPlanningPanel({
 
   useEffect(() => {
     if (!key) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement : l'état suit la requête lancée ici
     setLoading(true);
     setFeedback("");
     setConfirmTri("");

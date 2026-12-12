@@ -130,6 +130,7 @@ export function CustomizePanel({
   }
 
   function addSection(section: ChordProSection) {
+    // eslint-disable-next-line react-hooks/purity -- appelée au toucher (« Ajouter »), pas pendant le rendu
     const uid = `${section.id}-${Date.now()}${Math.floor(Math.random() * 1000)}`;
     update({
       structure: [

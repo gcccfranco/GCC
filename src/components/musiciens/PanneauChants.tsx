@@ -203,7 +203,7 @@ function IndexChants({ chants, conteneur }: { chants: SongIndexEntry[]; conteneu
   const index = [...latins, ...chinois.filter((_, i) => i % pas === 0)];
   const aller = (l: string) => {
     const el = conteneur.current?.querySelector<HTMLElement>(`[data-groupe-lettre="${CSS.escape(l)}"]`);
-    if (el && conteneur.current) conteneur.current.scrollTop = el.offsetTop;
+    if (el) conteneur.current?.scrollTo({ top: el.offsetTop });
   };
   return (
     <nav data-index-chants aria-label={t("appMusiciens.chants.index")} className="absolute bottom-0 right-0.5 top-0 flex w-6 flex-col items-center justify-center text-[11px] font-semibold text-[#98989f]">

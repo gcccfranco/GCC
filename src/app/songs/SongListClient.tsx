@@ -85,6 +85,7 @@ export function SongListClient({ songs, themes, actif = null, erreur = false, on
     const lang = (params.get("lang") || "all") as "all" | "fr" | "zh";
     const theme = params.get("theme") || "";
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- filtres lus de l'adresse avant le premier affichage (pas d'écart d'hydratation)
     setQuery(q);
     setLangFilter(lang);
     setThemeFilter(theme);

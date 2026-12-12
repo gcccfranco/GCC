@@ -22,20 +22,22 @@ export function useGrandEcranHarmonie(): boolean {
  *  partition (deux volets, rail de la setlist) : c'est la feuille, comme au téléphone. */
 export function useZoneAssezLarge(seuil = 824) {
   const [zone, setZone] = useState<HTMLElement | null>(null);
-  const [assez, setAssez] = useState(false);
+  // La mesure vaut pour la zone qu'elle a mesurée : sans zone, ou devant une zone neuve pas encore mesurée, pas assez.
+  const [mesure, setMesure] = useState<{ zone: HTMLElement; assez: boolean } | null>(null);
   useEffect(() => {
-    if (!zone) { setAssez(false); return; }
-    const ro = new ResizeObserver(([e]) => setAssez(e.contentRect.width >= seuil));
+    if (!zone) return;
+    const ro = new ResizeObserver(([e]) => setMesure({ zone, assez: e.contentRect.width >= seuil }));
     ro.observe(zone);
     return () => ro.disconnect();
   }, [zone, seuil]);
-  return [setZone, assez] as const;
+  return [setZone, !!zone && mesure?.zone === zone && mesure.assez] as const;
 }
 
 /** Colonne ouverte ou fermée, mémorisé par appareil ; lu après le montage (pas d'écart d'hydratation). */
 export function useColonneHarmonie(): [boolean, (ouverte: boolean) => void] {
   const [ouverte, setOuverte] = useState(false);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lu du stockage après le montage (pas d'écart d'hydratation), puis réglé par la personne
     try { if (localStorage.getItem(CLE) === "1") setOuverte(true); } catch { /* stockage indisponible : fermée */ }
   }, []);
   const poser = useCallback((o: boolean) => {
@@ -50,6 +52,7 @@ export function useColonneHarmonie(): [boolean, (ouverte: boolean) => void] {
 export function useIdeesHarmonie(): [boolean, (allume: boolean) => void] {
   const [allume, setAllume] = useState(true);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lu du stockage après le montage (pas d'écart d'hydratation), puis réglé par la personne
     try { if (localStorage.getItem("gcc-harmonie-idees") === "0") setAllume(false); } catch { /* stockage indisponible : allumé */ }
   }, []);
   const poser = useCallback((a: boolean) => {

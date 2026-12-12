@@ -50,6 +50,7 @@ export function PushToggle() {
 
   useEffect(() => {
     const ok = isPushSupported();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lu du navigateur après le montage (pas d'écart d'hydratation)
     setSupported(ok);
     // Sur iOS, le push n'existe qu'en PWA installée sur l'écran d'accueil.
     setNeedsInstall(isIOS() && !isStandalone());

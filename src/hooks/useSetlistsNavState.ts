@@ -33,6 +33,7 @@ export function useSetlistsNavState() {
   // restauration du scroll
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- filtres lus de l'adresse et du stockage après le montage (pas d'écart d'hydratation)
     setCategoryFilter(params.get("cat") || "Toutes");
     const t = params.get("tab");
     if (t === "archived" || t === "mine") setTab(t);

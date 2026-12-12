@@ -114,16 +114,18 @@ export function Notifier({ backOffice = false, titre }: { backOffice?: boolean; 
   }, [audience, profiles]);
 
   // Au changement d'audience (ou au chargement des profils), tout sélectionner.
-  useEffect(() => {
+  const [selectionPour, setSelectionPour] = useState({ audience, profiles });
+  if (selectionPour.audience !== audience || selectionPour.profiles !== profiles) {
+    setSelectionPour({ audience, profiles });
     if (!profiles || !audience) {
       setSelected(new Set());
-      return;
+    } else {
+      const p =
+        audience === NOTIFY_ALL ? profiles : profiles.filter((x) => estDuGroupe(x, audience));
+      setSelected(new Set(p.map((x) => x.uid)));
+      setPeopleQuery("");
     }
-    const p =
-      audience === NOTIFY_ALL ? profiles : profiles.filter((x) => estDuGroupe(x, audience));
-    setSelected(new Set(p.map((x) => x.uid)));
-    setPeopleQuery("");
-  }, [audience, profiles]);
+  }
 
   // compte-13 : l'aperçu est dans le formulaire sous `lg`, dans la colonne de droite au-delà (un seul rendu).
   const large = useSyncExternalStore(suivreLarge, () => window.matchMedia(LARGE).matches, () => false);
@@ -139,7 +141,12 @@ export function Notifier({ backOffice = false, titre }: { backOffice?: boolean; 
   const recipLabel = broadcast ? t("notifier.toutLeMondeMin") : t("notifier.personnesN", { count: selected.size });
 
   // Toute édition referme une éventuelle confirmation en attente.
-  useEffect(() => setConfirmOpen(false), [audience, selected, title, body, dest]);
+  const edition = [audience, selected, title, body, dest];
+  const [editionVue, setEditionVue] = useState(edition);
+  if (edition.some((v, i) => v !== editionVue[i])) {
+    setEditionVue(edition);
+    setConfirmOpen(false);
+  }
 
   function toggle(uid: string) {
     setSelected((prev) => {
