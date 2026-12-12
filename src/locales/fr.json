@@ -5022,6 +5022,12 @@
       "setlistDuCulte": "Setlist du culte",
       "ensuite": "Ensuite aujourd'hui",
       "toutLeDimanche": "Tout le dimanche"
+    },
+    "calendrier": {
+      "ajouter": "Ajouter à mon calendrier",
+      "apple": "Apple Calendrier",
+      "google": "Google Agenda",
+      "autre": "Autre agenda (fichier .ics)"
     }
   }
 }

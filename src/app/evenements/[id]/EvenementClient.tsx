@@ -47,6 +47,8 @@ import { useDisposition } from "@/hooks/useDisposition"
 import { Inscriptions, PanneauInscriptions } from "./Inscriptions"
 import { TachesEvenement } from "./TachesEvenement"
 import { QrCodeLink } from "@/components/evenements/QrCode"
+import { NAVIGATION_2 } from "@/lib/navigation2"
+import { AjouterAuCalendrier } from "@/components/navigation2/AjouterAuCalendrier"
 import { SujetsAborder } from "@/components/reunions/SujetsAborder"
 import { ReunionsPrecedentes } from "@/components/reunions/ReunionsPrecedentes"
 import { CompteRenduCarte } from "@/components/reunions/CompteRenduCarte"
@@ -254,6 +256,14 @@ export function EvenementClient({ espace = "app", id: idDonne }: { espace?: "app
       )}
     </>
   )
+  // Navigation 2.0 (C1) : « Ajouter à mon calendrier », pour un évènement daté (pas une info, pas une réunion).
+  const calendrier = NAVIGATION_2 && e.date && !isInfo(e) && !reunion && (
+    <AjouterAuCalendrier evenement={{
+      id: e.id, titre: e.titre, date: e.date, dateFin: e.dateFin, heure: e.heure, heureFin: e.heureFin,
+      lieu: e.lieu, description: e.description,
+      url: typeof window === "undefined" ? undefined : `${window.location.origin}/evenements/${e.id}`,
+    }} />
+  )
   const inscriptions = avecInscriptions && (
     <Inscriptions
       key={cleInscription}
@@ -317,6 +327,7 @@ export function EvenementClient({ espace = "app", id: idDonne }: { espace?: "app
             <div data-testid="fiche-carte" className="carte-groupe order-2 space-y-4 rounded-2xl p-4">
               <InfosEvenement e={e} titrees />
               <PlusInfos e={e} />
+              {calendrier}
               {inscriptions}
             </div>
             <div className="order-5 space-y-3 empty:hidden">{reunionEtTaches}</div>
@@ -357,6 +368,7 @@ export function EvenementClient({ espace = "app", id: idDonne }: { espace?: "app
         <div data-testid="fiche-carte" className="space-y-4 rounded-2xl bg-card p-4">
           <EnteteEvenement e={e} titre={gestionnaire ? false : "h2"} />
           <PlusInfos e={e} />
+          {calendrier}
           {inscriptions}
           {contenu}
         </div>
