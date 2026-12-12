@@ -14,14 +14,26 @@ import { EcranMarque } from "@/components/auth/EcranMarque";
 import { Retour } from "@/components/layout/EnTetePage";
 import { NAVIGATION_2 } from "@/lib/navigation2";
 
+/** Le chemin de `from` s'il reste sur le site, sinon `null`. On laisse le navigateur lire l'adresse comme il la
+ *  suivra : il retire les tabulations et les retours à la ligne et lit `\` comme `/`, si bien que « //ailleurs »,
+ *  « /\ailleurs » et « /<tab>/ailleurs » mènent tous à une autre origine. */
+function cheminDuSite(demande: string | null): string | null {
+  if (!demande?.startsWith("/")) return null;
+  const ICI = "https://site.invalid";
+  try {
+    const adresse = new URL(demande, ICI);
+    return adresse.origin === ICI ? adresse.pathname + adresse.search + adresse.hash : null;
+  } catch {
+    return null;
+  }
+}
+
 function LoginForm() {
   const { t } = useTranslation();
   const router = useRouter();
   const params = useSearchParams();
-  // Navigation 2.0 : l'Accueil par défaut. `from` ne garde qu'une adresse du site (jamais « //ailleurs » ni
-  // « /\ailleurs », que le navigateur lit comme une autre origine).
-  const demande = params.get("from");
-  const from = demande && /^\/(?![/\\])/.test(demande) ? demande : NAVIGATION_2 ? "/accueil" : "/setlists";
+  // Navigation 2.0 : l'Accueil par défaut. `from` ne garde qu'une adresse du site.
+  const from = cheminDuSite(params.get("from")) ?? (NAVIGATION_2 ? "/accueil" : "/setlists");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

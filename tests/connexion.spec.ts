@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { signInAs, type FakeProfile } from "./helpers/fakeSession";
 
 // Connexion et inscription (docs/spec-corrections-design/eglise.md, T1 : eglise-11, eglise-13, eglise-16, et
 // l'espacement d'eglise-12) : un visiteur, rien d'autre que le formulaire ne mène à /login ; « Mot de passe oublié ? »
@@ -127,4 +128,31 @@ test("eglise-12 : le panneau de marque perd 8 px de marge verticale sous 640 px 
   await page.goto("/login");
   const haut = await page.getByTestId("panneau-marque").evaluate((el) => getComputedStyle(el).paddingTop);
   expect(haut).toBe("24px");
+});
+
+// Relecture du 12/12 : `from` ne mène jamais hors du site. Le navigateur retire les tabulations et les retours à la
+// ligne d'une adresse et lit `\` comme `/` : « /<tab>/hôte » se lisait « //hôte », une autre origine.
+test.describe("connexion : `from` reste sur le site", () => {
+  const MEMBRE: FakeProfile = { uid: "uid-from", email: "from@example.com", firstName: "Zélie", lastName: "Q." };
+  const AILLEURS = /^https?:\/\/ailleurs\.example\//;
+  const DEHORS = ["/\t/ailleurs.example/piege", "/\n/ailleurs.example/piege", "/\r/ailleurs.example/piege", "//ailleurs.example/piege", "/\\ailleurs.example/piege", "/\t\\ailleurs.example/piege", "https://ailleurs.example/piege"];
+
+  for (const from of DEHORS) {
+    test(`from=${JSON.stringify(from)} : la connexion mène à la page par défaut du site`, async ({ page }) => {
+      let sortie = "";
+      await page.route(AILLEURS, (r) => { sortie = r.request().url(); return r.fulfill({ status: 200, contentType: "text/html", body: "<h1>ailleurs</h1>" }); });
+      await page.route(/docs\.google\.com\/spreadsheets/, (r) => r.fulfill({ status: 200, contentType: "text/csv", body: "" }));
+      // `signInAs` ouvre /login?from=…, remplit le formulaire et attend l'adresse donnée : ici, celle par défaut.
+      const ICI = /^http:\/\/localhost:\d+\/(setlists|accueil)\/?$/;
+      await Promise.race([signInAs(page, MEMBRE, {}, from).catch(() => { /* il attend `from`, qui n'arrive pas */ }), page.waitForURL(ICI)]);
+      await expect(page).toHaveURL(ICI);
+      expect(sortie, "aucune requête hors du site").toBe("");
+    });
+  }
+
+  test("from=/songs?q=gloire : le chemin du site est suivi, avec sa recherche", async ({ page }) => {
+    await page.route(/docs\.google\.com\/spreadsheets/, (r) => r.fulfill({ status: 200, contentType: "text/csv", body: "" }));
+    await signInAs(page, MEMBRE, {}, "/songs?q=gloire");
+    await expect(page).toHaveURL(/\/songs\/?\?q=gloire$/);
+  });
 });
