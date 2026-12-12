@@ -226,6 +226,30 @@ test.describe("Mon prochain service", () => {
     expect(page.url()).not.toContain("apercu=");
   });
 
+  // Fin du lot AY (parcours de l'œil du 13/11, n° 11) : en deux volets, la rangée de gauche nomme le bloc ; le titre du
+  // volet de droite ne s'écrit plus une seconde fois (il reste aux lecteurs d'écran), et le bloc part du haut de la liste.
+  test("deux volets : « Mon prochain service » écrit une fois, le bloc part du haut de la liste", async ({ page }) => {
+    await ouvrir(page);
+    test.skip(!(await estGrand(page)), "propre aux deux volets");
+    await expect(page.locator("[data-pupitre-retour]")).toHaveText("Mon prochain service");
+    const titre = pupitre(page).getByRole("heading", { level: 2, name: "Mon prochain service" });
+    await expect(titre).toHaveCount(1);
+    expect((await titre.boundingBox())!.width, "titre réservé aux lecteurs d'écran").toBeLessThanOrEqual(1);
+    const liste = (await page.locator('[data-volet="liste"]').boundingBox())!;
+    const date = (await pupitre(page).getByText(/^Dimanche 15 novembre$/).boundingBox())!;
+    expect(Math.abs(date.y - liste.y), "la première ligne du bloc à hauteur de la liste").toBeLessThanOrEqual(12);
+  });
+
+  test("中文 : les sections des vignettes sont traduites, comme sur la page d'un chant", async ({ page }) => {
+    test.skip(estTelephone(page), "pas de vignette au téléphone");
+    await page.addInitScript(() => { try { localStorage.setItem("i18nextLng", "zh-CN"); } catch { /* stockage indisponible */ } });
+    await ouvrir(page);
+    const structures = pupitre(page).locator("[data-vignette-structure]");
+    await expect(structures).toHaveCount(3);
+    await expect(structures.first()).toContainText("主歌");
+    for (const mot of ["Couplet", "Refrain", "Pont"]) await expect(structures.first()).not.toContainText(mot);
+  });
+
   test("« Jouer » est à l'encre : fond = couleur du texte de la page", async ({ page }) => {
     await ouvrir(page);
     const [fond, encre] = await pupitre(page).locator("[data-pupitre-jouer]").evaluate((el) => [

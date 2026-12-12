@@ -23,6 +23,7 @@ import { getJianpuPref, sheetEnabled, type JianpuPref } from "@/lib/jianpu/prefe
 import { KeyPill } from "@/components/ui/key-pill"
 import { compter } from "@/lib/usage"
 import { useJouerDansApp } from "@/components/musiciens/JouerDansApp"
+import { formatSectionName } from "@/lib/chordpro/parser"
 
 const locale = (lang: string) => (lang === "zh-CN" ? "zh-CN" : "fr-FR")
 const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -75,8 +76,10 @@ export function Pupitre({
 
   return (
     <section data-pupitre aria-labelledby="pupitre-titre" className="min-w-0">
-      <h2 id="pupitre-titre" className="text-lg font-bold">{t("setlists.pupitre.titre")}</h2>
-      <div className="mt-1 flex items-center gap-3">
+      {/* En deux volets, le bouton « Mon prochain service » en tête de la liste le nomme déjà : le titre reste pour les
+          lecteurs d'écran, sans s'écrire une seconde fois (parcours de l'œil du 13/11, n° 11 ; fin du lot AY). */}
+      <h2 id="pupitre-titre" className={disposition === "grand" ? "sr-only" : "text-lg font-bold"}>{t("setlists.pupitre.titre")}</h2>
+      <div className={`flex items-center gap-3 ${disposition === "grand" ? "" : "mt-1"}`}>
         <div className="min-w-0 flex-1">
           <p className="text-sm">
             <b className="font-semibold">{dateLongue}</b>
@@ -127,7 +130,7 @@ export function Pupitre({
                     </div>
                   ) : (
                     <div data-vignette-structure className="aspect-[16/9] overflow-hidden border-b border-border bg-secondary/50 p-3">
-                      <p className="line-clamp-3 text-xs text-muted-foreground">{sections.map((s, i) => <span key={s.uid ?? i}>{i > 0 && " · "}<span className="whitespace-nowrap">{s.name}</span></span>)}</p>
+                      <p className="line-clamp-3 text-xs text-muted-foreground">{sections.map((s, i) => <span key={s.uid ?? i}>{i > 0 && " · "}<span className="whitespace-nowrap">{formatSectionName(s, t)}</span></span>)}</p>
                     </div>
                   )}
                   <div className="flex items-start gap-2 px-3 py-2.5">
