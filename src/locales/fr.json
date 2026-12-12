@@ -3036,6 +3036,14 @@
       "moi": "Tes services, ton profil et les réglages.",
       "backOffice": "Le travail de ton équipe : tâches et réunions. On y passe par le sélecteur App ↔ Back-Office."
     },
+    "ou2": {
+      "accueil": "Ton prochain service, ce dimanche, ce qui arrive bientôt dans l'église.",
+      "planning": "Qui sert quel dimanche, dans chaque planning.",
+      "louange": "Les setlists et tous les chants, en français et en chinois.",
+      "eglise": "Le calendrier de l'église, les inscriptions et les salles.",
+      "profil": "Le cercle en haut à droite : tes dates, tes réglages et l'aide.",
+      "backOffice": "Le travail de ton équipe : tâches et réunions. On l'ouvre depuis le profil, dans Mes applis."
+    },
     "carte": {
       "presidence": {
         "titre": "Tu présides le culte",
@@ -3117,11 +3125,14 @@
       "activer": "Activer les notifications",
       "actives": "Notifications activées.",
       "iphone": "Sur iPhone, ajoute d'abord GCC à l'écran d'accueil (Partager, puis « Sur l'écran d'accueil »). Tu pourras ensuite les activer dans Moi.",
-      "erreur": "Les notifications n'ont pas pu être activées. Tu peux réessayer depuis Moi."
+      "erreur": "Les notifications n'ont pas pu être activées. Tu peux réessayer depuis Moi.",
+      "iphoneProfil": "Sur iPhone, ajoute d'abord GCC à l'écran d'accueil (Partager, puis « Sur l'écran d'accueil »). Tu pourras ensuite les activer dans ton profil.",
+      "erreurProfil": "Les notifications n'ont pas pu être activées. Tu peux réessayer depuis ton profil."
     },
     "fin": {
       "titre": "C'est parti",
       "texte": "Le guide explique chaque écran en détail. Cette visite se revoit à tout moment : Moi › Revoir la visite.",
+      "texteProfil": "Le guide explique chaque écran en détail. Cette visite se revoit à tout moment : Profil › Aide › Revoir la visite.",
       "guide": "Ouvrir le guide"
     }
   },

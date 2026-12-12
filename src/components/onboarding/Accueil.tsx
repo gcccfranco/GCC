@@ -10,12 +10,13 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BACK_OFFICE } from "@/lib/backOffice";
+import { NAVIGATION_2 } from "@/lib/navigation2";
 import Image from "next/image";
 import Link from "next/link";
 import { Trans, useTranslation } from "react-i18next";
 import {
   BellRing, BookOpen, Bookmark, CalendarDays, GraduationCap, KeyRound, Languages, LayoutDashboard, ListChecks, ListMusic,
-  Church, MessageSquare, MonitorPlay, Music, Network, Presentation, Search, ShieldCheck, SlidersHorizontal, Ticket, UserRound, Users,
+  Church, House, MessageSquare, MonitorPlay, Music, Network, Presentation, Search, ShieldCheck, SlidersHorizontal, Ticket, UserRound, Users,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,16 @@ const ONGLETS: { key: string; texte: string; Icon: LucideIcon }[] = [
   { key: "common.header.planning", texte: "accueil.ou.planning", Icon: CalendarDays },
   { key: "common.header.evenements", texte: "accueil.ou.evenements", Icon: Church },
   { key: "common.header.moi", texte: "accueil.ou.moi", Icon: UserRound },
+].filter((o) => BACK_OFFICE || o.key !== "common.header.evenements");
+
+// Navigation 2.0 (lot AY, spec-navigation-2.md § 1) : les quatre onglets, puis le profil en cercle. Église suit la
+// même règle que la barre (`ENTREES_NAV2`) : absente quand le back-office est coupé.
+const ONGLETS_NAV2: { key: string; texte: string; Icon: LucideIcon }[] = [
+  { key: "nav2.accueil", texte: "accueil.ou2.accueil", Icon: House },
+  { key: "common.header.planning", texte: "accueil.ou2.planning", Icon: CalendarDays },
+  { key: "common.header.louange", texte: "accueil.ou2.louange", Icon: ListMusic },
+  { key: "common.header.evenements", texte: "accueil.ou2.eglise", Icon: Church },
+  { key: "nav2.profil", texte: "accueil.ou2.profil", Icon: UserRound },
 ].filter((o) => BACK_OFFICE || o.key !== "common.header.evenements");
 
 /** Les trois gestes de chaque carte, avec leur icône. */
@@ -300,8 +311,8 @@ function Ecrans({ mode, notifs, uid, onFermer }: {
         <div>
         <ul className="space-y-3 text-left">
           {[
-            ...ONGLETS,
-            ...(backOffice ? [{ key: "backOffice.selecteur.backOffice", texte: "accueil.ou.backOffice", Icon: LayoutDashboard }] : []),
+            ...(NAVIGATION_2 ? ONGLETS_NAV2 : ONGLETS),
+            ...(backOffice ? [{ key: "backOffice.selecteur.backOffice", texte: NAVIGATION_2 ? "accueil.ou2.backOffice" : "accueil.ou.backOffice", Icon: LayoutDashboard }] : []),
           ].map(({ key, texte, Icon }) => (
             <li key={key} className="flex items-start gap-3">
               <Icon className="mt-0.5 h-5 w-5 shrink-0 text-foreground" strokeWidth={1.75} aria-hidden />
@@ -312,7 +323,8 @@ function Ecrans({ mode, notifs, uid, onFermer }: {
             </li>
           ))}
         </ul>
-        <div className="mt-6"><ExtraitVisite extrait="onglets" /></div>
+        {/* L'extrait filmé montre l'ancienne barre à cinq onglets : pas sous la Navigation 2.0. */}
+        {!NAVIGATION_2 && <div className="mt-6"><ExtraitVisite extrait="onglets" /></div>}
         </div>
       ),
     },
@@ -326,7 +338,7 @@ function Ecrans({ mode, notifs, uid, onFermer }: {
             <div className="space-y-4">
               <p>{t("accueil.notifs.texte")}</p>
               {notifs === "iphone" ? (
-                <p className="text-sm">{t("accueil.notifs.iphone")}</p>
+                <p className="text-sm">{t(NAVIGATION_2 ? "accueil.notifs.iphoneProfil" : "accueil.notifs.iphone")}</p>
               ) : push === "ok" ? (
                 <p role="status" className="text-sm font-semibold text-foreground">{t("accueil.notifs.actives")}</p>
               ) : (
@@ -334,7 +346,7 @@ function Ecrans({ mode, notifs, uid, onFermer }: {
                   <Button type="button" variant="secondary" className="w-full" disabled={push === "busy"} onClick={activer}>
                     {push === "busy" ? "…" : t("accueil.notifs.activer")}
                   </Button>
-                  {push === "erreur" && <p role="alert" className="text-sm">{t("accueil.notifs.erreur")}</p>}
+                  {push === "erreur" && <p role="alert" className="text-sm">{t(NAVIGATION_2 ? "accueil.notifs.erreurProfil" : "accueil.notifs.erreur")}</p>}
                 </>
               )}
               <div className="mt-6"><ExtraitVisite extrait="planning" /></div>
@@ -346,7 +358,7 @@ function Ecrans({ mode, notifs, uid, onFermer }: {
       visuel: <Pastille Icon={BookOpen} />,
       corps: (
         <div className="space-y-4">
-          <p>{t("accueil.fin.texte")}</p>
+          <p>{t(NAVIGATION_2 ? "accueil.fin.texteProfil" : "accueil.fin.texte")}</p>
           <Link href="/guide" onClick={onFermer} className="inline-block font-semibold text-foreground underline underline-offset-4">
             {t("accueil.fin.guide")}
           </Link>

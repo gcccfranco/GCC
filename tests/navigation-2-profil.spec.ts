@@ -79,3 +79,23 @@ test.describe("planningsARemplir (module pur)", () => {
     expect(planningsARemplir({}, ["culte"], "2026-12-28"), "planning illisible : rien").toEqual([]);
   });
 });
+
+// Bug de fin de lot AY : la visite décrivait l'ancienne navigation (Chants, Setlists, Évènements, Moi, sélecteur).
+test("la visite décrit les quatre onglets et le profil en cercle, plus Moi ni le sélecteur", async ({ page }) => {
+  await sheetsVides(page);
+  await signInAs(page, RESPONSABLE, {}, "/moi");
+  await page.getByRole("button", { name: "Aide" }).click();
+  await page.getByRole("button", { name: "Revoir la visite" }).click();
+  const visite = page.getByRole("dialog", { name: "Bienvenue dans GCC" });
+  await expect(visite).toBeVisible();
+  await visite.getByRole("button", { name: "Suivant" }).click();
+  await expect(visite.getByRole("heading", { name: "Où trouver quoi" })).toBeVisible();
+  const noms = await visite.locator("li .font-semibold").allTextContents();
+  expect(noms).toEqual(["Accueil", "Planning", "Louange", "Église", "Profil", "Back-Office"]);
+  await expect(visite).toContainText("Mes applis");
+  await expect(visite).not.toContainText("sélecteur");
+  await expect(visite).not.toContainText("Moi");
+  // Dernier écran : la visite se revoit depuis Profil › Aide.
+  while (await visite.getByRole("button", { name: "Suivant" }).isVisible()) await visite.getByRole("button", { name: "Suivant" }).click();
+  await expect(visite).toContainText("Profil › Aide › Revoir la visite");
+});
