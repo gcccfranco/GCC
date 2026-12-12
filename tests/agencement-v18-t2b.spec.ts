@@ -29,7 +29,7 @@ const REU = { ...EV, type: "eglise", pour: "equipe:da", placesMax: null, inscrip
 const DOCS: Record<string, Record<string, unknown>> = {
   "evenements/foot": { ...EV, titre: "Foot au parc", date: "2026-10-10", lieu: "Parc de Bercy", inscrits: 3 },
   "evenements/foot/inscriptions/uid-noe": { uid: "uid-noe", nom: "Noé T.", invites: 1, createdAt: "2026-10-02T10:00:00Z" },
-  "evenements/foot/inscriptions/x1": { uid: null, nom: "Paul D.", invites: 0, createdAt: "2026-10-03T10:00:00Z" },
+  "evenements/foot/inscriptions/x1": { uid: null, nom: "Tancrède D.", invites: 0, createdAt: "2026-10-03T10:00:00Z" },
   "evenements/fete": { ...EV, titre: "Fête de rentrée", date: "2026-10-17" },
   "evenements/vieux": { ...EV, titre: "Pique-nique de juin", date: "2026-06-14" },
   "evenements/reu-da": { ...REU, titre: "Réunion DA", date: "2026-10-10" },
@@ -202,7 +202,7 @@ test.describe("T2b : Back-Office › Évènements", () => {
     expect(fichier.suggestedFilename()).toMatch(/\.csv$/);
     const texte = await (await fichier.createReadStream()).toArray().then((b) => Buffer.concat(b).toString("utf8"));
     expect(texte).toContain("Noé T.");
-    expect(texte).toContain("Paul D.");
+    expect(texte).toContain("Tancrède D.");
   });
 
   test("les passés derrière « Évènements passés (n) »", async ({ page }, info) => {
@@ -410,7 +410,7 @@ test.describe("T2b, relecture : l'export et la liste", () => {
     const lignes = (await lireTelechargement(fichier)).split("\n");
     // Lot BA : colonnes Nom ; Invité par ; Inscrit le (« sans compte » dans « Invité par »).
     expect(lignes).toContain("'=1+1;sans compte;2026-10-04");
-    expect(lignes).toContain("Paul D.;sans compte;2026-10-03");
+    expect(lignes).toContain("Tancrède D.;sans compte;2026-10-03");
   });
 
   test("hors ligne, une relecture qui échoue garde la liste affichée", async ({ page }, info) => {

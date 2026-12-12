@@ -118,6 +118,9 @@ export function useRetraitGestion(e: Evenement) {
   }
 }
 
+/** Un nom d'invité trop court une fois ses espaces retirés (le serveur le refuse : `nomsInvitesValides`). */
+const nomTropCourt = (n: string) => n.trim().replace(/\s+/g, " ").length < NOM_INVITE_MIN
+
 /** Le premier nom donné deux fois (à la casse près, espaces réduits), ou null. */
 function doublon(noms: string[]): string | null {
   const vus = new Set<string>()
@@ -240,6 +243,8 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
   function participe(ev: FormEvent) {
     ev.preventDefault()
     if (user && nomEnDouble) { setError(t("evenements.nomDeja", { nom: nomEnDouble })); return }
+    // Un nom fait d'espaces passe `required` : le serveur le refuserait sans dire pourquoi.
+    if (user && lignes.some(nomTropCourt)) { setError(t("evenements.nomInviteCourt")); return }
     run(async (memeCompte) => {
       const r = user ? await inscrire(e.id, lignes.map((l) => l.trim())) : await inscrire(e.id, [], { nom: nom.trim(), invites: invitesSansCompte })
       if (!memeCompte()) return
@@ -256,6 +261,7 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
     if (ajout === null) return
     const enDouble = doublon([...(mesInvites ?? []).map((i) => i.nom), ajout])
     if (enDouble) { setError(t("evenements.nomDeja", { nom: enDouble })); return }
+    if (nomTropCourt(ajout)) { setError(t("evenements.nomInviteCourt")); return }
     run(async (memeCompte) => {
       const r = await inscrire(e.id, [ajout.trim()])
       if (!memeCompte()) return

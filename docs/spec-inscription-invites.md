@@ -24,7 +24,7 @@ liste avec « Invité par ».
 Critères (vérifiables en local, Firestore simulé, noms inventés) :
 1. Membre, évènement ouvert : « S'inscrire » → feuille « Je viens » + « Ajouter un invité » (prénom et nom) ;
    confirmé, la fiche affiche « Inscrit · 2 invités » et, dessous,
-   « Léa Martin » et « Paul Durand ».
+   « Léa Martin » et « Tancrède Durand ».
 2. Plus tard, même membre : « Ajouter un invité » ajoute une personne sans toucher aux autres ; « Retirer » sur un
    invité le retire seul (confirmation) ; le compteur de places suit (+1, −1).
 3. Ajout refusé quand l'évènement est complet, fermé, pas encore ouvert, terminé ou commencé, ou quand le membre a
@@ -163,6 +163,10 @@ Corps : `{ evenementId, ajouter?: string[] }` (les noms) (au plus 10 par appel).
   déjà dans ta liste. »).
 - Refus (409, `code` traduit) : ceux de `refusInscription` pour le total après ajout ; `tropDInvites` si la liste
   dépasserait `invitesParMembre` (absent = 5) ; `400` pour un nom vide, d'un seul caractère ou trop long.
+- Évènement commencé (décision déléguée, 12/12, relecture adversariale) : un membre déjà inscrit n'ajoute plus
+  d'invité, même quand les inscriptions sont « Ouvertes » d'office (409 `commencee`). La raison : l'écran ne l'offre
+  plus après le début, et le membre ne pourrait plus retirer cet invité (5.2). Une inscription nouvelle reste
+  possible « Ouvertes » d'office, comme avant le lot. Se défait en retirant une ligne de `inscrire`.
 - Une même transaction lit l'évènement, l'inscription et le document `invites`, puis écrit les trois.
 - Compatibilité d'un client resté en cache (PWA) : `invites: 0` sans `ajouter` est accepté comme avant ; `invites > 0`
   sans noms est refusé (`nomsInvites`). Le client resté en cache n'a pas la traduction de ce code : il montre son
@@ -179,6 +183,10 @@ Corps : `{ evenementId, inscriptionId?, inviteId? }`.
   membre ; le compteur rend 1 + `invites`.
 - Avec `inviteId` (un `id` de la liste, ou `"sansNom"`) : retire ce seul invité ; le compteur rend 1 ; `invites`
   baisse de 1. Le membre lui-même tant que l'évènement n'a pas commencé ; qui gère, à tout moment.
+- Rejouable (décision déléguée, 12/12, relecture adversariale) : l'`id` d'un invité nommé qui n'est pas ou plus dans
+  la liste ne lève plus 404 ; rien ne s'écrit et la réponse rend le compteur et la liste du moment, pour que l'écran
+  retire la ligne après une réponse perdue. `"sansNom"` sans invité sans nom restant lève toujours 404
+  (`inviteIntrouvable`) : rien ne distingue le même invité sans nom du suivant, un rejeu en retirerait un autre.
 
 ### 5.3 Lecture
 
@@ -362,3 +370,4 @@ reste. » Toutes les propositions sont donc retenues, sauf Q7.
 | 12/12/2026 | BA3 + BA4 + relecture | (ce commit) | `inscription-invites` (26 tests) et le test d'équipe repris, verts sur l'ordinateur ; suite des trois appareils en cours au moment du commit (ligne suivante) | BA3 : invités sous leur membre au Back-Office et sur la fiche (« invité par », retrait d'un seul), export une ligne par personne. BA4 : « Invités par membre » à la place de la case, repris par « Dupliquer » ; clé `form.sansCompte` retirée. Relecture de fin de lot (relecteur) : ajout rejouable, remise à zéro au changement de compte, lecture des noms ratée dite (jamais « sans nom »), 400 sur un id mal formé, plafond sans compte tenu, « Retirer » à 44 px et nommés ; tests du parcours du membre, de la purge et du passage à une équipe. Commités ensemble : mêmes fichiers. **`firestore.rules` à publier par Timothée** (inchangé depuis BA1). |
 | 12/12/2026 | Contre-vérification des correctifs | (ce commit) | `inscription-invites` (31 tests) vert sur l'ordinateur ; « petit déj » de `planning-table` vert sur les trois appareils | Deux relecteurs puis deux réfutateurs (workflow) : libellé 中文 du petit déj changé par mégarde (rétabli), alerte « noms illisibles » sans invité sur la fiche (retirée), « Dupliquer » qui recopiait `sansCompte` (coupé), même nom deux fois dans une requête (compté une fois, signalé dans la feuille), « Retirer » sans nom distinct par membre, remise à zéro complète au changement de compte, réponse d'une action ignorée si le compte a changé, liste des inscrits masquée après déconnexion. Non couvert par un test : le changement de compte sur une fiche ouverte (la session simulée ne change pas en place ; vérifié à la lecture). |
 | 12/12/2026 | Fin de lot | (ce commit) | 12 specs (`inscription-invites`, `evenements`, `evenements-equipe`, `agencement-v18-t2a`, `-t2b`, `-confirmations`, `back-office-admin`, `debordement-back-office`, `taches-evenements`, `pages-en-grand-evenements`, `evenements-2027`, `salles-evenement`) sur les trois appareils (et les cinq dispositions où elles tournent) : **1 421 passés, 0 échec**, 216 ignorés (propres à un appareil) | Captures : fiche du membre inscrit, feuille, Back-Office, formulaire, aux quatre dispositions et à 1 440 px, FR clair, FR sombre (tablette), 中文 sombre (téléphone, 1 440) : accolade lisible en clair et en sombre, aucun débordement, chinois complet. Signalé, d'avant le lot : au Back-Office en tablette, les cartes Inscrits et Période s'arrêtent avant le bord de la carte d'infos (grille `styles.colonnes`, colonne Tâches vide) ; la jauge 中文 joint par une virgule occidentale. Reste : **publier `firestore.rules`** (avant toute poussée vers `main`) et l'essai à deux comptes (Timothée) ; Safari d'iPhone et d'iPad au simulateur (session locale). |
+| 12/12/2026 | Relecture adversariale — corrections | (ce commit) | `inscription-invites` (36 tests, et non 31 puis 30 comme écrit plus haut) sur les trois appareils : 108/108 ; suite du 12/12 au soir, 13 specs touchées et voisines sur les trois appareils (cinq dispositions là où elles tournent) : 1 493 passés, 191 sautés par leurs conditions, 3 échecs qui sont un seul test (`inscription-invites.spec.ts:183`, ×3), corrigé puis rejoué 108/108 | Verdict de la relecture : bon, dix mineurs. Corrigé : un membre déjà inscrit n'ajoute plus d'invité après le début, même « Ouvertes » d'office (§ 5.1, décision déléguée) ; le retrait d'un invité nommé est rejouable (§ 5.2) ; un nom fait d'espaces se dit avant l'envoi (« Écris le prénom et le nom de chaque invité. ») ; la purge lit chaque évènement une fois. Tests : l'assertion qui ne pouvait pas échouer (fiche, organisateur) devient deux tests avec une lecture refusée ; la branche « ajout refusé » de la fiche a son test (critère 3, que BA2 annonçait couvert sans l'être) ; prénoms qui recoupaient le planning remplacés (tests, planche, spec). Laissé : `canSeeNomsInvites` n'a d'appelant que les tests (miroir de la règle, signalé, non supprimé) ; les trois copies de la normalisation d'un nom. Règle `invites` : toujours à publier par Timothée. |

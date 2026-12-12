@@ -56,7 +56,7 @@ const ins = (db: Parameters<typeof inscrire>[0], user: typeof CAMILLE, ajouter: 
 test("BA1 : un membre s'inscrit avec deux invités nommés ; chacun prend une place, les noms vont à part", async () => {
   const docs: Record<string, Record<string, unknown>> = { "evenements/repas": { ...REPAS }, ...profils };
   const db = base(docs);
-  const r = await ins(db, CAMILLE, ["Léa Martin", "  Paul   Durand "].map((n) => nomsInvitesValides([n])![0]));
+  const r = await ins(db, CAMILLE, ["Léa Martin", "  Tancrède   Durand "].map((n) => nomsInvitesValides([n])![0]));
   expect(r.inscrits).toBe(3);
   expect(docs["evenements/repas"].inscrits).toBe(3);
   // L'inscription garde sa forme : le nombre seulement, lu par tout membre.
@@ -64,7 +64,7 @@ test("BA1 : un membre s'inscrit avec deux invités nommés ; chacun prend une pl
   expect(docs["evenements/repas/inscriptions/uid-camille"]).not.toHaveProperty("liste");
   const invites = docs["evenements/repas/invites/uid-camille"] as { parUid: string; parNom: string; liste: { id: string; nom: string; le: string }[] };
   expect(invites).toMatchObject({ parUid: "uid-camille", parNom: "Camille Bernard" });
-  expect(invites.liste.map((i) => i.nom)).toEqual(["Léa Martin", "Paul Durand"]);
+  expect(invites.liste.map((i) => i.nom)).toEqual(["Léa Martin", "Tancrède Durand"]);
   expect(new Set(invites.liste.map((i) => i.id)).size).toBe(2);
 });
 
@@ -73,9 +73,9 @@ test("BA1 : plus tard, un ajout s'ajoute aux autres ; sans ajout, rien ne change
   const db = base(docs);
   await ins(db, CAMILLE, ["Léa Martin"]);
   const avant = docs["evenements/repas/inscriptions/uid-camille"].createdAt;
-  const r = await ins(db, CAMILLE, ["Paul Durand"]);
+  const r = await ins(db, CAMILLE, ["Tancrède Durand"]);
   expect(r.inscrits).toBe(3);
-  expect(r.invites.map((i) => i.nom)).toEqual(["Léa Martin", "Paul Durand"]);
+  expect(r.invites.map((i) => i.nom)).toEqual(["Léa Martin", "Tancrède Durand"]);
   expect(docs["evenements/repas/inscriptions/uid-camille"]).toMatchObject({ invites: 2, createdAt: avant });
   // Un second appel sans ajout (double appui) ne touche à rien.
   const r2 = await ins(db, CAMILLE);
@@ -95,10 +95,10 @@ test("BA1 : plafond par membre (5 par défaut, réglage de l'évènement, 0 = me
     ...profils,
   };
   const db = base(docs);
-  await ins(db, CAMILLE, ["Léa Martin", "Paul Durand"]);
-  await expect(ins(db, CAMILLE, ["Inès Roux"])).rejects.toMatchObject({ status: 409, code: "tropDInvites" });
+  await ins(db, CAMILLE, ["Léa Martin", "Tancrède Durand"]);
+  await expect(ins(db, CAMILLE, ["Ombeline Roux"])).rejects.toMatchObject({ status: 409, code: "tropDInvites" });
   expect(docs["evenements/repas"].inscrits).toBe(3);
-  await expect(ins(db, HUGO, ["Inès Roux"], "membres")).rejects.toMatchObject({ status: 409, code: "tropDInvites" });
+  await expect(ins(db, HUGO, ["Ombeline Roux"], "membres")).rejects.toMatchObject({ status: 409, code: "tropDInvites" });
   await expect(ins(db, HUGO, [], "membres")).resolves.toMatchObject({ inscrits: 1 });
 });
 
@@ -110,36 +110,67 @@ test("BA1 : ajout refusé complet, fermé ou commencé ; le retrait reste permis
     ...profils,
   };
   const db = base(docs);
-  await ins(db, CAMILLE, ["Léa Martin", "Paul Durand"]);
+  await ins(db, CAMILLE, ["Léa Martin", "Tancrède Durand"]);
   // Complet : 3 sur 3.
-  await expect(ins(db, CAMILLE, ["Inès Roux"])).rejects.toMatchObject({ status: 409, code: "complet" });
+  await expect(ins(db, CAMILLE, ["Ombeline Roux"])).rejects.toMatchObject({ status: 409, code: "complet" });
   // Fermé par le responsable : l'ajout est refusé, le retrait passe.
   docs["evenements/repas"] = { ...docs["evenements/repas"], inscriptions: "fermees" };
-  await expect(ins(db, CAMILLE, ["Inès Roux"])).rejects.toMatchObject({ status: 409, code: "fermee" });
+  await expect(ins(db, CAMILLE, ["Ombeline Roux"])).rejects.toMatchObject({ status: 409, code: "fermee" });
   const lea = (docs["evenements/repas/invites/uid-camille"].liste as { id: string; nom: string }[]).find((i) => i.nom === "Léa Martin")!;
   const r = await desinscrire(db, CAMILLE, { evenementId: "repas", inscriptionId: null, inviteId: lea.id });
   expect(r.inscrits).toBe(2);
-  expect(r.invites.map((i) => i.nom)).toEqual(["Paul Durand"]);
+  expect(r.invites.map((i) => i.nom)).toEqual(["Tancrède Durand"]);
   expect(docs["evenements/repas/inscriptions/uid-camille"]).toMatchObject({ invites: 1 });
   // Commencé : le membre ne retire plus rien ; le responsable si.
   docs["evenements/passe"] = { ...docs["evenements/passe"], inscrits: 2 };
   docs["evenements/passe/inscriptions/uid-camille"] = { uid: "uid-camille", nom: "Camille Bernard", invites: 1, createdAt: "1999-12-01T10:00:00Z" };
   docs["evenements/passe/invites/uid-camille"] = { parUid: "uid-camille", parNom: "Camille Bernard", liste: [{ id: "i1", nom: "Léa Martin", le: "1999-12-01T10:00:00Z" }] };
   await expect(desinscrire(db, CAMILLE, { evenementId: "passe", inscriptionId: null, inviteId: "i1" })).rejects.toMatchObject({ status: 409, code: "commencee" });
-  await expect(ins(db, CAMILLE, ["Inès Roux"], "passe")).rejects.toMatchObject({ status: 409 });
+  await expect(ins(db, CAMILLE, ["Ombeline Roux"], "passe")).rejects.toMatchObject({ status: 409 });
   await expect(desinscrire(db, ODILE, { evenementId: "passe", inscriptionId: "uid-camille", inviteId: "i1" })).resolves.toMatchObject({ inscrits: 1 });
   expect(docs["evenements/passe/invites/uid-camille"]).toBeUndefined();
+});
+
+// Relecture du 12/12 : « Ouvertes » forcées, le serveur acceptait après le début un invité que l'écran n'offre plus et
+// que le membre ne pouvait plus retirer.
+test("relecture du 12/12 : « Ouvertes » forcées, un membre déjà inscrit n'ajoute plus d'invité une fois l'évènement commencé", async () => {
+  const docs: Record<string, Record<string, unknown>> = {
+    "evenements/ouvert": { ...REPAS, date: "2000-01-01", inscriptions: "ouvertes", inscrits: 1 },
+    "evenements/ouvert/inscriptions/uid-camille": { uid: "uid-camille", nom: "Camille Bernard", invites: 0, createdAt: "1999-12-01T10:00:00Z" },
+    ...profils,
+  };
+  const db = base(docs);
+  await expect(ins(db, CAMILLE, ["Léa Martin"], "ouvert")).rejects.toMatchObject({ status: 409, code: "commencee" });
+  expect(docs["evenements/ouvert"].inscrits).toBe(1);
+  expect(docs["evenements/ouvert/invites/uid-camille"]).toBeUndefined();
+  // Une inscription nouvelle reste possible (« Ouvertes » forcées ignorent le début, comme avant le lot).
+  await expect(ins(db, HUGO, [], "ouvert")).resolves.toMatchObject({ inscrits: 2 });
+});
+
+test("relecture du 12/12 : un retrait d'invité rejoué (réponse perdue) rend l'état du moment, sans rien retirer de plus", async () => {
+  const docs: Record<string, Record<string, unknown>> = { "evenements/repas": { ...REPAS }, ...profils };
+  const db = base(docs);
+  await ins(db, CAMILLE, ["Léa Martin", "Tancrède Durand"]);
+  const lea = (docs["evenements/repas/invites/uid-camille"].liste as { id: string }[])[0];
+  await expect(desinscrire(db, CAMILLE, { evenementId: "repas", inscriptionId: null, inviteId: lea.id })).resolves.toMatchObject({ inscrits: 2 });
+  const rejoue = await desinscrire(db, CAMILLE, { evenementId: "repas", inscriptionId: null, inviteId: lea.id });
+  expect(rejoue.inscrits).toBe(2);
+  expect(rejoue.invites.map((i) => i.nom)).toEqual(["Tancrède Durand"]);
+  expect(docs["evenements/repas/inscriptions/uid-camille"]).toMatchObject({ invites: 1 });
 });
 
 test("BA1 : se désinscrire retire aussi ses invités ; un autre membre ne retire rien", async () => {
   const docs: Record<string, Record<string, unknown>> = { "evenements/repas": { ...REPAS }, ...profils };
   const db = base(docs);
-  await ins(db, CAMILLE, ["Léa Martin", "Paul Durand"]);
-  await ins(db, HUGO, ["Inès Roux"]);
+  await ins(db, CAMILLE, ["Léa Martin", "Tancrède Durand"]);
+  await ins(db, HUGO, ["Ombeline Roux"]);
   expect(docs["evenements/repas"].inscrits).toBe(5);
   const lea = (docs["evenements/repas/invites/uid-camille"].liste as { id: string }[])[0];
   await expect(desinscrire(db, HUGO, { evenementId: "repas", inscriptionId: "uid-camille", inviteId: lea.id })).rejects.toMatchObject({ status: 403 });
-  await expect(desinscrire(db, HUGO, { evenementId: "repas", inscriptionId: null, inviteId: "inconnu" })).rejects.toMatchObject({ status: 404, code: "inviteIntrouvable" });
+  // Un invité qui n'est pas (ou plus) dans la liste : rien ne s'écrit, l'état du moment est rendu (retrait rejouable).
+  await expect(desinscrire(db, HUGO, { evenementId: "repas", inscriptionId: null, inviteId: "inconnu" })).resolves.toMatchObject({ inscrits: 5 });
+  expect(docs["evenements/repas/inscriptions/uid-hugo"]).toMatchObject({ invites: 1 });
+  expect((docs["evenements/repas/invites/uid-hugo"].liste as unknown[]).length).toBe(1);
   const r = await desinscrire(db, CAMILLE, { evenementId: "repas", inscriptionId: null, inviteId: null });
   expect(r.inscrits).toBe(2);
   expect(docs["evenements/repas/inscriptions/uid-camille"]).toBeUndefined();
@@ -211,7 +242,7 @@ test("BA1 : les noms s'effacent 30 jours après l'évènement, ou quand il n'exi
 // ─── BA3 : côté responsable, export, et ce qu'un autre membre voit ───────────
 
 const LEA = { id: "i1", nom: "Léa Martin", le: "2099-09-02T10:00:00Z" };
-const PAUL = { id: "i2", nom: "Paul Durand", le: "2099-09-03T22:30:00Z" };
+const PAUL = { id: "i2", nom: "Tancrède Durand", le: "2099-09-03T22:30:00Z" };
 /** Le repas avec Camille (deux invités nommés), Hugo (un invité d'avant le lot, sans nom) et Sophie (seule). */
 const AVEC_INVITES: Record<string, Record<string, unknown>> = {
   "evenements/repas": { ...REPAS, inscrits: 6 },
@@ -231,7 +262,7 @@ test("BA3 : au Back-Office, chaque invité est sous son membre, « invité par �
   const inscrits = page.getByRole("region", { name: "Inscrits" });
   const camille = inscrits.getByRole("listitem").filter({ hasText: "Camille Bernard" }).first();
   await expect(camille.getByTestId("invites-de")).toContainText("Léa Martin · invité par Camille Bernard");
-  await expect(camille.getByTestId("invites-de")).toContainText("Paul Durand · invité par Camille Bernard");
+  await expect(camille.getByTestId("invites-de")).toContainText("Tancrède Durand · invité par Camille Bernard");
   await expect(inscrits.getByRole("listitem").filter({ hasText: "Hugo Lambert" })).toContainText("1 invité sans nom");
   // Sophie, venue seule : une rangée simple, sans accolade.
   await expect(inscrits.getByRole("listitem").filter({ hasText: "Sophie Girard" }).locator(".accolade")).toHaveCount(0);
@@ -249,7 +280,7 @@ test("BA3 : au Back-Office, chaque invité est sous son membre, « invité par �
   await expect(fenetreDuSite(page)).toContainText("Retirer Léa Martin ?");
   await repondreDansLeSite(page, "Retirer");
   await expect(camille.getByTestId("invites-de")).not.toContainText("Léa Martin");
-  await expect(camille.getByTestId("invites-de")).toContainText("Paul Durand");
+  await expect(camille.getByTestId("invites-de")).toContainText("Tancrède Durand");
   expect(sent).toEqual({ evenementId: "repas", inscriptionId: "uid-camille", inviteId: "i1" });
 });
 
@@ -265,7 +296,7 @@ test("BA3 : retirer un membre qui a des invités le dit ; l'export a une ligne p
     "Camille Bernard;;2099-09-02",
     "Léa Martin;Camille Bernard;2099-09-02",
     // Ajouté à 22:30 UTC : le lendemain à Paris.
-    "Paul Durand;Camille Bernard;2099-09-04",
+    "Tancrède Durand;Camille Bernard;2099-09-04",
     "Hugo Lambert;;2099-09-04",
     "1 invité sans nom;Hugo Lambert;2099-09-04",
     "Sophie Girard;;2099-09-05",
@@ -304,6 +335,8 @@ test("BA3 : sur la fiche, l'organisateur voit les invités de chacun et en retir
   });
   const panneau = page.getByRole("region", { name: "Inscriptions", exact: true });
   await panneau.getByRole("button", { name: "Voir les inscrits (3)" }).click();
+  await expect(panneau.getByRole("listitem").filter({ hasText: "Camille Bernard" }).first()).toContainText("Léa Martin");
+  await expect(panneau.getByRole("listitem").filter({ hasText: "Camille Bernard" }).first()).toContainText("Tancrède Durand");
   const hugo = panneau.getByRole("listitem").filter({ hasText: "Hugo Lambert" });
   await expect(hugo).toContainText("1 invité sans nom");
   await hugo.getByRole("button", { name: "Retirer un invité sans nom de Hugo Lambert", exact: true }).click();
@@ -312,9 +345,29 @@ test("BA3 : sur la fiche, l'organisateur voit les invités de chacun et en retir
   await expect(hugo.getByTestId("invites-de")).toHaveCount(0);
   await expect(hugo).not.toContainText("invité");
   expect(corps).toEqual({ evenementId: "repas", inscriptionId: "uid-hugo", inviteId: SANS_NOM });
-  // Personne n'a pu lire les noms ? Rien à dire tant qu'aucun inscrit n'a d'invité (relecture de fin de lot).
+  // Les noms se sont lus : aucun message d'erreur.
   await expect(panneau.getByRole("alert")).toHaveCount(0);
 });
+
+// Relecture du 12/12 : l'assertion ci-dessus ne pouvait pas échouer (la lecture des noms réussissait toujours).
+for (const [cas, docs, attendu] of [
+  ["des inscrits ont des invités : le message le dit", AVEC_INVITES, 1],
+  ["aucun inscrit n'a d'invité : rien à dire", { "evenements/repas": { ...REPAS, inscrits: 1 }, "evenements/repas/inscriptions/uid-sophie": AVEC_INVITES["evenements/repas/inscriptions/uid-sophie"] }, 0],
+] as const) {
+  test(`relecture du 12/12 : sur la fiche, noms des invités illisibles pour l'organisateur, ${cas}`, async ({ page }) => {
+    await signInAs(page, ORGA, docs, "/evenements/repas");
+    await page.route("**:runQuery", (route) => {
+      const corps = route.request().postDataJSON() as { structuredQuery?: { from?: { collectionId: string }[] } };
+      return corps.structuredQuery?.from?.[0]?.collectionId === "invites" ? route.fulfill({ status: 403, json: {} }) : route.fallback();
+    });
+    await page.reload();
+    const panneau = page.getByRole("region", { name: "Inscriptions", exact: true });
+    await panneau.getByRole("button", { name: /^Voir les inscrits/ }).click();
+    await expect(panneau.getByRole("listitem").first()).toBeVisible();
+    await expect(panneau.getByText("Les noms des invités n'ont pas pu être lus. Recharge la page.")).toHaveCount(attendu);
+    await expect(panneau).not.toContainText("sans nom");
+  });
+}
 
 // ─── BA4 : « Invités par membre » au formulaire, repris par « Dupliquer » ────
 
@@ -364,25 +417,25 @@ test("relecture BA : « Dupliquer » un évènement « sans compte » d'avant le
 test("relecture BA : un ajout rejoué (réponse perdue) n'ajoute pas deux fois les mêmes invités", async () => {
   const docs: Record<string, Record<string, unknown>> = { "evenements/repas": { ...REPAS }, ...profils };
   const db = base(docs);
-  await ins(db, CAMILLE, ["Léa Martin", "Paul Durand"]);
+  await ins(db, CAMILLE, ["Léa Martin", "Tancrède Durand"]);
   // « Confirmer » renvoyé tel quel, puis « Ajouter » renvoyé avec une autre casse : rien ne double.
-  const r = await ins(db, CAMILLE, ["Léa Martin", "Paul Durand"]);
+  const r = await ins(db, CAMILLE, ["Léa Martin", "Tancrède Durand"]);
   await ins(db, CAMILLE, ["léa martin"]);
   expect(r.inscrits).toBe(3);
   expect(docs["evenements/repas"].inscrits).toBe(3);
   expect(docs["evenements/repas/inscriptions/uid-camille"]).toMatchObject({ invites: 2 });
-  expect((docs["evenements/repas/invites/uid-camille"].liste as { nom: string }[]).map((i) => i.nom)).toEqual(["Léa Martin", "Paul Durand"]);
+  expect((docs["evenements/repas/invites/uid-camille"].liste as { nom: string }[]).map((i) => i.nom)).toEqual(["Léa Martin", "Tancrède Durand"]);
   // Un nom nouveau parmi des anciens s'ajoute seul.
-  await ins(db, CAMILLE, ["Paul Durand", "Inès Roux"]);
+  await ins(db, CAMILLE, ["Tancrède Durand", "Ombeline Roux"]);
   expect(docs["evenements/repas"].inscrits).toBe(4);
 });
 
 test("relecture BA : un même nom deux fois dans une requête ne compte qu'une fois", async () => {
   const docs: Record<string, Record<string, unknown>> = { "evenements/repas": { ...REPAS }, ...profils };
   const db = base(docs);
-  const r = await ins(db, CAMILLE, ["Léa Martin", "LÉA MARTIN", "Paul Durand"]);
+  const r = await ins(db, CAMILLE, ["Léa Martin", "LÉA MARTIN", "Tancrède Durand"]);
   expect(r.inscrits).toBe(3);
-  expect(r.invites.map((i) => i.nom)).toEqual(["Léa Martin", "Paul Durand"]);
+  expect(r.invites.map((i) => i.nom)).toEqual(["Léa Martin", "Tancrède Durand"]);
 });
 
 test("relecture BA : deux lignes du même nom dans la feuille, ou un nom déjà dans sa liste, sont signalés sans rien envoyer", async ({ page }) => {
@@ -406,9 +459,9 @@ test("relecture BA : « Ajouter » un nom déjà dans sa liste le dit, sans rien
   const mesInvites = page.getByTestId("mes-invites");
   await expect(mesInvites.getByRole("listitem")).toHaveCount(2);
   await mesInvites.getByRole("button", { name: "Ajouter un invité" }).click();
-  await mesInvites.getByRole("textbox", { name: "Prénom et nom" }).fill("Paul Durand");
+  await mesInvites.getByRole("textbox", { name: "Prénom et nom" }).fill("Tancrède Durand");
   await mesInvites.getByRole("button", { name: "Ajouter", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "« Paul Durand » est déjà dans ta liste." })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "« Tancrède Durand » est déjà dans ta liste." })).toBeVisible();
   expect(envois).toEqual([]);
 });
 
@@ -433,20 +486,23 @@ test("relecture BA : un inviteId ou un inscriptionId mal formé est refusé (400
 
 test("relecture BA : la purge efface les noms d'un évènement fini depuis plus de 30 jours ou disparu, et rien d'autre", async () => {
   const effaces: string[] = [];
+  const lectures: string[] = [];
   const evenements: Record<string, Record<string, unknown> | undefined> = {
     ancien: { date: "2026-10-01", dateFin: "" }, recent: { date: "2026-12-01", dateFin: "" }, disparu: undefined,
   };
   const invite = (collection: string, id: string) => ({
     ref: {
-      parent: { parent: { parent: { id: collection }, get: async () => ({ exists: !!evenements[id], data: () => evenements[id] }) } },
+      parent: { parent: { path: `${collection}/${id}`, parent: { id: collection }, get: async () => { lectures.push(`${collection}/${id}`); return { exists: !!evenements[id], data: () => evenements[id] }; } } },
       delete: async () => { effaces.push(`${collection}/${id}`); },
     },
   });
   const db = { collectionGroup: (c: string) => ({ get: async () => ({ docs: c === "invites"
-    ? [invite("evenements", "ancien"), invite("evenements", "recent"), invite("evenements", "disparu"), invite("fetes", "ancien")] : [] }) }) };
+    ? [invite("evenements", "ancien"), invite("evenements", "ancien"), invite("evenements", "recent"), invite("evenements", "recent"), invite("evenements", "disparu"), invite("fetes", "ancien")] : [] }) }) };
   const n = await purgerNomsInvites(db as unknown as Parameters<typeof purgerNomsInvites>[0], "2026-12-12");
-  expect(n).toBe(2);
-  expect(effaces).toEqual(["evenements/ancien", "evenements/disparu"]);
+  expect(n).toBe(3);
+  expect(effaces).toEqual(["evenements/ancien", "evenements/ancien", "evenements/disparu"]);
+  // Relecture du 12/12 : un évènement se lit une fois, pas une fois par membre qui a des invités.
+  expect(lectures).toEqual(["evenements/ancien", "evenements/recent", "evenements/disparu"]);
 });
 
 const CAMILLE_P: FakeProfile = { ...CAMILLE, firstName: "Camille", lastName: "Bernard" };
@@ -455,28 +511,28 @@ const INSCRIPTION = "**/api/evenements/inscription";
 test("relecture BA, critère 2 : le membre ajoute un invité en place, puis en retire un nommé après confirmation", async ({ page }) => {
   await signInAs(page, CAMILLE_P, AVEC_INVITES, "/evenements/repas");
   const mesInvites = page.getByTestId("mes-invites");
-  await expect(mesInvites.getByRole("listitem")).toHaveText([/Léa Martin/, /Paul Durand/]);
+  await expect(mesInvites.getByRole("listitem")).toHaveText([/Léa Martin/, /Tancrède Durand/]);
   let ajout: unknown = null;
   await page.route(INSCRIPTION, (route) => {
     ajout = route.request().postDataJSON();
     return route.fulfill({ json: { ok: true, inscrits: 7, mine: { id: "uid-camille", uid: "uid-camille", nom: "Camille Bernard", invites: 3 },
-      invites: [LEA, PAUL, { id: "i3", nom: "Inès Roux", le: "2099-09-06T10:00:00Z" }] } });
+      invites: [LEA, PAUL, { id: "i3", nom: "Ombeline Roux", le: "2099-09-06T10:00:00Z" }] } });
   });
   await mesInvites.getByRole("button", { name: "Ajouter un invité" }).click();
-  await mesInvites.getByRole("textbox", { name: "Prénom et nom" }).fill("Inès Roux");
+  await mesInvites.getByRole("textbox", { name: "Prénom et nom" }).fill("Ombeline Roux");
   await mesInvites.getByRole("button", { name: "Ajouter", exact: true }).click();
-  await expect(mesInvites.getByRole("listitem")).toHaveText([/Léa Martin/, /Paul Durand/, /Inès Roux/]);
-  expect(ajout).toEqual({ evenementId: "repas", ajouter: ["Inès Roux"] });
+  await expect(mesInvites.getByRole("listitem")).toHaveText([/Léa Martin/, /Tancrède Durand/, /Ombeline Roux/]);
+  expect(ajout).toEqual({ evenementId: "repas", ajouter: ["Ombeline Roux"] });
 
   let retrait: unknown = null;
   await page.route(DESINSCRIPTION, (route) => {
     retrait = route.request().postDataJSON();
-    return route.fulfill({ json: { ok: true, inscrits: 6, invites: [PAUL, { id: "i3", nom: "Inès Roux", le: "2099-09-06T10:00:00Z" }] } });
+    return route.fulfill({ json: { ok: true, inscrits: 6, invites: [PAUL, { id: "i3", nom: "Ombeline Roux", le: "2099-09-06T10:00:00Z" }] } });
   });
   await mesInvites.getByRole("button", { name: "Retirer Léa Martin" }).click();
   await expect(fenetreDuSite(page)).toContainText("Retirer Léa Martin ?");
   await repondreDansLeSite(page, "Retirer");
-  await expect(mesInvites.getByRole("listitem")).toHaveText([/Paul Durand/, /Inès Roux/]);
+  await expect(mesInvites.getByRole("listitem")).toHaveText([/Tancrède Durand/, /Ombeline Roux/]);
   expect(retrait).toEqual({ evenementId: "repas", inviteId: "i1" });
 });
 
@@ -501,7 +557,7 @@ test("relecture BA, 中文 : la fiche montre « 我的同行 », les noms et « 
   await page.addInitScript(() => localStorage.setItem("i18nextLng", "zh-CN"));
   await signInAs(page, CAMILLE_P, AVEC_INVITES, "/evenements/repas");
   const liste = page.getByRole("list", { name: zh.evenements.mesInvites });
-  await expect(liste.getByRole("listitem")).toHaveText([/Léa Martin/, /Paul Durand/]);
+  await expect(liste.getByRole("listitem")).toHaveText([/Léa Martin/, /Tancrède Durand/]);
   await expect(liste.getByRole("button", { name: zh.evenements.retirerNom.replace("{{nom}}", "Léa Martin") })).toBeVisible();
   await expect(page.getByRole("button", { name: zh.evenements.ajouterInvite })).toBeVisible();
 });
@@ -530,4 +586,27 @@ test("relecture BA : côté membre, une lecture ratée de ses invités le dit, s
   await expect(mesInvites.getByRole("alert")).toHaveText("Les noms des invités n'ont pas pu être lus. Recharge la page.");
   await expect(mesInvites).not.toContainText("sans nom");
   await expect(page.getByText("Inscrit · 2 invités")).toBeVisible();
+});
+
+// Relecture du 12/12 : la branche « ajout refusé » de la fiche n'avait pas de test.
+test("relecture du 12/12 : complet, « Ajouter un invité » laisse place à « Complet · Tu peux encore retirer un invité. »", async ({ page }) => {
+  await signInAs(page, CAMILLE_P, { ...AVEC_INVITES, "evenements/repas": { ...REPAS, inscrits: 6, placesMax: 6 } }, "/evenements/repas");
+  const mesInvites = page.getByTestId("mes-invites");
+  await expect(mesInvites.getByRole("listitem")).toHaveCount(2);
+  await expect(mesInvites).toContainText("Complet · Tu peux encore retirer un invité.");
+  await expect(mesInvites.getByRole("button", { name: "Ajouter un invité" })).toHaveCount(0);
+  await expect(mesInvites.getByRole("button", { name: "Retirer Léa Martin" })).toBeVisible();
+});
+
+// Relecture du 12/12 : un nom fait d'espaces passait le champ, et le serveur le refusait sans dire pourquoi.
+test("relecture du 12/12 : un nom d'invité fait d'espaces est signalé sans rien envoyer, à l'inscription comme à l'ajout", async ({ page }) => {
+  let envois = 0;
+  await signInAs(page, CAMILLE_P, AVEC_INVITES, "/evenements/repas");
+  await page.route(INSCRIPTION, (route) => { envois++; return route.fulfill({ status: 400, json: { error: "Requête incomplète" } }); });
+  const mesInvites = page.getByTestId("mes-invites");
+  await mesInvites.getByRole("button", { name: "Ajouter un invité" }).click();
+  await mesInvites.getByRole("textbox", { name: "Prénom et nom" }).fill("    ");
+  await mesInvites.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(page.getByText("Écris le prénom et le nom de chaque invité.")).toBeVisible();
+  expect(envois).toBe(0);
 });

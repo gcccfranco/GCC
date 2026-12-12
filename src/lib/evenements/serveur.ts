@@ -121,6 +121,9 @@ export async function inscrire(
       const mine = { id: iid, uid: user!.uid, nom: existing.data()?.nom as string, invites: avant, createdAt: existing.data()?.createdAt as string };
       return { inscrits: e.inscrits ?? 0, mine, invites: liste };
     }
+    // Un membre déjà inscrit n'ajoute plus d'invité une fois l'évènement commencé, même « Ouvertes » forcées : l'écran
+    // ne l'offre plus, et il ne pourrait plus le retirer (son retrait se ferme au début). Décision déléguée, 12/12.
+    if (existing?.exists && ajouter.length && aCommence(e, nowIsoParis())) throw new HttpError(409, REFUS.commencee, "commencee");
     const total = user ? avant + ajouter.length : invites;
     if (user && ajouter.length && total > invitesParMembre(e)) {
       throw new HttpError(409, "Tu as atteint le nombre d'invités permis.", "tropDInvites");
@@ -174,9 +177,11 @@ export async function desinscrire(
 
     if (inviteId) {
       const reste = liste.filter((i) => i.id !== inviteId);
-      if (inviteId === SANS_NOM ? invites - liste.length <= 0 : reste.length === liste.length) {
-        throw new HttpError(404, "Invité introuvable", "inviteIntrouvable");
-      }
+      if (inviteId === SANS_NOM && invites - liste.length <= 0) throw new HttpError(404, "Invité introuvable", "inviteIntrouvable");
+      // Rejouable : un invité nommé déjà retiré (réponse perdue, puis « Retirer » renvoyé) ne lève plus 404 ; rien ne
+      // s'écrit et l'état du moment est rendu, pour que l'écran retire la ligne (relecture du 12/12). Un invité sans
+      // nom ne se rejoue pas : rien ne distingue le même du suivant.
+      if (inviteId !== SANS_NOM && reste.length === liste.length) return { inscrits: e.inscrits ?? 0, invites: liste };
       const inscrits = Math.max(0, (e.inscrits ?? 0) - 1);
       tx.update(iref, { invites: Math.max(0, invites - 1) });
       if (inviteId !== SANS_NOM) {
@@ -213,11 +218,17 @@ export function nomsInvitesPerimes(e: Pick<Evenement, "date" | "dateFin"> | null
 /** Efface les noms d'invités périmés (cron quotidien) ; rend le nombre de documents effacés. */
 export async function purgerNomsInvites(db: FirebaseFirestore.Firestore, today: string): Promise<number> {
   let n = 0;
+  // Un évènement se lit une fois, pas une fois par membre qui a des invités (le cron a 60 s).
+  const perimes = new Map<string, Promise<boolean>>();
   for (const doc of (await db.collectionGroup("invites").get()).docs) {
     const parent = doc.ref.parent.parent;
     if (!parent || parent.parent.id !== "evenements") continue;
-    const e = await parent.get();
-    if (nomsInvitesPerimes(e.exists ? (e.data() as Evenement) : null, today)) { await doc.ref.delete(); n++; }
+    let perime = perimes.get(parent.path);
+    if (!perime) {
+      perime = parent.get().then((e) => nomsInvitesPerimes(e.exists ? (e.data() as Evenement) : null, today));
+      perimes.set(parent.path, perime);
+    }
+    if (await perime) { await doc.ref.delete(); n++; }
   }
   return n;
 }

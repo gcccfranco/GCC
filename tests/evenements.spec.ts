@@ -13,7 +13,7 @@ import { canSeeInscrits } from "../src/lib/access";
 const base: Omit<Evenement, "id" | "titre"> = {
   type: "sport", pour: "eglise", date: "2026-10-10", heure: "19:00", heureFin: "", dateFin: "", lieu: "Parc de Bercy",
   description: "Match amical, venez nombreux.", liens: [], images: [], placesMax: 10, inscriptionOuverte: true, sansCompte: true, lienExterne: "",
-  contact: "", organisateurUid: "uid-steph", organisateurNom: "Steph", epingle: false, expiresAt: null, inscrits: 4,
+  contact: "", organisateurUid: "uid-steph", organisateurNom: "Sixtine", epingle: false, expiresAt: null, inscrits: 4,
   createdAt: "2026-09-20T10:00:00Z", updatedAt: "2026-09-20T10:00:00Z",
 };
 const FOOT: Omit<Evenement, "id"> = { ...base, titre: "Foot au parc" };
@@ -99,7 +99,7 @@ test("fiche sans compte : détails, places restantes, formulaire sans compte, au
   await expect(fiche.getByText("19:00")).toBeVisible();
   await expect(page.getByText("Match amical, venez nombreux.")).toBeVisible();
   await expect(fiche.getByText("6 places restantes")).toBeVisible();
-  await expect(fiche.getByText("Pour plus d'infos : Steph")).toBeVisible();
+  await expect(fiche.getByText("Pour plus d'infos : Sixtine")).toBeVisible();
   await page.getByRole("button", { name: "S'inscrire" }).click();
   await expect(page.getByLabel("Ton nom")).toBeVisible();
   await expect(page.getByText("Jo L.")).toHaveCount(0);
@@ -136,9 +136,9 @@ test("onglets : un connecté voit Évènements et Salles, la page de la fête al
 // ─── Tranche E2 : créer, modifier, dupliquer, supprimer, push à la création ──
 
 const ALICE: FakeProfile = { uid: "uid-alice", email: "alice@example.com", firstName: "Alice", lastName: "Q.", dansEquipes: ["evenementiel", "edd"], referentDe: ["evenementiel", "edd"], responsabilites: ["orga"] /* lot RS : la coordination vient du Comité Orga */ };
-// Lot U6, B3 : la gestion d'un évènement est au Back-Office, ouvert aux responsables ; Steph
+// Lot U6, B3 : la gestion d'un évènement est au Back-Office, ouvert aux responsables ; Sixtine
 // organise avec le droit d'annonces de sa section.
-const STEPH: FakeProfile = { uid: "uid-steph", email: "steph@example.com", firstName: "Steph", lastName: "R.", ...presidentGroupe("bonte") };
+const STEPH: FakeProfile = { uid: "uid-steph", email: "steph@example.com", firstName: "Sixtine", lastName: "R.", ...presidentGroupe("bonte") };
 const RESP_PAIX: FakeProfile = { uid: "uid-resp", email: "resp@example.com", firstName: "Ruth", lastName: "K.", serviceRoles: { "Groupe Paix": ["presidence"] }, ...presidentGroupe("paix") };
 
 /** Agencement v18 (B3) : au Back-Office, Dupliquer et Supprimer sont dans le menu « ⋯ » de la fiche de gestion. */
@@ -265,8 +265,8 @@ const tacheLiee = (over: Record<string, unknown>) => ({
 });
 const DOCS_TACHES = {
   ...DOCS,
-  "equipes/evenementiel/taches/e1": tacheLiee({ responsableUid: "uid-steph", responsableNom: "Steph R.", lien: "https://exemple.org/salle", note: "Avant midi", prevenir: { equipe: "da" } }),
-  "equipes/evenementiel/taches/e1/fois/2026-12-10": { date: "2026-12-10", parUid: "uid-steph", parNom: "Steph R.", le: "2026-09-30T09:00:00Z", etat: "terminee", debutLe: "" },
+  "equipes/evenementiel/taches/e1": tacheLiee({ responsableUid: "uid-steph", responsableNom: "Sixtine R.", lien: "https://exemple.org/salle", note: "Avant midi", prevenir: { equipe: "da" } }),
+  "equipes/evenementiel/taches/e1/fois/2026-12-10": { date: "2026-12-10", parUid: "uid-steph", parNom: "Sixtine R.", le: "2026-09-30T09:00:00Z", etat: "terminee", debutLe: "" },
   "equipes/evenementiel/taches/e2": tacheLiee({ titre: "Commander le goûter", echeance: "2026-12-23" }),
   // Ni celle d'un autre évènement, ni celle sans évènement, ni celle d'un pôle qui n'est pas le sien.
   "equipes/evenementiel/taches/e3": tacheLiee({ titre: "Ballons du foot", evenement: { id: "foot", titre: "Foot au parc" } }),
@@ -299,7 +299,7 @@ test("dupliquer : Copier aussi ses 2 tâches écrit deux tâches liées au nouve
   // Du 24/12/2026 au 24/12/2027 : 365 jours, chaque échéance garde son délai.
   expect(copies[0].data).toMatchObject({
     titre: "Réserver la salle", equipe: "evenementiel", echeance: "2027-12-10", repetition: null, evenement: lie, auteurUid: "uid-alice",
-    responsableUid: "uid-steph", responsableNom: "Steph R.", lien: "https://exemple.org/salle", note: "Avant midi", prevenir: { equipe: "da" },
+    responsableUid: "uid-steph", responsableNom: "Sixtine R.", lien: "https://exemple.org/salle", note: "Avant midi", prevenir: { equipe: "da" },
   });
   expect(copies[1].data).toMatchObject({ titre: "Commander le goûter", echeance: "2027-12-23", repetition: null, evenement: lie });
   // La fiche du nouvel évènement montre ses deux tâches.
@@ -404,7 +404,7 @@ test("membre : « S'inscrire », deux invités nommés, « Confirmer » envoie l
   await page.route(INSCRIPTION, (route) => {
     sent = { body: route.request().postDataJSON(), auth: route.request().headers()["authorization"] };
     return route.fulfill({ json: { ok: true, inscrits: 7, mine: { id: "uid-jo", nom: "Jo L.", invites: 2 },
-      invites: [{ id: "i1", nom: "Léa Martin", le: "2026-09-21T10:00:00Z" }, { id: "i2", nom: "Paul Durand", le: "2026-09-21T10:00:00Z" }] } });
+      invites: [{ id: "i1", nom: "Léa Martin", le: "2026-09-21T10:00:00Z" }, { id: "i2", nom: "Tancrède Durand", le: "2026-09-21T10:00:00Z" }] } });
   });
   await page.getByRole("button", { name: "S'inscrire" }).click();
   await expect(page.getByText("Je viens")).toBeVisible();
@@ -412,15 +412,15 @@ test("membre : « S'inscrire », deux invités nommés, « Confirmer » envoie l
   await page.getByRole("button", { name: "Ajouter un invité" }).click();
   await page.getByRole("textbox", { name: "Prénom et nom" }).last().fill("Léa Martin");
   await page.getByRole("button", { name: "Ajouter un invité" }).click();
-  await page.getByRole("textbox", { name: "Prénom et nom" }).last().fill("Paul Durand");
+  await page.getByRole("textbox", { name: "Prénom et nom" }).last().fill("Tancrède Durand");
   await page.getByRole("button", { name: "Confirmer · 3 places" }).click();
   await expect(page.getByTestId("fiche-carte").getByText("Inscrit", { exact: true })).toBeVisible();
   const mesInvites = page.getByTestId("mes-invites");
-  await expect(mesInvites.getByRole("listitem")).toHaveText([/Léa Martin/, /Paul Durand/]);
+  await expect(mesInvites.getByRole("listitem")).toHaveText([/Léa Martin/, /Tancrède Durand/]);
   await expect(page.getByText("3 places restantes")).toBeVisible();
   await expect(page.getByRole("button", { name: "Me désinscrire" })).toBeVisible();
   expect(sent!.auth).toMatch(/^Bearer /);
-  expect(sent!.body).toEqual({ evenementId: "foot", ajouter: ["Léa Martin", "Paul Durand"] });
+  expect(sent!.body).toEqual({ evenementId: "foot", ajouter: ["Léa Martin", "Tancrède Durand"] });
 });
 
 test("membre déjà inscrit (invité d'avant le lot BA, sans nom) : voit sa place et se désinscrit après confirmation", async ({ page }) => {
@@ -627,10 +627,10 @@ test("L1 calendrier sans compte : « S'inscrire » sur les cartes ouvertes, rien
 });
 
 test("L2 fiche : bannière, lignes date · horaire · lieu, « Pour plus d'infos », bouton plein « S'inscrire », invités derrière, compteur", async ({ page }) => {
-  await member(page, JO, "/evenements/foot", { ...DOCS, "evenements/foot": { ...FOOT, heureFin: "21:00", images: ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="], contact: "Steph 06 00 00 00 00" } });
+  await member(page, JO, "/evenements/foot", { ...DOCS, "evenements/foot": { ...FOOT, heureFin: "21:00", images: ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="], contact: "Sixtine 06 00 00 00 00" } });
   await expect(page.getByRole("img", { name: "Foot au parc" })).toBeVisible();
   await expect(page.getByText("19:00 – 21:00")).toBeVisible();
-  await expect(page.getByText("Pour plus d'infos : Steph 06 00 00 00 00")).toBeVisible();
+  await expect(page.getByText("Pour plus d'infos : Sixtine 06 00 00 00 00")).toBeVisible();
   await expect(page.getByText("4 déjà inscrits")).toBeVisible();
   // Lot BA : les invités se nomment un à un, derrière « S'inscrire ».
   await expect(page.getByRole("button", { name: "Ajouter un invité" })).toHaveCount(0);
@@ -772,7 +772,7 @@ test("le créateur s'inscrit à son propre évènement", async ({ page }) => {
   let sent: { evenementId: string; ajouter: string[] } | null = null;
   await page.route(INSCRIPTION, (route) => {
     sent = route.request().postDataJSON();
-    return route.fulfill({ json: { ok: true, inscrits: 5, mine: { id: "uid-steph", nom: "Steph R.", invites: 0 }, invites: [] } });
+    return route.fulfill({ json: { ok: true, inscrits: 5, mine: { id: "uid-steph", nom: "Sixtine R.", invites: 0 }, invites: [] } });
   });
   await page.getByTestId("fiche-carte").getByRole("button", { name: "S'inscrire" }).click();
   await page.getByRole("button", { name: "Confirmer" }).click();
@@ -831,10 +831,10 @@ test("formulaire : libellés de 13 px semi-gras gris (corrections du design, -13
 
 test("calendrier : un évènement à venir est une grande carte comme la maquette", async ({ page }, info) => {
   test.skip(enGrand(info), CARTES_EN_UN_VOLET);
-  await member(page, JO, "/evenements", { ...DOCS, "evenements/foot": { ...FOOT, heureFin: "21:00", contact: "Steph R." } });
+  await member(page, JO, "/evenements", { ...DOCS, "evenements/foot": { ...FOOT, heureFin: "21:00", contact: "Sixtine R." } });
   const carte = page.getByRole("link", { name: /Foot au parc/ });
   await expect(carte.getByTestId("tuile"), "sans image : la vignette de date").toBeVisible();
-  for (const texte of ["Sport", "Toute l'église", "samedi 10 octobre 2026", "19:00 – 21:00", "Parc de Bercy", "Pour plus d'infos : Steph R.", "S'inscrire", "4 déjà inscrits"]) {
+  for (const texte of ["Sport", "Toute l'église", "samedi 10 octobre 2026", "19:00 – 21:00", "Parc de Bercy", "Pour plus d'infos : Sixtine R.", "S'inscrire", "4 déjà inscrits"]) {
     await expect(carte).toContainText(texte);
   }
   const [titre, date, bouton, compteur] = await Promise.all(
