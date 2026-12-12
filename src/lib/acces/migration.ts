@@ -363,7 +363,7 @@ function acces(p: UserProfile, backOffice: boolean, services: { role: string }[]
   const h = canUseHarmonie(user, services, p, backOffice);
   if (h.piano) m.set("harmonie:piano", "Harmonie (piano)");
   if (h.guitare) m.set("harmonie:guitare", "Harmonie (guitare)");
-  if (isCoordination(user, p, backOffice)) m.set("coordination", "coordination (scène, fêtes, évènements de l'Église)");
+  if (isCoordination(user, p, backOffice)) m.set("coordination", "coordination (scène, fêtes, évènements de l'église)");
   for (const k of org.TOUS_LES_PLANNINGS) {
     if (canEditPlanning(user, p, k, backOffice)) m.set(`remplir:${k}`, `remplit le planning ${planningLibelle(k)}`);
   }

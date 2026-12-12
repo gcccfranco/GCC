@@ -65,7 +65,7 @@ function pertesDe(d: Donnees, finales: string[]): string[] {
   const referentDe = liste(d.referentDe);
   const perd: string[] = [];
   if (referentDe.includes("regie")) perd.push("Sono, Sono Live, PPT du Culte");
-  if (referentDe.includes("louange")) perd.push("coordination (scène, évènements de l'Église), notifier la Louange");
+  if (referentDe.includes("louange")) perd.push("coordination (scène, évènements de l'église), notifier la Louange");
   if (referentDe.includes("edd")) perd.push("coordination");
   // Seuls les comités des groupes (`comite-paix`…) créaient des évènements de section ; `comite-franco` est une équipe.
   const comitesDeGroupe = referentDe.filter((r) => TABLE_GROUPES.some((g) => g.comite === r));

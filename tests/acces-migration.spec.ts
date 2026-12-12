@@ -209,7 +209,7 @@ test.describe("le relevé", () => {
     const vera = releve.droitsSansEquivalent.find((x) => x.uid === "u-vera")!;
     expect(vera.droits).toEqual(["coordination", "notify : *", "plannings : Culte"]);
     expect(releve.perdent.find((x) => x.uid === "u-vera")?.pertes).toEqual(
-      expect.arrayContaining(["coordination (scène, fêtes, évènements de l'Église)", "remplit le planning Culte"]),
+      expect.arrayContaining(["coordination (scène, fêtes, évènements de l'église)", "remplit le planning Culte"]),
     );
     expect(releve.droitsSansEquivalent.some((x) => x.uid === "u-orga" || x.uid === "uid-admin")).toBe(false);
   });

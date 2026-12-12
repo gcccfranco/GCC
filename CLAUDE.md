@@ -75,6 +75,7 @@ Une seule suite Playwright à la fois (ports 3100 à 3102). Commandes de test ra
   demande explicite : `docs/audit-ui-apple-design.md` § 2 « Restent gelés ».
 - **Questions** : trancher soi-même ce qui se défait facilement, en l'écrivant dans la spec (« décision déléguée,
   JJ/MM », avec la raison) ; demander à Timothée ce qui est difficile à défaire ou sort de ses décisions.
+- **« Église » / « église »** (Timothée, 12/12/2026) : « Église » seulement comme nom d'écran (onglet, titre, renvoi à la page) ; « l'église » en minuscule dans toute phrase.
 - Une nouvelle consigne durable de Timothée s'écrit ici, en une ligne, pas seulement en mémoire.
 
 ## Travailler économe (Timothée : « be limit usage aware »)

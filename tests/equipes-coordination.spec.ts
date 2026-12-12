@@ -98,14 +98,14 @@ test("Personnes : la fiche d'un référent EDD dit « Coordination » dans « Ce
     await expect(carteDroits(page)).toContainText(/Admin\s*Non/);
     await expect(carteDroits(page)).not.toContainText("Coordination");
     // lot RS : la fiche dit la raison « Comité Orga » (la coordination), avec son libellé de responsabilité
-    await expect(fiche(page).getByRole("region", { name: "Ce que ça lui ouvre" })).toContainText("Créer et modifier les évènements et les réunions, publier des annonces, notifier toute l'Église, réserver la scène");
+    await expect(fiche(page).getByRole("region", { name: "Ce que ça lui ouvre" })).toContainText("Créer et modifier les évènements et les réunions, publier des annonces, notifier toute l'église, réserver la scène");
     await capture(page, "coordination-fiche");
   }
   // Un volet : la fiche est une page entière, « Modifier » ouvre le formulaire.
   await page.getByRole("button", { name: "Modifier", exact: true }).click();
   await expect(page.getByRole("button", { name: "Coordination", exact: true })).toHaveCount(0);
   await expect(page.getByText("Régler la scène, créer pour toute l'église, modifier tout évènement")).toHaveCount(0);
-  await expect(page.getByText("Créer et modifier les évènements et les réunions, publier des annonces, notifier toute l'Église, réserver la scène").first()).toBeVisible();
+  await expect(page.getByText("Créer et modifier les évènements et les réunions, publier des annonces, notifier toute l'église, réserver la scène").first()).toBeVisible();
   await capture(page, "coordination-formulaire");
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   // L'identité seule s'écrit : aucun droit (ni `coordination`, ni `equipes`…) ne part d'ici.
