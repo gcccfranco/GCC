@@ -208,6 +208,26 @@ test("sw.js, precache : la page d'une setlist, la liste et les scans sont gardé
   ]);
 });
 
+// Relecture du 12/12 : Outils › Hors-ligne de l'app Musiciens demandait ses pages (`/musiciens/…`), que le service
+// worker écartait : hors ligne, l'app n'avait aucune page.
+test("sw.js, precache : les pages de l'app Musiciens (accueil et setlist) sont gardées avec leurs fichiers, et relues à chaque demande", async () => {
+  let version = "aaa";
+  const sw = monterSw((chemin) => (chemin.startsWith("/musiciens/")
+    ? rep(`${chemin}@${version}`, "text/html; charset=utf-8", `<script src="/_next/static/chunks/app-${version}.js"></script>`)
+    : rep(chemin)));
+  await sw.precache(["/musiciens/setlists/s1/", "/musiciens/", "/musiciens/../admin/"]);
+  expect(sw.chemins()).toEqual(["/musiciens/setlists/s1/", "/_next/static/chunks/app-aaa.js", "/musiciens/"]);
+  // Nouveau déploiement : la page est relue, ses nouveaux fichiers gardés.
+  version = "bbb";
+  await sw.precache(["/musiciens/"]);
+  expect(sw.magasin.get(`${ORIGINE}/musiciens/`)?.id).toBe("/musiciens/@bbb");
+  expect(sw.chemins()).toContain("/_next/static/chunks/app-bbb.js");
+  // Hors ligne, la navigation reçoit la copie.
+  const horsLigne = monterSw(() => null);
+  for (const [k, v] of sw.magasin) horsLigne.magasin.set(k, v);
+  expect((await horsLigne.requete("/musiciens/setlists/s1/?chant=2", "navigate"))?.id).toBe("/musiciens/setlists/s1/@aaa");
+});
+
 test("sw.js, precache : les scans respectent le plafond de /jianpu/", async () => {
   const sw = monterSw((chemin) => rep(chemin));
   for (let i = 0; i < 250; i++) await sw.cache.put(`/jianpu/vieux-${i}.webp`, rep("v"));

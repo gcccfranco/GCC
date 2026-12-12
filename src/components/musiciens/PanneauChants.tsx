@@ -195,6 +195,7 @@ function ListeGroupee({ chants, ligne }: { chants: SongIndexEntry[]; ligne: (s: 
 /** Index de la liste « Tous » : toutes les lettres et une partie des caractères chinois (planche : « A C E … 爱 赞 # »),
  *  pour tenir dans la hauteur. Système en 11 px (D : KaiTi s'effiloche à cette taille). */
 function IndexChants({ chants, conteneur }: { chants: SongIndexEntry[]; conteneur: React.RefObject<HTMLDivElement | null> }) {
+  const { t } = useTranslation();
   const groupes = grouper(chants).map((g) => g.l);
   const latins = groupes.filter((l) => !estChinois(l));
   const chinois = groupes.filter(estChinois);
@@ -205,7 +206,7 @@ function IndexChants({ chants, conteneur }: { chants: SongIndexEntry[]; conteneu
     if (el && conteneur.current) conteneur.current.scrollTop = el.offsetTop;
   };
   return (
-    <nav data-index-chants aria-label="Index" className="absolute bottom-0 right-0.5 top-0 flex w-6 flex-col items-center justify-center text-[11px] font-semibold text-[#98989f]">
+    <nav data-index-chants aria-label={t("appMusiciens.chants.index")} className="absolute bottom-0 right-0.5 top-0 flex w-6 flex-col items-center justify-center text-[11px] font-semibold text-[#98989f]">
       {index.map((l) => (
         <button key={l} type="button" data-index-lettre={l} onClick={() => aller(l)} className="min-h-0 shrink leading-[1.25] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/70">{l}</button>
       ))}

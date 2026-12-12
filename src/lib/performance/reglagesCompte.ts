@@ -73,6 +73,21 @@ export async function noterSurCompte(uid: string, cle: (typeof CLES_REGLAGES)[nu
 
 const ENVOYES = "reglages-compte-envoyes";
 
+/** Dernières valeurs du compte connues de cet appareil (lues ou envoyées), gardées d'un lancement à l'autre : ce qui
+ *  en diffère a été réglé ici sans avoir pu partir (hors ligne, envoi en échec) et ne doit pas être écrasé. */
+const CONNUES = "reglages-compte-connues";
+function lireConnues(uid: string): Reglages | null {
+  try {
+    const r = JSON.parse(localStorage.getItem(`${CONNUES}-${uid}`) ?? "null");
+    return r && typeof r === "object" ? r as Reglages : null;
+  } catch { return null; }
+}
+function garderConnues(uid: string, r: Reglages) {
+  try { localStorage.setItem(`${CONNUES}-${uid}`, JSON.stringify(r)); } catch { /* stockage indisponible */ }
+}
+/** Délai avant un nouvel essai après un envoi en échec (pas d'essai toutes les 3 s hors ligne). */
+const REESSAI_MS = 30_000;
+
 /** GCC (site principal), à la première ouverture qui suit T5 : envoie sur le compte les valeurs de l'appareil, si le
  *  compte n'en a pas encore. Une seule fois par compte et par appareil. */
 export async function envoyerDepuisGcc(uid: string) {
@@ -89,34 +104,51 @@ export function synchroniser(uid: string, pret: () => void): () => void {
   let arrete = false;
   // Dernières valeurs connues du compte (lues ou envoyées) : seules les clés qui en diffèrent partent, posées sur le
   // compte relu, pour ne pas écraser ce qu'un autre appareil a réglé entre-temps (le dernier qui écrit une clé gagne).
-  let base: Reglages = {};
+  // Elle n'avance qu'après un envoi réussi : un envoi en échec repart au prochain passage.
+  const depart = instantane(uid);
+  let base: Reglages = lireConnues(uid) ?? depart;
+  let enEnvoi = false;
+  let pasAvant = 0;
   let minuterie: ReturnType<typeof setInterval> | undefined;
-  const pousser = () => {
-    if (arrete) return;
+  const pousser = (maintenant = false) => {
+    if (arrete || enEnvoi || (!maintenant && Date.now() < pasAvant)) return;
     const r = instantane(uid);
     const change = Object.fromEntries(Object.entries(r).filter(([k, v]) => base[k] !== v));
     if (!Object.keys(change).length) return;
-    base = r;
-    // Échec (hors ligne, règle) : pas de nouvel essai en boucle ; le prochain changement repartira.
-    void lireCompte(uid).then((c) => ecrireCompte(uid, { ...(c ?? {}), ...change })).catch(() => {});
+    enEnvoi = true;
+    void lireCompte(uid).then((c) => ecrireCompte(uid, { ...(c ?? {}), ...change }))
+      .then(() => { base = { ...base, ...change }; garderConnues(uid, base); pasAvant = 0; })
+      // Échec (hors ligne, règle) : nouvel essai dans 30 s au plus tôt, ou au passage en arrière-plan.
+      .catch(() => { pasAvant = Date.now() + REESSAI_MS; })
+      .finally(() => { enEnvoi = false; });
   };
-  const cache = () => { if (document.visibilityState === "hidden") pousser(); };
+  const cache = () => { if (document.visibilityState === "hidden") pousser(true); };
   void lireCompte(uid)
     .then((r) => {
       if (arrete) return;
-      if (r) { appliquer(uid, r); base = instantane(uid); }
-      else pousser(); // compte sans réglages : l'appareil les donne
+      if (!r) { base = {}; return; } // compte sans réglages : l'appareil les donne (premier passage de la minuterie)
+      // Le compte l'emporte, sauf sur ce que cet appareil a réglé sans avoir pu l'envoyer : depuis les dernières
+      // valeurs connues (lancement précédent hors ligne) ou depuis ce lancement (compte lu après les 4 s d'attente).
+      const ici = instantane(uid);
+      const enAttente = new Set(Object.keys(ici).filter((k) => ici[k] !== base[k]));
+      appliquer(uid, Object.fromEntries(Object.entries(r).filter(([k]) => !enAttente.has(k))));
+      // La base : l'appareil une fois le compte posé ; pour une clé en attente, la valeur du compte (elle diffère
+      // de l'appareil, donc elle partira).
+      base = instantane(uid);
+      for (const k of enAttente) { if (r[k] === undefined) delete base[k]; else base[k] = r[k]; }
+      garderConnues(uid, base);
     })
-    // Lecture en échec : l'appareil sert, et son état ne part pas sur le compte (il écraserait celui d'un autre appareil).
-    .catch(() => { base = instantane(uid); })
+    // Lecture en échec : l'appareil sert ; seul ce qui diffère des dernières valeurs connues du compte partira.
+    .catch(() => {})
     .finally(() => {
       if (arrete) return;
       pret();
+      pousser(true);
       minuterie = setInterval(pousser, 3000);
       document.addEventListener("visibilitychange", cache);
     });
   return () => {
-    if (minuterie) pousser(); // dernier changement, à la sortie
+    if (minuterie) pousser(true); // dernier changement, à la sortie
     arrete = true;
     clearInterval(minuterie);
     document.removeEventListener("visibilitychange", cache);

@@ -47,12 +47,12 @@ export function EcranIntrouvable({ backPath }: { backPath: string }) {
   );
 }
 
-export function EcranSansAcces() {
+export function EcranSansAcces({ backPath = "/setlists" }: { backPath?: string }) {
   const { t } = useTranslation();
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-3 px-4">
       <p className="text-sm text-muted-foreground">{t("setlists.detail.noAccess")}</p>
-      <Link href="/setlists" className="text-sm text-foreground hover:underline">{t("setlists.detail.back")}</Link>
+      <Link href={backPath} className="text-sm text-foreground hover:underline">{t("setlists.detail.back")}</Link>
     </div>
   );
 }

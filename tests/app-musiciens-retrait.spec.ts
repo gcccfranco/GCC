@@ -13,7 +13,7 @@ const csv = (rows: string[][]) => rows.map((r) => r.map((c) => `"${c}"`).join(",
 const FEUILLES: Record<string, string> = {
   Franco_Louange: csv([
     ["2026 DATE", "Présidence", "Choristes", "", "Pianiste", "Guitariste", "Batterie", "Sono + Live", "PPT", "Orateur", "Traducteur", "Sainte cène", "Notes"],
-    ["04/10", "Léa M.", "Noé T.", "Inès V.", "Ruth K.", "Samuel K.", "Paul D.", "Marc A.", "Rémi K.", "Hélène W.", "Jun L.", "", ""],
+    ["04/10", "Léa M.", "Noé T.", "Ombeline V.", "Ruth K.", "Samuel K.", "Tancrède D.", "Marc A.", "Rémi K.", "Gwenola W.", "Jun L.", "", ""],
   ]),
 };
 const RUTH: FakeProfile = { uid: "uid-ruth", email: "ruth@example.com", planningName: "Ruth K.", serviceRoles: { "Culte Francophone": ["musicien"] } };
@@ -89,6 +89,14 @@ test.describe("app Musiciens : retrait du site principal", () => {
     await ouvrir(page, "/setlists/sl-1?louange=1&chant=2");
     await expect(page).toHaveURL(/\/musiciens\/setlists\/sl-1\/\?chant=2$/, { timeout: 30_000 });
     await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 30_000 });
+  });
+
+  // Relecture du 12/12 : l'app refuse un non-musicien (« Réservé aux musiciens ») ; il n'y est plus envoyé.
+  test("?louange=1, un choriste (pas musicien) reste sur la page de la setlist, l'adresse sans le paramètre", async ({ page }) => {
+    await ouvrir(page, "/setlists/sl-1?louange=1&chant=2", NOE);
+    await expect(page.getByRole("heading", { name: "Culte du 4 octobre" }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/setlists\/sl-1\/?$/);
+    await expect(page.getByText("Réservé aux musiciens")).toHaveCount(0);
   });
 
   test("iPhone, GCC installée : une feuille renvoie à l'écran d'accueil, et le compte retient la setlist", async ({ page }) => {

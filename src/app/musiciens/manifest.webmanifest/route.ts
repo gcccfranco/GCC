@@ -5,7 +5,7 @@ export function GET() {
       name: "GCC Louange",
       short_name: "GCC Louange",
       description: "L'app des musiciens de l'église GCC",
-      start_url: "/musiciens",
+      start_url: "/musiciens/", // avec la barre finale : sans elle, chaque lancement passe par une redirection 308
       scope: "/musiciens",
       display: "standalone",
       background_color: "#ffffff",

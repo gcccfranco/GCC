@@ -2693,6 +2693,7 @@
     "invitesIllisibles": "Les noms des invités n'ont pas pu être lus. Recharge la page.",
     "retirerSansNomDe": "Retirer un invité sans nom de {{nom}}",
     "nomDeja": "« {{nom}} » est déjà dans ta liste.",
+    "nomInviteCourt": "Écris le prénom et le nom de chaque invité.",
     "lienFiche": "Lien de la fiche",
     "partager": "Partager",
     "lienCopie": "Lien copié",
@@ -3228,6 +3229,7 @@
     "chantIntrouvable": "Chant introuvable.",
     "chants": {
       "filtre": "Filtrer les chants",
+      "index": "Index alphabétique",
       "filtres": {
         "tous": "Tous les chants",
         "recents": "Récents",

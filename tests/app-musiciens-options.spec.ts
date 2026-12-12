@@ -130,4 +130,31 @@ test.describe("app Musiciens : Options d'affichage", () => {
     expect(valeurs()["perf-theme"]).toBe("sepia");
     expect(valeurs()["accords-couleurs"]).toBe(couleurs);
   });
+
+  // Relecture du 12/12 : la base avançait avant le succès de l'envoi, puis le compte écrasait le réglage au lancement suivant.
+  test("réglages sur le compte : un réglage dont l'envoi a échoué n'est pas écrasé au lancement suivant, et repart", async ({ page }) => {
+    const chemin = `users/${MUSICIEN.uid}/reglages/louange`;
+    const avecCompte = { ...docs, [chemin]: { valeurs: JSON.stringify({ "perf-theme": "dark", "perf-font-scale": "1.2" }) } };
+    const db = await ouvrirApp(page, MUSICIEN, avecCompte, adresse);
+    const surLeCompte = () => JSON.parse(String(db.doc(chemin)?.valeurs ?? "{}"))["perf-font-scale"];
+    // Les envois échouent (réseau coupé pour l'écriture) : la taille change ici, le compte garde 1.2.
+    let refuses = 0;
+    const coupe = (r: import("@playwright/test").Route) => { if (r.request().method() !== "PATCH") return r.fallback(); refuses++; return r.abort(); };
+    await page.route(/reglages\/louange/, coupe);
+    await ouvrirOptions(page);
+    await options(page).locator('[data-option="moins"]').click();
+    await expect(options(page).locator("[data-taille]")).toHaveText("110 %");
+    await expect.poll(() => refuses, { timeout: 10_000 }).toBeGreaterThan(0);
+    expect(surLeCompte()).toBe("1.2");
+    // Pas d'essai en boucle : un seul envoi refusé en six secondes (deux passages de la minuterie).
+    await page.waitForTimeout(6000);
+    expect(refuses).toBe(1);
+    // Nouveau lancement, le réseau revenu : l'appareil garde 110 % (le compte dit 120 %) et l'envoie.
+    await page.unroute(/reglages\/louange/, coupe);
+    await page.reload();
+    await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => lire(page, "perf-font-scale")).toBe("1.1");
+    await expect.poll(surLeCompte, { timeout: 10_000 }).toBe("1.1");
+    expect(JSON.parse(String(db.doc(chemin)?.valeurs ?? "{}"))["perf-theme"], "le reste du compte est intact").toBe("dark");
+  });
 });

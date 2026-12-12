@@ -22,6 +22,10 @@ const DOSSIERS: Dossier[] = ["aVenir", "passees", "miennes"];
 const PASSEES_MAX = 40;
 
 const estChant = (it: SetlistItem) => it.type !== "transition" && it.type !== "proposition" && !!it.songSlug;
+/** Rang d'un chant pour le lecteur (`?chant=<n>`, useEntreeLouange) : parmi les items qui ne sont ni transition ni
+ *  proposition, dans l'ordre de la setlist. Une fusion compte, même si le panneau ne l'affiche pas. */
+const rangLecteur = (items: SetlistItem[], it: SetlistItem) => items.filter((x) => x.type !== "transition" && x.type !== "proposition").indexOf(it) + 1;
+const memeChant = (a: SetlistItem) => (b: SetlistItem) => b.songSlug === a.songSlug && b.position === a.position;
 
 /** Panneau Setlists (D2, D10, T4) : dossiers automatiques (À venir, Passées, Mes setlists), sans nouvelle donnée ;
  *  setlist ouverte (toucher un chant l'ouvre dans le lecteur), renommer, réordonner, ajouter un chant (feuille à
@@ -81,9 +85,19 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
   const peutModifier = !!(user && ouverte && canEditSetlist(user, profile, ouverte));
   const chants = useMemo(() => (ouverte ? [...ouverte.items].sort((a, b) => a.position - b.position).filter(estChant) : []), [ouverte]);
 
-  const ecrire = useCallback(async (s: FSSetlist, data: Partial<FSSetlist>) => {
+  // `data` en fonction : les chants s'écrivent depuis la setlist relue à l'instant, pas depuis la copie lue à
+  // l'ouverture du panneau (ce qu'un autre y a ajouté entre-temps reste). `null` : rien à écrire, la copie est rafraîchie.
+  const ecrire = useCallback(async (s: FSSetlist, data: Partial<FSSetlist> | ((frais: FSSetlist) => Partial<FSSetlist> | null)) => {
     setEcriture("enCours");
     try {
+      if (typeof data === "function") {
+        const frais = await getSetlist(s.id);
+        if (!frais) throw new Error("setlist introuvable");
+        const calcule = data(frais);
+        if (!calcule) { setOuverte(frais); setEcriture(""); return false; }
+        s = frais;
+        data = calcule;
+      }
       await updateSetlist(s.id, data);
       const maj = { ...s, ...data };
       setOuverte(maj);
@@ -101,12 +115,20 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
     if (!ouverte) return;
     const j = i + sens;
     if (j < 0 || j >= chants.length) return;
-    // On échange les positions des deux chants ; transitions et propositions gardent la leur.
+    // On échange les positions des deux chants ; transitions et propositions gardent la leur. Les deux chants se
+    // retrouvent dans la setlist relue (même chant, même position) : s'ils ont bougé entre-temps, rien ne s'écrit.
     const a = chants[i], b = chants[j];
-    const items = ouverte.items.map((it) => (it === a ? { ...it, position: b.position } : it === b ? { ...it, position: a.position } : it));
-    void ecrire(ouverte, { items });
+    void ecrire(ouverte, (frais) => {
+      const fa = frais.items.find(memeChant(a)), fb = frais.items.find(memeChant(b));
+      if (!fa || !fb) return null;
+      const items = frais.items.map((it) => (it === fa ? { ...it, position: fb.position } : it === fb ? { ...it, position: fa.position } : it));
+      // L'ordre du tableau suit les positions : le lecteur compte les chants dans l'ordre du tableau.
+      return { items: items.sort((x, y) => x.position - y.position) };
+    });
   };
-  const ajouterSlug = (slug: string, cle?: string | null) => (ouverte ? ecrire(ouverte, { items: [...ouverte.items, itemDeChant(slug, cle, ouverte.items)] }) : Promise.resolve(false));
+  const ajouterSlug = (slug: string, cle?: string | null) => (ouverte
+    ? ecrire(ouverte, (frais) => (frais.items.some((it) => it.songSlug === slug) ? null : { items: [...frais.items, itemDeChant(slug, cle, frais.items)] }))
+    : Promise.resolve(false));
   const ajouter = (chant: SongIndexEntry) => ajouterSlug(chant.slug, chant.recommendedKey);
   const creer = async () => {
     if (!user) return;
@@ -168,7 +190,7 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
         <ol>
           {chants.map((it, i) => (
             <li key={`${it.songSlug}-${it.position}`} data-chant-setlist={it.songSlug} className="flex items-center gap-1">
-              <button type="button" disabled={mode === "ordre"} onClick={() => onAllerChant(ouverte.id, i + 1)} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-[10px] px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-[#2c2c2e]">
+              <button type="button" disabled={mode === "ordre"} onClick={() => onAllerChant(ouverte.id, rangLecteur(ouverte.items, it))} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-[10px] px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-[#2c2c2e]">
                 <span className="w-5 shrink-0 text-right text-[13px] tabular-nums text-[#98989f]">{i + 1}</span>
                 <TitreChant slug={it.songSlug!} cle={it.keyOverride} />
               </button>

@@ -23,4 +23,6 @@ export function proxy(req: NextRequest) {
   return NextResponse.redirect(url, 307);
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image).*)"] };
+// Là où il n'agit jamais (`aiguiller` laisse passer /api/, /_next/, /jianpu/, /fonts/ et tout fichier ; `renvoiRetrait`
+// ne vise que /harmonie et /accords), il ne tourne pas : ni sur les scans, ni sur les polices, ni sur les routes API.
+export const config = { matcher: ["/((?!api/|_next/|jianpu/|fonts/|.*\\.[a-zA-Z0-9]+$).*)"] };

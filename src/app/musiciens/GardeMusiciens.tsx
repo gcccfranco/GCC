@@ -8,12 +8,28 @@ import { useEffect, useState } from "react";
 import { synchroniser } from "@/lib/performance/reglagesCompte";
 import { adresseGcc } from "@/lib/musiciens/retrait";
 
+/** Compte reconnu musicien à sa dernière visite en ligne (son uid), gardé sur l'appareil. */
+const RECONNU = "musiciens-reconnu";
+const lireReconnu = () => { try { return localStorage.getItem(RECONNU); } catch { return null; } };
+
 /** Garde d'accès de /musiciens et /musiciens/setlists/[id] (§ 4.2) : côté client, comme `canSeeSetlist`.
- *  Plein écran : couvre la barre de navigation, la barre latérale et la barre d'onglets du layout racine. */
+ *  Plein écran : couvre la barre de navigation, la barre latérale et la barre d'onglets du layout racine.
+ *  Hors ligne (relecture du 12/12) : le profil ne se lit pas (`echec`) et le planning non plus ; le compte reconnu
+ *  musicien à sa dernière visite en ligne entre quand même. La garde n'ouvre aucune donnée : elle affiche l'app. */
 export function GardeMusiciens({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
-  const { user, loading } = useProfile();
-  const { musicien, chargement } = useAccesHarmonie();
+  const { user, loading, echec } = useProfile();
+  const acces = useAccesHarmonie();
+  const { chargement } = acces;
+  const horsLigne = echec || (typeof navigator !== "undefined" && !navigator.onLine);
+  const musicien = acces.musicien || (!!user && horsLigne && lireReconnu() === user.uid);
+  useEffect(() => {
+    if (!user || loading || chargement) return;
+    try {
+      if (acces.musicien) localStorage.setItem(RECONNU, user.uid);
+      else if (!horsLigne) localStorage.removeItem(RECONNU); // lu en ligne : il n'est plus musicien
+    } catch { /* stockage refusé */ }
+  }, [user, loading, chargement, acces.musicien, horsLigne]);
   // D19 : les réglages du compte sont posés dans le cache de l'appareil avant que le lecteur les lise (4 s au plus).
   // Prêts pour quel compte : une connexion par-dessus une autre (autre uid) attend de nouveau la lecture du compte.
   const [pretsPour, setPretsPour] = useState<string | null>(null);
@@ -38,7 +54,8 @@ export function GardeMusiciens({ children }: { children: React.ReactNode }) {
 
   if (loading || (user && chargement) || (uid && !reglagesPrets)) return ecran(<div className="flex min-h-full items-center justify-center"><p className="text-sm text-muted-foreground">{t("common.loading")}</p></div>);
   // Non connecté : la connexion habituelle (lien vers /login, comme les autres pages protégées).
-  if (!user) return ecran(message(t("setlists.detail.loginRequired"), { href: "/login?from=/musiciens", label: t("common.header.login") }));
+  // `from` : la page demandée (une setlist, un chant, `/` sur l'hôte de l'app), pas toujours l'accueil de l'app.
+  if (!user) return ecran(message(t("setlists.detail.loginRequired"), { href: `/login?from=${encodeURIComponent(window.location.pathname + window.location.search)}`, label: t("common.header.login") }));
   if (!musicien) return ecran(message(t("appMusiciens.reserve"), { href: adresseGcc(), label: t("appMusiciens.ouvrirGcc") }));
   return ecran(children);
 }

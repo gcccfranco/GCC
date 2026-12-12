@@ -78,4 +78,46 @@ test.describe("app Musiciens : panneau Setlists", () => {
     await panneau(page).locator('[data-chant-setlist="一切歌颂赞美"] button').first().click();
     await expect(page.locator("[data-ilot-titre]")).toContainText("一切歌颂赞美");
   });
+
+  // Relecture du 12/12 : le panneau écrivait les chants depuis la copie lue à son ouverture.
+  test("réordonner et ajouter partent de la setlist relue : le chant qu'un autre a ajouté depuis l'ouverture du panneau reste", async ({ page }, info) => {
+    const db = await entrerApp(page, MUSICIEN, docs, "/musiciens?liste=1");
+    await panneau(page).locator(`[data-setlist="${ID}"]`).click({ timeout: 30_000 });
+    await expect(panneau(page).locator("[data-chant-setlist]")).toHaveCount(2);
+    // Un autre membre ajoute un chant pendant que le panneau est ouvert.
+    const base = docs[`setlists/${ID}`];
+    db.set(`setlists/${ID}`, { ...base, items: [...base.items, item("a-la-croix", 3, "E")] });
+    await panneau(page).locator('[data-action="ordre"]').click();
+    await panneau(page).locator("[data-descendre]").first().click();
+    await expect(panneau(page).locator("[data-chant-setlist]")).toHaveCount(3);
+    const slugs = () => (db.doc(`setlists/${ID}`)!.items as SetlistItem[]).map((i) => i.songSlug);
+    expect(slugs(), "ordre du tableau = ordre des positions").toEqual(["一切歌颂赞美", "a-jamais-tu-es-saint", "a-la-croix"]);
+    await panneau(page).locator('[data-action="ordre"]').click();
+    // Un autre encore, puis un ajout depuis le panneau : les quatre et le nouveau y sont.
+    db.set(`setlists/${ID}`, { ...db.doc(`setlists/${ID}`)!, items: [...(db.doc(`setlists/${ID}`)!.items as SetlistItem[]), item("abba-pere", 4, "D")] });
+    await panneau(page).locator('[data-action="ajouter"]').click();
+    const feuille = page.locator("[data-feuille-ajout]");
+    if (info.project.name === "telephone") await feuille.getByRole("radio", { name: "Chants" }).click();
+    await feuille.getByRole("searchbox").fill("agneau");
+    await feuille.locator("[data-ajout-chant] button").first().click();
+    await expect.poll(() => slugs().length).toBe(5);
+    expect(slugs().slice(0, 4)).toEqual(["一切歌颂赞美", "a-jamais-tu-es-saint", "a-la-croix", "abba-pere"]);
+  });
+
+  test("une fusion dans la setlist : toucher un chant du panneau ouvre bien ce chant (rang du lecteur, la fusion compte)", async ({ page }) => {
+    const fusion = {
+      type: "fusion", songSlug: "", position: 1, keyOverride: null, showChords: true, showPinyin: true, useJianpu: false, structureOverride: null, sectionNotes: {}, notes: "",
+      fusionSongs: [
+        { songSlug: "abba-pere", keyOverride: null, structureOverride: null, sectionNotes: {} },
+        { songSlug: "一生爱你", keyOverride: null, structureOverride: null, sectionNotes: {} },
+      ],
+      mixedStructure: [{ songSlug: "abba-pere", sectionId: "chorus-3" }, { songSlug: "一生爱你", sectionId: "chorus-3" }],
+    };
+    const avecFusion = { ...docs, [`setlists/${ID}`]: { ...docs[`setlists/${ID}`], items: [fusion, item("a-jamais-tu-es-saint", 2, "C#"), item("一切歌颂赞美", 3, "E")] } };
+    await entrerApp(page, MUSICIEN, avecFusion, "/musiciens?liste=1");
+    await panneau(page).locator(`[data-setlist="${ID}"]`).click({ timeout: 30_000 });
+    await panneau(page).locator('[data-chant-setlist="a-jamais-tu-es-saint"] button').first().click();
+    await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("[data-ilot-titre]")).toContainText("À jamais Tu es saint");
+  });
 });

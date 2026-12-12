@@ -201,8 +201,14 @@ service cloud.firestore {
 
     // App Musiciens, T5 (docs/spec-app-musiciens.md, D19) : les réglages du lecteur gardés sur le compte
     // (`users/{uid}/reglages/louange`), lus et écrits par leur seul propriétaire. Règle à publier à la main par Timothée.
+    // Relecture du 12/12 : ce seul document, ses deux champs (`valeurs`, texte JSON borné ; `majLe`), pas de suppression
+    // (reglagesCompte.ts n'écrit rien d'autre). Sans miroir dans access.ts : aucun écran ne montre ces réglages à un autre.
     match /users/{uid}/reglages/{doc} {
-      allow read, write: if signedIn() && request.auth.uid == uid;
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid && doc == 'louange'
+        && request.resource.data.keys().hasOnly(['valeurs', 'majLe'])
+        && request.resource.data.valeurs is string && request.resource.data.valeurs.size() <= 200000
+        && (!('majLe' in request.resource.data) || request.resource.data.majLe is timestamp);
     }
 
     match /users/{uid}/absences/{id} {

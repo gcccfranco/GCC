@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { FSSetlist, SetlistItem } from "@/types/setList";
 import { adresseApp, RETRAIT_LOUANGE } from "@/lib/musiciens/retrait";
+import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie";
 
 /** « Mode louange » de l'accueil (lot U4 bis, B1, docs/spec-pages-en-grand.md, Q14) : arrive
  *  avec `?louange=1`. `entrerEnLouange` est lue dans le corps de l'effet, version du rendu
@@ -19,15 +20,21 @@ export function useEntreeLouange({ setlist, loadContents, entrerEnLouange, ouvri
   // (il faut un geste sur cette page) ; l'adresse perd le paramètre, retour arrière ne le relance pas.
   const louangeDemandee = useRef(false);
   // T9 (docs/spec-app-musiciens.md, § 4.5) : le retrait en place, `?louange=1` mène à la setlist dans l'app Musiciens,
-  // `?chant=<n>` compris, sans attendre la setlist.
+  // `?chant=<n>` compris, sans attendre la setlist. Aux seuls musiciens : l'app refuse les autres (« Réservé aux
+  // musiciens »), qui restent sur la page de la setlist, l'adresse sans le paramètre.
+  const { musicien, chargement } = useAccesHarmonie();
   useEffect(() => {
-    if (!RETRAIT_LOUANGE || app) return;
+    if (!RETRAIT_LOUANGE || app || chargement) return;
     const params = new URLSearchParams(window.location.search);
     if (params.get("louange") !== "1") return;
+    if (!musicien) {
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+      return;
+    }
     const chant = params.get("chant");
     const id = window.location.pathname.split("/").filter(Boolean)[1] ?? "";
     window.location.replace(adresseApp(`/musiciens/setlists/${id}/${chant ? `?chant=${encodeURIComponent(chant)}` : ""}`));
-  }, [app]);
+  }, [app, musicien, chargement]);
   useEffect(() => {
     if (RETRAIT_LOUANGE && !app) return;
     if (!setlist || louangeDemandee.current) return;

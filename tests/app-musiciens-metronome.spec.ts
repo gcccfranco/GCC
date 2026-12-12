@@ -52,7 +52,7 @@ test.describe("app Musiciens : Métronome et Diapason", () => {
     await expect(page.locator("[data-performance-mode]")).toBeVisible();
   });
 
-  test("Diapason : la tonique de la tonalité jouée, jouée ; l'onglet est gardé et l'icône le suit", async ({ page }, info) => {
+  test("Diapason : la tonique de la tonalité jouée, son bouton enfoncé (le son n'est pas écouté) ; l'onglet est gardé et l'icône le suit", async ({ page }, info) => {
     await ouvrirApp(page, MUSICIEN, docs, `/musiciens/setlists/${ID}?chant=1`);
     await ouvrirMetronome(page);
     await pop(page).locator('[data-onglet-metronome="diapason"]').click();

@@ -22,6 +22,17 @@ export function ecrireDernier(d: Dernier) {
   try { localStorage.setItem(DERNIER, JSON.stringify(d)); } catch { /* stockage refusé */ }
 }
 
+/** Oublie le dernier chant s'il vise cette setlist ou ce chant (disparu, accès retiré) : l'app se rouvrira sur le
+ *  panneau Setlists au lieu de revenir buter dessus. On écrit « null » au lieu d'effacer la clé : elle est suivie sur
+ *  le compte (reglagesCompte.ts), et une clé absente y garderait l'ancienne adresse. */
+export function oublierDernier(vise: { setlistId: string } | { slug: string }) {
+  const d = lireDernier();
+  if (!d) return;
+  const meme = "slug" in vise ? "slug" in d && d.slug === vise.slug : "setlistId" in d && d.setlistId === vise.setlistId;
+  if (!meme) return;
+  try { localStorage.setItem(DERNIER, "null"); } catch { /* stockage refusé */ }
+}
+
 /** Adresse qui rouvre ce dernier chant. */
 export function adresseDernier(d: Dernier): string {
   return "slug" in d ? `/musiciens/chants/${encodeURIComponent(d.slug)}` : `/musiciens/setlists/${encodeURIComponent(d.setlistId)}?chant=${d.chant}`;

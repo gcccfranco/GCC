@@ -57,12 +57,51 @@ test.describe("app Musiciens : la porte", () => {
     await expect(page.getByRole("link", { name: "Ouvrir GCC" })).toHaveAttribute("href", "/planning/");
   });
 
+  // Relecture du 12/12 : sans réseau, le profil ne se lit pas ; la garde concluait « Réservé aux musiciens ».
+  test("profil illisible (hors ligne) : le musicien reconnu à sa dernière visite entre quand même ; un non-musicien reste dehors", async ({ page }) => {
+    await signInAs(page, MUSICIEN, docs, "/musiciens");
+    const panneau = page.locator('[data-panneau-musiciens="panneau-setlists"]');
+    await expect(panneau.getByRole("heading", { name: "À venir" })).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("musiciens-reconnu"))).toBe(MUSICIEN.uid);
+    // La lecture du profil échoue désormais (réseau coupé pour ce document).
+    await page.route(/\/documents\/users\/uid-salome(\?|$)/, (r) => r.abort());
+    await page.reload();
+    await expect(panneau.getByRole("heading", { name: "À venir" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Réservé aux musiciens")).toHaveCount(0);
+  });
+  test("profil illisible (hors ligne) : un compte jamais reconnu musicien sur cet appareil reste dehors", async ({ page }) => {
+    await page.route(/\/documents\/users\/uid-gaspard(\?|$)/, (r) => r.abort());
+    await signInAs(page, NON_MUSICIEN, docs, "/musiciens");
+    await expect(page.getByText("Réservé aux musiciens")).toBeVisible({ timeout: 30_000 });
+  });
+
+  // Relecture du 12/12 : le dernier chant visait une setlist ou un chant disparu, et chaque lancement y revenait.
+  for (const [quoi, dernier, message, lien] of [
+    ["une setlist disparue", { setlistId: "setlist-disparue", chant: 1 }, "Setlist introuvable.", "← Retour"],
+    ["un chant disparu", { slug: "chant-qui-n-existe-plus" }, "Chant introuvable.", "Setlists"],
+  ] as const) {
+    test(`le dernier chant vise ${quoi} : un retour mène au panneau Setlists, et l'app ne s'y rouvre plus`, async ({ page }) => {
+      // Posé une seule fois (le script rejoue à chaque chargement).
+      await page.addInitScript((d) => { if (!sessionStorage.getItem("pose")) { sessionStorage.setItem("pose", "1"); localStorage.setItem("musiciens-dernier", JSON.stringify(d)); } }, dernier);
+      await signInAs(page, MUSICIEN, docs, "/musiciens");
+      await expect(page.getByText(message)).toBeVisible({ timeout: 30_000 });
+      await expect.poll(() => page.evaluate(() => localStorage.getItem("musiciens-dernier"))).toBe("null");
+      await page.locator("[data-garde-musiciens]").getByRole("link", { name: lien, exact: true }).click();
+      const panneau = page.locator('[data-panneau-musiciens="panneau-setlists"]');
+      await expect(panneau.getByRole("heading", { name: "À venir" })).toBeVisible({ timeout: 30_000 });
+      // Nouveau lancement : le panneau, pas l'écran d'impasse.
+      await page.goto("/musiciens/");
+      await expect(panneau.getByRole("heading", { name: "À venir" })).toBeVisible({ timeout: 30_000 });
+      await expect(page).toHaveURL(/\/musiciens\/$/);
+    });
+  }
+
   test("le manifeste de la porte est servi, et /musiciens n'a que ce lien", async ({ request }) => {
     const res = await request.get("/musiciens/manifest.webmanifest");
     expect(res.ok()).toBe(true);
     const m = await res.json();
     expect(m.name).toBe("GCC Louange");
-    expect(m.start_url).toBe("/musiciens");
+    expect(m.start_url).toBe("/musiciens/");
     expect(m.scope).toBe("/musiciens");
     const html = await (await request.get("/musiciens/")).text();
     expect(html.match(/<link[^>]*rel="manifest"[^>]*>/g) ?? []).toHaveLength(1);

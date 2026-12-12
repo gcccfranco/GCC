@@ -88,6 +88,7 @@ import { getRoleSansMigrer } from "@/lib/performance/roleCompte";
 import { aDesRetouches } from "@/lib/jianpu/retouches";
 import { fetchSongAST, type SongContent} from "@/lib/api/songs";
 import { ecrireDernier, ecrireDerniereSetlist } from "@/lib/musiciens/memoire";
+import { LISTE_APP, OubliDernier } from "@/components/musiciens/OubliDernier";
 import { vueMusicien } from "@/lib/planning/rolePlanning";
 import { PerformanceMode } from "@/components/performance/PerformanceMode";
 import { choixScanDesAjouts, itemsAvecAjouts, positionApres, type AjoutLocal } from "@/lib/performance/ajoutsLocaux";
@@ -1813,7 +1814,7 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
   }
 
   if (!setlist) {
-    return <EcranIntrouvable backPath={backPath} />;
+    return app ? <><OubliDernier setlistId={id} /><EcranIntrouvable backPath={LISTE_APP} /></> : <EcranIntrouvable backPath={backPath} />;
   }
 
   // Accès : uniquement les setlists de ses services/groupe (ou créées par soi) ; lot AO (F1) : et celle d'une date
@@ -1824,7 +1825,7 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
     if (authLoading || (BACK_OFFICE && planningName && datesDuCompte === undefined)) {
       return <EcranChargement />;
     }
-    return <EcranSansAcces />;
+    return app ? <><OubliDernier setlistId={id} /><EcranSansAcces backPath={LISTE_APP} /></> : <EcranSansAcces />;
   }
 
   // App Musiciens : jamais le détail de setlist, le lecteur s'ouvre seul (sauf chants manquants : le bandeau a besoin de la page).

@@ -2654,6 +2654,7 @@
     "invitesIllisibles": "无法读取同行的姓名，请刷新页面。",
     "retirerSansNomDe": "移除 {{nom}} 的一位未留名同行",
     "nomDeja": "「{{nom}}」已在你的名单中。",
+    "nomInviteCourt": "请填写每位同行的姓名。",
     "lienFiche": "活动链接",
     "partager": "分享",
     "lienCopie": "链接已复制",
@@ -3187,6 +3188,7 @@
     "chantIntrouvable": "找不到这首诗歌。",
     "chants": {
       "filtre": "筛选诗歌",
+      "index": "字母索引",
       "filtres": {
         "tous": "所有诗歌",
         "recents": "最近",

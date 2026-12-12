@@ -217,18 +217,21 @@ function staleWhileRevalidate(event, prefixe, max) {
 }
 
 // ─── Préchargement demandé par la page d'une setlist (D2) ───────────────────
-// Message { type: "precache", urls: ["/songs/<slug>/", "/api/song/<slug>", "/setlists/<id>/", "/jianpu/…", …] } :
+// Message { type: "precache", urls: ["/songs/<slug>/", "/api/song/<slug>", "/setlists/<id>/", "/jianpu/…",
+// "/musiciens/setlists/<id>/", …] } (app Musiciens, Outils › Hors-ligne : ses pages vivent sous /musiciens/) :
 // chaque chemin absent du cache est téléchargé en arrière-plan, sans bloquer la page. Pour une page HTML, ses
 // fichiers /_next/static sont gardés aussi (sinon la page revient sans son JavaScript). Une page ouverte par un
 // lien n'est jamais une requête `navigate` : c'est la page elle-même qui demande à garder son adresse.
 
-const CHEMINS_PRECACHE = ["/songs/", "/api/song/", "/setlists/", "/jianpu/"];
+const CHEMINS_PRECACHE = ["/songs/", "/api/song/", "/setlists/", "/jianpu/", "/musiciens/"];
 const MAX_PRECACHE = 200;
 
 async function garder(cache, chemin) {
-  // La page de la setlist et la liste sont relues à chaque ouverture (en ligne) : leur HTML suit le dernier
-  // déploiement et cite ses fichiers /_next/static. Le reste (chants, scans) n'est pris qu'une fois.
-  if (!chemin.startsWith("/setlists/") && (await cache.match(chemin))) return;
+  // La page de la setlist et la liste (et celles de l'app Musiciens) sont relues à chaque ouverture (en ligne) :
+  // leur HTML suit le dernier déploiement et cite ses fichiers /_next/static. Le reste (chants, scans) n'est
+  // pris qu'une fois.
+  const page = chemin.startsWith("/setlists/") || chemin.startsWith("/musiciens/");
+  if (!page && (await cache.match(chemin))) return;
   const res = await fetch(chemin);
   if (!res || !res.ok) return;
   await cache.put(chemin, res.clone());
