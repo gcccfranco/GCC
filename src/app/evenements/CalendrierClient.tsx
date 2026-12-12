@@ -15,6 +15,7 @@
 // liste n'a plus de titre, c'est une carte (R10) ; la fiche du volet ne pose pas de marge. En un
 // volet, l'en-tête est sur l'agenda ; la fiche en page n'a que son retour « ‹ Évènements ».
 
+import { NAVIGATION_2 } from "@/lib/navigation2"
 import { GuideLien } from "@/components/guide/GuideLien"
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
@@ -210,7 +211,7 @@ export function CalendrierClient({ enTete, peutCreer, children }: {
           {t("evenements.loginHint")} <Link href="/login?from=%2Fevenements" className="font-semibold underline">{t("evenements.login")}</Link>
         </p>
       )}
-      {peutCreer && <div className="md:hidden"><BoutonNouveau dansLeFlux label={t("evenements.nouveau")} href="/back-office/evenements/nouveau" /></div>}
+      {!NAVIGATION_2 && peutCreer && <div className="md:hidden"><BoutonNouveau dansLeFlux label={t("evenements.nouveau")} href="/back-office/evenements/nouveau" /></div>}
       <GuideLien section="evenements" />
     </div>
   )

@@ -559,10 +559,11 @@ export default function SetlistsPage() {
             surGris
           />
 
-          {disposition === "telephone" && mesServices}
+          {!NAVIGATION_2 && disposition === "telephone" && mesServices}
 
-          <div className="flex items-center gap-2">
-            {disposition !== "telephone" && mesServices}
+          {/* Navigation 2.0 (BUG-06) : une seule rangée de filtres courts, qui défile de côté sur un petit écran. */}
+          <div className={NAVIGATION_2 ? "-mx-[var(--marge-page)] flex items-center gap-2 overflow-x-auto px-[var(--marge-page)] [scrollbar-width:none] md:mx-0 md:px-0" : "flex items-center gap-2"}>
+            {(NAVIGATION_2 || disposition !== "telephone") && mesServices}
             <Menu
               label={t("setlists.list.filterCategoryLabel")}
               surGris

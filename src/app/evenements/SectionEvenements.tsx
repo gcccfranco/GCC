@@ -44,11 +44,12 @@ export function SectionEvenements({ children }: { children: React.ReactNode }) {
       sousTitre={scene ? undefined : t("evenements.sousTitre")}
       // Page de la fête (AS9) : en-tête compact, le h1 est le titre de l'édition (`FeteClient`).
       surTitre={scene ? { href: "/evenements", label: t("evenements.tabs.calendrier") } : undefined}
-      // Sous 768 px la création est une pilule en bas de la liste (`CalendrierClient`), pas un rond fixe.
+      // Sous 768 px la création est une pilule en bas de la liste (`CalendrierClient`), pas un rond fixe ; allumée, la
+      // Navigation 2.0 la pose dans l'en-tête, en rond de 44 px (§ 2.4, règle 4).
       action={salles ? (
         // Salles, T3a : « Réserver une salle » (SA6) ; la feuille vit dans `SallesClient`. Sous 768 px : en bas de la liste.
-        canReserverSalle(user) && <span className="max-md:hidden"><BoutonNouveau label={t("salles.reserver")} onClick={() => window.dispatchEvent(new Event(RESERVER_SALLE))} /></span>
-      ) : !scene && peutCreer && <span className="max-md:hidden"><BoutonNouveau label={t("evenements.nouveau")} href="/back-office/evenements/nouveau" /></span>}
+        canReserverSalle(user) && <span className={NAVIGATION_2 ? "contents" : "max-md:hidden"}><BoutonNouveau label={t("salles.reserver")} onClick={() => window.dispatchEvent(new Event(RESERVER_SALLE))} /></span>
+      ) : !scene && peutCreer && <span className={NAVIGATION_2 ? "contents" : "max-md:hidden"}><BoutonNouveau label={t("evenements.nouveau")} href="/back-office/evenements/nouveau" /></span>}
       compte={!scene}
       // Navigation 2.0 (§ 3.1) : l'onglet Église, Évènements · Salles en contrôle segmenté (une fête garde son rail).
       segments={NAVIGATION_2 && !scene && onglets.length > 1 ? <SegmentsEglise onglets={onglets} /> : undefined}

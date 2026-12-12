@@ -16,6 +16,7 @@
 // journée d'une salle : les actions passent par le contexte.
 // T7 (AS13, RS8) : la pastille de la salle, de sa couleur, ouvre chaque ligne ; l'état reste en mots, « Libre » en graisse 600.
 
+import { NAVIGATION_2 } from "@/lib/navigation2"
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -371,7 +372,7 @@ function Liste({ etat, vue, surGris, choisirVue, repere, setRepere, choisirJour,
       )}
 
       {/* Sous 768 px, « Réserver une salle » est une pilule en bas de la liste (dès 768 px : dans l'en-tête). */}
-      {reserver && <div className="md:hidden"><BoutonNouveau dansLeFlux label={t("salles.reserver")} onClick={reserver} /></div>}
+      {!NAVIGATION_2 && reserver && <div className="md:hidden"><BoutonNouveau dansLeFlux label={t("salles.reserver")} onClick={reserver} /></div>}
     </div>
   )
 }

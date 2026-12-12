@@ -26,9 +26,9 @@ export function FournisseurMenuPlanning({ children }: { children: ReactNode }) {
 
 /** L'emplacement, dans les outils de l'en-tête : le menu y paraît dès que la page ouverte y pose sa période. */
 export function EmplacementMenuPlanning() {
-  const ctx = useContext(EmplacementMenu)
-  if (!ctx) return null
-  return <span ref={ctx.poser} data-emplacement-menu className="contents" />
+  const poser = useContext(EmplacementMenu)?.poser
+  if (!poser) return null
+  return <span ref={poser} data-emplacement-menu className="contents" />
 }
 
 /** La période de la page (année, trimestre) dans le menu « … » de l'en-tête. */

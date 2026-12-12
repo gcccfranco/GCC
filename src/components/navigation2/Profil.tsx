@@ -6,7 +6,6 @@
 // aux responsables), Réglages (Notifications, Langue, Apparence), Aide (Guide, Revoir la visite, Ton avis, Signaler un
 // problème), Notifier et Admin (interrupteur `BACK_OFFICE` coupé, comme `/moi`), Se déconnecter.
 import { useMemo, useState, type MouseEvent } from "react";
-import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "next-themes";
 import {

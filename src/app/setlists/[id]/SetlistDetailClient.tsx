@@ -4,7 +4,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useRef } fr
 import Link from "next/link";
 import { useJouerDansApp } from "@/components/musiciens/JouerDansApp";
 import { useParams, useRouter } from "next/navigation";
-import { ChevronDown, Pencil, SlidersHorizontal, PenLine, Play, MoreHorizontal, Download, Copy, Presentation } from "lucide-react";
+import { ChevronDown, Pencil, SlidersHorizontal, PenLine, Play, MoreHorizontal, Download, Copy, Presentation, Share2 } from "lucide-react";
+
+/** Un bouton libellé de la rangée d'actions (Navigation 2.0, E4). */
+const ACTION_NAV2 = "inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-semibold transition-transform duration-150 active:scale-[.97]";
 import { categoryColor } from "@/lib/serviceColors";
 import { Halo } from "@/components/layout/Halo";
 import { FondDeBarre } from "@/components/layout/FondDeBarre";
@@ -2528,6 +2531,31 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
               </div>
               {setlist.notes && (
                 <p className="mt-3 max-w-[680px] whitespace-pre-line text-sm text-muted-foreground italic">{setlist.notes}</p>
+              )}
+              {/* Navigation 2.0 (E4) : au téléphone, une rangée de boutons libellés ; le reste dans « … » de la barre. */}
+              {NAVIGATION_2 && (
+                <div data-testid="actions-setlist" className="-mx-[var(--marge-page)] mt-4 flex items-center gap-2 overflow-x-auto px-[var(--marge-page)] [scrollbar-width:none] md:hidden print:hidden">
+                  {jouerApp && !app ? (jouerApp.montrer && (
+                    <Link href={jouerApp.href} onClick={jouerApp.surClic} data-jouer-app className={`${ACTION_NAV2} bg-foreground text-background`}>
+                      <Play className="h-3.5 w-3.5" aria-hidden />{jouerApp.court}
+                    </Link>
+                  )) : (
+                    <button type="button" onClick={ouvrirModeLouange} className={`${ACTION_NAV2} bg-foreground text-background`}>
+                      <Play className="h-3.5 w-3.5" aria-hidden />{t("setlists.detail.performanceModeCourt")}
+                    </button>
+                  )}
+                  <button type="button" aria-pressed={showChords} onClick={basculerAccords} className={`${ACTION_NAV2} ${showChords ? "bg-secondary text-foreground ring-2 ring-inset ring-foreground" : "bg-secondary text-muted-foreground"}`}>
+                    {t("songs.detail.chords")}
+                  </button>
+                  {canEdit && (
+                    <Link href={`/setlists/${id}/edit`} className={`${ACTION_NAV2} bg-secondary text-foreground`}>
+                      <Pencil className="h-3.5 w-3.5" aria-hidden />{t("setlists.detail.editButton")}
+                    </Link>
+                  )}
+                  <button type="button" onClick={handleShare} className={`${ACTION_NAV2} bg-secondary text-foreground`}>
+                    <Share2 className="h-3.5 w-3.5" aria-hidden />{t("nav2.partager")}
+                  </button>
+                </div>
               )}
             </div>
 

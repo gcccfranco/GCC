@@ -10,6 +10,7 @@ import { Tile } from "@/components/ui/tile";
 import { KeyPill } from "@/components/ui/key-pill";
 import type { SongIndexEntry } from "@/types/song";
 import { titreAffiche } from "@/lib/fetes/droits";
+import { NAVIGATION_2 } from "@/lib/navigation2";
 
 // Ligne d'une setlist dans une liste groupée : la vignette porte la date dans
 // la couleur de la catégorie (docs/spec-look.md, « Listes et vignettes »).
@@ -51,7 +52,31 @@ export function SetlistCard({
   const classe = actif
     ? "-mx-3 flex min-h-[64px] w-[calc(100%+1.5rem)] items-center gap-3 rounded-xl bg-foreground px-3 py-2.5 text-background [&_.text-foreground]:text-background [&_.text-muted-foreground]:text-background/75"
     : "-mx-3 flex min-h-[64px] w-[calc(100%+1.5rem)] items-center gap-3 rounded-xl px-3 py-2.5 transition-colors duration-150 active:bg-secondary/70";
-  const contenu = (
+  // Navigation 2.0 (E4) : point et nom du service, puis « présidence · n chants » ; une fête garde ses lignes.
+  const nav2 = NAVIGATION_2 && !fete
+  const contenu = nav2 ? (
+    <>
+      <Tile color={color} big={jour.getDate()} small={mois} size="lg" className={actif ? "!bg-background" : undefined} />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5">
+          <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
+          <span className="truncate text-base font-semibold text-foreground">{t("categories." + setlist.category, { defaultValue: setlist.category })}</span>
+          {setlist.isPrivate && (
+            <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label={t("setlists.list.private")} />
+          )}
+          {dansLEquipe && (
+            <span className="shrink-0 rounded-full border border-current/30 px-1.5 text-xs font-semibold text-muted-foreground">
+              {t("setlists.equipe.dejaLa")}
+            </span>
+          )}
+        </span>
+        <span className="block truncate text-sm text-muted-foreground">
+          {[setlist.leader, t("setlists.list.songCounter", { count: chants })].filter(Boolean).join(" · ")}
+        </span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60" aria-hidden />
+    </>
+  ) : (
     <>
       <Tile color={color} big={jour.getDate()} small={mois} size="lg" className={actif ? "!bg-background" : undefined} />
       <span className="min-w-0 flex-1">

@@ -5000,7 +5000,6 @@
       "texte": "Ton prochain service apparaîtra ici dès qu'il sera au planning."
     },
     "equipe": "L'équipe",
-    "ouvrirSetlist": "Ouvrir la setlist",
     "voirPlanning": "Voir dans le planning",
     "lieux": {
       "cuisine": "Cuisine",
@@ -5012,6 +5011,8 @@
     "seulementMesDates": "Seulement mes dates",
     "nSurM": "{{n}} sur {{m}} ce trimestre",
     "aucuneDate": "Aucune de tes dates ce trimestre",
-    "caseARemplir": "À remplir"
+    "caseARemplir": "À remplir",
+    "ouvrirSetlist": "Ouvrir la setlist",
+    "partager": "Partager"
   }
 }
