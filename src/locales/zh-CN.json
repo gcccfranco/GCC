@@ -4904,7 +4904,45 @@
     "aRemplir": {
       "titre": "待填写",
       "texte_one": "{{count}} 个排班表还缺人",
-      "texte_other": "{{count}} 个排班表还缺人"
+      "texte_other": "{{count}} 个排班表还缺人",
+      "detail_one": "{{libelle}}：{{count}} 个主日",
+      "detail_other": "{{libelle}}：{{count}} 个主日"
+    },
+    "salut": {
+      "bonjour": "{{prenom}}，你好",
+      "bonsoir": "{{prenom}}，晚上好",
+      "bonDimanche": "{{prenom}}，主日平安"
+    },
+    "salutSeul": {
+      "bonjour": "你好",
+      "bonsoir": "晚上好",
+      "bonDimanche": "主日平安"
+    },
+    "prochainService": "你的下一次服事",
+    "setlistDu": "{{date}} 的歌单",
+    "bientot": "教会近期活动",
+    "notif": {
+      "titre": "开启通知",
+      "texte": "每次服事前提醒你，歌单准备好时通知你。",
+      "activer": "开启",
+      "plusTard": "稍后",
+      "echec": "无法开启通知。"
+    },
+    "relier": {
+      "titre": "把账号和排班表关联起来",
+      "texte": "填写你在排班表上的名字：你的服事就会显示在这里。",
+      "action": "填写我的名字"
+    },
+    "aucunService": {
+      "titre": "暂无服事安排",
+      "texte": "排班表上有你的服事后，会显示在这里。"
+    },
+    "equipe": "同工",
+    "voirPlanning": "在排班表中查看",
+    "lieux": {
+      "cuisine": "厨房",
+      "groupes": "小组教室",
+      "classes": "主日学教室"
     }
   }
 }

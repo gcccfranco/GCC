@@ -31,7 +31,7 @@ export function CarteEquipe({
 }: {
   equipe: RoleEquipe[]; monNom: string; niveau?: 2 | 3;
   /** Clés de traduction du titre et du sous-titre (PS12 : l'équipe choisie dans la setlist). */
-  titre?: string; sousTitre?: string;
+  titre?: string; sousTitre?: string | null;
 }) {
   const { t } = useTranslation();
   const id = useId();
@@ -39,7 +39,7 @@ export function CarteEquipe({
   return (
     <section aria-labelledby={id} className="carte-groupe rounded-2xl px-5 pb-3 pt-4">
       <Titre id={id} className="text-base font-bold">{t(titre)}</Titre>
-      <p className="text-xs text-muted-foreground">{t(sousTitre)}</p>
+      {sousTitre && <p className="text-xs text-muted-foreground">{t(sousTitre)}</p>}
       <dl className="mt-2">
         {equipe.map(([cle, noms]) => (
           <div key={cle} className="flex min-w-0 gap-3 border-t border-border/70 py-1.5 text-sm">

@@ -4961,7 +4961,45 @@
     "aRemplir": {
       "titre": "À remplir",
       "texte_one": "{{count}} planning attend des noms",
-      "texte_other": "{{count}} plannings attendent des noms"
+      "texte_other": "{{count}} plannings attendent des noms",
+      "detail_one": "{{libelle}} : {{count}} dimanche",
+      "detail_other": "{{libelle}} : {{count}} dimanches"
+    },
+    "salut": {
+      "bonjour": "Bonjour {{prenom}}",
+      "bonsoir": "Bonsoir {{prenom}}",
+      "bonDimanche": "Bon dimanche {{prenom}}"
+    },
+    "salutSeul": {
+      "bonjour": "Bonjour",
+      "bonsoir": "Bonsoir",
+      "bonDimanche": "Bon dimanche"
+    },
+    "prochainService": "Ton prochain service",
+    "setlistDu": "Setlist du {{date}}",
+    "bientot": "Bientôt dans l'église",
+    "notif": {
+      "titre": "Active les notifications",
+      "texte": "Un rappel avant chaque service, une alerte quand la setlist est prête.",
+      "activer": "Activer",
+      "plusTard": "Plus tard",
+      "echec": "Les notifications n'ont pas pu être activées."
+    },
+    "relier": {
+      "titre": "Relie ton compte au planning",
+      "texte": "Indique ton nom tel qu'il est écrit dans les plannings : tes services apparaîtront ici.",
+      "action": "Indiquer mon nom"
+    },
+    "aucunService": {
+      "titre": "Aucun service prévu",
+      "texte": "Ton prochain service apparaîtra ici dès qu'il sera au planning."
+    },
+    "equipe": "L'équipe",
+    "voirPlanning": "Voir dans le planning",
+    "lieux": {
+      "cuisine": "Cuisine",
+      "groupes": "Salles de groupe",
+      "classes": "Salles des classes"
     }
   }
 }

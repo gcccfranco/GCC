@@ -69,7 +69,7 @@ const locale = (lang: string) => (lang === "zh-CN" ? "zh-CN" : "fr-FR");
 // ── Mes services ────────────────────────────────────────────────────────────────────────────
 
 /** Les services à venir de la personne, comme Mes services les lit (plannings, petits déj par le compte). */
-export function useServicesAVenir(): { aVenir: ServiceDuJour[]; tous: ServiceDuJour[]; aujourdhui: string; chargement: boolean; erreur: boolean } {
+export function useServicesAVenir(): { aVenir: ServiceDuJour[]; tous: ServiceDuJour[]; aujourdhui: string; chargement: boolean; erreur: boolean; data: PlanningData | null; petitDejLu: boolean } {
   const { user, profile, loading } = useProfile();
   const [data, setData] = useState<PlanningData | null>(null);
   const [erreur, setErreur] = useState(false);
@@ -87,7 +87,7 @@ export function useServicesAVenir(): { aVenir: ServiceDuJour[]; tous: ServiceDuJ
     [data, user, profile, petitDej],
   );
   const chargement = !erreur && (!data || !petitDej || loading);
-  return { aVenir: tous.filter((s) => s.date >= aujourdhui), tous, aujourdhui, chargement, erreur };
+  return { aVenir: tous.filter((s) => s.date >= aujourdhui), tous, aujourdhui, chargement, erreur, data, petitDejLu: BACK_OFFICE && !!petitDej };
 }
 
 export function ApercuServices() {

@@ -34,7 +34,8 @@ test("les chants et les évènements ne s'ouvrent plus sans session", async ({ p
 
 test("quatre onglets, Accueil · Planning · Louange · Église ; ni barre du haut ni sélecteur", async ({ page }) => {
   await signInAs(page, MEMBRE, {}, "/accueil");
-  await expect(page.getByRole("heading", { level: 1, name: "Accueil" })).toBeVisible();
+  // E1 : le titre de l'Accueil est la salutation ; l'onglet garde son nom.
+  await expect(page.getByRole("heading", { level: 1, name: /^(Bonjour|Bonsoir|Bon dimanche)/ })).toBeVisible();
   // La barre du bas est elle-même la navigation ; dans la barre latérale, la navigation suit le logo.
   const liens = page.getByRole("navigation", { name: "Navigation principale" }).filter({ visible: true }).getByRole("link");
   await expect(liens).toHaveText(["Accueil", "Planning", "Louange", "Église"].map((n) => new RegExp(n)));
