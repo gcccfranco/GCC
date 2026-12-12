@@ -5005,6 +5005,12 @@
       "cuisine": "Cuisine",
       "groupes": "Salles de groupe",
       "classes": "Salles des classes"
-    }
+    },
+    "plus": "Plus",
+    "signalerAbsence": "Signaler une absence",
+    "seulementMesDates": "Seulement mes dates",
+    "nSurM": "{{n}} sur {{m}} ce trimestre",
+    "aucuneDate": "Aucune de tes dates ce trimestre",
+    "caseARemplir": "À remplir"
   }
 }

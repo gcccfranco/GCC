@@ -130,13 +130,15 @@ function GroupesPage() {
         sousTitreBO={[t(definition.i18nTitre), horaire,
           t("planning.barre.casesVidesTrimestre", { count: compterCasesVides(definition, lignes) })].filter(Boolean).join(" · ")}
         chargement={loading}
+        vues={
+          <OngletsRail
+            etiquette={t("planning.pages.groupes")}
+            onglets={(["paix", "fidelite", "bonte"] as Groupe[]).map((g) => ({ id: g, label: t(`planning.groupes.${g}`), couleur: GRP_COLORS[g] }))}
+            actif={grp}
+            choisir={(g) => router.replace(`${chemin}?groupe=${g}`, { scroll: false })}
+          />
+        }
       >
-        <OngletsRail
-          etiquette={t("planning.pages.groupes")}
-          onglets={(["paix", "fidelite", "bonte"] as Groupe[]).map((g) => ({ id: g, label: t(`planning.groupes.${g}`), couleur: GRP_COLORS[g] }))}
-          actif={grp}
-          choisir={(g) => router.replace(`${chemin}?groupe=${g}`, { scroll: false })}
-        />
         <AnneeSelecteur annees={annees} annee={effAnnee} onChange={changerAnnee} />
         {visibleTris.length > 0 && (
           <OngletsRail etiquette={t("planning.barre.trimestre")} onglets={ongletsDePeriode(visibleTris, unpublishedTris)} actif={effTri} choisir={setTri} />

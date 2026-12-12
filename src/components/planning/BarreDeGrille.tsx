@@ -23,6 +23,9 @@ import { useGestionPlanning } from "@/lib/planning/gestion"
 import { PLANNING_COLORS } from "@/lib/serviceColors"
 import { colonnesVides } from "@/lib/planning/casesVides"
 import type { DefinitionGrille, LigneGrille } from "@/lib/planning/grilles"
+import { NAVIGATION_2 } from "@/lib/navigation2"
+import { porteLeNom } from "@/lib/planning/accueil"
+import { DansMenuPlanning } from "@/components/navigation2/MenuPlanning"
 
 // ─── Les emplacements de l'en-tête du Back-Office ──────────────────────────────
 
@@ -59,7 +62,16 @@ export function useFiltreNom(): FiltreNom {
   const { profile } = useProfile()
   const [nom, setNom] = useState("")
   const [mesDates, setMesDates] = useState(false)
+  // Navigation 2.0 (E2) : plus de champ de nom ; « Seulement mes dates » suit le nom de planning du compte et se
+  // retient par planning (l'adresse de la page, ?groupe= compris).
+  const chemin = usePathname() ?? ""
+  const cleMesDates = `gcc-nav2-mes-dates:${chemin.replace(/\/$/, "")}`
   useEffect(() => {
+    if (!NAVIGATION_2) return
+    try { setMesDates(localStorage.getItem(cleMesDates) === "1") } catch { /* stockage indisponible */ }
+  }, [cleMesDates])
+  useEffect(() => {
+    if (NAVIGATION_2) { setNom(profile?.planningName ?? ""); return }
     try {
       // Un nom effacé (enregistré vide) le reste : seul un appareil qui n'a rien noté prend celui du profil.
       const saved = localStorage.getItem("planningName")
@@ -79,9 +91,13 @@ export function useFiltreNom(): FiltreNom {
     changerNom,
     effacer: () => { changerNom(""); setMesDates(false) },
     mesDates,
-    basculerMesDates: () => setMesDates((v) => !v),
+    basculerMesDates: () => setMesDates((v) => {
+      if (NAVIGATION_2) try { localStorage.setItem(cleMesDates, v ? "0" : "1") } catch { /* ignore */ }
+      return !v
+    }),
     aUnNom,
-    estMoi: (cell: string) => aUnNom && cell.toLowerCase().includes(aiguille),
+    // Navigation 2.0 : le nom entier (« Léa » n'est pas « Léandre »).
+    estMoi: (cell: string) => aUnNom && (NAVIGATION_2 ? porteLeNom(cell, nom) : cell.toLowerCase().includes(aiguille)),
   }
 }
 
@@ -90,6 +106,8 @@ export function useFiltreNom(): FiltreNom {
 export function FiltreDeNom({ filtre, couleur }: { filtre: FiltreNom; couleur: string }) {
   const { t } = useTranslation()
   const gestion = useGestionPlanning()
+  // Navigation 2.0 (E2) : dans l'App, « Seulement mes dates » est au-dessus de la grille (`PlanningGrille`).
+  if (NAVIGATION_2 && !gestion) return null
   return (
     <>
       {!gestion && (
@@ -191,6 +209,7 @@ export function BarreDeGrille({
   detail,
   sousTitreBO,
   chargement,
+  vues,
   children,
 }: {
   /** Le service (h2 dans l'App) : « Culte Franco », « Groupes ». */
@@ -201,7 +220,9 @@ export function BarreDeGrille({
   /** Au Back-Office, le sous-titre de l'en-tête : « Culte Franco · Dimanche 10:30 · 2 cases vides ce trimestre ». */
   sousTitreBO?: string
   chargement?: boolean
-  /** À droite : vues (rail), sous-onglet (pilules), période (rail), filtres. */
+  /** À droite, en premier : les vues (Paix · Fidélité · Bonté, classes, volets). Restent dans la rangée. */
+  vues?: ReactNode
+  /** À droite : sous-onglet (pilules), période (rail), filtres. */
   children?: ReactNode
 }) {
   const { t } = useTranslation()
@@ -227,7 +248,13 @@ export function BarreDeGrille({
           {enCours}
         </div>
       )}
-      {children && <div className="flex max-w-full flex-wrap items-center gap-2">{children}</div>}
+      {NAVIGATION_2 && !gestion ? (
+        // Navigation 2.0 (E2) : les vues restent ici ; année et trimestre vont dans le menu « … » de l'en-tête.
+        <>
+          {vues && <div className="flex max-w-full flex-wrap items-center gap-2">{vues}</div>}
+          <DansMenuPlanning>{children}</DansMenuPlanning>
+        </>
+      ) : (vues || children) && <div className="flex max-w-full flex-wrap items-center gap-2">{vues}{children}</div>}
     </div>
   )
 }

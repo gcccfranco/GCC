@@ -116,16 +116,18 @@ function CampusPage() {
         detail={annee}
         sousTitreBO={[t("planning.pages.campus"), t("planning.barre.casesVidesAnnee", { count: vides })].join(" · ")}
         chargement={loading}
+        vues={
+          <OngletsRail
+            etiquette={t("planning.barre.vue")}
+            onglets={(["louange", "entrainement", "grille"] as CampusSub[]).map((v) => ({
+              id: v,
+              label: v === "louange" ? t("planning.campus.louange") : v === "entrainement" ? t("planning.campus.repetition") : t("planning.campus.grille"),
+            }))}
+            actif={sub}
+            choisir={(v) => changerVolet(v as CampusSub)}
+          />
+        }
       >
-        <OngletsRail
-          etiquette={t("planning.barre.vue")}
-          onglets={(["louange", "entrainement", "grille"] as CampusSub[]).map((v) => ({
-            id: v,
-            label: v === "louange" ? t("planning.campus.louange") : v === "entrainement" ? t("planning.campus.repetition") : t("planning.campus.grille"),
-          }))}
-          actif={sub}
-          choisir={(v) => changerVolet(v as CampusSub)}
-        />
         <AnneeSelecteur annees={annees} annee={effAnnee} onChange={setAnnee} />
         {sub === "grille" && <FiltreDeNom filtre={filtre} couleur={COLOR} />}
       </BarreDeGrille>

@@ -65,8 +65,10 @@ function EddPage() {
         detail={libellePeriode}
         sousTitreBO={[t("planning.pages.edd"), classe, t("planning.barre.casesVidesPeriode", { count: compterCasesVides(definition, lignes) })].join(" · ")}
         chargement={loading}
+        vues={
+          <OngletsRail etiquette={t("planning.barre.classe")} onglets={EDD_CLASSES.map((c) => ({ id: c, label: c }))} actif={classe} choisir={(c) => setClasse(c as EddClasse)} />
+        }
       >
-        <OngletsRail etiquette={t("planning.barre.classe")} onglets={EDD_CLASSES.map((c) => ({ id: c, label: c }))} actif={classe} choisir={(c) => setClasse(c as EddClasse)} />
         <AnneeSelecteur
           annees={annees}
           annee={effAnnee}

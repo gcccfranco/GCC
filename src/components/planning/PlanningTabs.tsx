@@ -9,6 +9,7 @@ import { Pilules } from "@/components/layout/Onglets"
 import { useProfile } from "@/lib/firebase/users"
 import { groupePlanning } from "@/lib/groupes/organigramme"
 import { NAVIGATION_2 } from "@/lib/navigation2"
+import { EmplacementMenuPlanning } from "@/components/navigation2/MenuPlanning"
 
 // `key` = clé i18n (planning.tabs.*), `color` = couleur de service reprise par
 // l'indicateur d'onglet actif (source unique : PLANNING_COLORS).
@@ -42,6 +43,26 @@ export function PlanningTabs() {
   // Navigation 2.0 (§ 3.1) : l'accueil du planning est devenu l'onglet Accueil.
   const onglets = PLANNING_TABS.filter((tab) => !NAVIGATION_2 || tab.key !== "accueil").map((tab) => (tab.key === "groupes" ? { ...tab, color: PLANNING_COLORS[groupe] } : tab))
   const actif = PLANNING_TABS.find((tab) => (tab.href === "/planning" ? chemin === "/planning" : chemin.startsWith(tab.href)))?.key ?? null
+  // Navigation 2.0 (E2) : une seule rangée de pastilles défilantes à point de couleur, à toutes les tailles, l'active
+  // à l'encre ; le menu « … » de la page à côté de la cloche.
+  if (NAVIGATION_2) {
+    return (
+      <EnTetePage
+        titre={t("common.header.planning")}
+        compte
+        outils={<EmplacementMenuPlanning />}
+        apres={
+          <Pilules
+            etiquette={t("backOffice.plannings")}
+            valeur={actif}
+            choisir={() => {}}
+            obligatoire
+            options={onglets.map((tab) => ({ cle: tab.key, nom: t(`planning.tabs.${tab.key}`), pastille: tab.color, href: tab.href }))}
+          />
+        }
+      />
+    )
+  }
   return (
     <>
       <EnTetePage

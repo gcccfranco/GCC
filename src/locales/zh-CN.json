@@ -4948,6 +4948,12 @@
       "cuisine": "厨房",
       "groupes": "小组教室",
       "classes": "主日学教室"
-    }
+    },
+    "plus": "更多",
+    "signalerAbsence": "报告缺席",
+    "seulementMesDates": "只看我的日期",
+    "nSurM": "本季度 {{m}} 次中的 {{n}} 次",
+    "aucuneDate": "本季度没有你的日期",
+    "caseARemplir": "待填写"
   }
 }

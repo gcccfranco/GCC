@@ -22,6 +22,8 @@ import { ExportModele, type ExportPlanning } from "./ExportModele"
 import { ChoisirNom, useOrdinateur } from "./ChoisirNom"
 import { DansLEnTete, type FiltreNom } from "./BarreDeGrille"
 import { useGestionPlanning } from "@/lib/planning/gestion"
+import { NAVIGATION_2 } from "@/lib/navigation2"
+import { Switch } from "@/components/ui/switch"
 import { datesApres, enTexteTabule, lireCollage, parDimanche, planCollage, planRemplir, type CaseGeste } from "@/lib/planning/gestes"
 import { BanniereGeste, BarreCollage, BarreSelection } from "./BanniereGeste"
 import { useClavier, useSelectionGrille, type Poignees } from "./useSelectionGrille"
@@ -240,9 +242,14 @@ export function PlanningGrille({
   // La page donne les lignes du trimestre choisi (demande de Timothée du
   // 18/09/2026 : « L'affichage du planning doit être affiché trimestre par
   // trimestre ») : la grille n'a plus de fenêtre à elle.
-  const affichees = mesDates && aUnNom
-    ? lignes.filter((l) => definition.colonnes.some((c) => estMoi(valeur(l.row[0], c, l.row))))
-    : lignes
+  // Navigation 2.0 (E2) : « Seulement mes dates » s'éteint seul quand la période n'a aucune de mes dates.
+  const nav2 = NAVIGATION_2 && app
+  const mesLignes = aUnNom ? lignes.filter((l) => definition.colonnes.some((c) => estMoi(valeur(l.row[0], c, l.row)))) : []
+  const filtreActif = mesDates && aUnNom && (!nav2 || mesLignes.length > 0)
+  const affichees = filtreActif ? mesLignes : lignes
+  /** Navigation 2.0 (E2) : une case à remplir d'un dimanche à venir (ni optionnelle, ni remplie ailleurs) se dit en rouge. */
+  const aRemplir = (date: string, c: ColonneGrille, row: string[]) =>
+    nav2 && mode === "lecture" && date >= sun && !c.optionnelle && !c.lectureSeule && !valeur(date, c, row).trim()
   const toutes = lignes.map((l) => l.row)
 
   // Une colonne optionnelle (Sainte cène) ne s'affiche que si une case de la
@@ -781,7 +788,9 @@ export function PlanningGrille({
     // La couleur du service reste aux dates (A2) : son nom se repère en encre.
     return (
       <>
-        <span title={val || undefined} className={`inline-block max-w-full truncate align-bottom ${estMoi(val) ? "rounded-md bg-foreground px-1.5 py-0.5 font-semibold text-background" : ""}`}>{val || "—"}</span>
+        {aRemplir(l.row[0], c, l.row)
+          ? <span data-a-remplir="" className="font-semibold text-red-700 dark:text-red-400">{t("nav2.caseARemplir")}</span>
+          : <span title={val || undefined} className={`inline-block max-w-full truncate align-bottom ${estMoi(val) ? "rounded-md bg-foreground px-1.5 py-0.5 font-semibold text-background" : ""}`}>{val || "—"}</span>}
         {marqueAbsent(l.row[0], val)}
       </>
     )
@@ -891,6 +900,22 @@ export function PlanningGrille({
       )}
 
       {/* ── Vide : un seul bloc, au téléphone comme en grand (plannings-1) ── */}
+      {nav2 && aUnNom && lignes.length > 0 && (
+        <div data-testid="seulement-mes-dates" className="flex items-center justify-between gap-3 px-1">
+          <div className="min-w-0">
+            <p id={`${idAide}-mes-dates`} className="text-base font-semibold">{t("nav2.seulementMesDates")}</p>
+            <p className="text-sm text-muted-foreground">
+              {mesLignes.length ? t("nav2.nSurM", { n: mesLignes.length, m: lignes.length }) : t("nav2.aucuneDate")}
+            </p>
+          </div>
+          <Switch
+            aria-labelledby={`${idAide}-mes-dates`}
+            checked={filtreActif}
+            disabled={!mesLignes.length}
+            onCheckedChange={filtre.basculerMesDates}
+          />
+        </div>
+      )}
       {sansLigne && <EtatVide compact surGris>{vide ?? t("planning.grille.aVenir")}</EtatVide>}
 
       {/* bo-messages-planning-1 : « Non publié » une fois en tête quand tout le trimestre est en brouillon. */}
@@ -1018,7 +1043,7 @@ export function PlanningGrille({
                 // modification, toutes s'affichent pour pouvoir les remplir
                 // (sauf celles en lecture seule, qui ne se remplissent pas ici). Une case vidée depuis
                 // la publication reste, pour porter son point.
-                .filter((c) => (mode === "edition" && (caseOuverte(date, c) || casesAPart?.ouverte(date, c))) || valeur(date, c, l.row).trim() || aChange(date, c.cle))
+                .filter((c) => (mode === "edition" && (caseOuverte(date, c) || casesAPart?.ouverte(date, c))) || valeur(date, c, l.row).trim() || aChange(date, c.cle) || aRemplir(date, c, l.row))
                 .map((c) => (
                   <LigneDeCarte
                     key={c.cle}
