@@ -512,6 +512,7 @@ export function JianpuPDFPage({
         {/* `overflow: hidden` (lot JE) : la coupe passe sous « 1=X » ; son cadre et les gommes
             au-dessus de `top` tomberaient sur l'en-tête de la page. */}
         <View style={{ width: imgW, height: imgH, position: "relative", overflow: "hidden" }}>
+          {/* eslint-disable-next-line jsx-a11y/alt-text -- Image de @react-pdf, pas une balise <img> */}
           <Image src={src} style={{ width: imgW, height: imgH }} />
 
           {/* Calque : le pavé blanc masque l'accord d'origine, le texte le

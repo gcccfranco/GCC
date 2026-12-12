@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
-import { attendreCompteur, attendreMiseEnPage, basculerAnnoter, lireCompteur, onStage } from "./helpers/louange";
+import { attendreMiseEnPage, basculerAnnoter, lireCompteur, onStage } from "./helpers/louange";
 
 // Lot CL, CL-2 (docs/spec-corrections-louange.md) : non-régression. Depuis CL-1 un scan 简谱 en mode louange est une page
 // entière (une seule fenêtre par page d'écran) : un trait du Crayon donne UN SEUL tracé, là où il est dessiné, et le

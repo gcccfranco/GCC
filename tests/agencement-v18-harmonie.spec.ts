@@ -1,7 +1,7 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { readFileSync } from "fs";
 import { musicien, signInAs, type FakeProfile } from "./helpers/fakeSession";
-import { enTete, estGrandEcran, estTelephone, interdireDialoguesNatifs, verifierAgencement } from "./helpers/agencement";
+import { enTete, estGrandEcran, interdireDialoguesNatifs, verifierAgencement } from "./helpers/agencement";
 
 // Agencement v18, tranche T11 (docs/spec-agencement-v18.md, A16 ; planche `v18-app-harmonie`, v17 sur
 // téléphone et tablette portrait). Harmonie en onglets : un layout pose l'en-tête « Harmonie », son

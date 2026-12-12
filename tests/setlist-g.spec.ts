@@ -114,7 +114,7 @@ const repliables = (complet: string[], largeur: number) =>
     ...(largeur < 360 || largeur >= 640 ? [complet.filter((n) => n !== "Modifier" && n !== "Crayon" && n !== "Accords")] : [])];
 
 test.describe("setlist G, téléphone et tablette portrait", () => {
-  test("le premier chant commence avant 45 % de la hauteur de l'écran (dimanche-16)", async ({ page }, info) => {
+  test("le premier chant commence avant 45 % de la hauteur de l'écran (dimanche-16)", async ({ page }) => {
     await ouvrir(page);
     await expect(ligne(page, 1)).toBeVisible();
     const [y, h] = await Promise.all([ligne(page, 1).evaluate((el) => el.getBoundingClientRect().top), page.evaluate(() => innerHeight)]);

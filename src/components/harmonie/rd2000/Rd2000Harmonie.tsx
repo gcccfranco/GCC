@@ -51,7 +51,6 @@ function sonDeLAdresse(chemin: string): string | undefined {
 }
 
 export function Rd2000Harmonie({ children }: { children: React.ReactNode }) {
-  const { t } = useTranslation();
   const prefixe = usePrefixeMusiciens();
   const acces = useAccesHarmonie();
   const { donnees, chargement } = useRd2000();

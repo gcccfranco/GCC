@@ -41,7 +41,6 @@ function ficheDeLAdresse(chemin: string): string | null {
 }
 
 export function HarmonieCatalogue({ children }: { children: React.ReactNode }) {
-  const { t } = useTranslation();
   const prefixe = usePrefixeMusiciens();
   const acces = useAccesHarmonie();
   const { fiches, parcours, chargement } = useCatalogue();

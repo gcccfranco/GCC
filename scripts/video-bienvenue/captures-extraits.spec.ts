@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { signInAs, ADMIN_EMAIL, type FakeProfile } from "../../tests/helpers/fakeSession";
 // Captures en plus pour les extraits des cartes de la visite (docs/spec-video-bienvenue.md, extraits) :

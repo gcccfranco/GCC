@@ -24,7 +24,6 @@ export function EquipesApp() {
 }
 
 function Page() {
-  const { t } = useTranslation();
   const { profile, loading } = useProfile();
   const params = useSearchParams();
   const router = useRouter();

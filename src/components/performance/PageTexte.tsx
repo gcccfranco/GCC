@@ -23,7 +23,6 @@ export function PageTexte({
   currentPage,
   scaledBodyRef,
   renderBlock,
-  contentPadding,
   pastille,
   sansIndice = false,
   reserveHaut = 0,
@@ -36,7 +35,6 @@ export function PageTexte({
   currentPage: number;
   scaledBodyRef: RefObject<HTMLDivElement | null>;
   renderBlock: (i: number) => ReactNode;
-  contentPadding: CSSProperties;
   /** Pastille « Ensuite » : rendue à la fin de la colonne `page.suivant`, dans le flux. */
   pastille?: ReactNode;
   /** Calques de la demi-page (FS-E) : pas d'indice du rappel (il appartient à la page lue). */

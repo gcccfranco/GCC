@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { ADMIN_EMAIL, remplit, signInAs, type FakeProfile } from "./helpers/fakeSession";
 
 // Lot « retouches d'usage », tranche T4 (docs/spec-retouches-usage.md, Q1 option a) : le menu déroulant n'a plus de plafond

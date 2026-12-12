@@ -301,7 +301,6 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
         customize.structure.map((s) => [s.uid, s.note]).filter(([, n]) => n)
       );
       return safeParseParam<Record<string, string>>(searchParams.get("sectionNotes"), defaultSectionsNote, estObjet);
-      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [searchParams, customize.structure]);
 
     const sectionsNuance = useMemo(
@@ -353,7 +352,8 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
       const diff = semitonesTo(originalKey, songKey);
       setCustomize(prev => ({ ...prev, currentKey: songKey, semitones: diff }));
       setKeyReady(true);
-    }, []); // une seule fois au montage
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- une seule fois au montage : la tonalité de départ
+    }, []);
 
     // Ma partition : sa tonalité est celle de départ (avant la recommandée), une fois, sauf `?key=` ou setlist (celle du
     // culte prévaut). Un changement de tonalité ici est enregistré dans ma partition, s'il y en a une (pas de

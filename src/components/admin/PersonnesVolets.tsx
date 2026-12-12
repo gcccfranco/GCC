@@ -348,7 +348,7 @@ function FicheDuMembre({
             >
               {postes.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t("groupes.aucunRole")}</p>
-              ) : postes.map((x, i) => {
+              ) : postes.map((x) => {
                 const col = x.role?.colonne && def.planning
                   ? t(grilleDe(def.planning)?.colonnes.find((c) => c.cle === x.role!.colonne)?.i18n ?? x.role.colonne)
                   : "";

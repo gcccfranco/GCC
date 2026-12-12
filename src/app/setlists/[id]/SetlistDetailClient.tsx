@@ -1773,6 +1773,7 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
   // Repli (B7) : on repart de 0 quand la barre ou son contenu change, puis on replie un bouton de plus tant que ça déborde ou que le titre est coupé.
   const cleBarre = [i18n.language, crayon, showChords, user?.uid, !!profile, copieLueLe === null, setlist?.id, setlist?.title, view, enteteOuvert, deuxVolets, largeurBarre].join("|");
   const cleBarreVue = useRef(cleBarre);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- rejoué à chaque rendu, exprès : on mesure la barre rendue, borné par `replies >= 3`
   useLayoutEffect(() => {
     if (cleBarreVue.current !== cleBarre) {
       cleBarreVue.current = cleBarre;

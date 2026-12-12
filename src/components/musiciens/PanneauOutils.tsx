@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
@@ -109,7 +110,7 @@ export function PanneauOutils({ epingle, onAnnoter, onMaVersion, idees, onMetron
         {groupe(null, [ligne("reglages", t("appMusiciens.outils.reglages"), undefined, { onClick: () => { onFermer(); onReglages(); }, data: "reglages" })])}
       </div>
       <a href={gcc} data-ouvrir-gcc className="flex shrink-0 items-center gap-3 border-t border-[#3a3a3c] px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-white"><img src="/logo.png" alt="" className="h-8 w-8 object-contain" /></span>
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-white"><Image src="/logo.png" alt="" width={32} height={32} className="h-8 w-8 object-contain" /></span>
         <span className="min-w-0">
           <b className="block text-[15px]">{t("appMusiciens.outils.ouvrirGcc")}</b>
           <small className="block text-[13px] text-[#98989f]">{t("appMusiciens.outils.ouvrirGccSous")}{iPhone ? <><br />{t("appMusiciens.outils.safari")}</> : null}</small>

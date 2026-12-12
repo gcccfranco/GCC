@@ -6,7 +6,6 @@
 
 import { useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { useTranslation } from "react-i18next"
 import { listProgrammes } from "@/lib/firebase/programmes"
 import { todayIso } from "@/lib/scene/dimanches"
 import { editionCourante, FETES, jourJParDefaut, type Fete } from "@/lib/scene/fetes"
@@ -23,7 +22,6 @@ function feteLaPlusProche(programmes: Programme[], today: string): Fete {
 }
 
 export function VersLaFete({ base = "/evenements/scene" }: { base?: string }) {
-  const { t } = useTranslation()
   const router = useRouter()
   useEffect(() => {
     let fini = false

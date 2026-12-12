@@ -370,6 +370,8 @@ function SongHeader({ block, bandeau, showTransitions, feuilleRoute, tempo, disp
 // Sections uniques et Ordre joué : place du rappel de structure (pastille de 30 px, nuance de
 // 12 px dessous, 8 px de marge) en haut des pages 2 et suivantes d'un chant (D11, RS-B).
 const RAPPEL_RESERVE = 50;
+/** La page hors de la mise en page : toujours le même tableau, pour ne pas relancer ce qui en dépend. */
+const SANS_INDICE: number[] = [];
 /** Rappel de structure d'une page 2 ou suivante (Sections uniques) : titre du chant
  *  en tête dès 640 px, puis les pastilles (toute la structure, à toutes les tailles). */
 function RappelRangee({ titre, steps, retouches, pleines, rappel, cle }: { titre?: string; steps: SectionOccurrence[]; retouches?: SongHeaderBlock["retouches"]; pleines: ReadonlySet<string>; rappel: "joue" | "unique"; cle?: React.ReactNode }) {
@@ -1226,7 +1228,7 @@ export function PerformanceMode({
     return () => {
       annule = true;
     };
-  }, [blocks, remeasureKey, fontScale, structureMode, twoColumns, affichageVu, apercuPlace, jianpuSystemes, jianpuMarges, barres.haut, barres.bas, ecran.largeur, ecran.hauteur, zoneL, zoneH, metronome, ideesActives, reglageIdees, icisDuLouange, jianpuSections]);
+  }, [blocks, remeasureKey, fontScale, structureMode, twoColumns, affichageVu, apercuPlace, jianpuSystemes, jianpuMarges, barres.haut, barres.bas, ecran.largeur, ecran.hauteur, zoneL, zoneH, metronome, bandeH, ideesActives, reglageIdees, icisDuLouange, jianpuSections]);
 
   const contentAreaRef = useRef<HTMLDivElement>(null);
   const scaledBodyRef = useRef<HTMLDivElement>(null);
@@ -1271,7 +1273,7 @@ export function PerformanceMode({
 
   // ── Annotation persistence ──────────────────────────────────────────────────
 
-  const currentPageIndices = pages[currentPage] ?? [];
+  const currentPageIndices = pages[currentPage] ?? SANS_INDICE;
   useEffect(() => {
     // `pages` répond aux blocs de la dernière mise en page, pas forcément à ceux
     // du rendu en cours (reconstruits avant que la pagination ne soit refaite).
@@ -2623,7 +2625,6 @@ export function PerformanceMode({
                     currentPage={p}
                     scaledBodyRef={refDemiCorps}
                     renderBlock={renderBlock}
-                    contentPadding={contentPadding}
                     reserveHaut={entree && (idx[0] ?? -1) > entree.index ? reserveBarre : 0}
                     sansIndice
                   />
@@ -2669,7 +2670,6 @@ export function PerformanceMode({
               currentPage={currentPage}
               scaledBodyRef={scaledBodyRef}
               renderBlock={renderBlock}
-              contentPadding={contentPadding}
               reserveHaut={currentEntry && (currentPageIndices[0] ?? -1) > currentEntry.index && !rangeeUnique ? reserveBarre : 0}
               pastille={isLastPageOfSong && nextEntry && !colonneScan ? pastilleSuivant(`pointer-events-auto max-w-full border-border/60 ${pastilleCouverte ? "invisible" : ""}`, refPastilleFlux, pastilleCouverte) : null}
             />

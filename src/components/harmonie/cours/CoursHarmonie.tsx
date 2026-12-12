@@ -6,7 +6,6 @@
 // Accès : celui d'Harmonie, vérifié une fois ici.
 
 import { useMemo } from "react";
-import { useTranslation } from "react-i18next";
 import { DeuxVolets } from "@/components/layout/DeuxVolets";
 import { ChapitreHarmonie } from "@/components/harmonie/cours/ChapitreHarmonie";
 import { ContexteCours, SommaireCours, chapitreEnCours } from "@/components/harmonie/cours/SommaireCours";
@@ -24,7 +23,6 @@ function chapitreDeLAdresse(chemin: string): string | undefined {
 }
 
 export function CoursHarmonie({ children }: { children: React.ReactNode }) {
-  const { t } = useTranslation();
   const prefixe = usePrefixeMusiciens();
   const acces = useAccesHarmonie();
   const deuxVolets = useDeuxVolets();

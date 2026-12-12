@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { marge, ouvrirMarge } from "./helpers/marge";
 import { ouvrirAffichage, ouvrirPartitions } from "./helpers/setlist";
-import { attendreCompteur, attendreMiseEnPage, fermerBarre, lireCompteur, onStage, ouvrirMenu, ouvrirOptions, type Langue } from "./helpers/louange";
+import { attendreCompteur, attendreMiseEnPage, fermerBarre, lireCompteur, onStage, ouvrirMenu, type Langue } from "./helpers/louange";
 
 // Lot DP, tranche DP-A (docs/spec-mode-louange-forscore-2.md) : la disposition de la partition, retenue par appareil,
 // partagée entre la page du chant, la vue partitions de la setlist et le mode louange ; sa reprise de l'ancien réglage

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
-import { estGrandEcran, estTelephone, interdireDialoguesNatifs, ongletsRail, repondreDansLeSite } from "./helpers/agencement";
+import { estGrandEcran, estTelephone, interdireDialoguesNatifs, ongletsRail } from "./helpers/agencement";
 import { fermerFeuille, reglageSaison, resumeSaison, versToutesLesReservations } from "./helpers/saisonScene";
 import { canReserverPour } from "../src/lib/access";
 import {

@@ -34,6 +34,24 @@ interface SongListClientProps {
  *  /songs/[slug], dont l'adresse porte les réglages du chant (`?key=`). */
 const surLaListe = () => /^\/songs\/?$/.test(window.location.pathname);
 
+const getSortKey = (song: SongIndexEntry) => {
+  const key = song.language === "zh" && song.titlePinyin ? song.titlePinyin : song.title;
+  return key
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]/g, "");
+};
+
+const compareSongTitles = (a: SongIndexEntry, b: SongIndexEntry) => {
+  const keyA = getSortKey(a);
+  const keyB = getSortKey(b);
+
+  if (keyA < keyB) return -1;
+  if (keyA > keyB) return 1;
+  return a.slug.localeCompare(b.slug);
+};
+
 export function SongListClient({ songs, themes, actif = null, erreur = false, onReessayer }: SongListClientProps) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n.language;
@@ -129,24 +147,6 @@ export function SongListClient({ songs, themes, actif = null, erreur = false, on
       new Fuse(songs, { ...OPTIONS_RECHERCHE_CHANTS, includeScore: true }),
     [songs]
   );
-
-  const getSortKey = (song: SongIndexEntry) => {
-    const key = song.language === "zh" && song.titlePinyin ? song.titlePinyin : song.title;
-    return key
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]/g, "");
-  };
-
-  const compareSongTitles = (a: SongIndexEntry, b: SongIndexEntry) => {
-    const keyA = getSortKey(a);
-    const keyB = getSortKey(b);
-
-    if (keyA < keyB) return -1;
-    if (keyA > keyB) return 1;
-    return a.slug.localeCompare(b.slug);
-  };
 
   const filtered = useMemo(() => {
     let result: SongIndexEntry[];

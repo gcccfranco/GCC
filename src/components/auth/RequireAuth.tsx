@@ -5,12 +5,10 @@
 
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useTranslation } from "react-i18next";
 import { useAuth } from "@/lib/firebase/auth";
 import { Squelette } from "@/components/layout/Squelette";
 
 export function RequireAuth({ children }: { children: React.ReactNode }) {
-  const { t } = useTranslation();
   const { user, loading } = useAuth();
   const router = useRouter();
   const pathname = usePathname();

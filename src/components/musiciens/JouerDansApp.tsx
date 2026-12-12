@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState, type CSSProperties, type MouseEvent } from "react";
 import Link from "next/link";
 import { Play } from "lucide-react";
@@ -51,7 +52,7 @@ export function useJouerDansApp(setlistId: string) {
       <Drawer open={feuille} onOpenChange={setFeuille}>
         <DrawerContent data-feuille-app-installee className="md:mx-auto md:max-w-md">
           <div className="flex flex-col items-center gap-3 px-5 pb-8 pt-4 text-center">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl border border-border bg-white"><img src="/logo.png" alt="" className="h-10 w-10 object-contain" /></span>
+            <span className="grid h-14 w-14 place-items-center rounded-2xl border border-border bg-white"><Image src="/logo.png" alt="" width={40} height={40} className="h-10 w-10 object-contain" /></span>
             <DrawerTitle className="text-lg font-semibold text-foreground">{t("appMusiciens.jouer.feuilleTitre")}</DrawerTitle>
             <DrawerDescription className="text-sm text-muted-foreground">{t("appMusiciens.jouer.feuilleTexte")}</DrawerDescription>
             <button type="button" onClick={() => setFeuille(false)} className="mt-1 h-11 w-full max-w-xs rounded-full bg-primary text-sm font-semibold text-primary-foreground">

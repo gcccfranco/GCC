@@ -1,5 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { notifie, remplit, signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
+import { remplit, signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
 import { entreesBackOffice } from "../src/lib/access";
 import { ongletsBackOffice } from "../src/lib/navigation";
 import type { UserProfile } from "../src/types/user";

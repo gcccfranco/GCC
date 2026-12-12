@@ -64,7 +64,6 @@ export function FicheRole({
 }) {
   const { t, i18n } = useTranslation();
   const prochains = useProchains(groupe.id, role?.colonne ?? null);
-  const def = groupeDef(groupe.id);
   const colonne = role?.colonne ? colonnesReliables(groupe.id).find((c) => c.cle === role.colonne) : undefined;
   const date = (iso: string) =>
     new Date(`${iso}T12:00:00`).toLocaleDateString(i18n.language === "zh-CN" ? "zh-CN" : "fr-FR", { day: "numeric", month: "short" });
