@@ -63,7 +63,7 @@ type Props = {
 const LIGNE = "flex min-h-11 items-center justify-between gap-3";
 
 /** Bouton de lecture (Accords, Pinyin, Affichage, Crayon) : rond à icône seule sous 768 px, pastille icône + mot dès 768 px ; le mot : `<span className="hidden md:inline">`. */
-export const BOUTON_LECTURE = "h-9 w-9 p-0 md:h-8 md:w-auto md:px-3 gap-1.5 rounded-full text-xs font-semibold flex items-center justify-center";
+export const BOUTON_LECTURE = "bouton-lecture h-9 w-9 p-0 md:h-8 md:w-auto md:px-3 gap-1.5 rounded-full text-xs font-semibold flex items-center justify-center";
 
 // alias pour PanneauMetronome (mode louange, hors tranche)
 export { Bascule as Segment };

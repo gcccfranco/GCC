@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { signInAs, ADMIN_EMAIL, type FakeProfile } from "./helpers/fakeSession";
 
 // Barre de la page d'un chant, piste A « Une barre, tout dedans » (docs/spec-barre-chant.md).
-// Un chant FR avec vidéo (Abba Père) et un chant ZH sur son scan 简谱 (一生爱你), sur les cinq
+// Un chant FR avec vidéo (Abba Père) et un chant ZH sur son scan 简谱, avec vidéo lui aussi (一生爱你, lien YouTube du 23/11), sur les cinq
 // projets : la rangée tient sur une ligne, chaque action est joignable là où la spec la met,
 // +1 demi-ton change la tonalité.
 
@@ -11,7 +11,7 @@ const ADMIN: FakeProfile = { uid: "uid-admin", email: ADMIN_EMAIL, firstName: "A
 
 const CHANTS = [
   { slug: "abba-pere", titre: /Abba Père/i, tonalite: "A", plusUn: /^(A#|Bb)/, video: true, zh: false },
-  { slug: "一生爱你", titre: "一生爱你", tonalite: "E", plusUn: /^F/, video: false, zh: true },
+  { slug: "一生爱你", titre: "一生爱你", tonalite: "E", plusUn: /^F/, video: true, zh: true },
 ] as const;
 
 const barre = (page: Page) => page.getByTestId("barre-outils");
