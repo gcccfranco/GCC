@@ -53,6 +53,11 @@ const TEMPS_DE_GROUPE: Record<Variante, [SalleId, Occupant][]> = {
   ],
 };
 
+/** Le temps de groupe d'une variante : la salle de chaque groupe ou rassemblement (Accueil, mode dimanche, lot AY). */
+export function tempsDeGroupe(variante: Variante): { salle: SalleId; categorie: string }[] {
+  return TEMPS_DE_GROUPE[variante].map(([salle, o]) => ({ salle, categorie: "categorie" in o ? o.categorie : "" }));
+}
+
 /** Occupations fixes d'un jour : seul le dimanche en a. */
 export function occupationsFixes(date: string, variante: Variante): Occupation[] {
   if (jourDeSemaine(date) !== 0) return [];

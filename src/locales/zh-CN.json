@@ -4956,6 +4956,15 @@
     "aucuneDate": "本季度没有你的日期",
     "caseARemplir": "待填写",
     "ouvrirSetlist": "打开歌单",
-    "partager": "分享"
+    "partager": "分享",
+    "tempsDeGroupe": "小组时间",
+    "dimanche": {
+      "maintenant": "现在 · 进行中",
+      "progression": "进度",
+      "tonRole": "你的服事：{{roles}}",
+      "setlistDuCulte": "主日崇拜歌单",
+      "ensuite": "今天稍后",
+      "toutLeDimanche": "整个主日"
+    }
   }
 }

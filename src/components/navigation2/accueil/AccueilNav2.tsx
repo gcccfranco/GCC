@@ -33,9 +33,13 @@ import { PLANNING_COLORS, serviceColor } from "@/lib/serviceColors"
 import { serviceButtonFill } from "@/lib/serviceButton"
 import { TOUCHER_44 } from "@/lib/toucher44"
 import { isIOS, isPushSupported, isStandalone, isSubscribed, permissionState, subscribeToPush } from "@/lib/push/client"
-import { maintenant, isoLocal } from "@/lib/accueil/horloge"
+import { maintenant, isoLocal, heureLocale } from "@/lib/accueil/horloge"
 import { HORAIRES, libelleSalle } from "@/lib/accueil/horaires"
-import { dimancheAffiche, lignesDuDimanche, salutation, type LigneDimanche } from "@/lib/accueil/dimanche"
+import {
+  creneauxDuDimanche, dimancheAffiche, enModeDimanche, lignesDuDimanche, momentDuDimanche, salutation, tempsDeGroupeDe, type LigneDimanche,
+} from "@/lib/accueil/dimanche"
+import { groupeDe } from "@/lib/groupes/organigramme"
+import { ModeDimanche } from "./ModeDimanche"
 import type { FSSetlist } from "@/types/setList"
 import type { Evenement } from "@/types/evenement"
 
@@ -152,9 +156,9 @@ function CarteSimple({ testId, titre, texte, action }: { testId: string; titre: 
 }
 
 /** « Ce dimanche » : une ligne par planning, mon rôle à droite ; toucher une ligne ouvre l'équipe. */
-function CeDimanche({ date, lignes, onOuvrir }: { date: string; lignes: LigneDimanche[]; onOuvrir: (l: LigneDimanche) => void }) {
+function CeDimanche({ date, lignes, onOuvrir, titre: titreDonne }: { date: string; lignes: LigneDimanche[]; onOuvrir: (l: LigneDimanche) => void; titre?: string }) {
   const { t, i18n } = useTranslation()
-  const titre = t("planning.thisSunday", { date: new Intl.DateTimeFormat(locale(i18n.language), { day: "numeric", month: "short" }).format(jourDe(date)) })
+  const titre = titreDonne ?? t("planning.thisSunday", { date: new Intl.DateTimeFormat(locale(i18n.language), { day: "numeric", month: "short" }).format(jourDe(date)) })
   return (
     <section aria-labelledby="nav2-ce-dimanche">
       <TitreSection id="nav2-ce-dimanche">{titre}</TitreSection>
@@ -337,8 +341,11 @@ export function AccueilNav2() {
   const prochain = aVenir.length ? aVenir.filter((s) => s.date === aVenir[0].date) : []
   const lignes = data ? lignesDuDimanche(data, dimanche, tous) : null
 
-  // La setlist du prochain service, si je peux l'ouvrir (règle de `/planning`).
-  const depuis = prochain.length ? prochain.map((s) => s.setlistDate ?? s.date).sort()[0] : null
+  // Le mode dimanche (D1) : de 8:00 à 17:00 ; « Ce dimanche » est alors aujourd'hui.
+  const modeDimanche = enModeDimanche(maintenantLu)
+
+  // La setlist du prochain service, si je peux l'ouvrir (règle de `/planning`) ; le dimanche, dès aujourd'hui (le culte).
+  const depuis = modeDimanche ? aujourdhui : prochain.length ? prochain.map((s) => s.setlistDate ?? s.date).sort()[0] : null
   const [setlists, setSetlists] = useState<FSSetlist[]>([])
   useEffect(() => {
     if (!user || !depuis) return
@@ -348,6 +355,9 @@ export function AccueilNav2() {
   const setlist = user && prochain.length
     ? prochain.map((s) => setlistDuService(setlists.filter((x) => canSeeSetlist(user, profile, x, dates)), s)).find(Boolean) ?? null
     : null
+
+  const lisibles = user ? setlists.filter((x) => canSeeSetlist(user, profile, x, dates)) : []
+  const setlistDuCulte = modeDimanche ? setlistDuService(lisibles, { date: aujourdhui, service: "Culte Franco", roles: [] }) ?? null : null
 
   const [evenements, setEvenements] = useState<Evenement[] | null>(null)
   useEffect(() => {
@@ -377,6 +387,23 @@ export function AccueilNav2() {
     <Chargement />
   )
 
+  // Le mode dimanche remplace « Ton prochain service » et « Ce dimanche » (§ 5.3).
+  const blocModeDimanche = modeDimanche && lignes && (() => {
+    const variante = lignes.some((l) => l.cle === "interfranco") ? "interfranco" : lignes.some((l) => l.cle === "intergroupe") ? "intergroupe" : "ordinaire"
+    const groupe = tempsDeGroupeDe(dimanche, variante, profile ? groupeDe(profile) : null, tous)
+    const { maintenant: enCours, ensuite } = momentDuDimanche(creneauxDuDimanche(lignes, groupe), heureLocale(maintenantLu))
+    return (
+      <ModeDimanche
+        maintenant={enCours}
+        ensuite={ensuite}
+        heure={heureLocale(maintenantLu)}
+        setlistDuCulte={setlistDuCulte}
+        onEquipe={setOuverte}
+        toutLeDimanche={<CeDimanche date={dimanche} lignes={lignes} onOuvrir={setOuverte} titre={t("nav2.dimanche.toutLeDimanche")} />}
+      />
+    )
+  })()
+
   const verset = (
     <blockquote className="px-1">
       <p className="mb-2 text-base text-foreground/70">{t("planning.verse.text")}</p>
@@ -397,8 +424,7 @@ export function AccueilNav2() {
         <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] items-start gap-6">
           <div className="space-y-5">
             <BandeauARemplir />
-            {blocService}
-            {blocDimanche}
+            {blocModeDimanche || <>{blocService}{blocDimanche}</>}
           </div>
           <div className="space-y-5">
             {aCote}
@@ -408,8 +434,7 @@ export function AccueilNav2() {
       ) : (
         <>
           <BandeauARemplir />
-          {blocService}
-          {blocDimanche}
+          {blocModeDimanche || <>{blocService}{blocDimanche}</>}
           {aCote}
           {verset}
         </>

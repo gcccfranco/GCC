@@ -5013,6 +5013,15 @@
     "aucuneDate": "Aucune de tes dates ce trimestre",
     "caseARemplir": "À remplir",
     "ouvrirSetlist": "Ouvrir la setlist",
-    "partager": "Partager"
+    "partager": "Partager",
+    "tempsDeGroupe": "Temps de groupe",
+    "dimanche": {
+      "maintenant": "Maintenant · en cours",
+      "progression": "Avancement",
+      "tonRole": "Ton rôle : {{roles}}",
+      "setlistDuCulte": "Setlist du culte",
+      "ensuite": "Ensuite aujourd'hui",
+      "toutLeDimanche": "Tout le dimanche"
+    }
   }
 }
