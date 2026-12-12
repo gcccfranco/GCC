@@ -8,7 +8,7 @@
     "build:glyphs": "tsx scripts/build-glyph-widths.ts",
     "build:index": "tsx scripts/build-glyph-widths.ts && tsx scripts/build-index.ts && tsx scripts/build-harmonie.ts && tsx scripts/build-cours.ts",
     "start": "next start",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "validate": "tsx scripts/validate-songs.ts",
     "test": "playwright test",
     "test:ui": "playwright test --ui",

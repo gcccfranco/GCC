@@ -14,14 +14,11 @@ const eslintConfig = [
     // Même périmètre que celui où eslint-config-next enregistre ses plugins :
     // ailleurs (ex. un `.cjs`), une règle `react-hooks/*` ferait planter ESLint.
     files: ["**/*.{js,jsx,mjs,ts,tsx,mts,cts}"],
-    // Règles « React Compiler » de react-hooks v7 : signal utile mais ~30
-    // occurrences préexistantes — en warning le temps de refactorer.
+    // Zéro avertissement depuis le 12/12/2026 (docs/spec-avertissements-react.md) : `npm run lint` échoue au premier
+    // (`--max-warnings 0`), et les règles « React Compiler » de react-hooks v7 sont en erreur (réglage
+    // d'eslint-config-next). Une exception se pose sur sa ligne, avec sa raison :
+    // `// eslint-disable-next-line <règle> -- <raison>`.
     rules: {
-      "react-hooks/set-state-in-effect": "warn",
-      "react-hooks/purity": "warn",
-      "react-hooks/refs": "warn",
-      "react-hooks/immutability": "warn",
-      "react-hooks/error-boundaries": "warn",
       // `const { chordProSource: _, ...entry }` est l'idiome d'exclusion standard
       "@typescript-eslint/no-unused-vars": [
         "warn",

@@ -13,7 +13,7 @@ npm run dev          # Serveur de développement
 npm run build        # build:index + next build
 npm run build:index  # glyphes, songs-index.json, harmonie (détail : référence § Build)
 npm run validate     # Valide les fichiers .cho (métadonnées, parsing)
-npm run lint         # ESLint (flat config, eslint.config.mjs)
+npm run lint         # ESLint (flat config, eslint.config.mjs) ; échoue au premier avertissement
 npx tsc --noEmit     # Vérification TypeScript (c'est ce que fait la CI, avec validate)
 npm test             # Playwright (tests/), next dev sur :3100 ; npm test -- tests/x.spec.ts pour une spec
 npm run jianpu:audit <slug>     # planche d'audit visuel d'une 简谱

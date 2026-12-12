@@ -271,6 +271,9 @@ du journal est du 08/11/2026 : ce qui s'est passé depuis n'est pas écrit ici.*
 
 ## Ce qui reste ouvert
 
+- **Avertissements ESLint** (12/12/2026, `docs/spec-avertissements-react.md`) : de 165 à 0 ; `npm run lint` échoue
+  désormais au premier. Reste une question pour Timothée : lancer le lint dans la CI (aujourd'hui `tsc` et
+  `validate` seulement). L'index des chants commité (`public/songs-index.json`) a un chant de retard.
 - **Relecture adversariale du 12/12/2026** (`b8c6b9e..de86844` : AY, BA, App Musiciens, AU) : sept constats importants
   et les mineurs corrigés le soir même sur `sous-domaines` (go de Timothée « oui go pour tout corriger ») ; détail dans
   la dernière ligne d'Avancement de `spec-navigation-2.md`, `spec-app-musiciens.md`, `spec-inscription-invites.md` et
