@@ -119,7 +119,10 @@ export async function getEvenementsSince(sinceMs: number, max: number): Promise<
   if (sinceMs > 0) {
     query.where = { fieldFilter: { field: { fieldPath: "createdAt" }, op: "GREATER_THAN", value: { stringValue: new Date(sinceMs).toISOString() } } };
   }
-  return (await runQuery("", query)).map(fromFsEvenement);
+  // Une lecture ratée lève (BUG-03, lot AY) : rendre [] ferait avancer le curseur de la cloche (`useNotifications`).
+  const docs = await lireRequete("", query);
+  if (!docs) throw new Error("Lecture des évènements impossible");
+  return docs.map(fromFsEvenement);
 }
 
 export async function getEvenement(id: string): Promise<Evenement | null> {

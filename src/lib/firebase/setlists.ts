@@ -336,7 +336,9 @@ export async function getSetlistsSince(sinceMs: number, max: number): Promise<FS
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify({ structuredQuery }),
     });
-    if (!res.ok) return [];
+    // Une lecture ratée lève (BUG-03, lot AY) : rendre [] ferait avancer le curseur de la cloche au-delà des setlists
+    // non lues, perdues ensuite.
+    await checkRest(res);
     const rows = (await res.json()) as Array<{ document?: RawDoc }>;
     return rows.filter((r) => r.document).map((r) => fromFsDoc(r.document!));
   };

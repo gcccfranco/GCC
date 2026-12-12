@@ -159,7 +159,8 @@ export function useNotifications() {
       setItems(merged);
       setUnreadCount(merged.filter((i) => i.date > lastSeen).length);
     } catch {
-      /* réseau indisponible — on retentera au prochain tick */
+      /* réseau indisponible ou lecture refusée (les sources lèvent, BUG-03) : ni items ni curseur ne bougent, on
+         retentera au prochain tick */
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `cleProfil` relance la passe quand le profil change vraiment
   }, [user, cleProfil]);

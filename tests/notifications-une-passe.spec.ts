@@ -65,3 +65,49 @@ test("cloche : la pastille compte dès la première passe ce que le profil laiss
   await expect(page2.getByRole("menu")).not.toContainText("Louange Paix fictive");
   await autre.close();
 });
+
+// BUG-03 (lot AY, spec-navigation-2.md § 7) : une source de la cloche en échec ne doit pas faire avancer le curseur
+// de lecture (`latestTs`) au-delà de ce qu'elle n'a pas rendu. Première passe : setlists en 500, une notification plus
+// récente arrive ; passe suivante (10 min plus tard) : les setlists répondent et la setlist plus ancienne apparaît.
+test("cloche : une lecture ratée des setlists ne fait pas perdre la setlist à la passe suivante (BUG-03)", async ({ page }) => {
+  const maintenant = Date.now();
+  const docs = {
+    "setlists/paix-fictive": { ...setlist("Louange Paix fictive", "Groupe Paix"), createdAt: new Date(maintenant - 3_600_000) },
+    "notifications/rappel-fictif": {
+      title: "Rappel fictif", body: "", url: "/accueil", kind: "reminder", recipients: [], everyone: true,
+      createdAt: new Date(maintenant - 600_000),
+    },
+  };
+  await page.clock.install();
+  await signInAs(page, CLEMENCE, docs, "/songs");
+  await page.evaluate(() => localStorage.setItem("notificationsLastSeen", "1"));
+
+  // Setlists : 500 tant que `panne`, puis Firestore réel (simulé), avec le filtre `> since` que le faux ignore.
+  let panne = true;
+  let echecs = 0;
+  await page.route(/documents:runQuery/, (route) => {
+    const corps = route.request().postData() ?? "";
+    if (!/"collectionId":"setlists"/.test(corps) || !/"orderBy":\[\{"field":\{"fieldPath":"(createdAt|updatedAt)"/.test(corps)) return route.fallback();
+    if (panne) {
+      echecs++;
+      return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { message: "panne simulée" } }) });
+    }
+    const depuis = /"timestampValue":"([^"]+)"/.exec(corps)?.[1];
+    if (depuis && Date.parse(depuis) >= maintenant - 3_600_000) {
+      return route.fulfill({ status: 200, contentType: "application/json", body: "[{\"readTime\":\"2026-01-01T00:00:00Z\"}]" });
+    }
+    return route.fallback();
+  });
+
+  await page.goto("/accords");
+  const cloche = page.getByRole("button", { name: "Notifications" }).first();
+  await expect.poll(() => echecs, { message: "la première passe a rencontré la panne" }).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+
+  panne = false;
+  await page.clock.fastForward("11:00");
+  await expect(cloche, "la setlist et le rappel").toContainText("2");
+  await cloche.click();
+  await expect(page.getByRole("menu")).toContainText("Louange Paix fictive");
+  await expect(page.getByRole("menu")).toContainText("Rappel fictif");
+});

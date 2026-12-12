@@ -49,7 +49,10 @@ export async function getNotifsSince(sinceMs: number, max: number): Promise<Push
       },
     };
   }
-  return ((await lireRequete("", structuredQuery)) ?? []).map(fromFsNotif);
+  // Une lecture ratée lève (BUG-03, lot AY) : rendre [] ferait avancer le curseur de la cloche (`useNotifications`).
+  const docs = await lireRequete("", structuredQuery);
+  if (!docs) throw new Error("Lecture des notifications impossible");
+  return docs.map(fromFsNotif);
 }
 
 /** Les `max` derniers envois de Notifier (`kind: "manual"`, « Derniers envois », B11). Une égalité
