@@ -5,7 +5,7 @@
   responsabilité de la personne qui l'a invitée » ; le site invité est abandonné ; le « +1 » devient un **« +N »** :
   le membre ajoute ses invités, encore plus tard si besoin, tous rattachés à lui ; **on sait toujours qui vient par
   qui**.
-- **Planche** : `docs/planches/planche-inscription-invites.html` (artefact : lien en fin de § 11), trois pistes aux
+- **Planche** : `docs/planches/planche-inscription-invites.html` ([artefact](https://claude.ai/artifact/8c2JxejZvPvA69e2c7rDfW)), trois pistes aux
   trois tailles, la recommandée marquée.
 - **Statut** : spec écrite le 12/12/2026 en session cloud, **aucun code avant le go** de Timothée. Branche
   `sous-domaines`.
@@ -23,8 +23,8 @@ liste avec « Invité par ».
 
 Critères (vérifiables en local, Firestore simulé, noms inventés) :
 1. Membre, évènement ouvert : « S'inscrire » → feuille « Je viens » + « Ajouter un invité » (prénom, nom) ; la phrase
-   de responsabilité est visible avant « Confirmer » ; confirmé, la fiche affiche « Inscrit · avec Léa Martin et Paul
-   Durand ».
+   de responsabilité est visible avant « Confirmer » ; confirmé, la fiche affiche « Inscrit · 2 invités » et, dessous,
+   « Léa Martin » et « Paul Durand ».
 2. Plus tard, même membre : « Ajouter un invité » ajoute une personne sans toucher aux autres ; « Retirer » sur un
    invité le retire seul (confirmation) ; le compteur de places suit (+1, −1).
 3. Ajout refusé quand l'évènement est complet, fermé, pas encore ouvert, terminé ou commencé, ou quand le membre a
@@ -95,6 +95,14 @@ invitesParMembre?: number;   // entier 0 à 10
 
 Écrit par le formulaire d'évènement (champ « Invités par membre »), comme `placesMax` ; aucune règle à changer pour
 lui (`allow update` de l'organisateur et de la coordination le couvre déjà).
+
+### 3.4 Combien de temps les noms restent
+
+Aujourd'hui, une inscription reste tant que l'évènement existe, et ses documents restent même après sa suppression
+(`deleteEvenement`, `src/lib/firebase/evenements.ts:193`, efface le seul document de l'évènement). Pour des noms de
+personnes extérieures, proposition Q12 : le cron quotidien (`src/app/api/cron/reminders/route.ts`) lit les documents
+`invites` (requête `collectionGroup`, quelques dizaines) et supprime ceux dont l'évènement n'existe plus ou est fini
+depuis plus de 30 jours ; le nombre (`invites` de l'inscription) reste pour les comptes.
 
 ## 4. Droits et règle Firestore (à publier par Timothée)
 
@@ -181,7 +189,8 @@ choisit une autre, ce § change, pas le reste.
   puis l'**accolade** (un filet à gauche qui réunit le membre et ses invités, comme les portées d'un système), vide,
   et « + Ajouter un invité » qui ajoute une ligne « Prénom et nom » ; chaque ligne a sa croix de 44 px. Au-dessus de « Confirmer », dès qu'il y a un invité : « Tes invités viennent sous ta responsabilité. »
   « Confirmer » dit le total : « Confirmer · 3 places ».
-- **Inscrit** : la pastille verte « Inscrit · avec Léa Martin et Paul Durand » ; dessous, le même groupe en lecture,
+- **Inscrit** : la pastille verte « Inscrit · 2 invités » (libellé d'aujourd'hui ; les noms dans la pastille la
+  coupaient en deux au téléphone) ; dessous, le même groupe en lecture,
   chaque invité sur sa ligne avec « Retirer » ; « + Ajouter un invité » ouvre **une seule ligne** en place (sans
   nouvelle feuille) et « Ajouter » ; « Me désinscrire » à part, en bas.
 - **Limites** : « 3 invités au plus » sous la liste quand le plafond est atteint (le bouton d'ajout disparaît) ;
@@ -197,7 +206,9 @@ choisit une autre, ce § change, pas le reste.
 - Chaque membre inscrit, puis, sous la même accolade, ses invités, chacun avec « invité par Camille Bernard » en
   petit (lisible seul, à l'export et pour un lecteur d'écran) et son « Retirer ».
 - Compteur : « 18 sur 40 places · 12 personnes, 6 invités » (libellés d'aujourd'hui).
-- « Retirer » d'un membre qui a des invités : la confirmation dit « Ses 2 invités seront aussi retirés. »
+- « Retirer » sur la rangée d'un membre (un libellé court ; « Retirer l'inscription (avec 2 invités) » passait sur deux
+  lignes au téléphone) : la confirmation dit « Ses 2 invités seront aussi retirés. »
+- L'accolade n'entoure qu'un membre qui a des invités ; un membre venu seul reste une rangée simple.
 - Export : `Nom ; Invité par ; Inscrit le` — une ligne par membre (« Invité par » vide), une par invité nommé, une
   par invité sans nom (« (sans nom) »), et « sans compte » dans « Invité par » pour une ancienne inscription sans
   compte.
@@ -243,6 +254,7 @@ Chaque tranche : tsc, lint, specs touchées et voisines sur les trois appareils,
 - `inscrire` : `ajouter`, plafond par membre, document `invites` dans la transaction ; route d'inscription.
 - Désinscription : `inviteId`, suppression du document `invites` avec l'inscription.
 - `firestore.rules` (§ 4) et `canSeeNomsInvites` ; **le dire à Timothée** au commit.
+- Purge des noms (§ 3.4), si Q12 est acceptée.
 - Tests (base simulée, comme `tests/evenements-equipe.spec.ts`) : ajout, ajout plus tard, plafond, complet, fermé
   (ajout refusé, retrait permis), commencé, retrait d'un invité, d'un invité sans nom, désinscription entière, client
   en cache (`invites: 2` sans noms), droits de `canSeeNomsInvites`.
@@ -258,7 +270,8 @@ Chaque tranche : tsc, lint, specs touchées et voisines sur les trois appareils,
   § 4) ; export (lignes et colonnes).
 
 ### BA4 — Formulaire et fin de lot
-- « Invités par membre » à la place de la case (§ 6.4) ; tests du formulaire mis à jour (la case disparaît).
+- « Invités par membre » à la place de la case (§ 6.4), repris par « Dupliquer » (`?from=`) comme les places ;
+  tests du formulaire mis à jour (la case disparaît).
 - Captures des quatre dispositions et 1 440 px, FR et 中文, clair et sombre ; `relecteur` sur le diff du lot ;
   Safari d'iPhone et d'iPad au simulateur, en session locale (une session cloud n'en a pas : à faire par Timothée ou
   une session Desktop).
@@ -272,7 +285,6 @@ Chaque tranche : tsc, lint, specs touchées et voisines sur les trois appareils,
 | `nomInvite` (champ) | Prénom et nom | 姓名 |
 | `responsabilite` | Tes invités viennent sous ta responsabilité. | 你带来的同行由你负责。 |
 | `confirmerPlaces` | Confirmer · {{count}} place(s) | 确认 · {{count}} 个名额 |
-| `inscritAvec` | Inscrit · avec {{noms}} | 已报名 · 同行：{{noms}} |
 | `invitePar` | invité par {{nom}} | 由 {{nom}} 邀请 |
 | `invitesSansNom` | {{count}} invité(s) sans nom | {{count}} 位未留名同行 |
 | `invitesAuPlus` | {{count}} invité(s) au plus | 最多 {{count}} 位同行 |
@@ -320,9 +332,13 @@ Les propositions s'appliquent si Timothée ne dit rien d'autre ; celles marquée
 - **Q11 — Un champ « Prénom et nom » ou deux ?** Proposition : un seul champ, obligatoire (2 caractères au moins) :
   un nom chinois (王明) ne se découpe pas en prénom et nom, et la feuille reste courte au téléphone. Le responsable
   et l'export ont le nom entier. **À trancher** (Timothée a dit « nom, prénom » : c'est ce que le champ demande).
+- **Q12 — Combien de temps garder les noms des invités ?** Proposition : jusqu'à 30 jours après l'évènement, puis
+  effacés par le cron (§ 3.4) ; le nombre reste. **À trancher** (durée, ou garder tant que l'évènement existe, comme
+  les inscriptions).
 
 ## 12. Avancement
 
 | Date | Tranche | Commit | Tests | Note |
 |------|---------|--------|-------|------|
-| 12/12/2026 | Planche et spec | (ce commit) | — | Écrites en session cloud après lecture de § 3.5 du brief, du § 2.5 de la spec AY et du code des inscriptions. Attend les réponses aux questions et le go de Timothée. |
+| 12/12/2026 | Spec, brouillon | eb3d29a5 | — | Écrites en session cloud après lecture de § 3.5 du brief, du § 2.5 de la spec AY et du code des inscriptions. Attend les réponses aux questions et le go de Timothée. |
+| 12/12/2026 | Planche et spec | (ce commit) | — | Planche (`/planche`, critique « à retoucher » : accolade qui mordait sur les noms, champs écrasés en B et C, pastille coupée au téléphone, corrigés à la main et recapturés) ; spec alignée sur la piste A ; conservation des noms (Q12) ajoutée après relecture du code. Relecteur non passé (limite du modèle) ; il passera en fin de lot. |
