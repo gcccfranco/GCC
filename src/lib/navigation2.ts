@@ -59,3 +59,34 @@ export function sansBarreOnglets(pathname: string): boolean {
 /** Posé dans l'en-tête avant le premier dessin, comme `SCRIPT_BARRE_REDUITE` : le Back-Office (`data-bo`) garde sa
  *  barre du haut, rien ne saute au chargement. `RetenirNav2` le tient à jour d'une page à l'autre. */
 export const SCRIPT_NAV2 = `try{if(location.pathname.indexOf('/back-office')===0)document.documentElement.dataset.bo=''}catch(e){}`;
+
+// BUG-04 (§ 7) : le retour de la fiche d'un chant suit la page d'où l'on vient. Au clic sur un lien vers un chant,
+// l'adresse d'origine est retenue pour ce chant (onglet du navigateur seulement) ; la fiche la relit.
+const CLE_ORIGINE_CHANT = "gcc-nav2-origine-chant";
+
+/** Le chant d'une adresse `/songs/<slug>` (pas Statistiques), ou `null`. */
+export function chantDeLAdresse(pathname: string): string | null {
+  const m = /^\/songs\/([^/?#]+)\/?$/.exec(pathname);
+  return m && m[1] !== "statistiques" ? decodeURIComponent(m[1]) : null;
+}
+
+export function retenirOrigineChant(slug: string, depuis: string) {
+  try { sessionStorage.setItem(CLE_ORIGINE_CHANT, JSON.stringify({ slug, depuis })); } catch { /* stockage indisponible */ }
+}
+
+/** L'adresse d'où l'on a ouvert ce chant, et la clé du nom de cette page ; `null` sans origine connue. */
+export function origineDuChant(slug: string): { href: string; libelle: string } | null {
+  let o: { slug?: string; depuis?: string } | null = null;
+  try { o = JSON.parse(sessionStorage.getItem(CLE_ORIGINE_CHANT) ?? "null"); } catch { o = null; }
+  if (!o || o.slug !== slug || typeof o.depuis !== "string" || !o.depuis.startsWith("/")) return null;
+  const p = o.depuis.split(/[?#]/)[0].replace(/\/$/, "") || "/";
+  const libelle =
+    p.startsWith("/accueil") || p === "/" ? "nav2.accueil"
+    : p.startsWith("/mes-services") ? "nav2.mesDates"
+    : p.startsWith("/setlists") ? "common.header.setlists"
+    : p.startsWith("/planning") ? "common.header.planning"
+    : p.startsWith("/evenements") ? "common.header.evenements"
+    : p.startsWith("/moi") ? "nav2.profil"
+    : "common.header.songs";
+  return { href: o.depuis, libelle };
+}

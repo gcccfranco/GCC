@@ -1,5 +1,6 @@
 "use client";
 
+import { NAVIGATION_2, origineDuChant } from "@/lib/navigation2";
 import { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
@@ -261,10 +262,13 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
     const [ideesAllumees, setIdeesAllumees] = useIdeesHarmonie();
     const harmonieVue = accesHarmonie.peut && ideesAllumees;
     const [instrumentHarmonie] = useInstrument(accesHarmonie);
+    // Navigation 2.0 (BUG-04) : la page d'où l'on a ouvert ce chant, et son nom ; sinon la liste des chants.
+    const [origineNav2, setOrigineNav2] = useState<{ href: string; libelle: string } | null>(null);
     useEffect(() => {
+      if (NAVIGATION_2) { setOrigineNav2(origineDuChant(song.slug)); return; }
       const saved = sessionStorage.getItem("lastListPath");
       if (saved) setBackPath(saved);
-    }, []);
+    }, [song.slug]);
 
     // Mémoriser le chant dans les « récemment consultés » (affichés sur /songs)
     useRecents(song.slug);
@@ -582,11 +586,11 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
             {/* Deux volets : le Retour n'est montré que vers une setlist (`data-vers-setlist`,
                 globals.css) ; la liste des chants est déjà à gauche. */}
             <Retour
-              href={setlistDOrigine ? `/setlists/${encodeURIComponent(setlistDOrigine)}` : backPath}
+              href={setlistDOrigine ? `/setlists/${encodeURIComponent(setlistDOrigine)}` : origineNav2?.href ?? backPath}
               className="retour-chant shrink-0 self-center"
-              data-vers-setlist={setlistDOrigine ? "" : undefined}
+              data-vers-setlist={setlistDOrigine || (origineNav2 && !origineNav2.href.startsWith("/songs")) ? "" : undefined}
             >
-              {t(setlistDOrigine || backPath.startsWith("/setlists") ? "common.header.setlists" : "common.header.songs")}
+              {t(setlistDOrigine ? "common.header.setlists" : origineNav2 ? origineNav2.libelle : backPath.startsWith("/setlists") ? "common.header.setlists" : "common.header.songs")}
             </Retour>
             {/* Harmonie · Vidéo · Crayon · Affichage · ⋯ : une seule ligne à toutes les tailles (RU-3) ;
                 les libellés suivent la place de la rangée (globals.css, `.actions-chant`). */}

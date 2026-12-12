@@ -108,7 +108,7 @@ test("P6 · Paix, Bonté et Fidélité au même modèle ; Fidélité : église e
   expect(fid.eglise).toBe("基督教会巴黎华人恩典堂");
   expect(fid.titre).toBe("GROUPE FIDÉLITÉ");
   expect(fid.periode).toBe("Planning de Janvier à Mars 2027");
-  expect(fid.horaire).toBe("Dimanche de 13:00 à 14:00");
+  expect(fid.horaire).toBe("Dimanche de 13:00 à 14:30");
   // Lot F (D24) : Guitariste, et Batterie seulement au trimestre qui en a une.
   expect(fid.colonnes.map((c) => c.entete)).toEqual(["DATE", "PRÉSIDENCE", "ORATEUR", "THÈME", "PIANISTE", "GUITARISTE"]);
   expect(fid.blocs, "ni ligne vide ni titre entre les mois").toHaveLength(1);
@@ -332,7 +332,7 @@ test("P7 · PDF de Fidélité : l'église en chinois (Ma Shan Zheng), une case e
   expect(nom).toBe("Fidelite_T1_2027.pdf");
   expect(pdf.pages).toHaveLength(1);
   const [t1] = pdf.pages;
-  for (const attendu of ["基督教会巴黎华人恩典堂", "GROUPE FIDÉLITÉ", "Planning de Janvier à Mars 2027", "Dimanche de 13:00 à 14:00", "PIANISTE", "测试"]) {
+  for (const attendu of ["基督教会巴黎华人恩典堂", "GROUPE FIDÉLITÉ", "Planning de Janvier à Mars 2027", "Dimanche de 13:00 à 14:30", "PIANISTE", "测试"]) {
     expect(t1.lignes, attendu).toContain(attendu);
   }
   expect(pdf.polices).toEqual(expect.arrayContaining(["MaShanZheng-Regular", "Lora-Regular", "Carlito-Regular"]));

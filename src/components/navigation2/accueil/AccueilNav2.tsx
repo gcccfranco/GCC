@@ -20,7 +20,9 @@ import { EnTeteFeuille } from "@/components/ui/en-tete-feuille"
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer"
 import { StaleBanner } from "@/components/planning/StaleBanner"
 import { copiesServiesSheet } from "@/lib/planning/sheets"
-import { datesServies, nomDuService } from "@/lib/planning/names"
+import { datesServies } from "@/lib/planning/names"
+import { libelleDuService } from "@/lib/planning/libelles"
+import { libelleRole } from "@/components/mesServices/PastilleRole"
 import { joursAvant, setlistDuService, type ServiceDuJour } from "@/lib/planning/accueil"
 import { cleDuService } from "@/lib/planning/mesServices"
 import { isFirstSundayOfMonth } from "@/lib/planning/utils"
@@ -60,15 +62,6 @@ function Chargement({ testId }: { testId?: string }) {
       <div className="h-4 w-3/5 rounded bg-secondary motion-safe:animate-pulse" />
     </div>
   )
-}
-
-/** Le nom d'un service, comme les lignes de « Ce dimanche » (onglets du planning) ; les groupes et les Inter par
- *  `nomDuService`. Les libellés uniques des services viendront de `libelles.ts` (BUG-10, F1). */
-function libelleService(service: string, t: (cle: string, o?: { defaultValue: string }) => string): string {
-  if (service === "Culte Franco") return t("planning.tabs.culte")
-  if (service === "Prépa. Table") return t("planning.tabs.table")
-  if (service === "Petit déj") return t("planning.tabs.petitDej")
-  return nomDuService(service, t)
 }
 
 function Point({ couleur, className = "" }: { couleur: string; className?: string }) {
@@ -121,7 +114,7 @@ function ProchainService({ prochain, aujourdhui, setlist }: { prochain: ServiceD
           {prochain.map((s) => (
             <span key={cleDuService(s)} data-testid="prochain-ligne" className="flex items-center gap-2 text-base font-bold leading-snug">
               <Point couleur={serviceColor(s.service)} />
-              <span className="min-w-0 truncate">{s.roles.join(", ")} · <span className="svc-ink" style={{ "--svc": serviceColor(s.service) } as React.CSSProperties}>{libelleService(s.service, t)}</span></span>
+              <span className="min-w-0 truncate">{s.roles.map((r) => libelleRole(r, i18n.language, t)).join(", ")} · <span className="svc-ink" style={{ "--svc": serviceColor(s.service) } as React.CSSProperties}>{libelleDuService(s.service, t)}</span></span>
             </span>
           ))}
         </span>
@@ -186,7 +179,7 @@ function CeDimanche({ date, lignes, onOuvrir, titre: titreDonne }: { date: strin
                   className="svc-ink max-w-[45%] shrink-0 truncate rounded-full px-2.5 py-0.5 text-xs font-semibold"
                   style={{ background: `color-mix(in srgb, ${l.couleur} 13%, transparent)`, "--svc": l.couleur } as React.CSSProperties}
                 >
-                  {l.mesRoles.join(", ")}
+                  {l.mesRoles.map((r) => libelleRole(r, i18n.language, t)).join(", ")}
                 </span>
               )}
               <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground/70" />

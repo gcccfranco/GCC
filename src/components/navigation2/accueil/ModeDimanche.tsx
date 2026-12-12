@@ -8,6 +8,7 @@ import Link from "next/link"
 import { useTranslation } from "react-i18next"
 import { ChevronRight } from "lucide-react"
 import { LienJouer } from "@/components/musiciens/JouerDansApp"
+import { libelleRole } from "@/components/mesServices/PastilleRole"
 import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie"
 import { serviceButtonFill } from "@/lib/serviceButton"
 import { libelleSalle } from "@/lib/accueil/horaires"
@@ -39,8 +40,9 @@ export function ModeDimanche({ maintenant, ensuite, heure, setlistDuCulte, onEqu
   onEquipe: (l: LigneDimanche) => void
   toutLeDimanche: React.ReactNode
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const nom = useNomDuCreneau()
+  const roles = (c: Creneau) => c.mesRoles.map((r) => libelleRole(r, i18n.language, t)).join(", ")
   const { musicien } = useAccesHarmonie()
   const salle = (c: Creneau) => (c.salle ? libelleSalle(c.salle, t) : null)
 
@@ -70,7 +72,7 @@ export function ModeDimanche({ maintenant, ensuite, heure, setlistDuCulte, onEqu
         </div>
         {maintenant.mesRoles.length > 0 && (
           <p data-testid="ton-role" className="mt-2 text-sm">
-            {t("nav2.dimanche.tonRole", { roles: maintenant.mesRoles.join(", ") })}
+            {t("nav2.dimanche.tonRole", { roles: roles(maintenant) })}
           </p>
         )}
         <div className="mt-3.5 flex flex-wrap gap-2">
@@ -112,7 +114,7 @@ export function ModeDimanche({ maintenant, ensuite, heure, setlistDuCulte, onEqu
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-base font-semibold">{nom(c)}</span>
                 {(salle(c) || c.mesRoles.length > 0) && (
-                  <span className="block truncate text-sm text-muted-foreground">{[salle(c), c.mesRoles.join(", ")].filter(Boolean).join(" · ")}</span>
+                  <span className="block truncate text-sm text-muted-foreground">{[salle(c), roles(c)].filter(Boolean).join(" · ")}</span>
                 )}
               </span>
               {c.ligne && <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground/70" />}

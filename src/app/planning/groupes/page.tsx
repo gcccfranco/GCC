@@ -112,7 +112,7 @@ function GroupesPage() {
     publies: (y) => pubByGrp[`${grp}_${y}`] ?? [], voitBrouillon,
   })
 
-  const horaire = t(grp === "fidelite" ? "planning.horaires.fidelite" : "planning.horaires.groupes")
+  const horaire = t("planning.horaires.groupes")
 
   function changerAnnee(a: number) {
     setAnnee(a)

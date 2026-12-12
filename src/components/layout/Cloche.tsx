@@ -9,6 +9,7 @@ import { Bell } from "lucide-react";
 import type { NotificationItem } from "@/hooks/useNotifications";
 import { useNotificationsPartagees } from "@/components/layout/NotificationsPartagees";
 import { compter } from "@/lib/usage";
+import { NAVIGATION_2 } from "@/lib/navigation2";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -72,7 +73,7 @@ export function Cloche({
             </p>
           ) : (
             notifItems.map((n) => (
-              <DropdownMenuItem key={n.id} asChild>
+              <DropdownMenuItem key={n.id} asChild className={NAVIGATION_2 ? "items-start" : undefined}>
                 <Link href={n.href} className="flex flex-col items-start gap-0.5">
                   <span className="text-sm font-medium text-foreground truncate w-full">
                     {n.title}

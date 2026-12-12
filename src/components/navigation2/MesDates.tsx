@@ -18,7 +18,8 @@ import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer"
 import { Tile } from "@/components/ui/tile"
 import { useDisposition } from "@/hooks/useDisposition"
 import { serviceDeLAdresse, cleDuService, type ServiceGroupe } from "@/lib/planning/mesServices"
-import { nomDuService, serviceCategory, type PlanningData } from "@/lib/planning/names"
+import { serviceCategory, type PlanningData } from "@/lib/planning/names"
+import { libelleDuService } from "@/lib/planning/libelles"
 import { equipeDuService } from "@/lib/setlist/equipeDuService"
 import { joursAvant } from "@/lib/planning/accueil"
 import { serviceColor } from "@/lib/serviceColors"
@@ -127,7 +128,7 @@ function FeuilleDate({ s, aujourdhui, planning, monNom, setlist, onFermer }: {
             <div className="flex items-center gap-3">
               <Tile color={serviceColor(s.service)} big={jour.getDate()} small={new Intl.DateTimeFormat(locale(i18n.language), { month: "short" }).format(jour)} size="lg" />
               <div className="min-w-0">
-                <p className="svc-ink text-base font-bold" style={{ "--svc": serviceColor(s.service) } as React.CSSProperties}>{nomDuService(s.service, t)}</p>
+                <p className="svc-ink text-base font-bold" style={{ "--svc": serviceColor(s.service) } as React.CSSProperties}>{libelleDuService(s.service, t)}</p>
                 <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                   {quand && <span className="text-sm text-muted-foreground">{quand}</span>}
                   {s.roles.map((r) => <PastilleRole key={r} role={r} service={s.service} actif={false} />)}
