@@ -298,3 +298,114 @@ Chacune a une proposition, qui vaut si personne ne répond autrement (décision 
 | 11/12/2026 | T5 bis — Défilement | — | — | **Reporté, décision déléguée, 11/12** : la page lue est rendue par un seul bloc accroché à `layout[currentPage]` dans `PerformanceMode` (3 400 lignes), dont dépendent annotations, demi-page, pastille « Ensuite » et clés de page ; un défilement continu demande de rendre toutes les pages et de dériver la page lue du défilement. La planche le marque « mode neuf, à valider ». Il se fera dans une session à lui, avec une mini-planche si Timothée le souhaite ; d'ici là, les Options d'affichage n'offrent que Pages (la tuile Défilement n'y est pas). |
 | 11/12/2026 | Relecture de fin de lot | (ce commit) | `app-musiciens-*` + `pupitre-onglet` 267 réussis, 8 ignorés par leurs conditions (8 min 24) | Relecteur lancé sur Fable, arrêté par la limite mensuelle de ce modèle, relancé sur le modèle de la session. **Corrigé** : (1) `appliquer` pose suffixées du compte les clés que leur module ne lit que par compte (couleurs et notation des accords, idées d'harmonie, mise en page, couleur des icônes, rôle) : sur le sous-domaine (stockage neuf), elles étaient perdues ; (2) connexion sur l'hôte de l'app (`/login`, `/signup`, `/profil` permis par la porte : la session Firebase est rangée par origine) et « Ouvrir GCC » de la garde vers GCC (il retombait sur l'app) ; (3) le Pupitre de l'onglet Setlists passe aussi par « Jouer dans l'app » (interrupteur allumé ; un non-musicien ouvre la setlist) ; (4) une lecture du compte en échec n'envoie plus l'état de l'appareil sur le compte, et un échec d'écriture ne relance plus un PATCH toutes les 3 s ; (5) une poussée n'envoie que les clés changées, posées sur le compte relu (un autre appareil n'est plus écrasé) ; écriture en `keepalive` ; (6) la garde attend de nouveau la lecture du compte quand le compte change ; (7) un îlot ou son raccourci ferme le tiroir Outils ; diapason : le nœud se débranche à l'arrêt voulu. **Non corrigé, signalé** : un compte sans réglages reçoit, à sa première ouverture, ceux de l'appareil, y compris le dernier chant d'un autre compte connecté avant sur le même appareil (rare : appareil partagé). **À faire par Timothée au branchement** : ajouter `musiciens.<domaine>` aux domaines autorisés de Firebase Auth ; sur une adresse `*.vercel.app`, `hoteMusiciens` construirait un hôte inexistant (sans effet tant que l'interrupteur reste éteint hors domaine). |
 | 12/12/2026 | Relecture adversariale — corrections | (ce commit) | `app-musiciens-porte`, `-setlists`, `-options`, `-retrait`, `-chants`, `-metronome`, `-outils`, `service-worker` sur les cinq dispositions : 217 passés, 2 échecs `ERR_ABORTED` à la connexion (serveur de test rechargé pendant une modification), rejoués verts dans la suite suivante ; les mêmes specs sans la porte, rejouées en dernier : 189/189 ; suite du 12/12 au soir, 13 specs touchées et voisines sur les trois appareils (cinq dispositions là où elles tournent) : 1 493 passés, 191 sautés par leurs conditions, 3 échecs qui sont un seul test (`inscription-invites.spec.ts:183`, ×3), corrigé puis rejoué 108/108 ; essai réel hors ligne sur build de production (`scripts/rude-epreuve/horsligne.spec.ts`, « l'app Musiciens, après Outils › Hors-ligne, se rouvre sans réseau », hôte 127.0.0.2, téléphone et ordinateur) : 2/2, la setlist puis l'accueil de l'app rouvrent le lecteur sans réseau, scan 简谱 compris ; Safari d'iPhone et d'iPad non essayé (session cloud) | **Rectifie T8** : « pages de l'app comprises » était faux, le service worker écartait `/musiciens/…` ; elles sont maintenant gardées (`CHEMINS_PRECACHE`, relues à chaque demande comme `/setlists/` ; version du cache inchangée, la stratégie est la même). **Rectifie T5** : « toutes suivies » ne vaut pas pour le métronome réglé par chant (`perf-tempo-<id>`, `perf-metro-mesure-`, `-accents-`, `-subdiv-<id>`), qui reste par appareil : limite connue, non corrigée (une clé par chant, et l'effacement ne se propage pas). Corrigé : (1) hors ligne, le compte reconnu musicien à sa dernière visite entre (`musiciens-reconnu`), au lieu de « Réservé aux musiciens » ; (2) un dernier chant qui vise une setlist ou un chant disparu s'oublie (valeur « null », suivie sur le compte) et l'écran offre le retour au panneau Setlists ; (3) réglages : la base n'avance qu'après un envoi réussi, un échec repart au plus tôt 30 s après, et ce qui n'a pas pu partir n'est plus écrasé par le compte au lancement suivant ni quand le compte arrive après les 4 s (`reglages-compte-connues-<uid>`) ; (4) le panneau Setlists réordonne et ajoute depuis la setlist relue à l'instant ; (5) rang du lecteur quand la setlist a une fusion ; (6) `?louange=1` n'envoie plus un non-musicien vers l'app ; (7) `from` de la garde = la page demandée ; proxy limité aux adresses où il agit ; libellé de l'index ; `start_url` avec sa barre finale. Règle `users/{uid}/reglages/{doc}` resserrée (`louange` seul, deux champs) : **à publier par Timothée**. Non fait : le nom chinois au manifeste (le manifeste du site n'en a pas non plus). |
+| 12/12/2026 | Vérification à l'œil | (ce commit) | `app-musiciens-*` 232/232 sur cinq projets (5 min) | iPhone 18 Pro et iPad Pro 13 pouces (simulateur, app installée), captures d'ordinateur, transitions filmées. 1 bloquant, 17 points à corriger, des détails : § 8. Rien n'est corrigé ; attend le go de Timothée. |
+
+## 8. Corrections après vérification (12/12/2026)
+
+Relevé fait sans rien corriger. **À coder sur le go de Timothée**, un commit par groupe, dans l'ordre ; montrer le
+résultat filmé du groupe 1 avant de continuer. Captures et planches de films, gardées sur le Mac dans
+`test-results/verification-musiciens/` (hors git, vrais noms de membres : ne pas les publier), citées entre crochets.
+Les causes viennent de la lecture du code ; « probable » = à prouver avant de corriger.
+
+### Groupe 1 — Transitions (contient le bloquant)
+
+1. **BLOQUANT, tous appareils : tout disparaît quand on ouvre un chant, passe d'un chant à l'autre, ouvre une setlist
+   ou lance l'app.** Écran blanc, barres et onglets du site GCC visibles, « Chargement… » puis « Mise en page… », et le
+   panneau épinglé rentre de nouveau : environ 1 s en développement, un quart de seconde en production.
+   Cause : `src/components/layout/PageTransition.tsx:12` (`key={cleDeTransition(pathname)}` et `page-fade` remontent
+   tout à chaque adresse), donc `GardeMusiciens` et le lecteur repartent de zéro. Attendu : dans `/musiciens`, ni
+   remontée ni fondu global ; le panneau reste en place ; l'ancien chant reste affiché jusqu'au nouveau ; jamais les
+   barres du site. [`anim-06` à `anim-08` (production), `ipad-anim-ouvrir-chant`, `ipad-anim-lancement`]
+2. **Panneau épinglé (iPad paysage, ordinateur)** : la page saute d'un coup, le site apparaît derrière, les colonnes se
+   chevauchent un instant. Cause : `PerformanceMode.tsx` (`reserveG`, vers 877 et 2425) pose `left` sans animation.
+   Attendu : fond opaque derrière, décalage synchronisé avec le panneau. [`ipad-anim-panneau-epingle`, `anim-07`]
+3. **Outils › Harmonie et les autres pages `(outils)`** : barre latérale du site par-dessus avant la page.
+   [`ipad-anim-harmonie`]
+4. **Aucune animation de fermeture** : `PanneauLateral.tsx`, `PopoverIlot.tsx`, `OptionsAffichage.tsx`. Rien sous
+   « mouvement réduit », comme à l'ouverture. [`anim-05`]
+5. **Première ouverture du panneau Chants** : attente, puis arrivée d'un bloc (montage de toute la liste). Monter la
+   liste après l'animation, ou l'alléger. [`iphone-anim-panneau-chants`]
+
+### Groupe 2 — iPhone et iPad
+
+6. **Zoom permis dans l'app** : `ViewportLecture.tsx` ne compte pas `/musiciens` parmi les pages de lecture.
+   Conséquences probables : zoom gardé après la connexion (bouton « + » coupé) [`iphone-app-03`], et A+ touché trois fois
+   vite qui ne compte qu'une fois (iPad) ou deux (iPhone), alors qu'un toucher lent marche. Revérifier A+ ensuite.
+7. **iPhone en paysage, panneau gauche sous la Dynamic Island** : `PanneauLateral.tsx:71` n'a pas les zones sûres
+   gauche et droite ; même risque à droite pour Outils. [`iphone-app-41`]
+8. **iPhone en paysage, haut des Options coupé et inaccessible** même en défilant : `OptionsAffichage.tsx:142`
+   (`items-center` avec `overflow-y-auto`). [`iphone-app-42`]
+9. **Options › Style : nom du style choisi noir sur noir** : `PerformanceMode.tsx:3091`
+   (`couleur="var(--couleur-icones)"`). [`iphone-app-22`]
+10. **Flou en haut de l'iPad** (Timothée : « le flou il va très très bas quand même ») : un effet d'iOS voile titres et
+    boutons. Vu pendant toute la session qui a suivi l'installation et la connexion, disparu au relancement.
+    [`ipad-app-03`]
+11. **Bandeau de l'heure** : blanc au-dessus des panneaux sombres et des thèmes Sombre et Sépia ; sur iPhone, resté noir
+    au-dessus d'une page claire après le retour de « Ouvrir GCC ». [`iphone-app-17`, `iphone-app-50`]
+
+    Essayé pour 10 et 11 dans une copie jetable, à ne pas refaire :
+
+    | Essai | Résultat |
+    |---|---|
+    | `statusBarStyle: "black-translucent"`, icône déjà installée | Aucun effet : le style est fixé à l'installation |
+    | Le même, icône réinstallée (iPhone) | **Ramène le flou**, aussi bas : à exclure |
+    | Le même, avec une bande fixe unie derrière l'heure | Le flou passe par-dessus |
+    | Mode `default`, avec la même bande unie | Le bandeau reste blanc |
+    | `theme-color` sombre, au chargement ou en cours de route | Aucun effet, icône déjà installée |
+    | Fond de `html` et `body` sombre en cours de route (iPhone) | Aucun effet |
+
+    Pas essayé : `theme-color` et couleurs du manifeste avec une icône réinstallée ; fond sombre dès le premier
+    affichage. Hypothèse à vérifier : iOS prend la couleur des éléments fixes qui touchent le haut, et floute quand elle
+    n'est pas unie. Si rien ne marche, le dire à Timothée avec les choix possibles.
+12. **Connexion dans une fenêtre Safari avec barre d'adresse** : `/login` est hors de la portée `/musiciens` du
+    manifeste. Une page de connexion sous `/musiciens`, qui réutilise le formulaire de `src/app/(auth)/login/page.tsx`.
+    [`iphone-app-02`, `ipad-app-02`]
+13. **Écran déconnecté** : `GardeMusiciens.tsx:41` reprend « Connecte-toi pour voir cette setlist », hors sujet, et le
+    lien est trop petit. Un texte à lui, FR et 中文, et un vrai bouton de 44 px. [`ipad-app-01`]
+
+### Groupe 3 — Reprise
+
+14. **L'app rouvre le bon chant, mais à la page 1** (contraire à D13) : `src/lib/musiciens/memoire.ts`, le type
+    `Dernier` ne retient pas la page. [`iphone-app-45`, `ipad-app-20`]
+
+### Groupe 4 — Écrans
+
+15. **Zones touchables sous 44 px** : `Ilots.tsx:62` et `:90` (32 × 36 et 34 × 28 px au téléphone), interrupteurs des
+    Options (22 × 38), bouton Fermer (36). Agrandir la zone touchable sans casser la barre d'un iPhone étroit.
+16. **Aucun réglage de langue** dans l'app (elle suit celle de l'appareil) : `PanneauOutils.tsx`.
+17. **Réglages ouvre une feuille claire** d'un autre style, sans Sépia, qui allume le bouton Options et dit « Retenu sur
+    cet appareil » : `PanneauOutils.tsx`. [`iphone-app-37`]
+18. **Vue Structure : la ligne « Tonalité » passe sous les îlots**, aussi sur ordinateur. [`iphone-app-23`]
+
+### Groupe 5 — Détails
+
+- Setlists : chant joué non surligné ; « retour » depuis une setlist saute le dossier « À venir » ; `window.prompt`
+  (`PanneauSetlists.tsx:113`) à remplacer par une fenêtre de l'app ; dire que « Passées » montre les 40 dernières
+  (`PASSEES_MAX`) ; bouton retour rogné par `truncate` (`PanneauLateral.tsx:74`).
+- Textes : « Pour moi, sur cet appareil » pour une tonalité gardée sur le compte ; « s'ouvre dans Safari » inexact
+  (`fr.json:3317`, `zh-CN.json:3281`) ; tu et vous mêlés ; sous-titres chinois d'Outils présents sur certaines lignes
+  seulement. Tout nouveau texte chinois : `python3 scripts/build-fonts.py`.
+- Affichage : pastille d'accord noire invisible et « Couleurs d'origine » peu lisible ; Diapason, « Tonique de F » reste
+  affiché avec une autre note ; index chinois écrasé en paysage (iPhone) ; bas de la recherche caché par le clavier
+  (iPhone, `PopoverIlot.tsx:69`, `100dvh`) ; lancement noir puis blanc ; métronome à 72 sans dire que le chant n'a pas
+  de tempo.
+
+### Vu et bon
+
+简谱 nettes et calque calé, tours de page, demi-page, recherche, métronome, Outils, Sections, menu du chant, rotation
+(tiroir vers épinglé), interface en 中文 (iPhone), vue Partitions toujours là sur le site principal.
+
+**Pas vérifié** : Défilement (T5 bis, reporté) ; l'app dans Safari une fois connecté ; un vrai appareil.
+
+### Terminé quand
+
+- `tsc`, lint, specs `app-musiciens-*` et voisines touchées, sur les trois appareils. Un test par correction testable, au
+  moins : ni barres du site ni « Chargement… » au changement de chant, reprise à la bonne page, connexion sous
+  `/musiciens`, Options atteignables en paysage.
+- Transitions refilmées (`xcrun simctl io <udid> recordVideo`, images par ffmpeg) et captures aux quatre dispositions,
+  sur un chant FR et un chant ZH.
+- App revue, installée, sur iPhone et iPad. Les icônes « GCC Louange » restées dans le simulateur pointent vers
+  `localhost:3000` et sont à réinstaller. **Aucune écriture dans la base** : bloquer les écritures Firestore et `/api/`
+  avant que Timothée se connecte (lui-même).
+- À essayer ensuite sur un vrai appareil : première ouverture de Chants, passage d'un chant à l'autre, panneaux épinglés
+  de l'iPad, Options, Outils, menu du chant et métronome, rotation avec un panneau ouvert, lancement et retour.
