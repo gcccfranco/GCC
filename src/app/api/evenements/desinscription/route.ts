@@ -16,13 +16,18 @@ export async function POST(req: NextRequest) {
   // Back-office coupé (lot 18, docs/spec-mise-en-ligne.md) : la route n'existe pas en ligne.
   if (!BACK_OFFICE) return new Response(null, { status: 404 })
   try {
-    const user = await optionalUser(req);
-    if (!user) throw new HttpError(401, "Non authentifié", "nonAuthentifie");
     const body = (await req.json().catch(() => ({}))) as { evenementId?: unknown; inscriptionId?: unknown; inviteId?: unknown };
     const valide = (v: unknown) => (typeof v === "string" && ID.test(v) ? v : null);
     const evenementId = valide(body.evenementId);
-    if (!evenementId) throw new HttpError(400, "Requête incomplète");
-    const result = await desinscrire(adminDb(), user, { evenementId, inscriptionId: valide(body.inscriptionId), inviteId: valide(body.inviteId) });
+    // Un `inviteId` ou un `inscriptionId` donné mais mal formé ne retombe jamais sur « tout désinscrire ».
+    const inscriptionId = valide(body.inscriptionId);
+    const inviteId = valide(body.inviteId);
+    if (!evenementId || (body.inscriptionId != null && !inscriptionId) || (body.inviteId != null && !inviteId)) {
+      throw new HttpError(400, "Requête incomplète");
+    }
+    const user = await optionalUser(req);
+    if (!user) throw new HttpError(401, "Non authentifié", "nonAuthentifie");
+    const result = await desinscrire(adminDb(), user, { evenementId, inscriptionId, inviteId });
     return NextResponse.json({ ok: true, ...result });
   } catch (e) {
     return errorResponse(e);

@@ -687,7 +687,7 @@ test("L4 formulaire : champs courants dans l'ordre de la maquette, responsable p
   expect(Math.abs(finDate.y - finHeure.y), "même rangée").toBeLessThan(1);
   expect(finHeure.x, "la date de fin d'abord").toBeGreaterThan(finDate.x);
   await expect(page.getByLabel("Places")).toBeVisible();
-  await expect(page.getByLabel("Les personnes sans compte peuvent s'inscrire")).toBeVisible();
+  await expect(page.getByLabel("Invités par membre")).toHaveValue("5"); // lot BA4 : à la place de la case « sans compte »
 });
 
 // ─── L6 : même carte blanche partout (ordinateur, téléphone, tablette) ──────
@@ -1039,7 +1039,7 @@ test("lot 11 calendrier : la carte montre « S'inscrire » seul et mène à la f
   await expect(page).toHaveURL(/\/evenements\/theologie\/?$/);
 });
 
-test("lot 11 formulaire : le lien est écrit, le mode et les dates disparaissent, places et sans compte désactivés", async ({ page }) => {
+test("lot 11 formulaire : le lien est écrit, le mode et les dates disparaissent, places et invités par membre désactivés", async ({ page }) => {
   const db = await member(page, STEPH, "/back-office/evenements/theologie/modifier", DOCS_SANS);
   await expect(page.getByRole("radio", { name: "Automatique" })).toBeVisible();
   await page.getByLabel("Lien d'inscription externe").fill(FORMULAIRE);
@@ -1048,7 +1048,7 @@ test("lot 11 formulaire : le lien est écrit, le mode et les dates disparaissent
   await page.getByText("Plus d'options").click();
   await expect(page.getByText("Inscription sur un formulaire externe : ces réglages ne s'appliquent pas.")).toBeVisible();
   await expect(page.getByLabel("Places")).toBeDisabled();
-  await expect(page.getByLabel("Les personnes sans compte peuvent s'inscrire")).toBeDisabled();
+  await expect(page.getByLabel("Invités par membre")).toBeDisabled();
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.getByRole("heading", { name: "Cours de théologie" })).toBeVisible();
   const write = db.writes.find((w) => w.method === "PATCH" && w.path === "evenements/theologie");

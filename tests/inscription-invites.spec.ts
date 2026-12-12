@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { fenetreDuSite, repondreDansLeSite } from "./helpers/agencement";
+import { coordination, signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { canSeeNomsInvites } from "../src/lib/access";
+import zh from "../src/locales/zh-CN.json";
 import { invitesParMembre } from "../src/lib/evenements/agenda";
-import { SANS_NOM, desinscrire, inscrire, nomsInvitesPerimes, nomsInvitesValides } from "../src/lib/evenements/serveur";
+import { SANS_NOM, desinscrire, inscrire, nomsInvitesPerimes, nomsInvitesValides, purgerNomsInvites } from "../src/lib/evenements/serveur";
 import type { Evenement } from "../src/types/evenement";
 
 // Lot BA (docs/spec-inscription-invites.md) : un membre inscrit ses invités, nommés, rattachés à lui.
@@ -203,4 +206,274 @@ test("BA1 : les noms s'effacent 30 jours après l'évènement, ou quand il n'exi
   // Un camp sur plusieurs jours compte de sa fin.
   expect(nomsInvitesPerimes({ date: "2026-11-01", dateFin: "2026-11-20" }, "2026-12-12")).toBe(false);
   expect(nomsInvitesPerimes({ date: "", dateFin: "" }, "2026-12-12")).toBe(false);
+});
+
+// ─── BA3 : côté responsable, export, et ce qu'un autre membre voit ───────────
+
+const LEA = { id: "i1", nom: "Léa Martin", le: "2099-09-02T10:00:00Z" };
+const PAUL = { id: "i2", nom: "Paul Durand", le: "2099-09-03T22:30:00Z" };
+/** Le repas avec Camille (deux invités nommés), Hugo (un invité d'avant le lot, sans nom) et Sophie (seule). */
+const AVEC_INVITES: Record<string, Record<string, unknown>> = {
+  "evenements/repas": { ...REPAS, inscrits: 6 },
+  "evenements/repas/inscriptions/uid-camille": { uid: "uid-camille", nom: "Camille Bernard", invites: 2, createdAt: "2099-09-02T10:00:00Z" },
+  "evenements/repas/invites/uid-camille": { parUid: "uid-camille", parNom: "Camille Bernard", liste: [LEA, PAUL] },
+  "evenements/repas/inscriptions/uid-hugo": { uid: "uid-hugo", nom: "Hugo Lambert", invites: 1, createdAt: "2099-09-04T10:00:00Z" },
+  "evenements/repas/inscriptions/uid-sophie": { uid: "uid-sophie", nom: "Sophie Girard", invites: 0, createdAt: "2099-09-05T10:00:00Z" },
+};
+const ORGA: FakeProfile = { uid: "uid-orga", email: "odile@example.com", firstName: "Odile", lastName: "P." };
+/** Odile, de la coordination : le Back-Office lui est ouvert. */
+const ORGA_BO: FakeProfile = { ...ORGA, ...coordination() };
+const SOPHIE: FakeProfile = { uid: "uid-sophie", email: "sophie@example.com", firstName: "Sophie", lastName: "Girard" };
+const DESINSCRIPTION = "**/api/evenements/desinscription";
+
+test("BA3 : au Back-Office, chaque invité est sous son membre, « invité par », et se retire seul", async ({ page }) => {
+  const db = await signInAs(page, ORGA_BO, AVEC_INVITES, "/back-office/evenements/repas");
+  const inscrits = page.getByRole("region", { name: "Inscrits" });
+  const camille = inscrits.getByRole("listitem").filter({ hasText: "Camille Bernard" }).first();
+  await expect(camille.getByTestId("invites-de")).toContainText("Léa Martin · invité par Camille Bernard");
+  await expect(camille.getByTestId("invites-de")).toContainText("Paul Durand · invité par Camille Bernard");
+  await expect(inscrits.getByRole("listitem").filter({ hasText: "Hugo Lambert" })).toContainText("1 invité sans nom");
+  // Sophie, venue seule : une rangée simple, sans accolade.
+  await expect(inscrits.getByRole("listitem").filter({ hasText: "Sophie Girard" }).locator(".accolade")).toHaveCount(0);
+  await expect(inscrits).toContainText("6sur 30 places · 3 inscrits, 3 invités");
+
+  let sent: Record<string, string> | null = null;
+  await page.route(DESINSCRIPTION, (route) => {
+    sent = route.request().postDataJSON();
+    // Ce que fait le serveur : la base relue par la carte suit.
+    db.set("evenements/repas/inscriptions/uid-camille", { ...AVEC_INVITES["evenements/repas/inscriptions/uid-camille"], invites: 1 });
+    db.set("evenements/repas/invites/uid-camille", { ...AVEC_INVITES["evenements/repas/invites/uid-camille"], liste: [PAUL] });
+    return route.fulfill({ json: { ok: true, inscrits: 5, invites: [PAUL] } });
+  });
+  await camille.getByTestId("invites-de").getByText("Léa Martin").locator("xpath=..").getByRole("button", { name: "Retirer" }).click();
+  await expect(fenetreDuSite(page)).toContainText("Retirer Léa Martin ?");
+  await repondreDansLeSite(page, "Retirer");
+  await expect(camille.getByTestId("invites-de")).not.toContainText("Léa Martin");
+  await expect(camille.getByTestId("invites-de")).toContainText("Paul Durand");
+  expect(sent).toEqual({ evenementId: "repas", inscriptionId: "uid-camille", inviteId: "i1" });
+});
+
+test("BA3 : retirer un membre qui a des invités le dit ; l'export a une ligne par personne et « Invité par »", async ({ page }) => {
+  await signInAs(page, ORGA_BO, AVEC_INVITES, "/back-office/evenements/repas");
+  const inscrits = page.getByRole("region", { name: "Inscrits" });
+  await expect(inscrits.getByTestId("invites-de").first()).toBeVisible();
+  const [fichier] = await Promise.all([page.waitForEvent("download"), inscrits.getByRole("button", { name: "Exporter" }).click()]);
+  const texte = await (await fichier.createReadStream()).toArray().then((b) => Buffer.concat(b).toString("utf8"));
+  const lignes = texte.replace(/^﻿/, "").split("\n");
+  expect(lignes[0]).toBe("Nom;Invité par;Inscrit le");
+  expect(lignes).toEqual(expect.arrayContaining([
+    "Camille Bernard;;2099-09-02",
+    "Léa Martin;Camille Bernard;2099-09-02",
+    // Ajouté à 22:30 UTC : le lendemain à Paris.
+    "Paul Durand;Camille Bernard;2099-09-04",
+    "Hugo Lambert;;2099-09-04",
+    "1 invité sans nom;Hugo Lambert;2099-09-04",
+    "Sophie Girard;;2099-09-05",
+  ]));
+  expect(lignes).toHaveLength(7);
+
+  // La route est simulée (la base du test ne change pas) : on vérifie la demande envoyée.
+  let sent: Record<string, string> | null = null;
+  await page.route(DESINSCRIPTION, (route) => { sent = route.request().postDataJSON(); return route.fulfill({ json: { ok: true, inscrits: 3, invites: [] } }); });
+  await inscrits.getByRole("listitem").filter({ hasText: "Camille Bernard" }).getByRole("button", { name: "Retirer" }).first().click();
+  await expect(fenetreDuSite(page)).toContainText("Ses 2 invités seront aussi retirés.");
+  await repondreDansLeSite(page, "Retirer");
+  await expect.poll(() => sent).toEqual({ evenementId: "repas", inscriptionId: "uid-camille" });
+});
+
+test("BA3 : un autre membre voit le nombre d'invités, jamais leurs noms, et ne demande aucun document d'invités", async ({ page }) => {
+  const demandes: string[] = [];
+  page.on("request", (r) => { if (/\/invites(\/|:)|collectionId.{0,4}invites/.test(decodeURIComponent(r.url()) + (r.postData() ?? ""))) demandes.push(r.url()); });
+  await signInAs(page, SOPHIE, AVEC_INVITES, "/evenements/repas");
+  await expect(page.getByTestId("fiche-carte").getByText("Inscrit", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Voir les inscrits (3)" }).click();
+  const liste = page.getByRole("list", { name: "Inscrits" });
+  await expect(liste).toContainText("Camille Bernard · 2 invités");
+  await expect(liste).toContainText("Hugo Lambert · 1 invité");
+  await expect(liste).not.toContainText("Léa Martin");
+  await expect(page.getByTestId("invites-de")).toHaveCount(0);
+  expect(demandes, "aucune lecture des invités d'un autre").toEqual([]);
+});
+
+test("BA3 : sur la fiche, l'organisateur voit les invités de chacun et en retire un", async ({ page }) => {
+  await signInAs(page, ORGA, AVEC_INVITES, "/evenements/repas");
+  await page.route(DESINSCRIPTION, (route) => route.fulfill({ json: { ok: true, inscrits: 5, invites: [] } }));
+  const panneau = page.getByRole("region", { name: "Inscriptions", exact: true });
+  await panneau.getByRole("button", { name: "Voir les inscrits (3)" }).click();
+  const hugo = panneau.getByRole("listitem").filter({ hasText: "Hugo Lambert" });
+  await expect(hugo).toContainText("1 invité sans nom");
+  await hugo.getByTestId("invites-de").getByRole("button", { name: "Retirer" }).click();
+  await expect(fenetreDuSite(page)).toContainText("Retirer un invité sans nom ?");
+  await repondreDansLeSite(page, "Retirer");
+  await expect(hugo.getByTestId("invites-de")).toHaveCount(0);
+  await expect(hugo).not.toContainText("invité");
+});
+
+// ─── BA4 : « Invités par membre » au formulaire, repris par « Dupliquer » ────
+
+test("BA4 : le formulaire règle « Invités par membre » à la place de la case ; « sans compte » d'avant reste en base", async ({ page }) => {
+  const docs = { "evenements/repas": { ...REPAS, sansCompte: true, invitesParMembre: 2 } };
+  const db = await signInAs(page, ORGA_BO, docs, "/back-office/evenements/repas/modifier");
+  await page.getByText("Plus d'options").click();
+  const menu = page.getByLabel("Invités par membre");
+  await expect(menu).toHaveValue("2");
+  await expect(menu.locator("option")).toHaveCount(11);
+  await expect(menu.locator("option").first()).toHaveText("0 — membres seulement");
+  await expect(page.getByText("Chaque invité est nommé et prend une place.")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Les personnes sans compte peuvent s'inscrire" })).toHaveCount(0);
+  await menu.selectOption("0");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect.poll(() => db.writes.find((w) => w.method === "PATCH" && w.path === "evenements/repas")?.data)
+    .toMatchObject({ invitesParMembre: 0, sansCompte: true });
+});
+
+test("BA4 : « Dupliquer » reprend « Invités par membre » ; sans réglage, 5", async ({ page }) => {
+  const docs = { "evenements/repas": { ...REPAS, invitesParMembre: 2 }, "evenements/fete": { ...REPAS, titre: "Fête" } };
+  await signInAs(page, ORGA_BO, docs, "/back-office/evenements/nouveau?from=repas");
+  await expect(page.getByLabel("Nom de l'évènement")).toHaveValue("Repas de Noël");
+  await page.getByText("Plus d'options").click();
+  await expect(page.getByLabel("Invités par membre")).toHaveValue("2");
+  await page.goto("/back-office/evenements/nouveau?from=fete");
+  await expect(page.getByLabel("Nom de l'évènement")).toHaveValue("Fête");
+  await page.getByText("Plus d'options").click();
+  await expect(page.getByLabel("Invités par membre")).toHaveValue("5");
+});
+
+
+// ─── Relecture de fin de lot : appels rejoués, lectures ratées, parcours du membre ─
+
+test("relecture BA : un ajout rejoué (réponse perdue) n'ajoute pas deux fois les mêmes invités", async () => {
+  const docs: Record<string, Record<string, unknown>> = { "evenements/repas": { ...REPAS }, ...profils };
+  const db = base(docs);
+  await ins(db, CAMILLE, ["Léa Martin", "Paul Durand"]);
+  // « Confirmer » renvoyé tel quel, puis « Ajouter » renvoyé avec une autre casse : rien ne double.
+  const r = await ins(db, CAMILLE, ["Léa Martin", "Paul Durand"]);
+  await ins(db, CAMILLE, ["léa martin"]);
+  expect(r.inscrits).toBe(3);
+  expect(docs["evenements/repas"].inscrits).toBe(3);
+  expect(docs["evenements/repas/inscriptions/uid-camille"]).toMatchObject({ invites: 2 });
+  expect((docs["evenements/repas/invites/uid-camille"].liste as { nom: string }[]).map((i) => i.nom)).toEqual(["Léa Martin", "Paul Durand"]);
+  // Un nom nouveau parmi des anciens s'ajoute seul.
+  await ins(db, CAMILLE, ["Paul Durand", "Inès Roux"]);
+  expect(docs["evenements/repas"].inscrits).toBe(4);
+});
+
+test("relecture BA : un invité sans nom d'une inscription sans compte rend sa place au plafond sans compte", async () => {
+  const docs: Record<string, Record<string, unknown>> = {
+    "evenements/repas": { ...REPAS, inscrits: 3, inscritsSansCompte: 3, sansCompte: true },
+    "evenements/repas/inscriptions/anonyme1": { uid: null, nom: "Noé R.", invites: 2, createdAt: "2099-09-02T10:00:00Z" },
+    ...profils,
+  };
+  const db = base(docs);
+  await desinscrire(db, ODILE, { evenementId: "repas", inscriptionId: "anonyme1", inviteId: SANS_NOM });
+  expect(docs["evenements/repas"]).toMatchObject({ inscrits: 2, inscritsSansCompte: 2 });
+  await desinscrire(db, ODILE, { evenementId: "repas", inscriptionId: "anonyme1", inviteId: null });
+  expect(docs["evenements/repas"]).toMatchObject({ inscrits: 0, inscritsSansCompte: 0 });
+});
+
+test("relecture BA : un inviteId ou un inscriptionId mal formé est refusé (400), jamais lu « tout désinscrire »", async ({ request }) => {
+  for (const data of [{ evenementId: "repas", inviteId: "a/b" }, { evenementId: "repas", inviteId: 3 }, { evenementId: "repas", inscriptionId: "../x" }]) {
+    expect((await request.post("/api/evenements/desinscription", { data })).status(), JSON.stringify(data)).toBe(400);
+  }
+});
+
+test("relecture BA : la purge efface les noms d'un évènement fini depuis plus de 30 jours ou disparu, et rien d'autre", async () => {
+  const effaces: string[] = [];
+  const evenements: Record<string, Record<string, unknown> | undefined> = {
+    ancien: { date: "2026-10-01", dateFin: "" }, recent: { date: "2026-12-01", dateFin: "" }, disparu: undefined,
+  };
+  const invite = (collection: string, id: string) => ({
+    ref: {
+      parent: { parent: { parent: { id: collection }, get: async () => ({ exists: !!evenements[id], data: () => evenements[id] }) } },
+      delete: async () => { effaces.push(`${collection}/${id}`); },
+    },
+  });
+  const db = { collectionGroup: (c: string) => ({ get: async () => ({ docs: c === "invites"
+    ? [invite("evenements", "ancien"), invite("evenements", "recent"), invite("evenements", "disparu"), invite("fetes", "ancien")] : [] }) }) };
+  const n = await purgerNomsInvites(db as unknown as Parameters<typeof purgerNomsInvites>[0], "2026-12-12");
+  expect(n).toBe(2);
+  expect(effaces).toEqual(["evenements/ancien", "evenements/disparu"]);
+});
+
+const CAMILLE_P: FakeProfile = { ...CAMILLE, firstName: "Camille", lastName: "Bernard" };
+const INSCRIPTION = "**/api/evenements/inscription";
+
+test("relecture BA, critère 2 : le membre ajoute un invité en place, puis en retire un nommé après confirmation", async ({ page }) => {
+  await signInAs(page, CAMILLE_P, AVEC_INVITES, "/evenements/repas");
+  const mesInvites = page.getByTestId("mes-invites");
+  await expect(mesInvites.getByRole("listitem")).toHaveText([/Léa Martin/, /Paul Durand/]);
+  let ajout: unknown = null;
+  await page.route(INSCRIPTION, (route) => {
+    ajout = route.request().postDataJSON();
+    return route.fulfill({ json: { ok: true, inscrits: 7, mine: { id: "uid-camille", uid: "uid-camille", nom: "Camille Bernard", invites: 3 },
+      invites: [LEA, PAUL, { id: "i3", nom: "Inès Roux", le: "2099-09-06T10:00:00Z" }] } });
+  });
+  await mesInvites.getByRole("button", { name: "Ajouter un invité" }).click();
+  await mesInvites.getByRole("textbox", { name: "Prénom et nom" }).fill("Inès Roux");
+  await mesInvites.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(mesInvites.getByRole("listitem")).toHaveText([/Léa Martin/, /Paul Durand/, /Inès Roux/]);
+  expect(ajout).toEqual({ evenementId: "repas", ajouter: ["Inès Roux"] });
+
+  let retrait: unknown = null;
+  await page.route(DESINSCRIPTION, (route) => {
+    retrait = route.request().postDataJSON();
+    return route.fulfill({ json: { ok: true, inscrits: 6, invites: [PAUL, { id: "i3", nom: "Inès Roux", le: "2099-09-06T10:00:00Z" }] } });
+  });
+  await mesInvites.getByRole("button", { name: "Retirer Léa Martin" }).click();
+  await expect(fenetreDuSite(page)).toContainText("Retirer Léa Martin ?");
+  await repondreDansLeSite(page, "Retirer");
+  await expect(mesInvites.getByRole("listitem")).toHaveText([/Paul Durand/, /Inès Roux/]);
+  expect(retrait).toEqual({ evenementId: "repas", inviteId: "i1" });
+});
+
+test("relecture BA : « 0 — membres seulement », la feuille n'offre que « Confirmer · 1 place », sans accolade", async ({ page }) => {
+  await signInAs(page, SOPHIE, { "evenements/repas": { ...REPAS, invitesParMembre: 0 } }, "/evenements/repas");
+  await page.getByRole("button", { name: "S'inscrire", exact: true }).click();
+  await expect(page.getByText("Je viens")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ajouter un invité" })).toHaveCount(0);
+  await expect(page.locator("form .accolade")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Confirmer · 1 place" })).toBeVisible();
+});
+
+test("relecture BA : au plafond, « N invités au plus » remplace « Ajouter un invité »", async ({ page }) => {
+  await signInAs(page, CAMILLE_P, { ...AVEC_INVITES, "evenements/repas": { ...REPAS, inscrits: 6, invitesParMembre: 2 } }, "/evenements/repas");
+  const mesInvites = page.getByTestId("mes-invites");
+  await expect(mesInvites.getByRole("listitem")).toHaveCount(2);
+  await expect(mesInvites).toContainText("2 invités au plus");
+  await expect(mesInvites.getByRole("button", { name: "Ajouter un invité" })).toHaveCount(0);
+});
+
+test("relecture BA, 中文 : la fiche montre « 我的同行 », les noms et « 移除 »", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("i18nextLng", "zh-CN"));
+  await signInAs(page, CAMILLE_P, AVEC_INVITES, "/evenements/repas");
+  const liste = page.getByRole("list", { name: zh.evenements.mesInvites });
+  await expect(liste.getByRole("listitem")).toHaveText([/Léa Martin/, /Paul Durand/]);
+  await expect(liste.getByRole("button", { name: zh.evenements.retirerNom.replace("{{nom}}", "Léa Martin") })).toBeVisible();
+  await expect(page.getByRole("button", { name: zh.evenements.ajouterInvite })).toBeVisible();
+});
+
+test("relecture BA : noms illisibles (règle refusée) → le nombre seul, un message, pas d'export ; jamais « sans nom »", async ({ page }) => {
+  await signInAs(page, ORGA_BO, AVEC_INVITES, "/back-office/evenements/repas");
+  // Posée après la session simulée : la requête des invités est refusée, les autres passent.
+  await page.route("**:runQuery", (route) => {
+    const corps = route.request().postDataJSON() as { structuredQuery?: { from?: { collectionId: string }[] } };
+    return corps.structuredQuery?.from?.[0]?.collectionId === "invites" ? route.fulfill({ status: 403, json: {} }) : route.fallback();
+  });
+  await page.reload();
+  const inscrits = page.getByRole("region", { name: "Inscrits" });
+  await expect(inscrits.getByRole("alert")).toHaveText("Les noms des invités n'ont pas pu être lus. Recharge la page.");
+  await expect(inscrits).toContainText("Camille Bernard · 2 invités");
+  await expect(inscrits).not.toContainText("sans nom");
+  await expect(inscrits.getByTestId("invites-de")).toHaveCount(0);
+  await expect(inscrits.getByRole("button", { name: "Exporter" })).toHaveCount(0);
+});
+
+test("relecture BA : côté membre, une lecture ratée de ses invités le dit, sans « sans nom » à retirer", async ({ page }) => {
+  await signInAs(page, CAMILLE_P, AVEC_INVITES, "/evenements/repas");
+  await page.route("**/evenements/repas/invites/uid-camille", (route) => route.fulfill({ status: 500, json: {} }));
+  await page.reload();
+  const mesInvites = page.getByTestId("mes-invites");
+  await expect(mesInvites.getByRole("alert")).toHaveText("Les noms des invités n'ont pas pu être lus. Recharge la page.");
+  await expect(mesInvites).not.toContainText("sans nom");
+  await expect(page.getByText("Inscrit · 2 invités")).toBeVisible();
 });

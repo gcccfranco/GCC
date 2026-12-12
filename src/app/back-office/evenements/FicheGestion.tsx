@@ -15,7 +15,6 @@ import { useRouter } from "next/navigation"
 import { useTranslation } from "react-i18next"
 import type { User } from "firebase/auth"
 import { CalendarDays, Clock, Copy, Download, Eye, Info, MapPin, Pencil, Trash2, Users } from "lucide-react"
-import { useConfirmer } from "@/components/layout/Confirmer"
 import { EnTetePage } from "@/components/layout/EnTetePage"
 import { MenuActions } from "@/components/layout/MenuActions"
 import { ChoixInscriptions, useRaisonInscription } from "@/components/evenements/ChoixInscriptions"
@@ -26,16 +25,15 @@ import { useDeuxVolets } from "@/hooks/useDeuxVolets"
 import { equipeDuPour } from "@/lib/access"
 import { cleNomEquipe } from "@/lib/equipes/table"
 import { isInfo, modeInscriptions, nowIsoParis, refusInscription } from "@/lib/evenements/agenda"
-import { desinscrire } from "@/lib/evenements/inscription"
-import { listInscriptions, updateEvenement } from "@/lib/firebase/evenements"
+import { listInscriptions, listInvites, updateEvenement } from "@/lib/firebase/evenements"
 import { fdFullL } from "@/lib/planning/utils"
 import { categoryLabel } from "@/lib/serviceColors"
 import { cn } from "@/lib/utils"
 import { TOUCHER_44 } from "@/lib/toucher44"
-import type { Evenement, Inscription } from "@/types/evenement"
+import type { Evenement, Inscription, Invite } from "@/types/evenement"
 import type { UserProfile } from "@/types/user"
 import { TypePour } from "@/app/evenements/EvenementCard"
-import { ListeInscrits } from "@/app/evenements/[id]/Inscriptions"
+import { ListeInscrits, useRetraitGestion } from "@/app/evenements/[id]/Inscriptions"
 import { TachesEvenement } from "@/app/evenements/[id]/TachesEvenement"
 import styles from "./gestion.module.css"
 
@@ -140,27 +138,39 @@ export function FicheGestion({ e, user, profile, onSupprimer, erreur, onChange }
   )
 }
 
-/** « Inscrits » : la jauge (n sur N places, inscrits et invités), la liste, « Retirer », « Exporter ». */
+/** « Inscrits » : la jauge (n sur N places, inscrits et invités), la liste (lot BA : les invités nommés sous leur
+ *  membre), « Retirer » une inscription ou un invité, « Exporter » (une ligne par personne, « Invité par »). */
 function CarteInscrits({ e, onChange }: { e: Evenement; onChange: (e: Evenement) => void }) {
   const { t } = useTranslation()
-  const confirmer = useConfirmer()
+  const retrait = useRetraitGestion(e)
   const [liste, setListe] = useState<Inscription[] | null>(null)
+  // Lot BA : null tant que les noms ne sont pas lus, « erreur » si la lecture échoue ; dans les deux cas, la liste
+  // montre le nombre seul et l'export attend (jamais « sans nom » faute de lecture, relecture de fin de lot).
+  const [invitesNommes, setInvitesNommes] = useState<Map<string, Invite[]> | null | "erreur">(null)
   const [busy, setBusy] = useState(false)
   const [erreur, setErreur] = useState("")
   const externe = refusInscription({ ...e, placesMax: null }, 0, nowIsoParis()) === "externe"
 
-  useEffect(() => { listInscriptions(e.id).then(setListe).catch(() => setListe([])) }, [e.id, e.inscrits])
+  useEffect(() => {
+    listInscriptions(e.id).then(setListe).catch(() => setListe([]))
+    listInvites(e.id).then(setInvitesNommes).catch(() => setInvitesNommes("erreur"))
+  }, [e.id, e.inscrits])
 
   const invites = (liste ?? []).reduce((n, i) => n + i.invites, 0)
+  const nommes = invitesNommes instanceof Map ? invitesNommes : null
 
   function exporter() {
-    const lignes = [
-      [t("backOffice.gestion.csv.nom"), t("evenements.invitesLabel"), t("evenements.sansCompteTag"), t("backOffice.gestion.csv.le")],
-      // `createdAt` est en UTC : la date de Paris (une inscription à 00:30 est du jour même).
-      ...(liste ?? []).map((i) => [i.nom, i.invites, i.uid ? "" : "✓", i.createdAt ? nowIsoParis(new Date(i.createdAt)).slice(0, 10) : ""]),
-    ]
+    // `createdAt` et `le` sont en UTC : la date de Paris (une inscription à 00:30 est du jour même).
+    const jour = (iso: string) => (iso ? nowIsoParis(new Date(iso)).slice(0, 10) : "")
+    const lignes: (string | number)[][] = [[t("backOffice.gestion.csv.nom"), t("backOffice.gestion.csv.invitePar"), t("backOffice.gestion.csv.le")]]
+    for (const i of liste ?? []) {
+      lignes.push([i.nom, i.uid ? "" : t("evenements.sansCompteTag"), jour(i.createdAt)])
+      const siens = nommes?.get(i.id) ?? []
+      for (const g of siens) lignes.push([g.nom, i.nom, jour(g.le)])
+      for (let k = siens.length; k < i.invites; k++) lignes.push([t("evenements.invitesSansNom", { count: 1 }), i.nom, jour(i.createdAt)])
+    }
     // BOM : Excel lit l'UTF-8 (accents, chinois).
-    const blob = new Blob(["﻿" + lignes.map((l) => l.map(cellule).join(";")).join("\n")], { type: "text/csv;charset=utf-8" })
+    const blob = new Blob(["\ufeff" + lignes.map((l) => l.map(cellule).join(";")).join("\n")], { type: "text/csv;charset=utf-8" })
     const a = document.createElement("a")
     a.href = URL.createObjectURL(blob)
     a.download = `${t("evenements.inscrits")} - ${e.titre}.csv`.replace(/[\\/:*?"<>|]/g, "-")
@@ -168,13 +178,13 @@ function CarteInscrits({ e, onChange }: { e: Evenement; onChange: (e: Evenement)
     URL.revokeObjectURL(a.href)
   }
 
-  async function retirer(i: Inscription) {
-    if (!(await confirmer({ titre: t("evenements.confirmRetirer", { nom: i.nom }), action: t("common.buttons.remove"), destructif: true }))) return
+  async function retirer(action: () => Promise<number | null>, apres: () => void) {
     setBusy(true); setErreur("")
     try {
-      const r = await desinscrire(e.id, i.id)
-      setListe((l) => (l ?? []).filter((x) => x.id !== i.id))
-      onChange({ ...e, inscrits: r.inscrits })
+      const n = await action()
+      if (n === null) return
+      apres()
+      onChange({ ...e, inscrits: n })
     } catch (err) {
       setErreur(err instanceof Error ? err.message : t("evenements.inscriptionError"))
     } finally { setBusy(false) }
@@ -184,11 +194,12 @@ function CarteInscrits({ e, onChange }: { e: Evenement; onChange: (e: Evenement)
     <section aria-labelledby={`inscrits-${e.id}`} className={cn(carte, "space-y-3")}>
       <div className="flex items-center justify-between gap-2">
         <h3 id={`inscrits-${e.id}`} className="text-base font-semibold text-foreground">{t("evenements.inscrits")}</h3>
-        {!externe && liste && liste.length > 0 && (
+        {!externe && liste && liste.length > 0 && (nommes || invites === 0) && (
           <Button size="sm" variant="outline" className="rounded-full" onClick={exporter}><Download aria-hidden /> {t("backOffice.gestion.exporter")}</Button>
         )}
       </div>
       {erreur && <p role="alert" className="text-sm text-destructive">{erreur}</p>}
+      {!externe && invitesNommes === "erreur" && invites > 0 && <p role="alert" className="text-sm text-destructive">{t("evenements.invitesIllisibles")}</p>}
       {externe ? (
         <a href={e.lienExterne} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-medium text-foreground underline underline-offset-4">{e.lienExterne}</a>
       ) : (
@@ -202,7 +213,14 @@ function CarteInscrits({ e, onChange }: { e: Evenement; onChange: (e: Evenement)
               ].filter(Boolean).join(" · ")}
             </span>
           </p>
-          {liste && liste.length > 0 && <ListeInscrits liste={liste} busy={busy} onRetirer={retirer} />}
+          {liste && liste.length > 0 && (
+            <ListeInscrits liste={liste} invites={nommes ?? undefined} pour={e.pour} busy={busy}
+              onRetirer={(i) => retirer(() => retrait.inscription(i), () => setListe((l) => (l ?? []).filter((x) => x.id !== i.id)))}
+              onRetirerInvite={(i, inviteId, nom) => retirer(() => retrait.invite(i, inviteId, nom), () => {
+                setListe((l) => (l ?? []).map((x) => (x.id === i.id ? { ...x, invites: Math.max(0, x.invites - 1) } : x)))
+                setInvitesNommes((m) => (m instanceof Map ? new Map(m).set(i.id, (m.get(i.id) ?? []).filter((g) => g.id !== inviteId)) : m))
+              })} />
+          )}
         </>
       )}
     </section>

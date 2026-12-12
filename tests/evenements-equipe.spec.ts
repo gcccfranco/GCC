@@ -300,25 +300,32 @@ test("relecture : depuis « Ajouter » du Calendrier, « Évènement » propose 
   await expect(page.getByLabel("Public").locator("option")).toHaveText(["TEAM DA", "COMITÉ PAIX"]); // lot RS : la présidence de Paix ne crée plus d'évènement « Groupe Paix » (réunion de son comité seulement) ; le référent DA crée pour son équipe
 });
 
-test("relecture : un évènement d'équipe n'a pas « sans compte » — la case disparaît et rien n'est écrit", async ({ page }) => {
+test("relecture : un évènement d'équipe n'a pas « sans compte » — rien n'est écrit ; « Invités par membre » reste (BA4)", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-10-01T10:00:00"));
   // lot RS : les sections ne se créent plus que par le Comité Orga ; Alice est ici dans Orga pour avoir une section.
   const db = await signInAs(page, { ...ALICE, responsabilites: ["orga"] }, {}, "/back-office/evenements/nouveau");
   await sansPush(page);
   await page.getByLabel("Nom de l'évènement").fill("Soirée DA");
   await page.getByLabel("Date", { exact: true }).fill("2026-10-10");
-  // Pour une section, la case existe ; cochée, puis le public passe à l'équipe.
-  await page.getByLabel("Public").selectOption({ label: "Groupe Paix" });
-  await page.getByText("Plus d'options").click();
-  const sansCompte = page.getByRole("checkbox", { name: "Les personnes sans compte peuvent s'inscrire" });
-  await sansCompte.check();
   await page.getByLabel("Public").selectOption({ label: "TEAM DA" });
-  await expect(sansCompte).toHaveCount(0);
-  // Les places, elles, restent.
+  await page.getByText("Plus d'options").click();
+  // Lot BA4 : la case « sans compte » n'existe plus ; le plafond d'invités nommés, si (l'équipe peut le mettre à 0).
+  await expect(page.getByRole("checkbox", { name: "Les personnes sans compte peuvent s'inscrire" })).toHaveCount(0);
   await expect(page.getByLabel("Places")).toBeVisible();
+  await page.getByLabel("Invités par membre").selectOption("0");
   await page.getByRole("button", { name: "Créer l'évènement" }).click();
   await page.waitForURL(/\/back-office\/evenements\/fake-\d+\/?$/);
-  expect(creee(db).data).toMatchObject({ pour: "equipe:da", reunion: false, sansCompte: false });
+  expect(creee(db).data).toMatchObject({ pour: "equipe:da", reunion: false, sansCompte: false, invitesParMembre: 0 });
+});
+
+test("relecture BA : un évènement « sans compte » d'avant le lot passé à une équipe perd « sans compte » à l'enregistrement", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-10-01T10:00:00"));
+  const docs = { "evenements/soiree": { ...SOIREE, pour: "Groupe Paix", sansCompte: true } };
+  const db = await signInAs(page, { ...ALICE, responsabilites: ["orga"] }, docs, "/back-office/evenements/soiree/modifier");
+  await page.getByLabel("Public").selectOption({ label: "TEAM DA" });
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect.poll(() => db.writes.find((w) => w.method === "PATCH" && w.path === "evenements/soiree")?.data)
+    .toMatchObject({ pour: "equipe:da", sansCompte: false });
 });
 
 test("relecture : « Seulement moi » au calendrier ne lit pas l'inscription d'un évènement d'équipe qu'on ne voit pas", async ({ page }) => {

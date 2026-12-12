@@ -5,7 +5,7 @@
 // bannière, inscriptions (lien externe en tête, lot 11 ; sinon Automatique avec
 // ouverture et fin, Ouvertes ou Fermées forcées,
 // docs/spec-inscriptions-periode.md) ; les champs rares (fin
-// de l'évènement, liens, places, sans compte) sous « Plus d'options ». Une
+// de l'évènement, liens, places, invités par membre) sous « Plus d'options ». Une
 // « info » n'a ni date ni inscription : elle est épinglée et expire.
 // Corrections du design (bo-reunions-taches-8, -13) : en mode réunion, le même formulaire parle de réunion
 // (« Nom de la réunion », « Équipe », ni « Catégorie », bannière sous « Plus d'options », « Créer la réunion ») ;
@@ -23,7 +23,7 @@ import { equipeDuPour, estReunion, publicDeReunion } from "@/lib/access"
 import { cleNomEquipe } from "@/lib/equipes/table"
 import { EVENEMENT_TYPES, type Evenement, type EvenementType } from "@/types/evenement"
 import { ChoixInscriptions } from "@/components/evenements/ChoixInscriptions"
-import { borneInscription, modeInscriptions } from "@/lib/evenements/agenda"
+import { INVITES_MAX, borneInscription, invitesParMembre, modeInscriptions } from "@/lib/evenements/agenda"
 import { dansLeSheet, dernierJourDuSheet } from "@/lib/evenements/bascule"
 import { lienOngletSheet } from "@/lib/evenements/sheet"
 import { Button } from "@/components/ui/button"
@@ -190,6 +190,7 @@ export function EvenementForm({ initial, pours, creation, inscrits = 0, titreCac
         inscriptionFin: mode === "auto" ? v.inscriptionFin ?? "" : "",
         epingle: reunion ? false : v.epingle,
         sansCompte: !reserve && v.sansCompte,
+        invitesParMembre: invitesParMembre(v),
         ...(reunion ? sansInscription : {}),
       }, creation && prevenir)
     } catch (err) {
@@ -398,12 +399,16 @@ export function EvenementForm({ initial, pours, creation, inscrits = 0, titreCac
                 <Input id="ev-places" className="h-11" type="number" min={1} max={999} value={v.placesMax ?? ""} placeholder={t("evenements.form.placesHint")} disabled={externe}
                   onChange={(e) => set({ placesMax: e.target.value ? Number(e.target.value) : null })} />
               </Champ>
-              {!reserve && (
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" className="h-4 w-4" checked={v.sansCompte} disabled={externe} onChange={(e) => set({ sansCompte: e.target.checked })} />
-                  {t("evenements.form.sansCompte")}
-                </label>
-              )}
+              {/* Lot BA4 : à la place de la case « sans compte » (un évènement qui l'a déjà la garde en base). */}
+              <Champ id="ev-invites" label={t("evenements.form.invitesParMembre")}>
+                <ChampSelect id="ev-invites" value={invitesParMembre(v)} disabled={externe} aria-describedby="ev-invites-aide"
+                  onChange={(e) => set({ invitesParMembre: Number(e.target.value) })}>
+                  {Array.from({ length: INVITES_MAX + 1 }, (_, n) => (
+                    <option key={n} value={n}>{n === 0 ? t("evenements.form.membresSeulement") : n}</option>
+                  ))}
+                </ChampSelect>
+                <p id="ev-invites-aide" className="text-xs text-muted-foreground">{t("evenements.form.invitesParMembreAide")}</p>
+              </Champ>
             </div>
           )}
         </div>

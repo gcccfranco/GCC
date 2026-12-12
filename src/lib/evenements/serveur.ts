@@ -68,12 +68,16 @@ export function nomsInvitesValides(v: unknown): string[] | null {
   return noms.every((n) => n.length >= NOM_INVITE_MIN && n.length <= NOM_INVITE_MAX) ? noms : null;
 }
 
+/** Deux noms d'invité égaux à la casse près sont le même invité. */
+const cleNom = (n: string) => n.toLocaleLowerCase("fr");
+
 const lireListe = (snap: { exists: boolean; data: () => FirebaseFirestore.DocumentData | undefined } | null): Invite[] =>
   snap?.exists && Array.isArray(snap.data()?.liste) ? (snap.data()!.liste as Invite[]) : [];
 
 /** L'inscription de /api/evenements/inscription, base passée (testable) : avec compte, une place au
  *  nom du profil (id = uid) et, lot BA, les invités nommés `ajouter` ajoutés à sa liste (document
- *  `invites/{uid}`, lu par le membre et par qui gère) ; un membre déjà inscrit sans ajout ne change rien.
+ *  `invites/{uid}`, lu par le membre et par qui gère) ; un membre déjà inscrit sans ajout ne change rien,
+ *  et un nom déjà dans sa liste ne s'ajoute pas deux fois (appel rejouable).
  *  Sans compte, `nomLibre` et `invites` en nombre, id aléatoire. Le compteur, la place et les invités
  *  s'écrivent dans une même transaction. HttpError 403 (sans compte refusé, évènement d'équipe pour qui
  *  ne le voit pas, retouches v18 E6), 404, 409 (refus de la période, `tropDInvites`, `nomsInvites`). */
@@ -107,6 +111,10 @@ export async function inscrire(
     const existing = user ? await tx.get(iref) : null;
     const liste = user ? lireListe(await tx.get(lref)) : [];
     const avant = existing?.exists ? ((existing.data()?.invites as number) ?? 0) : 0;
+    // Rejouable : un nom déjà dans la liste du membre ne s'ajoute pas deux fois (réponse perdue, puis
+    // « Confirmer » ou « Ajouter » renvoyé ; relecture de fin de lot BA).
+    const deja = new Set(liste.map((g) => cleNom(g.nom)));
+    ajouter = ajouter.filter((n) => !deja.has(cleNom(n)));
     // Un membre déjà inscrit qui n'ajoute personne : rien ne change (le retrait passe par la désinscription).
     if (existing?.exists && !ajouter.length) {
       const mine = { id: iid, uid: user!.uid, nom: existing.data()?.nom as string, invites: avant, createdAt: existing.data()?.createdAt as string };
@@ -174,7 +182,9 @@ export async function desinscrire(
         if (reste.length) tx.update(lref, { liste: reste });
         else tx.delete(lref);
       }
-      tx.update(ref, { inscrits });
+      // Un invité d'une inscription sans compte rend aussi sa place au plafond des inscriptions sans compte.
+      const sansCompte = !ins.data()?.uid && e.inscritsSansCompte !== undefined ? { inscritsSansCompte: Math.max(0, e.inscritsSansCompte - 1) } : {};
+      tx.update(ref, { inscrits, ...sansCompte });
       return { inscrits, invites: inviteId === SANS_NOM ? liste : reste };
     }
 

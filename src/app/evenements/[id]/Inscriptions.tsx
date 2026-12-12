@@ -16,7 +16,7 @@ import { useConfirmer } from "@/components/layout/Confirmer"
 import { Check, Plus, X } from "lucide-react"
 import type { User } from "firebase/auth"
 import { canSeeInscrits } from "@/lib/access"
-import { getInscription, getInvites, listInscriptions, updateEvenement } from "@/lib/firebase/evenements"
+import { getInscription, getInvites, listInscriptions, listInvites, updateEvenement } from "@/lib/firebase/evenements"
 import { desinscrire, inscrire } from "@/lib/evenements/inscription"
 import { categoryColor } from "@/lib/serviceColors"
 import { serviceButtonFill } from "@/lib/serviceButton"
@@ -29,29 +29,93 @@ import { Input } from "@/components/ui/input"
 import { ChoixInscriptions, useRaisonInscription } from "@/components/evenements/ChoixInscriptions"
 import { compter } from "@/lib/usage"
 import { styleTexteService } from "@/lib/couleurSombre"
+import { TOUCHER_44 } from "@/lib/toucher44"
 
 const COLOR = PLANNING_COLORS.scene
 const INVITES = [0, 1, 2, 3, 4, 5]
 
-/** Qui est inscrit : nom, invités, « sans compte » ; « Retirer » pour qui gère. */
 /** 5C1 : un bouton plein est en encre ; sur l'évènement d'une section il en prend la couleur. */
 const pleinDe = (pour: string): React.CSSProperties | undefined =>
   pour === "eglise" ? undefined : { backgroundColor: serviceButtonFill(categoryColor(pour)), color: "#ffffff" }
 
-export function ListeInscrits({ liste, busy, onRetirer }: { liste: Inscription[]; busy?: boolean; onRetirer?: (i: Inscription) => void }) {
+/** Qui est inscrit : nom, invités, « sans compte » ; « Retirer » pour qui gère. Lot BA : avec `invites` (qui gère,
+ *  `canSeeNomsInvites`), les invités nommés d'un membre sont sous lui, dans l'accolade, chacun avec « invité par »
+ *  et son « Retirer » ; sans (pour un autre membre, ou tant que les noms ne sont pas lus), le nombre seul
+ *  (« 2 invités »), comme avant : jamais « sans nom » faute de lecture. */
+export function ListeInscrits({ liste, invites, pour, busy, onRetirer, onRetirerInvite }: {
+  liste: Inscription[]
+  invites?: Map<string, Invite[]>
+  pour?: string
+  busy?: boolean
+  onRetirer?: (i: Inscription) => void
+  /** `inviteId` : l'id d'un invité nommé, ou SANS_NOM ; `nom` : null pour un invité sans nom. */
+  onRetirerInvite?: (i: Inscription, inviteId: string, nom: string | null) => void
+}) {
   const { t } = useTranslation()
+  // « Retirer » de 36 px, zone de toucher de 44 (rangées d'invités de 44 px) ; nommé pour le lecteur d'écran.
+  const retirer = (label: string, onClick: () => void) => (
+    <Button size="sm" variant="ghost" className={`${TOUCHER_44} shrink-0 text-destructive`} aria-label={label} disabled={busy} onClick={onClick}>{t("evenements.retirer")}</Button>
+  )
   return (
     <ul className="divide-y divide-border text-left" aria-label={t("evenements.inscrits")}>
-      {liste.map((i) => (
-        <li key={i.id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
-          <span>{i.nom}{i.invites > 0 ? <span className="text-muted-foreground"> · {t("evenements.invites", { count: i.invites })}</span> : null}{i.uid ? "" : <span className="text-muted-foreground text-xs"> · {t("evenements.sansCompteTag")}</span>}</span>
-          {onRetirer && (
-            <Button size="sm" variant="ghost" className="text-destructive" disabled={busy} onClick={() => onRetirer(i)}>{t("evenements.retirer")}</Button>
-          )}
-        </li>
-      ))}
+      {liste.map((i) => {
+        const nommes = invites ? invites.get(i.id) ?? [] : []
+        const sansNom = Math.max(0, i.invites - nommes.length)
+        const groupe = !!invites && i.invites > 0
+        return (
+          <li key={i.id} className="py-1.5 text-sm">
+            <div className={groupe ? "accolade texte-service" : undefined} style={groupe ? styleAccolade(pour ?? "eglise") : undefined}>
+              <div className="flex min-h-9 items-center justify-between gap-2 text-foreground">
+                <span className={groupe ? "font-semibold" : undefined}>
+                  {i.nom}
+                  {!groupe && i.invites > 0 ? <span className="font-normal text-muted-foreground"> · {t("evenements.invites", { count: i.invites })}</span> : null}
+                  {i.uid ? "" : <span className="font-normal text-muted-foreground text-xs"> · {t("evenements.sansCompteTag")}</span>}
+                </span>
+                {onRetirer && retirer(t("evenements.retirerNom", { nom: i.nom }), () => onRetirer(i))}
+              </div>
+              {groupe && (
+                <div className="text-foreground" data-testid="invites-de">
+                  {nommes.map((g) => (
+                    <div key={g.id} className="flex min-h-11 items-center justify-between gap-2">
+                      <span className="min-w-0 break-words">{g.nom}<span className="text-xs text-muted-foreground"> · {t("evenements.invitePar", { nom: i.nom })}</span></span>
+                      {onRetirerInvite && retirer(t("evenements.retirerNom", { nom: g.nom }), () => onRetirerInvite(i, g.id, g.nom))}
+                    </div>
+                  ))}
+                  {sansNom > 0 && (
+                    <div className="flex min-h-11 items-center justify-between gap-2">
+                      <span className="text-muted-foreground">{t("evenements.invitesSansNom", { count: sansNom })}</span>
+                      {onRetirerInvite && retirer(t("evenements.retirerSansNom"), () => onRetirerInvite(i, SANS_NOM, null))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </li>
+        )
+      })}
     </ul>
   )
+}
+
+/** Retirer une inscription entière ou un seul invité, côté responsable (lot BA) : confirmation, puis le serveur. */
+export function useRetraitGestion(e: Evenement) {
+  const { t } = useTranslation()
+  const confirmer = useConfirmer()
+  return {
+    async inscription(i: Inscription): Promise<number | null> {
+      if (!(await confirmer({
+        titre: t("evenements.confirmRetirer", { nom: i.nom }),
+        texte: i.invites > 0 ? t("evenements.retirerAvecInvites", { count: i.invites }) : undefined,
+        action: t("common.buttons.remove"), destructif: true,
+      }))) return null
+      return (await desinscrire(e.id, i.id)).inscrits
+    },
+    async invite(i: Inscription, inviteId: string, nom: string | null): Promise<number | null> {
+      const titre = nom ? t("evenements.confirmRetirerInvite", { nom }) : t("evenements.confirmRetirerSansNom")
+      if (!(await confirmer({ titre, action: t("common.buttons.remove"), destructif: true }))) return null
+      return (await desinscrire(e.id, i.id, inviteId)).inscrits
+    },
+  }
 }
 
 /** Style de l'accolade (lot BA) : la couleur de la section, l'encre pour toute l'église. */
@@ -84,8 +148,10 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
   const raison = useRaisonInscription()
   const confirmer = useConfirmer()
   const [mine, setMine] = useState<Inscription | null | undefined>(user ? undefined : null)
-  // Lot BA : mes invités nommés (document invites/{uid}), et les lignes en cours de saisie.
-  const [mesInvites, setMesInvites] = useState<Invite[]>([])
+  // Lot BA : mes invités nommés (document invites/{uid}) : null tant qu'ils ne sont pas lus ; `invitesIllisibles`
+  // si la lecture échoue (jamais « sans nom » faute de lecture). Puis les lignes en cours de saisie.
+  const [mesInvites, setMesInvites] = useState<Invite[] | null>(null)
+  const [invitesIllisibles, setInvitesIllisibles] = useState(false)
   const [lignes, setLignes] = useState<string[]>([])
   const [choosing, setChoosing] = useState(false)
   const [ajout, setAjout] = useState<string | null>(null)
@@ -99,12 +165,26 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
   const [liste, setListe] = useState<Inscription[] | null>(null)
   const [showListe, setShowListe] = useState(false)
 
+  // Un autre compte (ou la déconnexion) repart de zéro : ni la place ni les invités du compte d'avant ne restent
+  // (remise à zéro au rendu, quand l'uid change), et une réponse arrivée après le changement est ignorée
+  // (relecture de fin de lot BA).
+  const uid = user?.uid ?? null
+  const [compte, setCompte] = useState(uid)
+  if (compte !== uid) {
+    setCompte(uid); setMine(uid ? undefined : null); setMesInvites(null); setInvitesIllisibles(false)
+  }
   useEffect(() => {
+    let actuel = true
     if (!user) return
     getInscription(e.id, user.uid).then((m) => {
+      if (!actuel) return
       setMine(m)
-      if (m && m.invites > 0) getInvites(e.id, user.uid).then(setMesInvites).catch(() => setMesInvites([]))
-    }).catch(() => setMine(null))
+      if (!m || m.invites === 0) { setMesInvites([]); return }
+      getInvites(e.id, user.uid)
+        .then((l) => { if (actuel) setMesInvites(l) })
+        .catch(() => { if (actuel) setInvitesIllisibles(true) })
+    }).catch(() => { if (actuel) setMine(null) })
+    return () => { actuel = false }
   }, [e.id, user])
   useEffect(() => {
     if (voitInscrits) listInscriptions(e.id).then(setListe).catch(() => setListe([]))
@@ -143,7 +223,7 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
       const r = user ? await inscrire(e.id, lignes.map((l) => l.trim())) : await inscrire(e.id, [], { nom: nom.trim(), invites: invitesSansCompte })
       compter("cmd.evenement.inscrire")
       onInscrits(r.inscrits)
-      if (user) { setMine(r.mine); setMesInvites(r.invites ?? []) } else setDone(true)
+      if (user) { setMine(r.mine); setMesInvites(r.invites ?? []); setInvitesIllisibles(false) } else setDone(true)
       setChoosing(false); setLignes([])
       await relireListe()
     })
@@ -155,7 +235,7 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
     run(async () => {
       const r = await inscrire(e.id, [ajout.trim()])
       onInscrits(r.inscrits)
-      setMine(r.mine); setMesInvites(r.invites); setAjout(null)
+      setMine(r.mine); setMesInvites(r.invites); setInvitesIllisibles(false); setAjout(null)
       await relireListe()
     })
   }
@@ -166,7 +246,7 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
     run(async () => {
       const r = await desinscrire(e.id, undefined, inviteId)
       onInscrits(r.inscrits)
-      setMesInvites(r.invites)
+      setMesInvites(r.invites); setInvitesIllisibles(false)
       setMine((m) => (m ? { ...m, invites: Math.max(0, m.invites - 1) } : m))
       await relireListe()
     })
@@ -179,13 +259,13 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
     }))) return
     run(async () => {
       const r = await desinscrire(e.id)
-      onInscrits(r.inscrits); setMine(null); setMesInvites([])
+      onInscrits(r.inscrits); setMine(null); setMesInvites([]); setInvitesIllisibles(false)
       await relireListe()
     })
   }
 
   // Inscrit : ce qu'on peut encore ajouter (lot BA). Un ajout suit la période et les places ; un retrait, le début seul.
-  const sansNom = mine ? Math.max(0, mine.invites - mesInvites.length) : 0
+  const sansNom = mine && mesInvites ? Math.max(0, mine.invites - mesInvites.length) : 0
   const refusAjout = mine ? refusInscription({ ...e, inscrits: e.inscrits - 1 - mine.invites }, mine.invites + 1, now) : null
   const peutAjouter = !!mine && !commence && max > 0 && mine.invites < max && !refusAjout
 
@@ -204,17 +284,18 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
           </div>
           {(mine.invites > 0 || peutAjouter || ajout !== null) && (
             <div className="accolade texte-service" style={styleAccolade(e.pour)} data-testid="mes-invites">
-              <ul className="text-foreground" aria-label={t("evenements.invitesLabel")}>
-                {mesInvites.map((i) => (
+              {invitesIllisibles && <p role="alert" className="text-sm text-destructive">{t("evenements.invitesIllisibles")}</p>}
+              <ul className="text-foreground" aria-label={t("evenements.mesInvites")}>
+                {(mesInvites ?? []).map((i) => (
                   <li key={i.id} className="flex min-h-11 items-center justify-between gap-2 text-[15px]">
                     <span className="min-w-0 break-words">{i.nom}</span>
-                    {!commence && <Button size="sm" variant="ghost" disabled={busy} onClick={() => retirerInvite(i.id, i.nom)}>{t("evenements.retirer")}</Button>}
+                    {!commence && <Button size="sm" variant="ghost" className={TOUCHER_44} aria-label={t("evenements.retirerNom", { nom: i.nom })} disabled={busy} onClick={() => retirerInvite(i.id, i.nom)}>{t("evenements.retirer")}</Button>}
                   </li>
                 ))}
                 {sansNom > 0 && (
                   <li className="flex min-h-11 items-center justify-between gap-2 text-[15px]">
                     <span className="text-muted-foreground">{t("evenements.invitesSansNom", { count: sansNom })}</span>
-                    {!commence && <Button size="sm" variant="ghost" disabled={busy} onClick={() => retirerInvite(SANS_NOM, null)}>{t("evenements.retirer")}</Button>}
+                    {!commence && <Button size="sm" variant="ghost" className={TOUCHER_44} aria-label={t("evenements.retirerSansNom")} disabled={busy} onClick={() => retirerInvite(SANS_NOM, null)}>{t("evenements.retirer")}</Button>}
                   </li>
                 )}
               </ul>
@@ -337,15 +418,19 @@ export function PanneauInscriptions({ evenement: e, relire, onInscrits, onMode, 
   onRetire: (id: string) => void
 }) {
   const { t } = useTranslation()
-  const confirmer = useConfirmer()
   const raison = useRaisonInscription()
+  const retrait = useRetraitGestion(e)
   const [liste, setListe] = useState<Inscription[] | null>(null)
+  // Lot BA : les invités nommés de chaque membre (qui gère les lit, règle `invites/{uid}`) ; null tant qu'ils ne
+  // sont pas lus (la liste montre alors le nombre seul), « erreur » si la lecture échoue.
+  const [invites, setInvites] = useState<Map<string, Invite[]> | null | "erreur">(null)
   const [showListe, setShowListe] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
 
   useEffect(() => {
     listInscriptions(e.id).then(setListe).catch(() => setListe([]))
+    listInvites(e.id).then(setInvites).catch(() => setInvites("erreur"))
   }, [e.id, relire])
 
   // L'état se lit sans les places : « Complet » est une autre information, le compteur la porte.
@@ -387,15 +472,25 @@ export function PanneauInscriptions({ evenement: e, relire, onInscrits, onMode, 
         </Button>
       )}
       {showListe && liste && liste.length > 0 && (
-        <ListeInscrits liste={liste} busy={busy} onRetirer={async (i) => {
-          if (!(await confirmer({ titre: t("evenements.confirmRetirer", { nom: i.nom }), action: t("common.buttons.remove"), destructif: true }))) return
-          run(async () => {
-            const r = await desinscrire(e.id, i.id)
-            onInscrits(r.inscrits)
+        <>
+        {invites === "erreur" && <p role="alert" className="text-sm text-destructive">{t("evenements.invitesIllisibles")}</p>}
+        <ListeInscrits liste={liste} invites={invites instanceof Map ? invites : undefined} pour={e.pour} busy={busy}
+          onRetirer={(i) => run(async () => {
+            const n = await retrait.inscription(i)
+            if (n === null) return
+            onInscrits(n)
             setListe((l) => (l ?? []).filter((x) => x.id !== i.id))
             onRetire(i.id)
-          })
-        }} />
+          })}
+          onRetirerInvite={(i, inviteId, nom) => run(async () => {
+            const n = await retrait.invite(i, inviteId, nom)
+            if (n === null) return
+            onInscrits(n)
+            setListe((l) => (l ?? []).map((x) => (x.id === i.id ? { ...x, invites: Math.max(0, x.invites - 1) } : x)))
+            setInvites((m) => (m instanceof Map ? new Map(m).set(i.id, (m.get(i.id) ?? []).filter((g) => g.id !== inviteId)) : m))
+            onRetire(i.id)
+          })} />
+        </>
       )}
     </section>
   )

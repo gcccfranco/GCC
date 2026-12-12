@@ -156,18 +156,21 @@ function fromFsInvites(raw: RawDoc): InvitesDuMembre {
   };
 }
 
-/** Mes invités nommés à un évènement (lot BA, document invites/{uid}), ou une liste vide. */
+/** Mes invités nommés à un évènement (lot BA, document invites/{uid}) ; liste vide sans document. Lève une
+ *  erreur si la lecture échoue : un échec ne doit pas se lire « invités sans nom » (relecture de fin de lot). */
 export async function getInvites(evenementId: string, uid: string): Promise<Invite[]> {
   const headers = await authHeader();
   const res = await fetch(`${FS_BASE}/evenements/${evenementId}/invites/${uid}`, { headers });
-  if (!res.ok) return [];
+  if (res.status === 404) return [];
+  if (!res.ok) throw new Error(`invites ${res.status}`);
   return fromFsInvites((await res.json()) as RawDoc).liste;
 }
 
 /** Les invités nommés de tous les membres (lot BA), par uid du membre — lisibles par qui gère l'évènement
- *  (règles, canSeeNomsInvites) ; vide pour les autres (la requête est refusée). */
+ *  (règles, canSeeNomsInvites). Lève une erreur si la requête est refusée ou échoue. */
 export async function listInvites(evenementId: string): Promise<Map<string, Invite[]>> {
-  const docs = await runQuery(`evenements/${evenementId}`, { from: [{ collectionId: "invites" }] });
+  const docs = await lireRequete(`evenements/${evenementId}`, { from: [{ collectionId: "invites" }] });
+  if (!docs) throw new Error("invites illisibles");
   return new Map(docs.map(fromFsInvites).map((d) => [d.id, d.liste]));
 }
 

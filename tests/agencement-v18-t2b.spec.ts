@@ -408,8 +408,9 @@ test.describe("T2b, relecture : l'export et la liste", () => {
     await expect(inscrits.getByRole("listitem")).toHaveCount(3);
     const [fichier] = await Promise.all([page.waitForEvent("download"), inscrits.getByRole("button", { name: "Exporter" }).click()]);
     const lignes = (await lireTelechargement(fichier)).split("\n");
-    expect(lignes).toContain("'=1+1;0;✓;2026-10-04");
-    expect(lignes).toContain("Paul D.;0;✓;2026-10-03");
+    // Lot BA : colonnes Nom ; Invité par ; Inscrit le (« sans compte » dans « Invité par »).
+    expect(lignes).toContain("'=1+1;sans compte;2026-10-04");
+    expect(lignes).toContain("Paul D.;sans compte;2026-10-03");
   });
 
   test("hors ligne, une relecture qui échoue garde la liste affichée", async ({ page }, info) => {

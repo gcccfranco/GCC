@@ -138,8 +138,11 @@ export function canSeeNomsInvites(user: AuthUser | null, profile: ProfilCoordina
 ```
 
 - **Publication** : la règle ajoute une lecture et n'en retire aucune ; elle peut se publier dès que la tranche BA1
-  est poussée, avant la mise en ligne. Sans elle, la fiche lit un 403 et retombe sur « + 2 » (jamais d'erreur à
-  l'écran).
+  est poussée, avant la mise en ligne. Sans elle, la lecture des noms reçoit un 403 : la liste montre le nombre seul
+  (« Camille Bernard · 2 invités ») et dit que les noms n'ont pas pu être lus (§ 6.2, relecture de fin de lot).
+- **Miroir côté client** : `canSeeNomsInvites` écrit la règle pour les tests ; dans l'app, seuls le panneau de la
+  fiche et la carte du Back-Office lisent les noms de tous, et ils n'existent que pour qui gère (`canEditEvenement`,
+  la même garde) ; le membre ne lit que son propre document.
 - **Essai réel** (`.claude/rules/permissions.md`) : Timothée, connecté avec deux comptes, vérifie que le second ne
   lit pas `evenements/{id}/invites/{uid du premier}` (403) et que l'organisateur le lit.
 - **La règle `evenements` à `signedIn()`** (AY § 2.5) reste au lot AY, au moment d'allumer son interrupteur ; BA n'y
@@ -153,11 +156,16 @@ Corps : `{ evenementId, ajouter?: string[] }` (les noms) (au plus 10 par appel).
 
 - Pas encore inscrit : crée l'inscription du membre avec les invités donnés (ou aucun).
 - Déjà inscrit : **ajoute** les invités donnés à sa liste ; ne retire rien (le retrait passe par `desinscription`).
+- Rejouable (décision déléguée, 12/12, relecture de fin de lot) : un nom déjà dans la liste du membre, à la casse
+  près, ne s'ajoute pas deux fois. Une réponse perdue puis « Confirmer » ou « Ajouter » renvoyé ne double donc rien ;
+  deux invités du même nom chez un même membre ne se distinguent pas (cas jugé assez rare pour le payer).
 - Refus (409, `code` traduit) : ceux de `refusInscription` pour le total après ajout ; `tropDInvites` si la liste
   dépasserait `invitesParMembre` (absent = 5) ; `400` pour un nom vide, d'un seul caractère ou trop long.
 - Une même transaction lit l'évènement, l'inscription et le document `invites`, puis écrit les trois.
 - Compatibilité d'un client resté en cache (PWA) : `invites: 0` sans `ajouter` est accepté comme avant ; `invites > 0`
-  sans noms est refusé (`nomsInvites`), avec un message qui invite à recharger.
+  sans noms est refusé (`nomsInvites`). Le client resté en cache n'a pas la traduction de ce code : il montre son
+  message d'erreur générique (« Inscription impossible. Réessaie. »), ce qui suffit (Q8 : aucun évènement n'a
+  d'inscriptions aujourd'hui).
 - Sans compte : inchangé tant que l'interrupteur d'AY est éteint (route ouverte pour les évènements déjà `sansCompte`),
   refusé interrupteur allumé (AY). Une personne sans compte n'a pas d'invités nommés.
 
@@ -210,8 +218,11 @@ choisit une autre, ce § change, pas le reste.
   lignes au téléphone) : la confirmation dit « Ses 2 invités seront aussi retirés. »
 - L'accolade n'entoure qu'un membre qui a des invités ; un membre venu seul reste une rangée simple.
 - Export : `Nom ; Invité par ; Inscrit le` — une ligne par membre (« Invité par » vide), une par invité nommé, une
-  par invité sans nom (« (sans nom) »), et « sans compte » dans « Invité par » pour une ancienne inscription sans
-  compte.
+  par invité sans nom (« 1 invité sans nom », le libellé de l'écran), et « sans compte » dans « Invité par » pour une
+  ancienne inscription sans compte.
+- Noms pas encore lus, ou lecture refusée (règle pas publiée, réseau) : la liste montre le nombre seul (« Camille
+  Bernard · 2 invités »), jamais « sans nom » ; un échec le dit (« Les noms des invités n'ont pas pu être lus.
+  Recharge la page. ») et « Exporter » attend les noms. Même chose côté membre pour ses propres invités.
 
 ### 6.3 Liste vue par un autre membre (`ListeInscrits` sans `onRetirer`)
 
@@ -220,7 +231,8 @@ Inchangée : « Camille Bernard · 2 invités ». Aucun nom d'invité.
 ### 6.4 Formulaire d'évènement (`EvenementForm.tsx`)
 
 La case « Les personnes sans compte peuvent s'inscrire » est remplacée par **« Invités par membre »** (menu 0 à 10, 5
-par défaut ; « 0 — membres seulement »). Avec un lien externe, grisé comme les places.
+par défaut ; « 0 — membres seulement »). Avec un lien externe, grisé comme les places. Un évènement d'équipe garde le
+menu (décision déléguée, 12/12 : l'équipe choisit, 0 si elle veut rester entre elle).
 
 ### 6.5 Tout geste a son équivalent au toucher
 
@@ -344,3 +356,4 @@ reste. » Toutes les propositions sont donc retenues, sauf Q7.
 | 12/12/2026 | Planche et spec | 36c57479 | — | Planche (`/planche`, critique « à retoucher » : accolade qui mordait sur les noms, champs écrasés en B et C, pastille coupée au téléphone, corrigés à la main et recapturés) ; spec alignée sur la piste A ; conservation des noms (Q12) ajoutée après relecture du code. Relecteur non passé (limite du modèle) ; il passera en fin de lot. |
 | 12/12/2026 | Réponses et go | (ce commit) | — | Q7 : pas de phrase de responsabilité ; Q8 : aucun évènement n'a d'inscriptions ; Q10 : aucun invité n'a de compte ; le reste retenu. Go pour le lot. |
 | 12/12/2026 | BA1 + BA2 | (ce commit) | `inscription-invites`, `evenements`, `evenements-equipe` sur les trois appareils : 361 passés, 0 échec | Données, serveur (`inscrire` avec `ajouter`, `desinscrire` extrait de la route avec `inviteId`), règle `invites/{uid}` et `canSeeNomsInvites`, purge des noms au cron ; feuille du membre (accolade, lignes « Prénom et nom », ajout plus tard, retrait, désinscription confirmée avec ses invités). Commités ensemble : BA1 seule ne compile pas sans la feuille. **`firestore.rules` à publier par Timothée.** |
+| 12/12/2026 | BA3 + BA4 + relecture | (ce commit) | `inscription-invites` (26 tests) et le test d'équipe repris, verts sur l'ordinateur ; suite des trois appareils en cours au moment du commit (ligne suivante) | BA3 : invités sous leur membre au Back-Office et sur la fiche (« invité par », retrait d'un seul), export une ligne par personne. BA4 : « Invités par membre » à la place de la case, repris par « Dupliquer » ; clé `form.sansCompte` retirée. Relecture de fin de lot (relecteur) : ajout rejouable, remise à zéro au changement de compte, lecture des noms ratée dite (jamais « sans nom »), 400 sur un id mal formé, plafond sans compte tenu, « Retirer » à 44 px et nommés ; tests du parcours du membre, de la purge et du passage à une équipe. Commités ensemble : mêmes fichiers. **`firestore.rules` à publier par Timothée** (inchangé depuis BA1). |
