@@ -771,7 +771,9 @@ export default function SetlistsPage() {
           {null}
         </DeuxVolets>
       ) : (
-        <div className="relative px-[var(--marge-page)] pb-10">{contenuListe}</div>
+        // Le bas de la liste : la cale de la barre d'onglets là où elle s'affiche (MobileTabBar), 40 px ailleurs
+        // (même requête que `.hide-on-desktop`) ; les deux ensemble faisaient défiler une page courte dans le vide.
+        <div className="relative px-[var(--marge-page)] [@media(pointer:fine)_and_(min-width:1024px)]:pb-10">{contenuListe}</div>
       )}
       {/* « Comment ça marche ? » : sous la liste, sur le gris, jamais dans le groupe. */}
       {grand && <div className="px-[var(--marge-page)] pb-6"><GuideLien section="setlists" /></div>}
