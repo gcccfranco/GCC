@@ -13,6 +13,7 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { NAVIGATION_2 } from "@/lib/navigation2";
 
 const CLASSE = cn(
   // Téléphone : le rond, fixe.
@@ -20,6 +21,13 @@ const CLASSE = cn(
   "bg-primary text-primary-foreground max-md:[box-shadow:var(--shadow-raised)] transition-transform duration-150 active:scale-[.97] print:hidden",
   // Dès 768 px : la pilule à libellé, dans le flux de l'en-tête.
   "md:static md:h-10 md:w-auto md:gap-2 md:px-[18px] md:text-base md:font-semibold",
+);
+
+// Navigation 2.0 (§ 2.4, règle 4) : plus de rond fixe ; sur téléphone, un rond de 44 px dans l'en-tête, à côté de la
+// cloche (planche, modèle A) ; dès 768 px, la même pilule à libellé.
+const CLASSE_NAV2 = cn(
+  "raised flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground transition-transform duration-150 active:scale-[.97] print:hidden",
+  "md:h-10 md:w-auto md:gap-2 md:bg-primary md:px-[18px] md:text-base md:font-semibold md:text-primary-foreground md:[box-shadow:none]",
 );
 
 // `dansLeFlux` (agenda des évènements, téléphone) : pas de rond fixe qui couvre le contenu, une pilule de 44 px
@@ -36,11 +44,11 @@ export function BoutonNouveau({ label, href, onClick, dansLeFlux = false }: { la
     </>
   ) : (
     <>
-      <Plus className="h-6 w-6 shrink-0 md:h-4 md:w-4" strokeWidth={2.4} aria-hidden />
+      <Plus className={`${NAVIGATION_2 ? "h-5 w-5" : "h-6 w-6"} shrink-0 md:h-4 md:w-4`} strokeWidth={2.4} aria-hidden />
       <span className="sr-only md:not-sr-only">{label}</span>
     </>
   );
-  const classe = dansLeFlux ? CLASSE_FLUX : CLASSE;
+  const classe = dansLeFlux ? CLASSE_FLUX : NAVIGATION_2 ? CLASSE_NAV2 : CLASSE;
   if (href) {
     return (
       <Link href={href} aria-label={label} className={classe}>

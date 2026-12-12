@@ -3,13 +3,14 @@
 // (ordinateur, tablette en paysage), pour que les deux ne divergent jamais.
 // U6 ajoute l'espace « back-office » (sélecteur App ↔ Back-Office, menu à 5 entrées depuis la piste A, BO1).
 import {
-  ArrowLeftRight, BookOpen, CalendarDays, CalendarRange, Drama, Guitar, Inbox, KeyboardMusic, ListChecks, ListMusic, Music,
+  ArrowLeftRight, BookOpen, CalendarDays, CalendarRange, Drama, Guitar, House, Inbox, KeyboardMusic, ListChecks, ListMusic, Music,
   Church, Network, Sparkles, UserRound,
   type LucideIcon,
 } from "lucide-react";
 import type { Entree } from "@/types/backOffice";
 import { estReunion } from "@/lib/access";
 import { BACK_OFFICE } from "@/lib/backOffice";
+import { NAVIGATION_2 } from "@/lib/navigation2";
 
 /** Espace montré par les barres. U4 ne remplit que "app" ; U6 ajoute "back-office" ; EM-2 ajoute "musiciens". */
 export type Espace = "app" | "musiciens" | "back-office";
@@ -39,6 +40,16 @@ const ENTREES_MEMBRE: EntreeBarre[] = [
   { href: "/planning", cle: "common.header.planning", Icone: CalendarDays, actifSur: ["/planning"] },
   { href: "/evenements", cle: "common.header.evenements", Icone: Church, actifSur: ["/evenements"] },
   { href: "/moi", cle: "common.header.moi", Icone: UserRound, actifSur: ["/moi", "/mes-services", "/taches", "/equipes", "/profil", "/guide", "/questionnaire", "/notifier", "/admin"] },
+];
+
+// Navigation 2.0 (lot AY, spec-navigation-2.md § 3.1) : quatre onglets. Accueil porte Mes dates ; Louange, les
+// setlists, les chants et les outils des musiciens ; Église, les évènements et les salles. Le Profil n'est pas un
+// onglet : le cercle de l'en-tête l'ouvre. Louange et Planning rouvrent la dernière adresse vue (`hrefNav2`).
+const ENTREES_NAV2: EntreeBarre[] = [
+  { href: "/accueil", cle: "nav2.accueil", Icone: House, actifSur: ["/accueil", "/mes-services"] },
+  { href: "/planning", cle: "common.header.planning", Icone: CalendarDays, actifSur: ["/planning"] },
+  { href: "/setlists", cle: "common.header.louange", Icone: ListMusic, actifSur: ["/setlists", "/songs", "/accords", "/harmonie"] },
+  { href: "/evenements", cle: "common.header.evenements", Icone: Church, actifSur: ["/evenements"] },
 ];
 
 // Sans compte : les chants et le calendrier public (décision Q10 du lot 6).
@@ -142,7 +153,8 @@ export function espaceDe(pathname: string): Espace {
 /** L'espace que les barres dessinent : celui de l'adresse, sauf « musiciens » ramené à « app » pour qui n'est pas musicien. */
 export function espaceAffiche(pathname: string, { musicien }: { musicien: boolean }): Espace {
   const espace = espaceDe(pathname);
-  return espace === "musiciens" && !musicien ? "app" : espace;
+  // Navigation 2.0 : les outils des musiciens sont sous l'onglet Louange (§ 3.1), sans barre à eux.
+  return espace === "musiciens" && (!musicien || NAVIGATION_2) ? "app" : espace;
 }
 
 /**
@@ -160,6 +172,8 @@ export function entreesBarre(
   if (espace === "back-office") {
     return ctx.backOffice && ctx.connecte ? (ctx.permises ?? []).map((e) => ENTREES_BACK_OFFICE[e]) : [];
   }
+  // Navigation 2.0 : plus de visiteur (§ 2.5), la porte de connexion le renvoie avant toute barre.
+  if (NAVIGATION_2) return ctx.connecte ? ENTREES_NAV2.filter((e) => ctx.backOffice || e.href !== "/evenements") : [];
   const entrees = ctx.connecte ? ENTREES_MEMBRE : ENTREES_VISITEUR;
   return entrees.filter((e) => ctx.backOffice || e.href !== "/evenements");
 }

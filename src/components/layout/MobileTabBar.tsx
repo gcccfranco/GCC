@@ -11,6 +11,7 @@ import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie";
 import { useScrollDirection } from "@/hooks/useScrollDirection";
 import { entreesBarre, espaceAffiche, estEntreeActive, ongletsBackOffice, ongletsMusiciens, ONGLET_APP } from "@/lib/navigation";
 import { useDernierePage, useFormeAffichee } from "@/components/layout/SelecteurEspace";
+import { hrefOnglet, NAVIGATION_2, sansBarreOnglets } from "@/lib/navigation2";
 
 /**
  * Barre d'onglets fixée en bas d'écran, sur téléphone et tablette en portrait ;
@@ -41,7 +42,8 @@ export function MobileTabBar() {
   const [fullscreen, setFullscreen] = useState(false);
   // Comme la navbar du haut : masquée au scroll vers le bas, réaffichée dès
   // qu'on remonte — plus d'espace de lecture pendant la navigation.
-  const scrollVisible = useScrollDirection();
+  // Navigation 2.0 (BUG-11, § 2.4) : la barre ne se cache plus au défilement.
+  const scrollVisible = useScrollDirection() || NAVIGATION_2;
 
   useEffect(() => setMounted(true), []);
 
@@ -52,6 +54,7 @@ export function MobileTabBar() {
   }, []);
 
   if (!mounted || (loading && !attente) || fullscreen) return null;
+  if (NAVIGATION_2 && sansBarreOnglets(pathname)) return null;
   // Au Back-Office, on attend le profil : jamais une barre qui change sous le doigt (sauf la forme retenue, C6).
   if (auBackOffice && profilEnCours && !forme.retenue) return null;
   // Chez les musiciens, on attend aussi la lecture du planning (qui dit l'instrument), sauf forme retenue.
@@ -85,7 +88,7 @@ export function MobileTabBar() {
             return (
               <Link
                 key={href}
-                href={href}
+                href={NAVIGATION_2 && !auBackOffice && !chezLesMusiciens ? hrefOnglet(href) : href}
                 aria-current={active ? "page" : undefined}
                 aria-label={entree.cle === ONGLET_APP.cle ? t("backOffice.barre.appAria") : t(cle)}
                 // `flex-auto` : un libellé long (« Évènements ») prend la place qu'il lui faut, même à 320 px.

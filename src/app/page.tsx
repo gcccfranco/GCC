@@ -7,6 +7,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/firebase/auth";
+import { NAVIGATION_2 } from "@/lib/navigation2";
 
 export default function Home() {
   const { user, loading } = useAuth();
@@ -14,7 +15,8 @@ export default function Home() {
 
   useEffect(() => {
     if (loading) return;
-    router.replace(user ? "/planning" : "/songs");
+    // Navigation 2.0 (§ 3.1) : l'Accueil ; sans session, la porte (`PorteConnexion`) mène déjà à la connexion.
+    router.replace(NAVIGATION_2 ? (user ? "/accueil" : "/login") : user ? "/planning" : "/songs");
   }, [user, loading, router]);
 
   return (

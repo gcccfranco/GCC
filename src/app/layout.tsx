@@ -14,6 +14,9 @@ import { ConfirmerProvider } from "@/components/layout/Confirmer";
 import { SCRIPT_BARRE_REDUITE } from "@/lib/barreLateralePref";
 import { SCRIPT_MARQUE_CONNECTE } from "@/lib/marqueConnecteScript";
 import { EnvoiReglagesCompte } from "@/components/musiciens/EnvoiReglagesCompte";
+import { NAVIGATION_2, SCRIPT_NAV2 } from "@/lib/navigation2";
+import { PorteConnexion } from "@/components/navigation2/PorteConnexion";
+import { RetenirNav2 } from "@/components/navigation2/RetenirNav2";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -50,7 +53,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fr" suppressHydrationWarning>
+    <html lang="fr" suppressHydrationWarning data-nav2={NAVIGATION_2 ? "" : undefined}>
       <head>
         {/* Le manifeste vient de src/app/manifest.ts, que Next lie lui-même :
             aucun lien de manifeste écrit ici (deux manifestes se contredisaient
@@ -66,6 +69,7 @@ export default function RootLayout({
         {/* Marque « était connecté » (lot CH, C1) : `data-connecte` posé avant le premier affichage,
             pour que le CSS cache l'en-tête des visiteurs pendant que Firebase lit la session. */}
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_MARQUE_CONNECTE }} />
+        {NAVIGATION_2 && <script dangerouslySetInnerHTML={{ __html: SCRIPT_NAV2 }} />}
       </head>
       <body className="font-sans antialiased min-h-screen">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
@@ -81,9 +85,11 @@ export default function RootLayout({
                   Rien ici ne doit devenir repère ni pile (ni transform, filter, contain,
                   container-type, z-index) : le mode louange doit couvrir les barres (Q9). */}
               <main className="pt-[var(--nav-h)] pl-[var(--barre-laterale)]">
-                <PageTransition>{children}</PageTransition>
+                {/* Navigation 2.0 (lot AY, § 2.5) : sans session, la connexion d'abord. Éteint : rien de nouveau. */}
+                <PageTransition>{NAVIGATION_2 ? <PorteConnexion>{children}</PorteConnexion> : children}</PageTransition>
               </main>
               <MobileTabBar />
+              {NAVIGATION_2 && <RetenirNav2 />}
               <ViewportLecture />
             </NotificationsProvider>
             <UsageCompteur />

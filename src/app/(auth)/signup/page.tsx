@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { getRegistrationOpen, signUp, saveProfile } from "@/lib/firebase/users";
 import { BACK_OFFICE } from "@/lib/backOffice";
+import { NAVIGATION_2 } from "@/lib/navigation2";
 import {
   loadPlanningData,
   collectPlanningNames,
@@ -119,7 +120,7 @@ export default function SignupPage() {
         annonces: [],
         notify: [],
       });
-      router.push("/setlists");
+      router.push(NAVIGATION_2 ? "/accueil" : "/setlists");
     } catch (e) {
       const code = (e as { code?: string }).code ?? "";
       setError(

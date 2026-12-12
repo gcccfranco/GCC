@@ -19,10 +19,11 @@ import { entreesBackOffice } from "@/lib/access";
 import { poserFormeRetenue, useFormeRetenue } from "@/lib/marqueConnecte";
 import type { Entree } from "@/types/backOffice";
 import { BACK_OFFICE } from "@/lib/backOffice";
+import { NAVIGATION_2 } from "@/lib/navigation2";
 import { TOUCHER_SEGMENT } from "@/lib/toucher44";
 import { entreesMusiciens, espaceAffiche, type Espace, type EntreeMusiciens } from "@/lib/navigation";
 
-const PAR_DEFAUT: Record<Espace, string> = { app: "/planning", musiciens: "/accords", "back-office": "/back-office" };
+const PAR_DEFAUT: Record<Espace, string> = { app: NAVIGATION_2 ? "/accueil" : "/planning", musiciens: "/accords", "back-office": "/back-office" };
 const cle = (espace: Espace) => `gcc-derniere-page-${espace}`;
 
 /** Mémoire de session : une absence (navigation privée, stockage bloqué) = la page par défaut. */

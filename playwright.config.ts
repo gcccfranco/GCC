@@ -13,6 +13,9 @@ export const BASE_URL_COUPE = `http://localhost:${PORT + 1}`;
 /** Troisième serveur : le retrait du mode louange en place (`NEXT_PUBLIC_APP_MUSICIENS=1`, spec-app-musiciens, T9),
  *  back-office ouvert. Démarré seulement pour une spec qui importe `BASE_URL_RETRAIT` (comme le serveur coupé). */
 export const BASE_URL_RETRAIT = `http://localhost:${PORT + 2}`;
+/** Quatrième serveur : la Navigation 2.0 allumée (`NEXT_PUBLIC_NAVIGATION_2=1`, docs/spec-navigation-2.md), back-office
+ *  ouvert. Démarré seulement pour une spec qui importe `BASE_URL_NAV2` (specs `navigation-2-*`). */
+export const BASE_URL_NAV2 = `http://localhost:${PORT + 3}`;
 
 /** Lot U4 : specs lancées aussi sur `tablette-paysage` et `ordinateur-1440` —
  *  la navigation, le halo qui part du bord de la barre, et le dimanche (setlist,
@@ -259,11 +262,13 @@ const SPECS_GRAND_ECRAN = [
 // non) : chaque test passe le mode lui-même, les serveurs reçoivent la leur plus bas.
 delete process.env.NEXT_PUBLIC_BACK_OFFICE;
 delete process.env.NEXT_PUBLIC_APP_MUSICIENS; // T9 : seul le troisième serveur le reçoit
+delete process.env.NEXT_PUBLIC_NAVIGATION_2; // AY : seul le quatrième serveur le reçoit
 
 /** Le second serveur (back-office coupé) ne démarre que si la commande vise une spec qui s'en sert
  *  (celles qui importent `BASE_URL_COUPE`), ou si elle ne nomme aucun fichier (suite complète,
  *  `--last-failed`, filtre par mot) : un démarrage de `next dev` de moins par passe (Timothée, 21/11/2026).
- *  `PW_COUPE=1` le force, `PW_COUPE=0` l'interdit. Même règle pour le troisième (`BASE_URL_RETRAIT`, `PW_RETRAIT`). */
+ *  `PW_COUPE=1` le force, `PW_COUPE=0` l'interdit. Même règle pour le troisième (`BASE_URL_RETRAIT`, `PW_RETRAIT`) et le
+ *  quatrième (`BASE_URL_NAV2`, `PW_NAV2`). */
 function besoinServeur(marque: string, force: string | undefined): boolean {
   if (force) return force === "1";
   const i = process.argv.indexOf("test");
@@ -303,6 +308,16 @@ const serveurRetrait = {
   stdout: "ignore",
   stderr: "pipe",
   env: { NEXT_PUBLIC_BACK_OFFICE: "1", NEXT_PUBLIC_APP_MUSICIENS: "1", NEXT_DIST_DIR: ".next-retrait" },
+} as const;
+
+const serveurNav2 = {
+  command: `npm run dev -- -p ${PORT + 3}`,
+  url: BASE_URL_NAV2,
+  reuseExistingServer: true,
+  timeout: 180_000,
+  stdout: "ignore",
+  stderr: "pipe",
+  env: { NEXT_PUBLIC_BACK_OFFICE: "1", NEXT_PUBLIC_NAVIGATION_2: "1", NEXT_DIST_DIR: ".next-nav2" },
 } as const;
 
 export default defineConfig({
@@ -352,5 +367,6 @@ export default defineConfig({
     },
     ...(besoinServeur("BASE_URL_COUPE", process.env.PW_COUPE) ? [serveurCoupe] : []),
     ...(besoinServeur("BASE_URL_RETRAIT", process.env.PW_RETRAIT) ? [serveurRetrait] : []),
+    ...(besoinServeur("BASE_URL_NAV2", process.env.PW_NAV2) ? [serveurNav2] : []),
   ],
 });

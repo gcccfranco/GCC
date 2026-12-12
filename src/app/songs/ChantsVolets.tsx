@@ -1,5 +1,7 @@
 "use client";
 
+import { NAVIGATION_2 } from "@/lib/navigation2";
+import { SegmentsLouange } from "@/components/navigation2/Segments";
 import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { EnTetePage } from "@/components/layout/EnTetePage";
@@ -41,8 +43,11 @@ export function ChantsVolets({ themes, nombre, children }: { themes: Theme[]; no
       <div className="chants-entete">
         <EnTetePage
           fond="blanc"
-          titre={t("common.header.songs")}
+          // Navigation 2.0 (§ 3.1) : l'onglet Louange, segment Chants ; le nombre de chants reste en sous-titre.
+          titre={NAVIGATION_2 ? t("common.header.louange") : t("common.header.songs")}
           sousTitre={t("songs.list.sousTitre", { count: nombre })}
+          compte
+          segments={NAVIGATION_2 ? <SegmentsLouange /> : undefined}
           outils={<span className="max-md:hidden"><BoutonStatistiques /></span>}
           action={<SongProposalDrawer enTete />}
         />

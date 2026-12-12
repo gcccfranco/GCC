@@ -8,6 +8,7 @@ import { EnTetePage } from "@/components/layout/EnTetePage"
 import { Pilules } from "@/components/layout/Onglets"
 import { useProfile } from "@/lib/firebase/users"
 import { groupePlanning } from "@/lib/groupes/organigramme"
+import { NAVIGATION_2 } from "@/lib/navigation2"
 
 // `key` = clé i18n (planning.tabs.*), `color` = couleur de service reprise par
 // l'indicateur d'onglet actif (source unique : PLANNING_COLORS).
@@ -38,12 +39,14 @@ export function PlanningTabs() {
   const { profile } = useProfile()
   // plannings-4 : Groupes prend la couleur du groupe ouvert (la seule entrée dont la couleur change sans changer de page).
   const groupe = groupePlanning(useSearchParams().get("groupe"), profile)
-  const onglets = PLANNING_TABS.map((tab) => (tab.key === "groupes" ? { ...tab, color: PLANNING_COLORS[groupe] } : tab))
+  // Navigation 2.0 (§ 3.1) : l'accueil du planning est devenu l'onglet Accueil.
+  const onglets = PLANNING_TABS.filter((tab) => !NAVIGATION_2 || tab.key !== "accueil").map((tab) => (tab.key === "groupes" ? { ...tab, color: PLANNING_COLORS[groupe] } : tab))
   const actif = PLANNING_TABS.find((tab) => (tab.href === "/planning" ? chemin === "/planning" : chemin.startsWith(tab.href)))?.key ?? null
   return (
     <>
       <EnTetePage
         titre={t("common.header.planning")}
+        compte
         sousTitre={t("planning.barre.sousTitre")}
         apres={
           <div className={EN_GRAND_SEULEMENT}>

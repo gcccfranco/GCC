@@ -1,5 +1,7 @@
 "use client";
 
+import { NAVIGATION_2 } from "@/lib/navigation2";
+import { SegmentsLouange } from "@/components/navigation2/Segments";
 import { GuideLien } from "@/components/guide/GuideLien";
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { ALL_CATEGORIES, FETE_CATEGORIES, getSetlists, getMySetlists, getSetlistsPartagees, deleteSetlist, deleteSetlists, getCorbeille, mettreALaCorbeilleGroupe, restaurerSetlist } from "@/lib/firebase/setlists";
@@ -596,8 +598,11 @@ export default function SetlistsPage() {
   // le rail et les filtres sont des contrôles posés sur le gris (sous le titre), seule la liste est un groupe blanc.
   const enTete = (
     <EnTetePage
-      titre={t("common.header.setlists")}
-      sousTitre={t("setlists.list.sousTitre")}
+      // Navigation 2.0 (§ 3.1) : l'onglet Louange, segment Setlists.
+      titre={NAVIGATION_2 ? t("common.header.louange") : t("common.header.setlists")}
+      sousTitre={NAVIGATION_2 ? undefined : t("setlists.list.sousTitre")}
+      compte
+      segments={NAVIGATION_2 ? <SegmentsLouange /> : undefined}
       action={canCreate ? <BoutonNouveau label={t("setlists.list.newButton")} href="/setlists/new" /> : undefined}
       milieu={!grand && pupitre ? <Pupitre setlist={pupitre.setlist} services={pupitre.services} songsMap={songsMap} role={pupitre.role} disposition={disposition} pret={pret} /> : undefined}
       onglets={rail}

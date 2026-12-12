@@ -9,6 +9,8 @@ import Image from "next/image";
 import { Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
+import { NAVIGATION_2 } from "@/lib/navigation2";
+import { useSetLanguage } from "@/lib/I18nProvider";
 
 type Etape = { libelle: string; etat: "fait" | "courant" | "avenir" };
 
@@ -68,11 +70,33 @@ export function EcranMarque({
   onEtape?: (i: number) => void;
   children: React.ReactNode;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const setLanguage = useSetLanguage();
   const [gcc, ...reste] = t("login.title").split(" ");
+  const zh = i18n.language === "zh-CN";
 
   return (
-    <div className="min-h-screen bg-background lg:grid lg:grid-cols-2">
+    <div className="relative min-h-screen bg-background lg:grid lg:grid-cols-2">
+      {NAVIGATION_2 && (
+        // Navigation 2.0 (§ 2.5) : la porte d'entrée porte la langue, qui venait de la barre du haut retirée.
+        <div role="group" aria-label={t("moi.language")} className="absolute right-[max(16px,env(safe-area-inset-right))] top-[calc(12px+var(--sat))] z-10 flex gap-0.5 rounded-full bg-secondary p-[3px]">
+          {([["fr", "FR"], ["zh-CN", "中文"]] as const).map(([code, nom]) => (
+            <button
+              key={code}
+              type="button"
+              lang={code === "fr" ? "fr" : "zh-CN"}
+              aria-pressed={(code === "zh-CN") === zh}
+              onClick={() => setLanguage(code)}
+              className={cn(
+                "relative h-[34px] min-w-11 cursor-pointer rounded-full px-3 text-sm font-semibold transition-colors after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
+                (code === "zh-CN") === zh ? "bg-pose text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {nom}
+            </button>
+          ))}
+        </div>
+      )}
       <div
         data-testid="panneau-marque"
         className="panneau-marque flex flex-col items-center justify-center px-4 py-6 text-center sm:py-12 lg:sticky lg:top-0 lg:h-screen"
@@ -80,9 +104,16 @@ export function EcranMarque({
         <div className="relative h-20 w-20 sm:h-28 sm:w-28 lg:h-36 lg:w-36">
           <Image src="/logo.png" alt="" fill sizes="144px" className="object-contain" priority />
         </div>
-        <p className="mt-4 text-2xl font-bold leading-tight tracking-tight text-foreground lg:mt-6 lg:text-[40px]">
-          {gcc} <span className="text-brand">{reste.join(" ")}</span>
-        </p>
+        {NAVIGATION_2 ? (
+          // Le nom de l'église (décision déléguée du 12/12 : « Grace Church », 恩典堂, capitales initiales).
+          <p className="mt-4 text-2xl font-bold leading-tight tracking-tight text-foreground lg:mt-6 lg:text-[40px]">
+            Grace Church <span lang="zh-CN" className="text-brand">恩典堂</span>
+          </p>
+        ) : (
+          <p className="mt-4 text-2xl font-bold leading-tight tracking-tight text-foreground lg:mt-6 lg:text-[40px]">
+            {gcc} <span className="text-brand">{reste.join(" ")}</span>
+          </p>
+        )}
         <p className="mt-1 text-base text-muted-foreground lg:text-lg">{t("login.reserve")}</p>
         {etapes && <Etapes etapes={etapes} onEtape={onEtape} />}
       </div>

@@ -19,6 +19,8 @@ import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
 import { TOUCHER_RETOUR } from "@/lib/toucher44";
+import { NAVIGATION_2 } from "@/lib/navigation2";
+import { OutilsCompte } from "@/components/navigation2/OutilsCompte";
 
 /** Le seul retour du site (R8) : « ‹ Section », 14 px gras gris, au-dessus du titre, à gauche. */
 export function Retour({
@@ -50,6 +52,8 @@ export function EnTetePage({
   onglets,
   apres,
   fond = "groupe",
+  compte = false,
+  segments,
 }: {
   /** Le titre de la page : le h1, même place et même taille partout. Facultatif : en deux volets, une fiche
    *  (réunion, tâche) est le grand titre et la bande du haut ne garde que le retour et l'action. */
@@ -74,7 +78,12 @@ export function EnTetePage({
   /** Fond de la page (recette de surface, lot CD) : `groupe` (défaut) pose le gris `--fond-groupe` sur la page et les barres ;
    *  `blanc` pour une page de lecture (Harmonie, guide, chant). Posé ici et dans `DeuxVolets`, nulle part ailleurs. */
   fond?: "groupe" | "blanc";
+  /** Navigation 2.0 (§ 2.4) : page principale, la cloche et le cercle du profil à droite. Éteint : rien. */
+  compte?: boolean;
+  /** Navigation 2.0 : le contrôle segmenté d'un onglet à deux parties (Louange, Église), sous le titre. */
+  segments?: ReactNode;
 }) {
+  const avecCompte = NAVIGATION_2 && compte;
   return (
     <header data-entete-page="" data-fond-groupe={fond === "groupe" ? "" : undefined} className="relative px-[var(--marge-page)] pb-5 pt-6">
       {surTitre && (<>
@@ -94,14 +103,16 @@ export function EnTetePage({
           {titre && <h1 className="titre-page text-foreground">{titre}</h1>}
           {sousTitre && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{sousTitre}</p>}
         </div>
-        {(outils || action) && (
+        {(outils || action || avecCompte) && (
           <div className="flex shrink-0 items-center gap-2 pt-0.5">
             {outils}
             {action}
+            {avecCompte && <OutilsCompte />}
           </div>
         )}
       </div>
       </>)}
+      {segments && <div className="mt-4">{segments}</div>}
       {milieu && <div className="mt-4">{milieu}</div>}
       {onglets && <div className={surTitre && !titre ? "mt-2" : "mt-4"}>{onglets}</div>}
       {apres && <div className="mt-3">{apres}</div>}

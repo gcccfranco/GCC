@@ -3,6 +3,7 @@ import { adminDb } from "@/lib/push/admin";
 import { limiteSansCompte } from "@/lib/evenements/limiteAdresse";
 import { HttpError, ID, errorResponse, inscrire, optionalUser } from "@/lib/evenements/serveur";
 import { BACK_OFFICE } from "@/lib/backOffice"
+import { NAVIGATION_2 } from "@/lib/navigation2"
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,6 +31,8 @@ export async function POST(req: NextRequest) {
     const nomLibre = typeof body.nom === "string" ? body.nom.trim().slice(0, 40) : "";
     if (!evenementId || invites === null) throw new HttpError(400, "Requête incomplète");
     if (!user && !nomLibre) throw new HttpError(401, "Non authentifié", "nonAuthentifie");
+    // Navigation 2.0 (§ 2.5) : plus de visiteur, plus d'inscription sans compte (la route restait ouverte à qui connaît l'adresse).
+    if (!user && NAVIGATION_2) throw new HttpError(401, "Non authentifié", "nonAuthentifie");
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
     if (limiteSansCompte(user, hits, ip, Date.now())) throw new HttpError(429, "Trop de demandes, réessaie plus tard.", "tropDeDemandes");
 

@@ -36,6 +36,7 @@ import { SelecteurEspace, useFormeAffichee } from "@/components/layout/Selecteur
 import { ReportDialog } from "@/components/report/ReportDialog";
 import { Drawer, DrawerOverlay, DrawerPortal, DrawerTitle } from "@/components/ui/drawer";
 import { useStandaloneScrollLock } from "@/hooks/useStandaloneScrollLock";
+import { hrefOnglet, NAVIGATION_2 } from "@/lib/navigation2";
 
 // Pastille ronde du pied (cloche, langue, thème) : en relief, comme sur la planche.
 const PASTILLE =
@@ -219,6 +220,8 @@ function ContenuBarre({
   const attente = loading && probablementConnecte;
   const musicien = forme.musiciens.length > 0;
   const label = t(labelDeSection(pathname, musicien));
+  // Navigation 2.0, hors du Back-Office (qui garde sa barre d'aujourd'hui, § 2.3).
+  const nav2 = NAVIGATION_2 && espaceDe(pathname) !== "back-office";
   const { resolvedTheme, setTheme } = useTheme();
   const dark = mounted && resolvedTheme === "dark";
   const setLanguage = useSetLanguage();
@@ -262,15 +265,18 @@ function ContenuBarre({
       {/* Logo et label contextuel (comportement gelé : contextuel, rouge du logo, en fondu),
           puis « Réduire » ; barre réduite : le logo seul. */}
       <div className="flex items-center gap-1">
-        <Link href={user || attente ? "/planning" : "/songs"} onClick={onChoix} className="relative flex min-w-0 items-center gap-2.5 rounded-xl px-1.5 py-0.5 after:absolute after:-inset-y-2 after:inset-x-0 after:content-['']">
+        <Link href={nav2 ? "/accueil" : user || attente ? "/planning" : "/songs"} onClick={onChoix} className="relative flex min-w-0 items-center gap-2.5 rounded-xl px-1.5 py-0.5 after:absolute after:-inset-y-2 after:inset-x-0 after:content-['']">
           <span className="relative h-[30px] w-[30px] shrink-0 overflow-hidden rounded-full">
             <Image src="/logo.png" alt="GCC Logo" fill sizes="30px" className="object-contain" priority />
           </span>
           <span className="barre-texte whitespace-nowrap text-lg font-bold tracking-[-0.01em] text-foreground">
             GCC{" "}
-            <span key={label} data-testid="label-section" className="text-brand animate-in fade-in duration-150">
-              {label}
-            </span>
+            {/* Navigation 2.0 (V3, Timothée 12/12) : le logo suivi de « GCC », sans label de section. */}
+            {!nav2 && (
+              <span key={label} data-testid="label-section" className="text-brand animate-in fade-in duration-150">
+                {label}
+              </span>
+            )}
           </span>
         </Link>
         <button
@@ -284,12 +290,15 @@ function ContenuBarre({
         </button>
       </div>
 
-      {/* Place du sélecteur App ↔ Back-Office (U4) : remplie pour les responsables (U6), vide sinon. */}
+      {/* Place du sélecteur App ↔ Back-Office (U4) : remplie pour les responsables (U6), vide sinon.
+          Navigation 2.0 : plus de sélecteur, le Profil a « Mes applis » (§ 3.2). */}
+      {!nav2 && (<>
       <div data-testid="place-selecteur" className="barre-si-depliee empty:hidden">
         <SelecteurEspace pleineLargeur onChoix={onChoix} />
       </div>
       {/* BO-G, 10 : barre réduite, le même interrupteur en deux icônes (le CSS ne le montre que réduite). */}
       <SelecteurEspace compact />
+      </>)}
 
       <nav aria-label={t("common.aria.navigationPrincipale")} className={`flex flex-col gap-0.5${enIcones ? " w-full" : ""}`}>
         {entrees.map((entree) => {
@@ -299,7 +308,7 @@ function ContenuBarre({
           return (
             <Link
               key={href}
-              href={href === "/setlists" && pathname.startsWith("/setlists/") ? listeSetlists : href}
+              href={href === "/setlists" && pathname.startsWith("/setlists/") ? listeSetlists : nav2 ? hrefOnglet(href) : href}
               aria-current={active ? "page" : undefined}
               aria-label={t(cle)}
               aria-describedby={n > 0 ? `${idPastille}-${cle}` : undefined}
@@ -343,7 +352,9 @@ function ContenuBarre({
         </button>
       )}
 
-      <div data-testid="pied-barre" className="barre-pied barre-laterale-filet mt-auto flex items-center gap-2 border-t px-1.5 pt-2">
+      {/* Navigation 2.0 : ni compte, ni cloche, ni langue, ni thème au pied ; la cloche et le cercle sont dans l'en-tête
+          des pages, la langue et le thème au Profil. Le Back-Office garde le sien (Mes applis y mène). */}
+      {!nav2 && <div data-testid="pied-barre" className="barre-pied barre-laterale-filet mt-auto flex items-center gap-2 border-t px-1.5 pt-2">
         {attente && (
           // Forme du membre, sans le compte ni les droits : avatar, nom, cloche et langue gardent leur place.
           <>
@@ -401,7 +412,7 @@ function ContenuBarre({
               {theme}
             </>
           ))}
-      </div>
+      </div>}
     </>
   );
 }

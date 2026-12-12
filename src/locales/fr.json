@@ -4915,5 +4915,9 @@
       "heures": "Une salle de l'église demande une heure de début et de fin.",
       "echec": "Les salles n'ont pas pu être vérifiées. Réessayez."
     }
+  },
+  "nav2": {
+    "accueil": "Accueil",
+    "profil": "Profil"
   }
 }

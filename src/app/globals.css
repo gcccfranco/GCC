@@ -1209,3 +1209,18 @@
 /* App Musiciens, thème Sépia (D7) : le fond crème de la planche (#f7f1e3), dans le lecteur seulement ; les couleurs de
    section (--sec-*, zone gelée) ne changent pas. */
 [data-performance-mode][data-sepia] { --background: 42 55.6% 92.94%; }
+
+/* ══ Lot AY — Navigation 2.0 (docs/spec-navigation-2.md), `<html data-nav2>` posé par layout.tsx quand
+   `NEXT_PUBLIC_NAVIGATION_2` est allumé ; sans lui, rien ici ne s'applique. Plus de barre du haut à aucune
+   taille (elle reste montée, cachée : elle garde la langue des rappels et la forme retenue, comme sur ordinateur) ;
+   la page commence sous la zone sûre. Le Back-Office (`data-bo`, posé avant le premier dessin puis à chaque page)
+   garde sa barre d'aujourd'hui (§ 2.3). ══════════════════════════════════════════════════════════════════════ */
+@layer base {
+  :root[data-nav2]:not([data-bo]) {
+    --nav-h: var(--sat);
+    --recouvrement-navbar: 0px;
+  }
+}
+@layer utilities {
+  :root[data-nav2]:not([data-bo]) .barre-haut { display: none; }
+}

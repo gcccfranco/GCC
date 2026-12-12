@@ -12,12 +12,15 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { EcranMarque } from "@/components/auth/EcranMarque";
 import { Retour } from "@/components/layout/EnTetePage";
+import { NAVIGATION_2 } from "@/lib/navigation2";
 
 function LoginForm() {
   const { t } = useTranslation();
   const router = useRouter();
   const params = useSearchParams();
-  const from = params.get("from") ?? "/setlists";
+  // Navigation 2.0 : l'Accueil par défaut. `from` ne garde qu'une adresse du site (jamais « //ailleurs »).
+  const demande = params.get("from");
+  const from = demande && demande.startsWith("/") && !demande.startsWith("//") ? demande : NAVIGATION_2 ? "/accueil" : "/setlists";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -64,7 +67,8 @@ function LoginForm() {
     // Lot U4 bis, B5 (Q13) : titre « Connexion » (l'app s'ouvre à toute l'église), la marque à côté
     // en grand, au-dessus ailleurs.
     <EcranMarque>
-      <Retour href="/setlists">{t("common.header.songs")}</Retour>
+      {/* Navigation 2.0 : plus de visiteur, plus de retour vers les chants publics (§ 2.5). */}
+      {!NAVIGATION_2 && <Retour href="/setlists">{t("common.header.songs")}</Retour>}
       <h1 className="mb-5 text-2xl font-bold text-foreground">{t("login.heading")}</h1>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-1.5">

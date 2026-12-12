@@ -1,5 +1,7 @@
 "use client"
 
+import { NAVIGATION_2 } from "@/lib/navigation2"
+import { SegmentsEglise } from "@/components/navigation2/Segments"
 import { usePathname } from "next/navigation"
 import { useTranslation } from "react-i18next"
 import { useAuth } from "@/lib/firebase/auth"
@@ -47,7 +49,10 @@ export function SectionEvenements({ children }: { children: React.ReactNode }) {
         // Salles, T3a : « Réserver une salle » (SA6) ; la feuille vit dans `SallesClient`. Sous 768 px : en bas de la liste.
         canReserverSalle(user) && <span className="max-md:hidden"><BoutonNouveau label={t("salles.reserver")} onClick={() => window.dispatchEvent(new Event(RESERVER_SALLE))} /></span>
       ) : !scene && peutCreer && <span className="max-md:hidden"><BoutonNouveau label={t("evenements.nouveau")} href="/back-office/evenements/nouveau" /></span>}
-      onglets={onglets.length > 1 && <OngletsRail etiquette={t("evenements.onglets")} onglets={onglets} />}
+      compte={!scene}
+      // Navigation 2.0 (§ 3.1) : l'onglet Église, Évènements · Salles en contrôle segmenté (une fête garde son rail).
+      segments={NAVIGATION_2 && !scene && onglets.length > 1 ? <SegmentsEglise onglets={onglets} /> : undefined}
+      onglets={onglets.length > 1 && !(NAVIGATION_2 && !scene) && <OngletsRail etiquette={t("evenements.onglets")} onglets={onglets} />}
     />
   )
 
