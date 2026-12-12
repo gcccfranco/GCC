@@ -239,7 +239,9 @@ test.describe("classerAppui : fonction pure (sans page)", () => {
 });
 
 // Le mode écrit seul sa préférence de langue (notifPrefs) à l'ouverture ; `:commit` est le lot d'écriture de la partition.
-const ailleursQuePartitions = (db: FakeDb) => db.writes.filter((w) => !/^(partitions\/|:commit|notifPrefs\/)/.test(w.path));
+// Le site envoie aussi, une fois, les réglages du compte 15 s après l'ouverture (`EnvoiReglagesCompte`, lot T5 de l'app
+// Musiciens) : `users/<uid>/reglages/` n'est pas une écriture du crayon.
+const ailleursQuePartitions = (db: FakeDb) => db.writes.filter((w) => !/^(partitions\/|:commit|notifPrefs\/|users\/[^/]+\/reglages\/)/.test(w.path));
 const racine = (page: Page) => page.locator("[data-performance-mode]");
 const clePage = (page: Page) => racine(page).getAttribute("data-cle-page");
 
