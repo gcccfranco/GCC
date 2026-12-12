@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useInsertionEffect } from "react";
 import { getEntrainement, setEntrainement, type Entrainement } from "@/lib/performance/tempo";
 
 export type CasesEntrainement = { muettes: boolean; accel: boolean; minuteur: boolean };
@@ -15,7 +15,7 @@ export function useEntrainement() {
   const [cases, setCases] = useState<CasesEntrainement>({ muettes: false, accel: false, minuteur: false });
   const [ouvert, setOuvert] = useState(false);
   const ouvertRef = useRef(false);
-  ouvertRef.current = ouvert;
+  useInsertionEffect(() => { ouvertRef.current = ouvert; });
   const changerValeurs = (v: Partial<Entrainement>) => {
     const suivantes = { ...valeurs, ...v };
     setEntrainement(suivantes);

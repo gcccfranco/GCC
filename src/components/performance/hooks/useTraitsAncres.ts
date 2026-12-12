@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, useInsertionEffect } from "react";
 import { ancrer, ancrerSigne, decouper, estSigne, estTrait, projeter, projeterSigne, type Rect, type Repere } from "@/lib/annotations/ancres";
 import type { AnnotationData, Stroke } from "@/lib/annotations/strokes";
 import type { ElementTrait, Signe, Trait } from "@/types/partition";
@@ -171,7 +171,7 @@ export function useTraitsAncres({ racine, traits, actif, loupe }: { racine: () =
   const [projection, setProjection] = useState<Projection>(VIDE);
   const signature = useRef("");
   const dernier = useRef({ racine, traits, actif, loupe });
-  dernier.current = { racine, traits, actif, loupe };
+  useInsertionEffect(() => { dernier.current = { racine, traits, actif, loupe }; });
 
   const mesurer = useCallback(() => {
     const { racine, traits, actif, loupe } = dernier.current;

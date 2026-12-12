@@ -34,6 +34,7 @@ export function IndiceRappel({ mode, page }: { mode: "played" | "unique"; page: 
     } catch {
       return;
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- apparition comptée dans le stockage, puis affichée
     setPageVue(page);
     // Une fois par ouverture du mode : la page de l'apparition suffit.
     // eslint-disable-next-line react-hooks/exhaustive-deps

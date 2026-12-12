@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useInsertionEffect, type CSSProperties, type ReactNode } from "react";
 import { bordsLibres, bordsParmi, bornerPart, choisirCoupe, type BordsDemi, type GroupeDemi, type SectionDemi, type ZoneDemi } from "@/lib/performance/demiPage";
 
 /** Place (px écran) du rappel du nom de section entre le filet et la reprise de la moitié basse. */
@@ -39,9 +39,11 @@ export function DemiPage({
   const basInterieurRef = useRef<HTMLDivElement>(null);
   const [mesure, setMesure] = useState<{ bords: BordsDemi; top: number; left: number; largeur: number; colonnes: { mid: number; ligne: number } | null } | null>(null);
   const partRef = useRef(part);
-  partRef.current = part;
+  useInsertionEffect(() => { partRef.current = part; });
   const echecRef = useRef(onEchec);
-  echecRef.current = onEchec;
+  useInsertionEffect(() => { echecRef.current = onEchec; });
+  const clePageRef = useRef(clePage);
+  useInsertionEffect(() => { clePageRef.current = clePage; });
   const vuePourCle = useRef<string | null>(null);
   const fontsPretes = useRef(false);
 
@@ -157,8 +159,6 @@ export function DemiPage({
       if (!c) echecRef.current();
     }
   }, []);
-  const clePageRef = useRef(clePage);
-  clePageRef.current = clePage;
 
   useLayoutEffect(() => {
     fontsPretes.current = false;
@@ -178,9 +178,9 @@ export function DemiPage({
   const hauteurFenetre = typeof window === "undefined" ? 0 : window.innerHeight;
   const coupeCalculee = useMemo(() => (mesure && !mesure.colonnes ? choisirCoupe(mesure.bords, part * hauteurFenetre, hauteurFenetre, RESERVE_RAPPEL) : null), [mesure, part, hauteurFenetre]);
   // Dernière coupe valide : pendant un geste, les calques ne se masquent jamais (la poignée resterait démontée, sans pointerup).
-  const derniereCoupe = useRef<typeof coupeCalculee>(null);
-  if (coupeCalculee) derniereCoupe.current = coupeCalculee;
-  const coupe = coupeCalculee ?? (glisse && mesure && !mesure.colonnes ? derniereCoupe.current : null);
+  const [derniereCoupe, setDerniereCoupe] = useState<typeof coupeCalculee>(null);
+  if (coupeCalculee && coupeCalculee !== derniereCoupe) setDerniereCoupe(coupeCalculee);
+  const coupe = coupeCalculee ?? (glisse && mesure && !mesure.colonnes ? derniereCoupe : null);
   const aLocal = (y: number) => (y - (mesure?.top ?? 0)) / fontScale;
   const yFiletLocal = coupe && mesure ? aLocal(coupe.yCoupe) : 0;
   const pret = !!mesure && (!!mesure.colonnes || !!coupe);
@@ -212,7 +212,7 @@ export function DemiPage({
   }, [coupe, mesure]);
   const decalage = coupe?.decalage ?? 0;
   const onZonesRef = useRef(onZones);
-  onZonesRef.current = onZones;
+  useInsertionEffect(() => { onZonesRef.current = onZones; });
   useEffect(() => {
     onZonesRef.current(zones && pret ? { ...zones, decalage } : null);
     return () => onZonesRef.current(null);

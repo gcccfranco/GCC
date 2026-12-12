@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useInsertionEffect, useRef, useState } from "react";
 import { contexteAudio, contexteExistant } from "@/lib/audio/contexte";
 import { creerHorloge, dureeTemps, type Accent, type Mesure } from "@/lib/performance/metronome";
 import { creerSon, type NiveauSon } from "@/lib/performance/sonMetronome";
@@ -49,16 +49,14 @@ function tempoAccel(a: NonNullable<Entr["accel"]>, k: number, d: number): number
  * l'instant d'appui sur Marche (`performance.now()`, pour le temps restant du panneau).
  */
 export function useMetronome(marche: boolean, son: boolean, r: Reglages) {
-  const store = useRef<PosStore | null>(null);
-  store.current ??= creerPosStore();
-  const pos = store.current;
+  const [pos] = useState(creerPosStore);
   const horloge = useRef(creerHorloge());
   const decalage = useRef(0);
   const surAudio = useRef(false);
   const depart = useRef(0);
   const moteur = useRef<ReturnType<typeof creerSon> | null>(null);
   const reglages = useRef(r);
-  reglages.current = r;
+  useInsertionEffect(() => { reglages.current = r; });
   const duree = dureeTemps(r.tempo, r.mesure);
   const dernier = useRef({ duree, temps: r.mesure.temps });
   const nbDecompte = useRef(0); // mesures de décompte, fixées à l'appui sur Marche : changer le réglage en marche ne rejoue rien

@@ -38,12 +38,12 @@ function Champ({ cle, valeur, onChange, nom }: { cle: keyof Entrainement; valeur
 /** Temps restant du minuteur (m:ss), recalculé chaque seconde depuis l'appui sur Marche. */
 function Restant({ appui, minutes }: { appui: { current: number }; minutes: number }) {
   const { t } = useTranslation();
-  const [, setTic] = useState(0);
+  const [maintenant, setMaintenant] = useState(() => performance.now());
   useEffect(() => {
-    const id = setInterval(() => setTic((n) => n + 1), 1000);
+    const id = setInterval(() => setMaintenant(performance.now()), 1000);
     return () => clearInterval(id);
   }, []);
-  const s = Math.max(0, Math.ceil((appui.current + minutes * 60000 - performance.now()) / 1000));
+  const s = Math.max(0, Math.ceil((appui.current + minutes * 60000 - maintenant) / 1000));
   return <span data-entr-restant className="w-full text-xs tabular-nums text-muted-foreground">{t("panneauMetronome.restant", { t: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` })}</span>;
 }
 

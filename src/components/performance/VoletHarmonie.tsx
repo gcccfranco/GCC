@@ -61,6 +61,7 @@ export function useIcisDuLouange(blocks: { kind: string }[], contents: Record<st
           sections,
           tonalite,
           tonaliteOrigine,
+          // eslint-disable-next-line react-hooks/purity -- `Date.now()` part au toucher (ouverture de la feuille), pas pendant le rendu
           ouvrir: (uid) => { compter("cmd.louange.harmonie"); ouvrir({ slug, titre: b.songTitle, sections, tonalite, tonaliteOrigine, uid, cle: Date.now(), ancre: ancreDuToucher() }); },
         };
         m.set(k, ici);

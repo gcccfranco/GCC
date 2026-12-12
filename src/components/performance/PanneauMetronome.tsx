@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useInsertionEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Minus, Plus } from "lucide-react";
 import { Groupe, Segment } from "@/components/song/MargeAffichage";
@@ -141,10 +141,14 @@ export function PanneauMetronome({
   const [saisie, setSaisie] = useState<string | null>(null);
   const [autre, setAutre] = useState(() => !MESURES.includes(mesureTexte));
   const tempoRef = useRef(tempo);
-  tempoRef.current = tempo;
+  useInsertionEffect(() => { tempoRef.current = tempo; });
 
   // « Autre » se replie à chaque ouverture (le focus et Échap : Radix, comme les autres menus).
-  useEffect(() => { if (ouvert) setAutre(false); }, [ouvert]);
+  const [ouvertVu, setOuvertVu] = useState(false);
+  if (ouvertVu !== ouvert) {
+    setOuvertVu(ouvert);
+    if (ouvert) setAutre(false);
+  }
 
   const pas = (d: number) => { tempoRef.current = clampTempo(tempoRef.current + d); fixerTempo(tempoRef.current); };
   const valider = () => {

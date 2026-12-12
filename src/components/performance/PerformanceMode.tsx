@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, useEffectEvent } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, useEffectEvent, useInsertionEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { BarreHaut, ICONES_ROLE } from "./BarreHaut";
 import { BarreBas } from "./BarreBas";
@@ -591,7 +591,7 @@ export function PerformanceMode({
   // à jour pour les gestionnaires de pointeur, qui ne se recréent pas à chaque rendu.
   const [popoverOuvert, setPopoverOuvert] = useState<MenuId | null>(null);
   const popoverRef = useRef<MenuId | null>(null);
-  popoverRef.current = popoverOuvert;
+  useInsertionEffect(() => { popoverRef.current = popoverOuvert; });
   // Le menu était ouvert au pointerdown en cours : le pointerup qui suit ne tourne pas la page et ne bascule pas la barre.
   // On garde l'évènement (`t` = horodatage du pointerdown) : le pointerdown suivant, menu fermé, remet le drapeau à zéro,
   // il n'avale donc qu'UN toucher (un pointerdown sans pointerup, ou un pointerup du stylet, ne le laisse pas collé).
@@ -758,6 +758,7 @@ export function PerformanceMode({
   const pastilleVisible = (pastilleProposee || etatPastille === "accepte") && !annotateMode && popoverOuvert === null;
   useEffect(() => {
     // Le premier tour de page depuis son apparition la clôt (la ligne de première entrée aussi), même fait pendant qu'un menu ou l'annotation la cache.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- suivi de la page où la pastille est apparue : réglé quand la page tourne
     if (pageDePastille === null) { if (pastilleVisible || ligneVisible) setPageDePastille(currentPage); return; }
     if (currentPage !== pageDePastille) {
       if (etatPastille !== "fini") setEtatPastille("fini");
@@ -796,6 +797,7 @@ export function PerformanceMode({
   useEffect(() => {
     // App Musiciens (Timothée, 11/12/2026) : directement sur la vue de son instrument, à chaque ouverture.
     if (app?.vue) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- vue du musicien appliquée une fois à l'ouverture
       applyRolePreset(app.vue);
       setEtatPastille("fini");
       return;
@@ -878,7 +880,7 @@ export function PerformanceMode({
   const setPanneauG = useCallback((p: PanneauGauche | null) => { setPanneauGEtat(p); ecrirePanneau(p); }, []);
   const reserveG = panneauG && panneauEpingle ? 323 : 0;
   const reserveGRef = useRef(0);
-  reserveGRef.current = reserveG;
+  useInsertionEffect(() => { reserveGRef.current = reserveG; });
   const zoneL = ecran.largeur - reserveD - reserveG;
   const zoneH = ecran.hauteur;
   // shortcut: deux colonnes repliées sous 960 px de zone (le seuil d'avant), pas sous 340 px par colonne comme la spec ; à reprendre si le 1 080 px marge ouverte le demande.
@@ -1069,6 +1071,7 @@ export function PerformanceMode({
 
   // Re-measure when a setting affecting heights changes
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- relance de la mesure après un réglage qui change les hauteurs : la mesure lit le DOM rendu
     setRemeasureKey((k) => k + 1);
   }, [showChords, showTransitions, hideLyrics, fontScale, disposition, showPinyin]);
 
@@ -1252,7 +1255,7 @@ export function PerformanceMode({
 
   // Barre : pas de minuterie, elle reste jusqu'au toucher au centre (lot L1).
   const annotateModeRef = useRef(annotateMode);
-  annotateModeRef.current = annotateMode;
+  useInsertionEffect(() => { annotateModeRef.current = annotateMode; });
 
   useEffect(() => { marquerBarreVue(); }, []);
 
@@ -1267,6 +1270,7 @@ export function PerformanceMode({
   // Loupe : retour à 100 % à chaque changement de page et à l'entrée/sortie du
   // mode annotation (vue prévisible, on ne reste pas zoomé sur la page suivante).
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loupe remise à 100 % au changement de page ou de mode
     setAnnotZoom(1);
     setAnnotPan({ x: 0, y: 0 });
   }, [currentPage, annotateMode]);
@@ -1298,6 +1302,7 @@ export function PerformanceMode({
     chantInitialFait.current = true;
     const entree = songEntries.find((e) => e.block.position === chantInitial);
     const page = entree ? pages.findIndex((p) => p.includes(entree.index)) : -1;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- ouverture sur un chant : une fois, quand la mise en page répond aux blocs
     if (page > 0) setCurrentPage(page);
   }, [pages, blocks, songEntries, chantInitial]);
   const firstBlockIdx = currentPageIndices[0] ?? 0;
@@ -1490,8 +1495,10 @@ export function PerformanceMode({
   // Mes traits écrits ici l'emportent sur ceux des props tant que le parent n'a pas fini d'enregistrer.
   const [miensLocaux, setMiensLocaux] = useState<Record<string, ElementTrait[]>>({});
   // Une entrée locale s'efface dès que les props apportent la même liste (écriture faite), au changement de compte, ou après un échec d'écriture.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- traits locaux effacés au changement de compte ou après un échec d'écriture
   useEffect(() => { setMiensLocaux({}); }, [uid, echecTraits]);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- traits locaux effacés quand les props apportent la même liste
     setMiensLocaux((m) => {
       const reste = Object.entries(m).filter(([slug, l]) => { const p = traits?.[slug]?.miens; return !(p && p.length === l.length && p.every((x, i) => x === l[i])); });
       return reste.length === Object.keys(m).length ? m : Object.fromEntries(reste);
@@ -1529,7 +1536,7 @@ export function PerformanceMode({
     for (const [st, o] of projection.origines) tableTraits.current.set(st, [{ slug: o.slug, trait: o.trait }]);
   }, [projection]);
   const traitsChantsRef = useRef(traitsChants);
-  traitsChantsRef.current = traitsChants;
+  useInsertionEffect(() => { traitsChantsRef.current = traitsChants; });
   /** Le canvas du Crayon a changé : un tracé neuf s'ancre (découpé par ligne), un tracé projeté disparu (gomme, effacer
    *  tout, annuler) retire son trait, un tracé d'avant revenu (annuler) le remet. Les autres traits restent intacts. */
   const surTracesCrayon = (nouveau: AnnotationData) => {
@@ -1581,6 +1588,7 @@ export function PerformanceMode({
   const historiqueRef = useRef(historique);
   const poserHistorique = (h: Historique) => { historiqueRef.current = h; setHistorique(h); };
   // Un échec d'écriture ou un autre compte efface mes traits locaux : leur historique part avec eux.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- historique remis à zéro avec les traits locaux
   useEffect(() => { historiqueRef.current = historiqueVide(); setHistorique(historiqueVide()); }, [uid, echecTraits]);
   const [dernierSlugTrace, setDernierSlugTrace] = useState<string | null>(null);
   const gesteNote = useRef(new Set<string>());
@@ -1672,7 +1680,7 @@ export function PerformanceMode({
   const [contactInitial, setContactInitial] = useState<{ x: number; y: number; id: number } | null>(null);
   const [doigtLibre, setDoigtLibre] = useState(() => { try { return localStorage.getItem("annot-doigt-libre") === "1"; } catch { return false; } });
   const doigtLibreRef = useRef(doigtLibre);
-  doigtLibreRef.current = doigtLibre;
+  useInsertionEffect(() => { doigtLibreRef.current = doigtLibre; });
   const [avisDoigt, setAvisDoigt] = useState<false | "doigt" | "indispo">(false);
   const reglerDoigtLibre = (v: boolean) => {
     try { localStorage.setItem("annot-doigt-libre", v ? "1" : "0"); } catch { /* stockage refusé : réglage pour la séance seulement */ }
@@ -1691,7 +1699,7 @@ export function PerformanceMode({
   }, [avisDoigt]);
   // Condition d'entrée du bouton Crayon, relue par les gestionnaires de pointeur (qui ne se recréent pas).
   const entrerCrayonRef = useRef<(() => void) | null>(null);
-  entrerCrayonRef.current = user && !horsLigne && crayonPret ? basculerAnnotation : null;
+  useInsertionEffect(() => { entrerCrayonRef.current = user && !horsLigne && crayonPret ? basculerAnnotation : null; });
   const sortieAuto = useEffectEvent(() => basculerAnnotation());
   // Entré au stylet : 8 s sans aucun toucher, on sort comme par Terminé.
   useEffect(() => {
@@ -1743,9 +1751,9 @@ export function PerformanceMode({
   // L'état (demi, page) se lit dans des refs, écrites aussi au tour même : une pédale qui répète envoie deux tours avant que
   // React ait rendu le premier.
   const demiRef = useRef(false);
-  demiRef.current = demi;
+  useInsertionEffect(() => { demiRef.current = demi; });
   const pageRef = useRef(currentPage);
-  pageRef.current = currentPage;
+  useInsertionEffect(() => { pageRef.current = currentPage; });
   const tourner = useCallback((sens: 1 | -1) => {
     const n = pageRef.current;
     if (demiOn && !annotateModeRef.current) {
@@ -1785,7 +1793,9 @@ export function PerformanceMode({
     if (demiSens.current === 1) goToPage(currentPage + 1, pages.length);
   }, [currentPage, pages.length, goToPage]);
   // Une demi-page ne survit ni à un changement de mise en page ni à une pagination qui la rend impossible.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- la demi-page ne survit pas à un changement de mise en page
   useEffect(() => { setDemi(false); }, [showChords, showTransitions, hideLyrics, disposition, fontScale, twoColumns, structureMode, affichageVu]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- la demi-page ne survit pas à une pagination qui la rend impossible
   useEffect(() => { if (demi && !demiPossible(currentPage)) setDemi(false); }, [demi, demiPossible, currentPage]);
 
   // Dernier moyen de déplacer le focus : le pointeur (clic, toucher) ou le clavier (Tab, Échap). Chromium marque
@@ -1820,6 +1830,7 @@ export function PerformanceMode({
         const b = RACCOURCIS_APP[e.key.toLowerCase()];
         if (b) {
           e.preventDefault();
+          // eslint-disable-next-line react-hooks/immutability -- déclarée plus bas ; appelée à la frappe, jamais pendant le rendu
           boutonIlot(b);
           return;
         }
@@ -1833,6 +1844,7 @@ export function PerformanceMode({
         e.preventDefault();
         if (e.repeat) return;
         if (e.key === " ") setMetroMarche((m) => !m);
+        // eslint-disable-next-line react-hooks/immutability -- déclarée plus bas ; appelée à la frappe, jamais pendant le rendu
         else taper();
         return;
       }
@@ -2005,10 +2017,10 @@ export function PerformanceMode({
   const [son, setSon] = useState(false);
   const [avisSon, setAvisSon] = useState(false);
   const sonRef = useRef(false);
-  sonRef.current = son;
+  useInsertionEffect(() => { sonRef.current = son; });
   const couperSon = () => { if (sonRef.current) { setSon(false); setAvisSon(true); } };
   const couperSonRef = useRef(couperSon);
-  couperSonRef.current = couperSon;
+  useInsertionEffect(() => { couperSonRef.current = couperSon; });
   // S'entraîner (MT-4) : ouvert, changer de chant n'arrête ni la marche ni le son (Q5) ; replié, arrêt comme en MT-3.
   const { valeurs: valeursEntr, changerValeurs: changerValeursEntr, cases: casesEntr, changerCase: changerCaseEntr, ouvert: entrOuvert, setOuvert: setEntrOuvert, ouvertRef: entrOuvertRef, entr } = useEntrainement();
   const [tempoPasse, setTempoPasse] = useState<number | null>(null); // tempo joué par l'accélération, passager : jamais écrit
@@ -2540,6 +2552,7 @@ export function PerformanceMode({
           <div className="h-full flex items-center justify-center">
             <p className="text-sm text-muted-foreground animate-pulse">{t("performance.layout")}</p>
           </div>
+        // eslint-disable-next-line react-hooks/refs -- `refPastilleFlux` est seulement transmise à `ref=` du bouton par `pastilleSuivant`, jamais lue
         ) : (() => {
           const page = layout[currentPage];
           // `blocks` peut se reconstruire sous la mise en page : le manifeste

@@ -42,6 +42,7 @@ export function useAnnotationsPage({
   // Demi-page : traits de la page suivante, lus seulement (jamais enregistrés ni modifiés).
   const [suivante, setSuivante] = useState<AnnotationData | null>(null);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement : l'état suit la requête lancée ici
     setSuivante(null);
     if (!user || !clePageSuivante) return;
     let stale = false;
@@ -59,6 +60,7 @@ export function useAnnotationsPage({
 
   // Charger les traits de la page courante (toujours — affichage permanent)
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement : l'état suit la requête lancée ici
     setAnnotationsIndispo(false);
     setAncienneCompositionTraits(false);
     setCleLue(null);
