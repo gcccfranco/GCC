@@ -114,18 +114,27 @@ un chant français et un chant 中文), dans les deux apps ; puis le reste.
 1. **Le zoom n'est figé que sur deux familles de pages.** `src/app/layout.tsx` pose `width=device-width,
    initial-scale=1, viewport-fit=cover`, sans maximum. `src/components/layout/ViewportLecture.tsx` ajoute
    `maximum-scale=1, user-scalable=no` sur `/songs/<slug>/` et `/setlists/<id>/` seulement. Partout ailleurs le zoom
-   pincé est permis exprès (WCAG 1.4.4). Le lecteur de l'app Musiciens (`/musiciens/setlists/<id>/`,
-   `/musiciens/chants/<slug>/`) n'est pas dans la liste.
+   pincé est permis exprès (WCAG 1.4.4). Mesuré le 12/12 : le lecteur de l'app Musiciens (`/musiciens/setlists/<id>/`,
+   `/musiciens/chants/<slug>/`) garde le zoom libre, et `/songs/statistiques/` est figé par erreur (la règle le prend
+   pour la page d'un chant).
 2. **Dézoomer sous 100 % et glisser de côté ont sans doute la même cause** (hypothèse) : sur iOS, une page dont un
    élément dépasse la largeur de l'écran se laisse rétrécir jusqu'à le montrer en entier. Chercher l'élément trop
    large, pas le réglage de zoom. Rien n'interdit le défilement horizontal à la racine (`html`, `body` : pas
    d'`overflow-x`).
-3. **Un champ de moins de 16 px fait zoomer Safari quand on le touche**, et la page reste agrandie. `ui/input.tsx`
-   et `ui/textarea.tsx` sont à 16 px, mais le code compte 85 champs bruts (`<input>`, `<select>`, `<textarea>`), par
-   exemple le titre dans `musiciens/PanneauSetlists.tsx`.
-4. **Les tests ne mesurent le débordement que dans Chromium, à 412, 810 et 1 080 px** (`playwright.config.ts`).
-   Aucune largeur d'iPhone (320 en affichage agrandi, 375, 390 à 402, 430 à 440), aucun iPhone couché, aucune fenêtre
-   étroite d'iPad.
-5. Pour désigner les suspects avant le simulateur : `document.documentElement.scrollWidth - window.innerWidth` et
-   l'élément le plus à droite, à ces largeurs, avec la session simulée (`tests/helpers/fakeSession.ts`,
-   `tests/helpers/mesuresUsage.ts`, `scripts/rude-epreuve/crawl.spec.ts`). La mesure désigne, le simulateur tranche.
+3. **Un champ de moins de 16 px fait zoomer Safari quand on le touche**, et la page reste agrandie : elle glisse, et
+   on la « dézoome » pour revenir. **Mesuré le 12/12 : le champ standard du site est à 15 px au téléphone.**
+   `ui/input.tsx` et `ui/textarea.tsx` sont en `text-base`, que `tailwind.config.ts` fixe à 15 px (13 px dès 768 px,
+   `md:text-sm`), alors que son commentaire range les « champs à 16 px » parmi les exceptions. Sous 16 px sur 19
+   écrans : `/login`, `/signup`, `/profil`, la connexion d'`/harmonie`, la modification d'une setlist, la recherche
+   d'un nom dans le planning et l'heure de `/evenements/salles` (13 px), et au back-office la création d'un évènement ou
+   d'une réunion, Notifier, la scène. C'est la piste la plus solide pour l'exemple de Timothée ; le zoom lui-même
+   reste à voir au simulateur (toucher le champ de `/login` sur un iPhone suffit).
+4. **Aucun écran ne déborde au repos dans Chromium.** Mesure du 12/12 (hors dépôt) : 74 écrans, 12 tailles (320, 375,
+   393 et 440 px debout, iPhone couché, fenêtres d'iPad de 507 et 678 px, iPad mini et iPad debout et couchés),
+   français et 中文, soit 1 022 mesures de `scrollWidth - innerWidth` : zéro débordement, zéro erreur de page. Les
+   tests du dépôt, eux, ne mesurent qu'à 412, 810 et 1 080 px. Non mesuré : feuille, menu ou panneau ouvert, le mode
+   louange, et tout ce qui est propre à Safari. Si une page glisse sur l'appareil, chercher donc d'abord de ce côté
+   (et du côté du point 3), pas dans la mise en page au repos.
+5. Pour mesurer feuille ouverte : `document.documentElement.scrollWidth - window.innerWidth` et l'élément le plus à
+   droite, avec la session simulée (`tests/helpers/fakeSession.ts`, `tests/helpers/mesuresUsage.ts`,
+   `scripts/rude-epreuve/crawl.spec.ts`). La mesure désigne, le simulateur tranche.
