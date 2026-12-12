@@ -266,7 +266,7 @@ test.describe("AR, T4a : un évènement ou une réunion réserve sa salle", () =
     const champ = page.getByLabel("预约场地？");
     await expect(champ.locator("option:checked")).toHaveText("不需要场地");
     await champ.selectOption("fidelite");
-    await expect(champ.locator("option:checked")).toHaveText("Salle Fidélité · 小班");
+    await expect(champ.locator("option:checked")).toHaveText("信实教室 · 小班");
   });
 
   test("中文 : le champ du mode « Ailleurs » s'appelle 具体地址 (et non 地点, déjà dans la question)", async ({ page }) => {
@@ -324,8 +324,10 @@ test.describe("AR, T4b : la fiche dit la salle ; déplacer relance SA8", () => {
     expect(db.doc("evenements/reunion-orga")).toMatchObject({ salle: "fidelite", heure: "18:30" });
   });
 
-  test("中文 : la fiche garde le nom de la salle en français (AR9)", async ({ page }) => {
+  // Timothée, 12/12 (après le lot AY) : les noms des salles se traduisent, ce qui remplace « en français » d'AR9.
+  test("中文 : la fiche dit le nom de la salle en 中文", async ({ page }) => {
     await ouvrir(page, COORDINATION, "/evenements/atelier", { zh: true });
-    await expect(page.getByText("Salle Amour · 大班").first()).toBeVisible();
+    await expect(page.getByText("仁爱教室 · 大班").first()).toBeVisible();
+    await expect(page.getByText("Salle Amour")).toHaveCount(0);
   });
 });

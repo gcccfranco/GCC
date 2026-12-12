@@ -146,6 +146,6 @@ test.describe("AR, T3c : gestes de la Grille", () => {
 
   test("en 中文, la case se nomme dans la langue", async ({ page }) => {
     await ouvrir(page, true);
-    await expect(caseDe(page, "reunion", "16:00")).toHaveAccessibleName("预订 Salle de réunion 16:00");
+    await expect(caseDe(page, "reunion", "16:00")).toHaveAccessibleName("预订 会议室 16:00");
   });
 });

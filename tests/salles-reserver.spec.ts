@@ -491,9 +491,9 @@ test.describe("AR, T3b : refus du chevauchement dans la feuille", () => {
     await page.getByRole("button", { name: "预订场地" }).click();
     const f = feuille(page);
     await f.getByLabel("从", { exact: true }).fill("16:00");
-    await salles(page).getByRole("radio", { name: /Salle Bonté/ }).check();
+    await salles(page).getByRole("radio", { name: /恩慈教室/ }).check();
     await f.getByLabel("从", { exact: true }).fill("14:00");
-    await expect(refus(page)).toContainText("Salle Bonté已被占用：恩慈团契，13:00–14:30。");
+    await expect(refus(page)).toContainText("恩慈教室已被占用：恩慈团契，13:00–14:30。");
     await expect(refus(page).getByRole("button", { name: "改到 14:30–15:30" })).toBeVisible();
     await expect(refus(page).getByText("同一时段空闲")).toBeVisible();
     await verifierSansDebordement(page);
