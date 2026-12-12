@@ -119,6 +119,9 @@ export function CalendrierClient({ enTete, peutCreer, children }: {
   const premier = grandes[0] ?? (prochain?.source === "app" ? prochain.evenement : null) ?? infos[0] ?? null
   // Ni évènement de l'app ni info : la première entrée du Sheet (sa carte, faute de fiche).
   const premiereEntree = premier ? undefined : upcoming.flatMap((g) => g.elements).find((x) => x.source === "sheet")
+  // Rien à ouvrir à droite (ni fiche, ni entrée du Sheet, ni fête) : en grand, la liste prend seule la colonne et le
+  // message vide y entre, au lieu d'une carte réduite au lien du guide à côté d'un message qui flotte (fin du lot AY).
+  const rienAOuvrir = !chargement && !premier && !premiereEntree && !enVue
   // Agencement AS12 : tablette portrait (un volet, md) à trois cartes ou plus = une seule rangée qui défile ;
   // cartes à 44 % pour que la troisième dépasse. Barre de défilement masquée au toucher seulement (pas en grand).
   const total = grandes.length + (enVue ? 1 : 0)
@@ -130,8 +133,8 @@ export function CalendrierClient({ enTete, peutCreer, children }: {
   const surLaListe = estSurLaListe(pathname, "/evenements")
   const idActif = surLaListe ? premier?.id : decodeURIComponent(pathname.replace(/\/+$/, "").split("/")[2] ?? "")
 
-  // Rien de prévu : on ne l'affirme qu'une fois le Sheet lu (U9), et pas s'il n'a pu l'être. En grand,
-  // c'est aussi le volet de droite d'un agenda vide (Q3).
+  // Rien de prévu : on ne l'affirme qu'une fois le Sheet lu (U9), et pas s'il n'a pu l'être. En grand, dans la liste
+  // seule (`rienAOuvrir`).
   const vide = (
     <p className="text-sm text-muted-foreground">
       {sheetEnLecture ? t("common.loading") : sheet?.injoignable ? t("evenements.sheetInjoignable") : (
@@ -174,7 +177,7 @@ export function CalendrierClient({ enTete, peutCreer, children }: {
 
       {/* En grand, avec la carte de la fête : le message vide reste sous elle, le volet de droite est vide (T5). */}
       {/* Les seuls à venir sont épinglés (en grand ou « À la une ») : pas de « Aucun évènement à venir ». */}
-      {(!grand || enVue) && upcoming.length === 0 && epingles.length === 0 && vide}
+      {(!grand || enVue || rienAOuvrir) && upcoming.length === 0 && epingles.length === 0 && vide}
       {upcoming.map((g) => (
         <section key={g.key} className={grand ? "space-y-1" : "space-y-3"}>
           <h2 className="text-sm font-semibold text-muted-foreground px-1 first-letter:uppercase">{g.label}</h2>
@@ -225,11 +228,12 @@ export function CalendrierClient({ enTete, peutCreer, children }: {
         <DeuxVolets
           racine="/evenements"
           liste={<div className="px-3 py-4">{agenda}</div>}
+          colonneSeule={rienAOuvrir}
           premier={
             chargement ? null
               : premier ? <EvenementClient id={premier.id} />
               : premiereEntree?.source === "sheet" ? <EntreeSheetCarte entree={premiereEntree.entree} />
-              : enVue ? null : vide
+              : null
           }
         >
           {children}

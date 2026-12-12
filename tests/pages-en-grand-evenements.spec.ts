@@ -408,4 +408,11 @@ test("agenda vide : « Aucun évènement à venir » écrit une fois (volet de d
   await page.goto("/evenements");
   await expect(page.getByText(/Aucun évènement à venir/).first()).toBeVisible();
   await expect(page.getByText(/Aucun évènement à venir/)).toHaveCount(1);
+  // Fin du lot AY : en deux volets, rien à ouvrir à droite → la liste prend seule la colonne et le message est dans sa
+  // carte (avant : pour un membre, une carte réduite au lien du guide, le message seul à droite).
+  if (await page.locator("[data-deux-volets]").count()) {
+    const liste = page.locator('[data-volet="liste"]');
+    await expect(liste.getByText(/Aucun évènement à venir/)).toBeVisible();
+    await expect(page.locator('[data-volet="detail"]')).toHaveCount(0);
+  }
 });

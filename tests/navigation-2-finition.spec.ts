@@ -106,3 +106,25 @@ test("BUG-10 : en 中文, Mes dates nomme la Table comme les onglets du planning
   await expect(page.getByText("圣餐预备").first()).toBeVisible();
   await expect(page.getByText("Prépa. Table")).toHaveCount(0);
 });
+
+// Fin du lot AY : la page Église en grand, sans évènement. Avant : la carte de gauche ne gardait que « Comment ça
+// marche ? » et « Aucun évènement à venir. » flottait à droite. Désormais le message est dans la carte, seule colonne.
+test("Église sans évènement : le message vide dans la carte de la liste, aux quatre dispositions", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2027-01-02T10:00:00")); // après 2026 : le Sheet des évènements n'est plus lu
+  await page.context().route(/docs\.google\.com\/spreadsheets/, (route) => route.fulfill({ status: 200, contentType: "text/csv", body: "" }));
+  await signInAs(page, MEMBRE, {}, "/evenements");
+  const message = page.getByText("Aucun évènement à venir.");
+  await expect(message).toHaveCount(1);
+  await expect(message).toBeVisible();
+  const guide = page.getByRole("link", { name: "Comment ça marche ?" });
+  if (await page.locator("[data-deux-volets]").count()) {
+    const liste = page.locator('[data-volet="liste"]');
+    await expect(liste.getByText("Aucun évènement à venir.")).toBeVisible();
+    await expect(liste.getByRole("link", { name: "Comment ça marche ?" })).toBeVisible();
+    await expect(page.locator('[data-volet="detail"]')).toHaveCount(0);
+  } else {
+    await expect(guide).toBeVisible();
+  }
+  // Le message passe avant le lien du guide.
+  expect((await message.boundingBox())!.y).toBeLessThan((await guide.boundingBox())!.y);
+});
