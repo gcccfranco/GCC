@@ -3,10 +3,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { verifyIdToken } from "@/lib/push/admin";
 import { uidsForCategory } from "@/lib/push/recipients";
-import { canInscrireEvenement, equipeDuPour } from "@/lib/access";
-import { nowIsoParis, refusInscription, type RefusInscription } from "@/lib/evenements/agenda";
+import { canEditEvenement, canInscrireEvenement, equipeDuPour } from "@/lib/access";
+import type { ProfilOrganigramme } from "@/lib/acces/organigramme";
+import { NOM_INVITE_MAX, NOM_INVITE_MIN, SANS_NOM, aCommence, invitesParMembre, nowIsoParis, refusInscription, type RefusInscription } from "@/lib/evenements/agenda";
+
+export { SANS_NOM };
 import { membresDeLEquipe } from "@/lib/taches/serveur";
-import type { Evenement } from "@/types/evenement";
+import type { Evenement, Invite } from "@/types/evenement";
 
 export class HttpError extends Error {
   /** `code` : court, renvoyé au client qui traduit le refus (src/lib/evenements/inscription.ts). */
@@ -55,15 +58,32 @@ const REFUS: Record<RefusInscription, string> = {
 /** Places (personnes + invités) offertes aux inscriptions sans compte, par évènement. */
 export const PLAFOND_SANS_COMPTE = 60;
 
+/** Invités ajoutés en un appel, au plus. */
+export const AJOUTS_MAX = 10;
+
+/** Les noms d'invités d'une requête : une liste de textes valides, ou null (requête refusée en 400). */
+export function nomsInvitesValides(v: unknown): string[] | null {
+  if (!Array.isArray(v) || v.length > AJOUTS_MAX) return null;
+  const noms = v.map((n) => (typeof n === "string" ? n.trim().replace(/\s+/g, " ") : ""));
+  return noms.every((n) => n.length >= NOM_INVITE_MIN && n.length <= NOM_INVITE_MAX) ? noms : null;
+}
+
+const lireListe = (snap: { exists: boolean; data: () => FirebaseFirestore.DocumentData | undefined } | null): Invite[] =>
+  snap?.exists && Array.isArray(snap.data()?.liste) ? (snap.data()!.liste as Invite[]) : [];
+
 /** L'inscription de /api/evenements/inscription, base passée (testable) : avec compte, une place au
- *  nom du profil (id = uid, réinscription = mise à jour des invités) ; sans compte, `nomLibre`, id
- *  aléatoire. Le compteur et la place s'écrivent dans une même transaction. HttpError 403 (sans
- *  compte refusé, évènement d'équipe pour qui ne le voit pas, retouches v18 E6), 404, 409. */
+ *  nom du profil (id = uid) et, lot BA, les invités nommés `ajouter` ajoutés à sa liste (document
+ *  `invites/{uid}`, lu par le membre et par qui gère) ; un membre déjà inscrit sans ajout ne change rien.
+ *  Sans compte, `nomLibre` et `invites` en nombre, id aléatoire. Le compteur, la place et les invités
+ *  s'écrivent dans une même transaction. HttpError 403 (sans compte refusé, évènement d'équipe pour qui
+ *  ne le voit pas, retouches v18 E6), 404, 409 (refus de la période, `tropDInvites`, `nomsInvites`). */
 export async function inscrire(
   db: FirebaseFirestore.Firestore,
   user: { uid: string; email: string } | null,
-  { evenementId, invites, nomLibre }: { evenementId: string; invites: number; nomLibre: string },
+  { evenementId, invites, nomLibre, ajouter = [] }: { evenementId: string; invites: number; nomLibre: string; ajouter?: string[] },
 ) {
+  // Un client resté en cache (PWA) envoie encore un nombre d'invités sans leurs noms (lot BA, § 5.1).
+  if (user && invites > 0 && !ajouter.length) throw new HttpError(409, "Recharge la page pour donner le nom de tes invités.", "nomsInvites");
   const ref = db.collection("evenements").doc(evenementId);
   let nom = nomLibre;
   let profil: Parameters<typeof canInscrireEvenement>[1] = null;
@@ -83,20 +103,110 @@ export async function inscrire(
     if (!canInscrireEvenement(user, profil, e)) throw new HttpError(403, "Évènement réservé aux membres de l'équipe.", "reserveEquipe");
     const iid = user ? user.uid : ref.collection("inscriptions").doc().id;
     const iref = ref.collection("inscriptions").doc(iid);
+    const lref = ref.collection("invites").doc(iid);
     const existing = user ? await tx.get(iref) : null;
-    const prev = existing?.exists ? 1 + ((existing.data()?.invites as number) ?? 0) : 0;
+    const liste = user ? lireListe(await tx.get(lref)) : [];
+    const avant = existing?.exists ? ((existing.data()?.invites as number) ?? 0) : 0;
+    // Un membre déjà inscrit qui n'ajoute personne : rien ne change (le retrait passe par la désinscription).
+    if (existing?.exists && !ajouter.length) {
+      const mine = { id: iid, uid: user!.uid, nom: existing.data()?.nom as string, invites: avant, createdAt: existing.data()?.createdAt as string };
+      return { inscrits: e.inscrits ?? 0, mine, invites: liste };
+    }
+    const total = user ? avant + ajouter.length : invites;
+    if (user && ajouter.length && total > invitesParMembre(e)) {
+      throw new HttpError(409, "Tu as atteint le nombre d'invités permis.", "tropDInvites");
+    }
+    const prev = existing?.exists ? 1 + avant : 0;
     const sansMoi = (e.inscrits ?? 0) - prev;
-    const refus = refusInscription({ ...e, inscrits: sansMoi }, invites, nowIsoParis());
+    const refus = refusInscription({ ...e, inscrits: sansMoi }, total, nowIsoParis());
     if (refus) throw new HttpError(409, REFUS[refus], refus);
     // Plafond des places sans compte, tenu dans la même transaction.
     const sansCompte = e.inscritsSansCompte ?? 0;
     if (!user && sansCompte + 1 + invites > PLAFOND_SANS_COMPTE) {
       throw new HttpError(409, "La limite des inscriptions sans compte est atteinte.", "limiteSansCompte");
     }
-    const createdAt = existing?.exists ? (existing.data()?.createdAt as string) : new Date().toISOString();
-    const inscrits = sansMoi + 1 + invites;
-    tx.set(iref, { uid: user?.uid ?? null, nom, invites, createdAt });
+    const maintenant = new Date().toISOString();
+    const createdAt = existing?.exists ? (existing.data()?.createdAt as string) : maintenant;
+    const inscrits = sansMoi + 1 + total;
+    const nouvelle = [...liste, ...ajouter.map((n) => ({ id: ref.collection("invites").doc().id, nom: n, le: maintenant }))];
+    tx.set(iref, { uid: user?.uid ?? null, nom, invites: total, createdAt });
+    if (user && ajouter.length) tx.set(lref, { parUid: user.uid, parNom: nom, liste: nouvelle });
     tx.update(ref, user ? { inscrits } : { inscrits, inscritsSansCompte: sansCompte + 1 + invites });
-    return { inscrits, mine: { id: iid, uid: user?.uid ?? null, nom, invites, createdAt } };
+    return { inscrits, mine: { id: iid, uid: user?.uid ?? null, nom, invites: total, createdAt }, invites: nouvelle };
   });
+}
+
+/** La désinscription de /api/evenements/desinscription, base passée (testable). Sans `inviteId` : l'inscription
+ *  entière, avec les invités du membre (document `invites` supprimé). Avec `inviteId` : ce seul invité, une place
+ *  rendue. Le membre lui-même tant que l'évènement n'a pas commencé ; organisateur, coordination et admins
+ *  (`canEditEvenement`) à tout moment. HttpError 403, 404, 409 (`commencee`). */
+export async function desinscrire(
+  db: FirebaseFirestore.Firestore,
+  user: { uid: string; email: string },
+  { evenementId, inscriptionId, inviteId }: { evenementId: string; inscriptionId: string | null; inviteId: string | null },
+) {
+  const ref = db.collection("evenements").doc(evenementId);
+  const profile = ((await db.collection("users").doc(user.uid).get()).data() ?? null) as ({ coordination?: boolean } & ProfilOrganigramme) | null; // Lot RS : `responsabilites` (orga) y passe
+
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new HttpError(404, "Évènement introuvable", "introuvable");
+    const e = { id: snap.id, ...snap.data() } as Evenement;
+    const gestion = canEditEvenement(user, profile, e);
+    const iid = inscriptionId ?? user.uid;
+    if (iid !== user.uid && !gestion) throw new HttpError(403, "Non autorisé", "nonAutorise");
+    const iref = ref.collection("inscriptions").doc(iid);
+    const lref = ref.collection("invites").doc(iid);
+    const ins = await tx.get(iref);
+    const liste = lireListe(await tx.get(lref));
+    if (!ins.exists) throw new HttpError(404, "Inscription introuvable", "inscriptionIntrouvable");
+    if (iid === user.uid && !gestion && aCommence(e, nowIsoParis())) throw new HttpError(409, "L'évènement a déjà commencé.", "commencee");
+    const invites = (ins.data()?.invites as number) ?? 0;
+
+    if (inviteId) {
+      const reste = liste.filter((i) => i.id !== inviteId);
+      if (inviteId === SANS_NOM ? invites - liste.length <= 0 : reste.length === liste.length) {
+        throw new HttpError(404, "Invité introuvable", "inviteIntrouvable");
+      }
+      const inscrits = Math.max(0, (e.inscrits ?? 0) - 1);
+      tx.update(iref, { invites: Math.max(0, invites - 1) });
+      if (inviteId !== SANS_NOM) {
+        if (reste.length) tx.update(lref, { liste: reste });
+        else tx.delete(lref);
+      }
+      tx.update(ref, { inscrits });
+      return { inscrits, invites: inviteId === SANS_NOM ? liste : reste };
+    }
+
+    const inscrits = Math.max(0, (e.inscrits ?? 0) - 1 - invites);
+    tx.delete(iref);
+    tx.delete(lref);
+    // Une place sans compte rend aussi sa place au plafond des inscriptions sans compte.
+    const sansCompte = ins.data()?.uid ? null : Math.max(0, (e.inscritsSansCompte ?? 0) - 1 - invites);
+    tx.update(ref, e.inscritsSansCompte !== undefined && sansCompte !== null ? { inscrits, inscritsSansCompte: sansCompte } : { inscrits });
+    return { inscrits, invites: [] as Invite[] };
+  });
+}
+
+/** Les noms d'invités à effacer (lot BA, § 3.4, Q12) : évènement disparu, ou fini depuis plus de 30 jours.
+ *  `today` : « AAAA-MM-JJ ». Un évènement sans date garde ses noms tant qu'il existe. */
+export function nomsInvitesPerimes(e: Pick<Evenement, "date" | "dateFin"> | null, today: string): boolean {
+  if (!e) return true;
+  const fin = e.dateFin || e.date;
+  if (!fin) return false;
+  const limite = new Date(`${today}T12:00:00Z`);
+  limite.setUTCDate(limite.getUTCDate() - 30);
+  return fin < limite.toISOString().slice(0, 10);
+}
+
+/** Efface les noms d'invités périmés (cron quotidien) ; rend le nombre de documents effacés. */
+export async function purgerNomsInvites(db: FirebaseFirestore.Firestore, today: string): Promise<number> {
+  let n = 0;
+  for (const doc of (await db.collectionGroup("invites").get()).docs) {
+    const parent = doc.ref.parent.parent;
+    if (!parent || parent.parent.id !== "evenements") continue;
+    const e = await parent.get();
+    if (nomsInvitesPerimes(e.exists ? (e.data() as Evenement) : null, today)) { await doc.ref.delete(); n++; }
+  }
+  return n;
 }

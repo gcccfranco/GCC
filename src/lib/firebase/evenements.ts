@@ -8,7 +8,7 @@ import {
   type RawDoc,
 } from "./setlists";
 import { viderGardesTableau } from "@/lib/tableauDeBord/gardes";
-import type { CompteRendu, Deplacement, Evenement, Inscription } from "@/types/evenement";
+import type { CompteRendu, Deplacement, Evenement, Inscription, Invite, InvitesDuMembre } from "@/types/evenement";
 import { modeInscriptions } from "@/lib/evenements/agenda";
 import { estReunion } from "@/lib/access";
 import { estSalleId, salleLue } from "@/lib/salles/salles";
@@ -53,6 +53,7 @@ function fromFsEvenement(raw: RawDoc): Evenement {
     inscriptionDebut: (data.inscriptionDebut as string) ?? "",
     inscriptionFin: (data.inscriptionFin as string) ?? "",
     sansCompte: (data.sansCompte as boolean) ?? false,
+    ...(typeof data.invitesParMembre === "number" ? { invitesParMembre: data.invitesParMembre } : {}),
     lienExterne: (data.lienExterne as string) ?? "",
     contact: (data.contact as string) ?? "",
     organisateurUid: (data.organisateurUid as string) ?? "",
@@ -142,6 +143,32 @@ export async function listInscriptions(evenementId: string): Promise<Inscription
     from: [{ collectionId: "inscriptions" }],
     orderBy: [{ field: { fieldPath: "createdAt" }, direction: "ASCENDING" }],
   })).map(fromFsInscription);
+}
+
+function fromFsInvites(raw: RawDoc): InvitesDuMembre {
+  const { id, data } = docData(raw);
+  const liste = Array.isArray(data.liste) ? (data.liste as Partial<Invite>[]) : [];
+  return {
+    id,
+    parUid: (data.parUid as string) ?? id,
+    parNom: (data.parNom as string) ?? "",
+    liste: liste.filter((i) => typeof i?.id === "string").map((i) => ({ id: i.id!, nom: i.nom ?? "", le: i.le ?? "" })),
+  };
+}
+
+/** Mes invités nommés à un évènement (lot BA, document invites/{uid}), ou une liste vide. */
+export async function getInvites(evenementId: string, uid: string): Promise<Invite[]> {
+  const headers = await authHeader();
+  const res = await fetch(`${FS_BASE}/evenements/${evenementId}/invites/${uid}`, { headers });
+  if (!res.ok) return [];
+  return fromFsInvites((await res.json()) as RawDoc).liste;
+}
+
+/** Les invités nommés de tous les membres (lot BA), par uid du membre — lisibles par qui gère l'évènement
+ *  (règles, canSeeNomsInvites) ; vide pour les autres (la requête est refusée). */
+export async function listInvites(evenementId: string): Promise<Map<string, Invite[]>> {
+  const docs = await runQuery(`evenements/${evenementId}`, { from: [{ collectionId: "invites" }] });
+  return new Map(docs.map(fromFsInvites).map((d) => [d.id, d.liste]));
 }
 
 function changed(): void {

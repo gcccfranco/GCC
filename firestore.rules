@@ -41,7 +41,7 @@ rules_version = '2';
 //   (l'inscription en ligne l'écrit encore).
 // - Évènements (evenements/{id}, lot 6) : « pour = eglise » public, le reste
 //   pour les connectés ; inscriptions lues par les connectés, écrites par le
-//   serveur seulement.
+//   serveur seulement ; invités nommés d'un membre (lot BA) lus par lui et par qui gère.
 //   Réunions d'équipe (« equipe:<id> », lot U6, R4) : créées par un référent de
 //   l'équipe, lues (sujets, compte rendu) par ses membres — `dansEquipes` et
 //   `referentDe` du profil, écrits par le serveur seul.
@@ -490,6 +490,16 @@ service cloud.firestore {
         // le compteur `inscrits` de l'évènement seulement. Miroir : canSeeInscrits
         // (src/lib/access.ts).
         allow read: if signedIn();
+        allow write: if false;
+      }
+
+      // Invités nommés d'un membre (lot BA, docs/spec-inscription-invites.md § 4) : un document par membre
+      // qui invite (id = son uid). Lus par ce membre et par qui gère l'évènement (organisateur, coordination,
+      // admin) ; les autres membres n'ont que le nombre (`invites` de l'inscription). Écrits par le serveur
+      // seulement. Miroir : canSeeNomsInvites (src/lib/access.ts).
+      match /invites/{uid} {
+        allow read: if signedIn() && (uid == request.auth.uid || isCoordination()
+          || get(/databases/$(database)/documents/evenements/$(id)).data.organisateurUid == request.auth.uid);
         allow write: if false;
       }
 

@@ -13,16 +13,16 @@ import { useEffect, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { useTranslation } from "react-i18next"
 import { useConfirmer } from "@/components/layout/Confirmer"
-import { Check } from "lucide-react"
+import { Check, Plus, X } from "lucide-react"
 import type { User } from "firebase/auth"
 import { canSeeInscrits } from "@/lib/access"
-import { getInscription, listInscriptions, updateEvenement } from "@/lib/firebase/evenements"
+import { getInscription, getInvites, listInscriptions, updateEvenement } from "@/lib/firebase/evenements"
 import { desinscrire, inscrire } from "@/lib/evenements/inscription"
 import { categoryColor } from "@/lib/serviceColors"
 import { serviceButtonFill } from "@/lib/serviceButton"
-import { aCommence, modeInscriptions, nowIsoParis, placesRestantes, refusInscription } from "@/lib/evenements/agenda"
+import { NOM_INVITE_MAX, NOM_INVITE_MIN, SANS_NOM, aCommence, invitesParMembre, modeInscriptions, nowIsoParis, placesRestantes, refusInscription } from "@/lib/evenements/agenda"
 import { PLANNING_COLORS } from "@/lib/serviceColors"
-import type { Evenement, Inscription, ModeInscriptions } from "@/types/evenement"
+import type { Evenement, Inscription, Invite, ModeInscriptions } from "@/types/evenement"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { ChampSelect } from "@/components/ui/champ-select"
 import { Input } from "@/components/ui/input"
@@ -54,6 +54,24 @@ export function ListeInscrits({ liste, busy, onRetirer }: { liste: Inscription[]
   )
 }
 
+/** Style de l'accolade (lot BA) : la couleur de la section, l'encre pour toute l'église. */
+export const styleAccolade = (pour: string): React.CSSProperties | undefined =>
+  pour === "eglise" ? undefined : styleTexteService(categoryColor(pour))
+
+/** Une ligne de nom d'invité à taper (lot BA) : « Prénom et nom », et sa croix. */
+function LigneNom({ valeur, onChange, onRetirer, autoFocus }: { valeur: string; onChange: (v: string) => void; onRetirer: () => void; autoFocus?: boolean }) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex items-center gap-1">
+      <Input value={valeur} onChange={(ev) => onChange(ev.target.value)} aria-label={t("evenements.nomInvite")} placeholder={t("evenements.nomInvite")}
+        required minLength={NOM_INVITE_MIN} maxLength={NOM_INVITE_MAX} autoComplete="off" autoCapitalize="words" autoFocus={autoFocus} className="h-11 flex-1" />
+      <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0 text-muted-foreground" aria-label={t("evenements.retirerLigne")} onClick={onRetirer}>
+        <X className="h-5 w-5" aria-hidden />
+      </Button>
+    </div>
+  )
+}
+
 export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
   evenement: Evenement
   user: User | null
@@ -64,9 +82,14 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
 }) {
   const { t } = useTranslation()
   const raison = useRaisonInscription()
+  const confirmer = useConfirmer()
   const [mine, setMine] = useState<Inscription | null | undefined>(user ? undefined : null)
+  // Lot BA : mes invités nommés (document invites/{uid}), et les lignes en cours de saisie.
+  const [mesInvites, setMesInvites] = useState<Invite[]>([])
+  const [lignes, setLignes] = useState<string[]>([])
   const [choosing, setChoosing] = useState(false)
-  const [invites, setInvites] = useState(0)
+  const [ajout, setAjout] = useState<string | null>(null)
+  const [invitesSansCompte, setInvitesSansCompte] = useState(0)
   const [nom, setNom] = useState("")
   const [done, setDone] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -77,7 +100,11 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
   const [showListe, setShowListe] = useState(false)
 
   useEffect(() => {
-    if (user) getInscription(e.id, user.uid).then(setMine).catch(() => setMine(null))
+    if (!user) return
+    getInscription(e.id, user.uid).then((m) => {
+      setMine(m)
+      if (m && m.invites > 0) getInvites(e.id, user.uid).then(setMesInvites).catch(() => setMesInvites([]))
+    }).catch(() => setMine(null))
   }, [e.id, user])
   useEffect(() => {
     if (voitInscrits) listInscriptions(e.id).then(setListe).catch(() => setListe([]))
@@ -85,7 +112,10 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
 
   const now = nowIsoParis()
   const places = placesRestantes(e)
-  const refus = refusInscription(e, invites, now)
+  const max = invitesParMembre(e)
+  // Sans compte (chemin fermé par l'interrupteur du lot AY) : le nombre d'invités, comme avant le lot BA.
+  const demandes = user ? lignes.length : invitesSansCompte
+  const refus = refusInscription(e, demandes, now)
   const commence = aCommence(e, now)
 
   // Lot 11 : l'inscription se passe sur un formulaire externe. Le grand bouton
@@ -105,60 +135,157 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
     setBusy(true); setError("")
     try { await action() } catch (err) { setError(err instanceof Error ? err.message : t("evenements.inscriptionError")) } finally { setBusy(false) }
   }
+  const relireListe = async () => { if (voitInscrits) setListe(await listInscriptions(e.id)) }
 
   function participe(ev: FormEvent) {
     ev.preventDefault()
     run(async () => {
-      const r = await inscrire(e.id, invites, user ? undefined : nom.trim())
+      const r = user ? await inscrire(e.id, lignes.map((l) => l.trim())) : await inscrire(e.id, [], { nom: nom.trim(), invites: invitesSansCompte })
       compter("cmd.evenement.inscrire")
       onInscrits(r.inscrits)
-      if (user) setMine(r.mine); else setDone(true)
-      setChoosing(false)
-      if (voitInscrits) setListe(await listInscriptions(e.id))
+      if (user) { setMine(r.mine); setMesInvites(r.invites ?? []) } else setDone(true)
+      setChoosing(false); setLignes([])
+      await relireListe()
     })
   }
 
+  function ajouterPlusTard(ev: FormEvent) {
+    ev.preventDefault()
+    if (ajout === null) return
+    run(async () => {
+      const r = await inscrire(e.id, [ajout.trim()])
+      onInscrits(r.inscrits)
+      setMine(r.mine); setMesInvites(r.invites); setAjout(null)
+      await relireListe()
+    })
+  }
+
+  async function retirerInvite(inviteId: string, nomInvite: string | null) {
+    const titre = nomInvite ? t("evenements.confirmRetirerInvite", { nom: nomInvite }) : t("evenements.confirmRetirerSansNom")
+    if (!(await confirmer({ titre, action: t("evenements.retirer"), destructif: true }))) return
+    run(async () => {
+      const r = await desinscrire(e.id, undefined, inviteId)
+      onInscrits(r.inscrits)
+      setMesInvites(r.invites)
+      setMine((m) => (m ? { ...m, invites: Math.max(0, m.invites - 1) } : m))
+      await relireListe()
+    })
+  }
+
+  async function meDesinscrire() {
+    if (mine && mine.invites > 0 && !(await confirmer({
+      titre: t("evenements.confirmDesinscrire"), texte: t("evenements.desinscrireAvecInvites", { count: mine.invites }),
+      action: t("evenements.meDesinscrire"), destructif: true,
+    }))) return
+    run(async () => {
+      const r = await desinscrire(e.id)
+      onInscrits(r.inscrits); setMine(null); setMesInvites([])
+      await relireListe()
+    })
+  }
+
+  // Inscrit : ce qu'on peut encore ajouter (lot BA). Un ajout suit la période et les places ; un retrait, le début seul.
+  const sansNom = mine ? Math.max(0, mine.invites - mesInvites.length) : 0
+  const refusAjout = mine ? refusInscription({ ...e, inscrits: e.inscrits - 1 - mine.invites }, mine.invites + 1, now) : null
+  const peutAjouter = !!mine && !commence && max > 0 && mine.invites < max && !refusAjout
+
   return (
     <section className="space-y-3" aria-label={t("evenements.inscription")}>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
       {mine === undefined ? null : mine ? (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
-            <Check className="h-4 w-4" aria-hidden />
-            <span>{t("evenements.inscrit")}</span>
-            {mine.invites > 0 && <span className="font-normal"> · {t("evenements.invites", { count: mine.invites })}</span>}
-          </span>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+              <Check className="h-4 w-4" aria-hidden />
+              <span>{t("evenements.inscrit")}</span>
+              {mine.invites > 0 && <span className="font-normal"> · {t("evenements.invites", { count: mine.invites })}</span>}
+            </span>
+          </div>
+          {(mine.invites > 0 || peutAjouter || ajout !== null) && (
+            <div className="accolade texte-service" style={styleAccolade(e.pour)} data-testid="mes-invites">
+              <ul className="text-foreground" aria-label={t("evenements.invitesLabel")}>
+                {mesInvites.map((i) => (
+                  <li key={i.id} className="flex min-h-11 items-center justify-between gap-2 text-[15px]">
+                    <span className="min-w-0 break-words">{i.nom}</span>
+                    {!commence && <Button size="sm" variant="ghost" disabled={busy} onClick={() => retirerInvite(i.id, i.nom)}>{t("evenements.retirer")}</Button>}
+                  </li>
+                ))}
+                {sansNom > 0 && (
+                  <li className="flex min-h-11 items-center justify-between gap-2 text-[15px]">
+                    <span className="text-muted-foreground">{t("evenements.invitesSansNom", { count: sansNom })}</span>
+                    {!commence && <Button size="sm" variant="ghost" disabled={busy} onClick={() => retirerInvite(SANS_NOM, null)}>{t("evenements.retirer")}</Button>}
+                  </li>
+                )}
+              </ul>
+              {ajout !== null ? (
+                <form onSubmit={ajouterPlusTard} className="flex flex-wrap items-center gap-2 pt-1">
+                  <div className="min-w-[12rem] flex-1">
+                    <LigneNom valeur={ajout} onChange={setAjout} onRetirer={() => setAjout(null)} autoFocus />
+                  </div>
+                  <Button type="submit" disabled={busy}>{t("evenements.ajouter")}</Button>
+                </form>
+              ) : peutAjouter ? (
+                <Button type="button" variant="ghost" className="-ml-3 text-foreground" onClick={() => setAjout("")}>
+                  <Plus className="h-4 w-4" aria-hidden /> {t("evenements.ajouterInvite")}
+                </Button>
+              ) : !commence && max > 0 && mine.invites >= max ? (
+                <p className="pt-1 text-sm text-muted-foreground">{t("evenements.invitesAuPlus", { count: max })}</p>
+              ) : !commence && refusAjout && mine.invites > 0 ? (
+                <p className="pt-1 text-sm text-muted-foreground">{refusAjout === "complet" ? t("evenements.complet") : raison(e, refusAjout)} · {t("evenements.ajoutFerme")}</p>
+              ) : null}
+            </div>
+          )}
           {!commence && (
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => run(async () => {
-              const r = await desinscrire(e.id)
-              onInscrits(r.inscrits); setMine(null)
-              if (voitInscrits) setListe(await listInscriptions(e.id))
-            })}>{t("evenements.meDesinscrire")}</Button>
+            <div className="border-t border-border pt-1">
+              <Button size="sm" variant="ghost" className="-ml-3 text-destructive" disabled={busy} onClick={meDesinscrire}>{t("evenements.meDesinscrire")}</Button>
+            </div>
           )}
         </div>
       ) : done ? (
         <p className="text-sm font-semibold">✓ {t("evenements.inscriptionEnregistree")}</p>
-      ) : refus === "complet" ? null : refus ? (
+      ) : refus === "complet" && !choosing ? null : refus && refus !== "complet" ? (
         <p className="text-center text-sm text-muted-foreground">{raison(e, refus)}</p>
       ) : user || e.sansCompte ? (
         choosing ? (
           <form onSubmit={participe} className="space-y-3 rounded-xl bg-secondary/60 p-4">
-            {!user && (
-              <div className="space-y-1">
-                <label htmlFor="ins-nom" className="text-xs font-semibold">{t("evenements.tonNom")}</label>
-                <Input id="ins-nom" value={nom} maxLength={40} required autoFocus onChange={(ev) => setNom(ev.target.value)} />
+            {user ? (
+              <div className={max > 0 ? "accolade texte-service" : undefined} style={styleAccolade(e.pour)}>
+                <p className="flex min-h-11 items-center text-[17px] font-semibold text-foreground">{t("evenements.jeViens")}</p>
+                <div className="space-y-2 text-foreground">
+                  {lignes.map((l, k) => (
+                    <LigneNom key={k} valeur={l} autoFocus={k === lignes.length - 1}
+                      onChange={(v) => setLignes((ls) => ls.map((x, n) => (n === k ? v : x)))}
+                      onRetirer={() => setLignes((ls) => ls.filter((_, n) => n !== k))} />
+                  ))}
+                </div>
+                {lignes.length < max && (
+                  <Button type="button" variant="ghost" className="-ml-3 text-foreground" onClick={() => setLignes((ls) => [...ls, ""])}>
+                    <Plus className="h-4 w-4" aria-hidden /> {t("evenements.ajouterInvite")}
+                  </Button>
+                )}
+                {max > 0 && lignes.length >= max && <p className="text-sm text-muted-foreground">{t("evenements.invitesAuPlus", { count: max })}</p>}
               </div>
+            ) : (
+              <>
+                <div className="space-y-1">
+                  <label htmlFor="ins-nom" className="text-xs font-semibold">{t("evenements.tonNom")}</label>
+                  <Input id="ins-nom" value={nom} maxLength={40} required autoFocus onChange={(ev) => setNom(ev.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="ins-invites" className="text-xs font-semibold">{t("evenements.invitesLabel")}</label>
+                  <ChampSelect id="ins-invites" value={invitesSansCompte} onChange={(ev) => setInvitesSansCompte(Number(ev.target.value))}>
+                    {INVITES.map((n) => <option key={n} value={n}>{n}</option>)}
+                  </ChampSelect>
+                </div>
+              </>
             )}
-            <div className="space-y-1">
-              <label htmlFor="ins-invites" className="text-xs font-semibold">{t("evenements.invitesLabel")}</label>
-              <ChampSelect id="ins-invites" value={invites} onChange={(ev) => setInvites(Number(ev.target.value))}>
-                {INVITES.map((n) => <option key={n} value={n}>{n}</option>)}
-              </ChampSelect>
-            </div>
+            {refus === "complet" && <p className="text-sm text-destructive">{t("evenements.refus.complet")}</p>}
             <div className="flex gap-2">
-              <Button type="submit" disabled={busy} className="flex-1">{t("evenements.confirmer")}</Button>
-              <Button type="button" variant="ghost" onClick={() => setChoosing(false)}>{t("evenements.annuler")}</Button>
+              <Button type="submit" disabled={busy || refus === "complet"} className="flex-1">
+                {user ? t("evenements.confirmerPlaces", { count: 1 + lignes.length }) : t("evenements.confirmer")}
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => { setChoosing(false); setLignes([]) }}>{t("evenements.annuler")}</Button>
             </div>
           </form>
         ) : (

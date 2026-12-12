@@ -10,7 +10,7 @@ import type { ReminderService } from "@/types/rappels";
 import { creneauxDuRappel, quiCategories, sceneReminder } from "@/lib/scene/rappels";
 import type { Reservation } from "@/lib/firebase/reservations";
 import { avecLignes, ouvertureDuJour } from "@/lib/evenements/rappel";
-import { destinatairesEvenement } from "@/lib/evenements/serveur";
+import { destinatairesEvenement, purgerNomsInvites } from "@/lib/evenements/serveur";
 import { cleDeplacement, cleVeille, deplacementsAPrevenir, destinatairesDeplacement } from "@/lib/calendrier/prevenir";
 import type { Evenement } from "@/types/evenement";
 import type { Sujet } from "@/types/reunion";
@@ -259,6 +259,12 @@ export async function GET(req: NextRequest) {
     await purgerCorbeille(db);
   } catch (e) {
     console.error("[cron] purge de la corbeille des setlists", e);
+  }
+  // Noms des invités d'évènements finis depuis plus de 30 jours ou supprimés (lot BA, Q12) ; un échec ne coupe pas les rappels.
+  try {
+    await purgerNomsInvites(db, isoInDays(0));
+  } catch (e) {
+    console.error("[cron] purge des noms d'invités", e);
   }
   const reservations = suivreReservations(db);
   try {

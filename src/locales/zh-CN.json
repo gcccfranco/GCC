@@ -2578,7 +2578,10 @@
       "lienExterneAide": "如 Google Forms、Sheets…… 应用不再统计名额和报名人数，也不会在前一天发送提醒。二维码仍然指向本活动页面。",
       "lienExterneOccupe_one": "本活动在应用内已有 {{count}} 人报名。请先在报名面板中移除，再改用外部表单。",
       "lienExterneOccupe_other": "本活动在应用内已有 {{count}} 人报名。请先在报名面板中移除，再改用外部表单。",
-      "placesExterne": "报名在外部表单进行：这些设置不适用。"
+      "placesExterne": "报名在外部表单进行：这些设置不适用。",
+      "invitesParMembre": "每位成员可带同行",
+      "membresSeulement": "0 — 仅限成员",
+      "invitesParMembreAide": "每位同行需填写姓名，并占一个名额。"
     },
     "jeParticipe": "我要参加",
     "tuParticipes": "你已报名",
@@ -2609,7 +2612,10 @@
       "tropDeDemandes": "请求过于频繁，请稍后再试。",
       "nonAuthentifie": "请先登录。",
       "nonAutorise": "你没有权限执行此操作。",
-      "inscriptionIntrouvable": "找不到该报名。"
+      "inscriptionIntrouvable": "找不到该报名。",
+      "tropDInvites": "你已达到可带同行的上限。",
+      "nomsInvites": "请刷新页面后填写同行姓名。",
+      "inviteIntrouvable": "找不到该同行。"
     },
     "qr": "二维码",
     "qrAlt": "{{label}} 的二维码",
@@ -2628,6 +2634,21 @@
     "fermees": "已关闭",
     "voirInscrits": "查看报名（{{count}}）",
     "masquerInscrits": "收起报名名单",
+    "jeViens": "我参加",
+    "ajouterInvite": "添加同行",
+    "nomInvite": "姓名",
+    "retirerLigne": "删除这一行",
+    "ajouter": "添加",
+    "confirmerPlaces_other": "确认 · {{count}} 个名额",
+    "invitePar": "由 {{nom}} 邀请",
+    "invitesSansNom_other": "{{count}} 位未留名同行",
+    "invitesAuPlus_other": "最多 {{count}} 位同行",
+    "confirmRetirerInvite": "移除 {{nom}}？",
+    "confirmRetirerSansNom": "移除一位未留名同行？",
+    "confirmDesinscrire": "取消报名？",
+    "desinscrireAvecInvites_other": "你的 {{count}} 位同行也将一并取消报名。",
+    "retirerAvecInvites_other": "其 {{count}} 位同行也将一并移除。",
+    "ajoutFerme": "你仍可移除同行。",
     "lienFiche": "活动链接",
     "partager": "分享",
     "lienCopie": "链接已复制",
@@ -4250,7 +4271,8 @@
       "periode": "报名时间",
       "csv": {
         "nom": "姓名",
-        "le": "报名日期"
+        "le": "报名日期",
+        "invitePar": "邀请人"
       }
     },
     "barre": {

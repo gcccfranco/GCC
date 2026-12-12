@@ -433,6 +433,11 @@
   /* Couleur d'une salle (T7, AS13) : `styleTexteService(COULEUR_SALLE[id])` + cette classe, `--salle` sert de fond ou de filet. */
   .couleur-salle { --salle: var(--svc-clair); }
   .dark .couleur-salle { --salle: var(--svc-sombre); }
+  /* Accolade (lot BA, docs/spec-inscription-invites.md) : le filet qui réunit un membre et ses invités, comme les
+     portées d'un système. Couleur de la section par `styleTexteService` (--svc-clair / --svc-sombre), sinon l'encre. */
+  .accolade { position: relative; padding-left: 0.875rem; }
+  .accolade::before { content: ""; position: absolute; left: 0; top: 0.625rem; bottom: 0.625rem; width: 2px; border-radius: 2px; background: var(--svc-clair, hsl(var(--foreground))); }
+  .dark .accolade::before { background: var(--svc-sombre, hsl(var(--foreground))); }
   .svc-line { border-left-color: var(--svc); }
   .dark .svc-line { border-left-color: color-mix(in srgb, var(--svc) 55%, white); }
   /* Tuile d'un service (V7 ter) : le fond porte la couleur, le libellé la reprend

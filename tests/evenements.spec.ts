@@ -398,34 +398,43 @@ test("« S'inscrire » : en encre pour toute l'église, à la couleur de la sect
   expect(await fond()).toBe("rgb(107, 74, 142)"); // Groupe Paix, #6b4a8e
 });
 
-test("membre : « S'inscrire » puis invités et « Confirmer » envoie au serveur avec son jeton, puis affiche « Inscrit »", async ({ page }) => {
+test("membre : « S'inscrire », deux invités nommés, « Confirmer » envoie leurs noms avec son jeton, puis affiche « Inscrit » (lot BA)", async ({ page }) => {
   await member(page, JO, "/evenements/foot");
-  let sent: { body: { evenementId: string; invites: number }; auth?: string } | null = null;
+  let sent: { body: { evenementId: string; ajouter: string[] }; auth?: string } | null = null;
   await page.route(INSCRIPTION, (route) => {
     sent = { body: route.request().postDataJSON(), auth: route.request().headers()["authorization"] };
-    return route.fulfill({ json: { ok: true, inscrits: 7, mine: { id: "uid-jo", nom: "Jo L.", invites: 2 } } });
+    return route.fulfill({ json: { ok: true, inscrits: 7, mine: { id: "uid-jo", nom: "Jo L.", invites: 2 },
+      invites: [{ id: "i1", nom: "Léa Martin", le: "2026-09-21T10:00:00Z" }, { id: "i2", nom: "Paul Durand", le: "2026-09-21T10:00:00Z" }] } });
   });
   await page.getByRole("button", { name: "S'inscrire" }).click();
-  await page.getByLabel("Invités").selectOption("2");
-  await page.getByRole("button", { name: "Confirmer" }).click();
+  await expect(page.getByText("Je viens")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirmer · 1 place" })).toBeVisible();
+  await page.getByRole("button", { name: "Ajouter un invité" }).click();
+  await page.getByRole("textbox", { name: "Prénom et nom" }).last().fill("Léa Martin");
+  await page.getByRole("button", { name: "Ajouter un invité" }).click();
+  await page.getByRole("textbox", { name: "Prénom et nom" }).last().fill("Paul Durand");
+  await page.getByRole("button", { name: "Confirmer · 3 places" }).click();
   await expect(page.getByTestId("fiche-carte").getByText("Inscrit", { exact: true })).toBeVisible();
-  await expect(page.getByText("2 invités")).toBeVisible();
+  const mesInvites = page.getByTestId("mes-invites");
+  await expect(mesInvites.getByRole("listitem")).toHaveText([/Léa Martin/, /Paul Durand/]);
   await expect(page.getByText("3 places restantes")).toBeVisible();
   await expect(page.getByRole("button", { name: "Me désinscrire" })).toBeVisible();
   expect(sent!.auth).toMatch(/^Bearer /);
-  expect(sent!.body).toEqual({ evenementId: "foot", invites: 2 });
+  expect(sent!.body).toEqual({ evenementId: "foot", ajouter: ["Léa Martin", "Paul Durand"] });
 });
 
-test("membre déjà inscrit : voit sa place et se désinscrit", async ({ page }) => {
+test("membre déjà inscrit (invité d'avant le lot BA, sans nom) : voit sa place et se désinscrit après confirmation", async ({ page }) => {
   await member(page, JO, "/evenements/foot", { ...DOCS, "evenements/foot/inscriptions/uid-jo": MA_PLACE });
   let sent: { evenementId: string } | null = null;
   await page.route(DESINSCRIPTION, (route) => {
     sent = route.request().postDataJSON();
-    return route.fulfill({ json: { ok: true, inscrits: 2 } });
+    return route.fulfill({ json: { ok: true, inscrits: 2, invites: [] } });
   });
   await expect(page.getByTestId("fiche-carte").getByText("Inscrit", { exact: true })).toBeVisible();
-  await expect(page.getByText("1 invité")).toBeVisible();
+  await expect(page.getByTestId("mes-invites")).toContainText("1 invité sans nom");
   await page.getByRole("button", { name: "Me désinscrire" }).click();
+  await expect(fenetreDuSite(page)).toContainText("Ton invité sera aussi désinscrit.");
+  await repondreDansLeSite(page, "Me désinscrire");
   await expect(page.getByRole("button", { name: "S'inscrire" })).toBeVisible();
   await expect(page.getByText("8 places restantes")).toBeVisible();
   expect(sent).toEqual({ evenementId: "foot" });
@@ -623,15 +632,16 @@ test("L2 fiche : bannière, lignes date · horaire · lieu, « Pour plus d'infos
   await expect(page.getByText("19:00 – 21:00")).toBeVisible();
   await expect(page.getByText("Pour plus d'infos : Steph 06 00 00 00 00")).toBeVisible();
   await expect(page.getByText("4 déjà inscrits")).toBeVisible();
-  await expect(page.getByLabel("Invités")).toHaveCount(0);
+  // Lot BA : les invités se nomment un à un, derrière « S'inscrire ».
+  await expect(page.getByRole("button", { name: "Ajouter un invité" })).toHaveCount(0);
   const sinscrire = page.getByRole("button", { name: "S'inscrire" });
   const box = (await sinscrire.boundingBox())!;
   expect(box.height, "bouton plein, haut").toBeGreaterThanOrEqual(44);
   await sinscrire.click();
-  await expect(page.getByLabel("Invités")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Confirmer" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ajouter un invité" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirmer · 1 place" })).toBeVisible();
   await page.getByRole("button", { name: "Annuler" }).click();
-  await expect(page.getByLabel("Invités")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ajouter un invité" })).toHaveCount(0);
 });
 
 test("L3 organisateur : au Back-Office, Inscrits (compteur, liste) et Période d'inscription (état, réglage, lien avec QR)", async ({ page }) => {
@@ -759,16 +769,16 @@ test("organisateur : « Modifier » est une pilule à bord ; « Supprimer » est
 
 test("le créateur s'inscrit à son propre évènement", async ({ page }) => {
   await member(page, STEPH, "/evenements/foot");
-  let sent: { evenementId: string; invites: number } | null = null;
+  let sent: { evenementId: string; ajouter: string[] } | null = null;
   await page.route(INSCRIPTION, (route) => {
     sent = route.request().postDataJSON();
-    return route.fulfill({ json: { ok: true, inscrits: 5, mine: { id: "uid-steph", nom: "Steph R.", invites: 0 } } });
+    return route.fulfill({ json: { ok: true, inscrits: 5, mine: { id: "uid-steph", nom: "Steph R.", invites: 0 }, invites: [] } });
   });
   await page.getByTestId("fiche-carte").getByRole("button", { name: "S'inscrire" }).click();
   await page.getByRole("button", { name: "Confirmer" }).click();
   await expect(page.getByTestId("fiche-carte").getByText("Inscrit", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Inscriptions", exact: true }).getByText("5", { exact: true })).toBeVisible();
-  expect(sent).toEqual({ evenementId: "foot", invites: 0 });
+  expect(sent).toEqual({ evenementId: "foot", ajouter: [] });
 });
 
 test("évènement commencé : l'organisateur lit « Fermées » et pourquoi ; « Ouvertes » les rouvre (places respectées)", async ({ page }) => {

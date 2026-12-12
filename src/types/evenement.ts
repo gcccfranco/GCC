@@ -68,8 +68,12 @@ export interface Evenement {
   inscriptionFin?: string;
   /** Ancien interrupteur (lot 6), lu seulement pour les évènements d'avant la période. */
   inscriptionOuverte?: boolean;
-  /** Les personnes sans compte peuvent s'inscrire (nom + invités). */
+  /** Les personnes sans compte peuvent s'inscrire (nom + invités). Plus écrit par le formulaire depuis le lot BA
+   *  (docs/spec-inscription-invites.md § 7) ; lu tant que l'interrupteur NAVIGATION_2 est éteint. */
   sansCompte: boolean;
+  /** Invités qu'un membre inscrit avec lui, chacun nommé (lot BA). Absent = 5 (la borne d'avant le lot) ;
+   *  0 = membres seulement. Lu par `invitesParMembre` (src/lib/evenements/agenda.ts). */
+  invitesParMembre?: number;
   /** Inscription sur un formulaire externe (Google Forms…), lot 11 : rempli,
    *  l'app n'inscrit plus personne et ne compte ni places ni inscrits.
    *  Vide = inscription dans l'app. */
@@ -104,6 +108,27 @@ export interface Inscription {
   /** null pour une inscription sans compte. */
   uid: string | null;
   nom: string;
+  /** Nombre d'invités (nommés + anciens sans nom, lot BA) ; lu par tout membre connecté. */
   invites: number;
   createdAt: string;
+}
+
+/** Un invité nommé d'un membre (lot BA, docs/spec-inscription-invites.md). */
+export interface Invite {
+  /** Tiré par le serveur ; sert au retrait d'un seul invité. */
+  id: string;
+  /** « Prénom et nom » en un seul champ (Q11). */
+  nom: string;
+  /** ISO, quand le membre l'a ajouté. */
+  le: string;
+}
+
+/** `evenements/{id}/invites/{uid}` : les invités nommés d'un membre, même id que son inscription. Lu par ce membre et
+ *  par qui gère l'évènement (firestore.rules, canSeeNomsInvites) ; écrit par le serveur seul. */
+export interface InvitesDuMembre {
+  /** uid du membre (id du document). */
+  id: string;
+  parUid: string;
+  parNom: string;
+  liste: Invite[];
 }

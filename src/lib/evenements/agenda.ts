@@ -27,6 +27,19 @@ export function aCommence(e: Pick<Evenement, "type" | "date" | "heure">, nowIso:
   return `${e.date}T${e.heure || "00:00"}` <= nowIso;
 }
 
+/** Invités qu'un membre peut inscrire avec lui (lot BA) : le réglage de l'évènement, 5 s'il est absent. */
+export const INVITES_PAR_DEFAUT = 5;
+export const INVITES_MAX = 10;
+/** Un nom d'invité (lot BA, Q11) : « Prénom et nom » en un champ, 2 à 60 caractères, espaces rognés. */
+export const NOM_INVITE_MIN = 2;
+export const NOM_INVITE_MAX = 60;
+/** Retrait d'un seul invité : son `id` dans la liste, ou SANS_NOM pour un des anciens invités comptés sans nom. */
+export const SANS_NOM = "sansNom";
+export function invitesParMembre(e: Pick<Evenement, "invitesParMembre">): number {
+  const n = e.invitesParMembre;
+  return typeof n === "number" && Number.isInteger(n) && n >= 0 ? Math.min(n, INVITES_MAX) : INVITES_PAR_DEFAUT;
+}
+
 /** Places restantes (inscrits + invités déjà comptés) ; null = sans limite. */
 export function placesRestantes(e: Pick<Evenement, "placesMax" | "inscrits">): number | null {
   return e.placesMax === null ? null : Math.max(0, e.placesMax - e.inscrits);

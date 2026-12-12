@@ -2612,7 +2612,10 @@
       "lienExterneAide": "Google Forms, Sheets… L'app ne compte alors ni places ni inscrits, et n'envoie pas de rappel la veille. Le QR code mène toujours à cette fiche.",
       "lienExterneOccupe_one": "Cet évènement a déjà {{count}} inscrit dans l'app. Retire-le dans le panneau des inscriptions avant de passer à un formulaire externe.",
       "lienExterneOccupe_other": "Cet évènement a déjà {{count}} inscrits dans l'app. Retire-les dans le panneau des inscriptions avant de passer à un formulaire externe.",
-      "placesExterne": "Inscription sur un formulaire externe : ces réglages ne s'appliquent pas."
+      "placesExterne": "Inscription sur un formulaire externe : ces réglages ne s'appliquent pas.",
+      "invitesParMembre": "Invités par membre",
+      "membresSeulement": "0 — membres seulement",
+      "invitesParMembreAide": "Chaque invité est nommé et prend une place."
     },
     "jeParticipe": "Je participe",
     "tuParticipes": "Tu participes",
@@ -2643,7 +2646,10 @@
       "tropDeDemandes": "Trop de demandes, réessaie plus tard.",
       "nonAuthentifie": "Connecte-toi pour continuer.",
       "nonAutorise": "Tu n'as pas le droit de faire cela.",
-      "inscriptionIntrouvable": "Inscription introuvable."
+      "inscriptionIntrouvable": "Inscription introuvable.",
+      "tropDInvites": "Tu as atteint le nombre d'invités permis.",
+      "nomsInvites": "Recharge la page pour donner le nom de tes invités.",
+      "inviteIntrouvable": "Invité introuvable."
     },
     "qr": "QR code",
     "qrAlt": "QR code vers {{label}}",
@@ -2662,6 +2668,26 @@
     "fermees": "Fermées",
     "voirInscrits": "Voir les inscrits ({{count}})",
     "masquerInscrits": "Masquer les inscrits",
+    "jeViens": "Je viens",
+    "ajouterInvite": "Ajouter un invité",
+    "nomInvite": "Prénom et nom",
+    "retirerLigne": "Retirer cette ligne",
+    "ajouter": "Ajouter",
+    "confirmerPlaces_one": "Confirmer · {{count}} place",
+    "confirmerPlaces_other": "Confirmer · {{count}} places",
+    "invitePar": "invité par {{nom}}",
+    "invitesSansNom_one": "{{count}} invité sans nom",
+    "invitesSansNom_other": "{{count}} invités sans nom",
+    "invitesAuPlus_one": "{{count}} invité au plus",
+    "invitesAuPlus_other": "{{count}} invités au plus",
+    "confirmRetirerInvite": "Retirer {{nom}} ?",
+    "confirmRetirerSansNom": "Retirer un invité sans nom ?",
+    "confirmDesinscrire": "Te désinscrire ?",
+    "desinscrireAvecInvites_one": "Ton invité sera aussi désinscrit.",
+    "desinscrireAvecInvites_other": "Tes {{count}} invités seront aussi désinscrits.",
+    "retirerAvecInvites_one": "Son invité sera aussi retiré.",
+    "retirerAvecInvites_other": "Ses {{count}} invités seront aussi retirés.",
+    "ajoutFerme": "Tu peux encore retirer un invité.",
     "lienFiche": "Lien de la fiche",
     "partager": "Partager",
     "lienCopie": "Lien copié",
@@ -4300,7 +4326,8 @@
       "periode": "Période d'inscription",
       "csv": {
         "nom": "Nom",
-        "le": "Inscrit le"
+        "le": "Inscrit le",
+        "invitePar": "Invité par"
       }
     },
     "barre": {

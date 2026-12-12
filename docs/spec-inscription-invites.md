@@ -7,8 +7,8 @@
   qui**.
 - **Planche** : `docs/planches/planche-inscription-invites.html` ([artefact](https://claude.ai/artifact/8c2JxejZvPvA69e2c7rDfW)), trois pistes aux
   trois tailles, la recommandée marquée.
-- **Statut** : spec écrite le 12/12/2026 en session cloud, **aucun code avant le go** de Timothée. Branche
-  `sous-domaines`.
+- **Statut** : spec écrite le 12/12/2026 en session cloud ; **go de Timothée le 12/12/2026** (« tu peux go pour le
+  BA »), avec ses réponses aux questions (§ 11). Branche `sous-domaines`.
 - **Lié** : lot AY (`docs/spec-navigation-2.md` § 2.5) ferme l'inscription sans compte derrière son interrupteur
   `NEXT_PUBLIC_NAVIGATION_2` et laisse la case « sans compte » du formulaire à ce lot.
 - **Hors lot** : un site ou une page pour les invités (abandonnés) ; le compte d'un invité ; l'inscription par
@@ -22,8 +22,8 @@ plus tard. Le responsable de l'évènement voit, sous chaque membre, ses invité
 liste avec « Invité par ».
 
 Critères (vérifiables en local, Firestore simulé, noms inventés) :
-1. Membre, évènement ouvert : « S'inscrire » → feuille « Je viens » + « Ajouter un invité » (prénom, nom) ; la phrase
-   de responsabilité est visible avant « Confirmer » ; confirmé, la fiche affiche « Inscrit · 2 invités » et, dessous,
+1. Membre, évènement ouvert : « S'inscrire » → feuille « Je viens » + « Ajouter un invité » (prénom et nom) ;
+   confirmé, la fiche affiche « Inscrit · 2 invités » et, dessous,
    « Léa Martin » et « Paul Durand ».
 2. Plus tard, même membre : « Ajouter un invité » ajoute une personne sans toucher aux autres ; « Retirer » sur un
    invité le retire seul (confirmation) ; le compteur de places suit (+1, −1).
@@ -187,7 +187,7 @@ choisit une autre, ce § change, pas le reste.
 
 - **Pas inscrit** : bouton plein « S'inscrire » (inchangé). Il ouvre la feuille : « Je viens » (le nom du profil),
   puis l'**accolade** (un filet à gauche qui réunit le membre et ses invités, comme les portées d'un système), vide,
-  et « + Ajouter un invité » qui ajoute une ligne « Prénom et nom » ; chaque ligne a sa croix de 44 px. Au-dessus de « Confirmer », dès qu'il y a un invité : « Tes invités viennent sous ta responsabilité. »
+  et « + Ajouter un invité » qui ajoute une ligne « Prénom et nom » ; chaque ligne a sa croix de 44 px. Pas de phrase de responsabilité (Q7, Timothée).
   « Confirmer » dit le total : « Confirmer · 3 places ».
 - **Inscrit** : la pastille verte « Inscrit · 2 invités » (libellé d'aujourd'hui ; les noms dans la pastille la
   coupaient en deux au téléphone) ; dessous, le même groupe en lecture,
@@ -254,7 +254,7 @@ Chaque tranche : tsc, lint, specs touchées et voisines sur les trois appareils,
 - `inscrire` : `ajouter`, plafond par membre, document `invites` dans la transaction ; route d'inscription.
 - Désinscription : `inviteId`, suppression du document `invites` avec l'inscription.
 - `firestore.rules` (§ 4) et `canSeeNomsInvites` ; **le dire à Timothée** au commit.
-- Purge des noms (§ 3.4), si Q12 est acceptée.
+- Purge des noms (§ 3.4).
 - Tests (base simulée, comme `tests/evenements-equipe.spec.ts`) : ajout, ajout plus tard, plafond, complet, fermé
   (ajout refusé, retrait permis), commencé, retrait d'un invité, d'un invité sans nom, désinscription entière, client
   en cache (`invites: 2` sans noms), droits de `canSeeNomsInvites`.
@@ -283,7 +283,6 @@ Chaque tranche : tsc, lint, specs touchées et voisines sur les trois appareils,
 | `jeViens` | Je viens | 我参加 |
 | `ajouterInvite` | Ajouter un invité | 添加同行 |
 | `nomInvite` (champ) | Prénom et nom | 姓名 |
-| `responsabilite` | Tes invités viennent sous ta responsabilité. | 你带来的同行由你负责。 |
 | `confirmerPlaces` | Confirmer · {{count}} place(s) | 确认 · {{count}} 个名额 |
 | `invitePar` | invité par {{nom}} | 由 {{nom}} 邀请 |
 | `invitesSansNom` | {{count}} invité(s) sans nom | {{count}} 位未留名同行 |
@@ -302,43 +301,46 @@ clés chinoises : `python3 scripts/build-fonts.py`.
 
 ## 11. Questions, avec une proposition pour chacune
 
-Les propositions s'appliquent si Timothée ne dit rien d'autre ; celles marquées **à trancher** attendent sa réponse.
+Réponses de Timothée (12/12/2026) : « Pour la Q7 je pense que c'est pas nécessaire d'ajouter la phrase ; Q8 y'a pas
+d'événement avec inscription pour le moment ; Q10 y'a pas d'invités avec un compte. Sinon je suis ok avec tout le
+reste. » Toutes les propositions sont donc retenues, sauf Q7.
 
 - **Q1 — Combien d'invités par membre ?** Proposition : un réglage par évènement, « Invités par membre », 5 par défaut
-  (la borne d'aujourd'hui), de 0 à 10. **À trancher** : le défaut (5 ?) et le maximum (10 ?).
+  (la borne d'aujourd'hui), de 0 à 10. **Retenu.**
 - **Q2 — Les invités comptent-ils dans les places ?** Proposition : oui, chacun une place, comme les invités
   d'aujourd'hui ; un ajout refusé quand il n'y a plus de place.
 - **Q3 — Qui voit les noms des invités ?** Proposition : le membre qui invite, l'organisateur, la coordination, les
-  admins ; les autres membres voient « + 2 ». Tenu par la règle du § 4 (document à part). **À trancher** (c'est la
-  règle Firestore) ; l'autre voie, sans règle nouvelle : noms dans l'inscription, lisibles par tout membre connecté.
+  admins ; les autres membres voient « + 2 ». Tenu par la règle du § 4 (document à part). **Retenu** (règle du § 4,
+  publiée par Timothée).
 - **Q4 — Un membre peut-il inscrire des invités sans venir lui-même ?** (un parent qui inscrit un ami de ses
   enfants, par exemple.) Proposition : non, la responsabilité suppose qu'il soit là ; ses invités partent avec sa
-  désinscription. **À trancher**.
+  désinscription. **Retenu.**
 - **Q5 — Annulation.** Proposition : le membre retire un invité ou se désinscrit (avec ses invités) jusqu'au début de
   l'évènement, même quand les inscriptions sont fermées ; le responsable retire à tout moment.
 - **Q6 — Notifications au responsable.** Proposition : aucune nouvelle ; « À faire » montre déjà les inscriptions.
-- **Q7 — La phrase de responsabilité.** Proposition : une phrase visible avant « Confirmer », sans case à cocher (moins
-  de friction, le nom du membre est gardé avec chaque invité). **À trancher** si un accord explicite est voulu.
+- **Q7 — La phrase de responsabilité.** **Pas de phrase** (Timothée : « pas nécessaire ») ; le nom du membre est
+  gardé avec chaque invité.
 - **Q8 — Les inscriptions sans compte déjà faites et la case « sans compte »** : § 7. Proposition : case retirée,
-  anciennes inscriptions gardées jusqu'à la fin de leur évènement, chemin sans compte fermé par AY. **À vérifier
-  avant d'allumer AY** : aucun évènement à venir (Noël, 24/12) n'attend d'inscriptions sans compte.
+  anciennes inscriptions gardées jusqu'à la fin de leur évènement, chemin sans compte fermé par AY. **Vérifié par
+  Timothée** : aucun évènement n'a d'inscriptions pour le moment.
 - **Q9 — Qui voit un évènement (« Toute l'église », « Membres seulement ») ?** Proposition : pas d'option « Membres
   seulement » sur la visibilité. Avec AY, plus personne ne voit l'app sans compte : « Toute l'église » veut dire tous
   les membres connectés, et la règle `evenements` passe à `signedIn()` à l'allumage. Ce qui distingue un évènement
   ouvert aux extérieurs est « Invités par membre » (0 = membres seulement). L'extérieur ne voit jamais l'évènement
   dans l'app : le membre lui transmet.
-- **Q10 — Un invité qui a déjà un compte** (le membre tape le nom d'un membre). Décision déléguée, 12/12 : aucune
-  vérification ; le responsable le voit dans la liste. Réversible.
+- **Q10 — Un invité qui a déjà un compte** (le membre tape le nom d'un membre). Aucune vérification : il n'y en a pas
+  (Timothée).
 - **Q11 — Un champ « Prénom et nom » ou deux ?** Proposition : un seul champ, obligatoire (2 caractères au moins) :
   un nom chinois (王明) ne se découpe pas en prénom et nom, et la feuille reste courte au téléphone. Le responsable
-  et l'export ont le nom entier. **À trancher** (Timothée a dit « nom, prénom » : c'est ce que le champ demande).
+  et l'export ont le nom entier. **Retenu.**
 - **Q12 — Combien de temps garder les noms des invités ?** Proposition : jusqu'à 30 jours après l'évènement, puis
-  effacés par le cron (§ 3.4) ; le nombre reste. **À trancher** (durée, ou garder tant que l'évènement existe, comme
-  les inscriptions).
+  effacés par le cron (§ 3.4) ; le nombre reste. **Retenu.**
 
 ## 12. Avancement
 
 | Date | Tranche | Commit | Tests | Note |
 |------|---------|--------|-------|------|
 | 12/12/2026 | Spec, brouillon | eb3d29a5 | — | Écrites en session cloud après lecture de § 3.5 du brief, du § 2.5 de la spec AY et du code des inscriptions. Attend les réponses aux questions et le go de Timothée. |
-| 12/12/2026 | Planche et spec | (ce commit) | — | Planche (`/planche`, critique « à retoucher » : accolade qui mordait sur les noms, champs écrasés en B et C, pastille coupée au téléphone, corrigés à la main et recapturés) ; spec alignée sur la piste A ; conservation des noms (Q12) ajoutée après relecture du code. Relecteur non passé (limite du modèle) ; il passera en fin de lot. |
+| 12/12/2026 | Planche et spec | 36c57479 | — | Planche (`/planche`, critique « à retoucher » : accolade qui mordait sur les noms, champs écrasés en B et C, pastille coupée au téléphone, corrigés à la main et recapturés) ; spec alignée sur la piste A ; conservation des noms (Q12) ajoutée après relecture du code. Relecteur non passé (limite du modèle) ; il passera en fin de lot. |
+| 12/12/2026 | Réponses et go | (ce commit) | — | Q7 : pas de phrase de responsabilité ; Q8 : aucun évènement n'a d'inscriptions ; Q10 : aucun invité n'a de compte ; le reste retenu. Go pour le lot. |
+| 12/12/2026 | BA1 + BA2 | (ce commit) | `inscription-invites`, `evenements`, `evenements-equipe` sur les trois appareils : 361 passés, 0 échec | Données, serveur (`inscrire` avec `ajouter`, `desinscrire` extrait de la route avec `inviteId`), règle `invites/{uid}` et `canSeeNomsInvites`, purge des noms au cron ; feuille du membre (accolade, lignes « Prénom et nom », ajout plus tard, retrait, désinscription confirmée avec ses invités). Commités ensemble : BA1 seule ne compile pas sans la feuille. **`firestore.rules` à publier par Timothée.** |

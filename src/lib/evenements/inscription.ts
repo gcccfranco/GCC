@@ -1,6 +1,6 @@
 import { authHeader } from "@/lib/firebase/setlists";
 import { messageTraduit } from "@/lib/messageTraduit";
-import type { Inscription } from "@/types/evenement";
+import type { Inscription, Invite } from "@/types/evenement";
 import { viderGardesTableau } from "@/lib/tableauDeBord/gardes";
 
 // Inscriptions (lot 6) : toujours par le serveur, qui tient le compteur.
@@ -24,10 +24,20 @@ async function call<T>(path: string, body: Record<string, unknown>): Promise<T> 
   return json;
 }
 
-export function inscrire(evenementId: string, invites: number, nom?: string) {
-  return call<{ ok: true; inscrits: number; mine: Inscription }>("/api/evenements/inscription", nom ? { evenementId, nom, invites } : { evenementId, invites });
+/** Inscription : avec compte, `ajouter` = les noms des invités à ajouter (lot BA) ; sans compte, `sansCompte`
+ *  porte le nom et le nombre d'invités (chemin fermé par l'interrupteur du lot AY). */
+export function inscrire(evenementId: string, ajouter: string[] = [], sansCompte?: { nom: string; invites: number }) {
+  return call<{ ok: true; inscrits: number; mine: Inscription; invites: Invite[] }>(
+    "/api/evenements/inscription",
+    sansCompte ? { evenementId, nom: sansCompte.nom, invites: sansCompte.invites } : { evenementId, ajouter },
+  );
 }
 
-export function desinscrire(evenementId: string, inscriptionId?: string) {
-  return call<{ ok: true; inscrits: number }>("/api/evenements/desinscription", inscriptionId ? { evenementId, inscriptionId } : { evenementId });
+/** Désinscription : la mienne, ou `inscriptionId` pour qui gère ; `inviteId` retire un seul invité (lot BA). */
+export function desinscrire(evenementId: string, inscriptionId?: string, inviteId?: string) {
+  return call<{ ok: true; inscrits: number; invites: Invite[] }>("/api/evenements/desinscription", {
+    evenementId,
+    ...(inscriptionId ? { inscriptionId } : {}),
+    ...(inviteId ? { inviteId } : {}),
+  });
 }

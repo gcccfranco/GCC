@@ -437,6 +437,20 @@ export function canSeeInscrits(user: AuthUser | null): boolean {
   return user !== null;
 }
 
+/** Les noms des invités d'un membre (lot BA, docs/spec-inscription-invites.md § 4) : ce membre, et qui gère
+ *  l'évènement (organisateur, coordination, admins). Les autres membres n'en voient que le nombre. Miroir :
+ *  `match /invites/{uid}` dans firestore.rules. */
+export function canSeeNomsInvites(
+  user: AuthUser | null,
+  profile: ProfilCoordination | null,
+  e: EvenementDroits,
+  parUid: string,
+  backOffice: boolean = BACK_OFFICE
+): boolean {
+  if (!user) return false;
+  return user.uid === parUid || canEditEvenement(user, profile, e, backOffice);
+}
+
 /** Une salle qu'on peut écrire : une des huit, ou « scene » si le document l'avait déjà (AS14). Miroir de
  *  reservationValide / salleEvenementValide (firestore.rules). */
 export function salleEcrivable(salle: unknown, avant?: unknown): boolean {

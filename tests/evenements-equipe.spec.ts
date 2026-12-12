@@ -236,15 +236,15 @@ test("E4 : la coordination voit l'évènement d'équipe, avec le badge de l'équ
 test("E3 : un membre de l'équipe s'inscrit à l'évènement d'équipe, la fiche le dit inscrit", async ({ page }, info) => {
   await page.clock.setFixedTime(new Date("2026-10-01T10:00:00"));
   await signInAs(page, BRUNO, { "evenements/soiree": SOIREE }, "/evenements/soiree");
-  let sent: { evenementId: string; invites: number } | null = null;
+  let sent: { evenementId: string; ajouter: string[] } | null = null;
   await page.route("**/api/evenements/inscription", (route) => {
     sent = route.request().postDataJSON();
-    return route.fulfill({ json: { ok: true, inscrits: 1, mine: { id: "uid-bruno", nom: "Bruno M.", invites: 0 } } });
+    return route.fulfill({ json: { ok: true, inscrits: 1, mine: { id: "uid-bruno", nom: "Bruno M.", invites: 0 }, invites: [] } });
   });
   await page.getByRole("button", { name: "S'inscrire" }).click();
   await page.getByRole("button", { name: "Confirmer" }).click();
   await expect(page.getByTestId("fiche-carte").getByText("Inscrit", { exact: true })).toBeVisible();
-  expect(sent).toEqual({ evenementId: "soiree", invites: 0 });
+  expect(sent).toEqual({ evenementId: "soiree", ajouter: [] }); // lot BA : les invités se donnent par leur nom
   await capture(page, info, "inscrit");
 });
 
@@ -456,7 +456,8 @@ test("un refus d'inscription s'affiche en 中文 dans la fiche quand la page est
   await page.route("**/api/evenements/inscription", (route) =>
     route.fulfill({ status: 409, json: { error: "Il n'y a plus assez de places.", code: "complet" } }));
   await page.getByRole("button", { name: zhTranslations.evenements.sinscrire, exact: true }).click();
-  await page.getByRole("button", { name: zhTranslations.evenements.confirmer, exact: true }).click();
+  // Lot BA : « Confirmer » dit le nombre de places (1 : moi seul).
+  await page.getByRole("button", { name: zhTranslations.evenements.confirmerPlaces_other.replace("{{count}}", "1"), exact: true }).click();
   await expect(page.getByText(zhTranslations.evenements.refus.complet)).toBeVisible();
   await expect(page.getByText(frTranslations.evenements.refus.complet)).toHaveCount(0);
 });
