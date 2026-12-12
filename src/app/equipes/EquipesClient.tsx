@@ -43,6 +43,7 @@ import { colonnesEdd } from "@/lib/equipes/edd";
 import { cleNomEquipe } from "@/lib/equipes/table";
 import { TOUCHER_44 } from "@/lib/toucher44";
 import { PastillesEdd } from "@/components/equipes/OrganigrammeEdd";
+import { NAVIGATION_2 } from "@/lib/navigation2";
 
 const nomComplet = (p: UserProfile) =>
   `${p.firstName} ${p.lastName}`.trim() || p.planningName || p.email;
@@ -189,7 +190,7 @@ export function EquipesClient({
   // Lot 2 (OG-E) : le sélecteur Église · Paix · … à gauche, Équipes · Musiciens à droite, et le sous-titre des organigrammes.
   const enTeteApp = (
     <EnTetePage
-      retour={{ href: "/moi", label: t("moi.title") }}
+      retour={{ href: "/moi", label: t(NAVIGATION_2 ? "nav2.profil" : "moi.title") }}
       titre={t("equipes.title")}
       sousTitre={selecteur ? t("groupes.app.sousTitre") : t("equipes.sousTitre")}
       apres={selecteur ? (

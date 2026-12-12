@@ -31,6 +31,8 @@ import { useProfile } from "@/lib/firebase/users";
 import { audiencesNotifiables, equipesDesTaches, isAdminUser } from "@/lib/access";
 import { compter } from "@/lib/usage";
 import { BACK_OFFICE } from "@/lib/backOffice";
+import { NAVIGATION_2 } from "@/lib/navigation2";
+import { ProfilNav2 } from "@/components/navigation2/Profil";
 
 const TOGGLE = "rounded-full bg-secondary px-3 py-1.5 text-sm font-semibold text-foreground transition-transform duration-150 active:scale-[.96] cursor-pointer";
 
@@ -196,7 +198,8 @@ function CarteAide({ href, onClick, icone, titre, sous }: { href?: string; onCli
 export default function MoiPage() {
   return (
     <RequireAuth>
-      <MoiClient />
+      {/* Navigation 2.0 (lot AY, N2) : Moi devient le Profil, à la même adresse. */}
+      {NAVIGATION_2 ? <ProfilNav2 /> : <MoiClient />}
     </RequireAuth>
   );
 }

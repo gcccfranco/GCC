@@ -23,6 +23,7 @@ import { useScrollDirection } from "@/hooks/useScrollDirection";
 import { Impasse } from "@/components/layout/Impasse";
 import { Squelette } from "@/components/layout/Squelette";
 import { compter } from "@/lib/usage";
+import { NAVIGATION_2 } from "@/lib/navigation2";
 
 function isAnswered(a: SurveyAnswer | undefined): boolean {
   if (a === undefined) return false;
@@ -256,7 +257,7 @@ export default function QuestionnairePage() {
     }
   }
 
-  const entete = <EnTetePage fond="blanc" retour={{ href: "/moi", label: t("moi.title") }} titre={t("survey.title")} sousTitre={t("survey.sousTitre")} />;
+  const entete = <EnTetePage fond="blanc" retour={{ href: "/moi", label: t(NAVIGATION_2 ? "nav2.profil" : "moi.title") }} titre={t("survey.title")} sousTitre={t("survey.sousTitre")} />;
   const lecture = (sommaire: ReactNode, colonne: ReactNode) => (
     <div
       className={

@@ -69,7 +69,7 @@ const locale = (lang: string) => (lang === "zh-CN" ? "zh-CN" : "fr-FR");
 // ── Mes services ────────────────────────────────────────────────────────────────────────────
 
 /** Les services à venir de la personne, comme Mes services les lit (plannings, petits déj par le compte). */
-function useServicesAVenir(): { aVenir: ServiceDuJour[]; tous: ServiceDuJour[]; aujourdhui: string; chargement: boolean; erreur: boolean } {
+export function useServicesAVenir(): { aVenir: ServiceDuJour[]; tous: ServiceDuJour[]; aujourdhui: string; chargement: boolean; erreur: boolean } {
   const { user, profile, loading } = useProfile();
   const [data, setData] = useState<PlanningData | null>(null);
   const [erreur, setErreur] = useState(false);

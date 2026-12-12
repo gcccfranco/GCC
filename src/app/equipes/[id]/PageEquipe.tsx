@@ -37,6 +37,7 @@ import { ANNONCE_SECTIONS } from "@/types/annonce";
 import type { Equipe } from "@/types/equipe";
 import type { Evenement } from "@/types/evenement";
 import { Squelette } from "@/components/layout/Squelette";
+import { NAVIGATION_2 } from "@/lib/navigation2";
 
 const idValide = (id: string) => EQUIPES.some((e) => e.id === id) || COMITES.includes(id);
 const CARTE = "carte-groupe rounded-2xl px-4 py-2";
@@ -51,7 +52,7 @@ export function PageEquipe({ id, backOffice }: { id: string; backOffice: boolean
     ? { href: "/back-office/equipes", label: t("backOffice.entrees.equipes") }
     : depuis === "equipes"
       ? { href: "/equipes", label: t("equipes.title") }
-      : { href: "/moi", label: t("moi.title") };
+      : { href: "/moi", label: t(NAVIGATION_2 ? "nav2.profil" : "moi.title") };
   const connue = idValide(id);
   const droit = connue && !loading && peutVoirEquipe(user, profile, id);
   const nom = connue ? t(cleNomEquipe(id, true)) : t("equipes.page.introuvable");

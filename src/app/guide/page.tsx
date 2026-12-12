@@ -34,6 +34,7 @@ import { cartesDeLaVisite } from "@/lib/onboarding/visite";
 import { GuideFigure } from "@/components/guide/GuideFigure";
 import { FIGURES } from "@/lib/guide/figures";
 import { dernierJourDuSheet } from "@/lib/evenements/bascule";
+import { NAVIGATION_2 } from "@/lib/navigation2";
 
 // Les ancres (#songs, #setlists, #planning, #evenements…) sont visées par les
 // liens « Comment ça marche ? » des pages (lot 8).
@@ -220,7 +221,7 @@ export default function GuidePage() {
         {/* A14 (agencement v18) : l'en-tête commun, « ‹ Moi », sans icône ; en grand, la lecture (R14) :
             sommaire de 260 px collant à gauche, colonne de 720 px, calés sur le titre. */}
         <div className="relative pb-16">
-          <EnTetePage fond="blanc" retour={{ href: "/moi", label: t("moi.title") }} titre={t("guide.title")} sousTitre={t("guide.subtitle")} />
+          <EnTetePage fond="blanc" retour={{ href: "/moi", label: t(NAVIGATION_2 ? "nav2.profil" : "moi.title") }} titre={t("guide.title")} sousTitre={t("guide.subtitle")} />
           <div
             className={
               grand

@@ -4918,6 +4918,23 @@
   },
   "nav2": {
     "accueil": "Accueil",
-    "profil": "Profil"
+    "profil": "Profil",
+    "monEglise": "Mon église",
+    "mesApplis": "Mes applis",
+    "reglages": "Réglages",
+    "apparence": "Apparence",
+    "aide": "Aide",
+    "mesDates": "Mes dates",
+    "mesAbsences": "Mes absences",
+    "mesTaches": "Mes tâches",
+    "mesEquipes": "Mes équipes",
+    "backOffice": "Back-Office",
+    "ouvreDepuis": "Ouvre {{app}} depuis ton écran d'accueil",
+    "ouvreDepuisTexte": "L'app est installée à part : touche son icône sur ton écran d'accueil.",
+    "aRemplir": {
+      "titre": "À remplir",
+      "texte_one": "{{count}} planning attend des noms",
+      "texte_other": "{{count}} plannings attendent des noms"
+    }
   }
 }

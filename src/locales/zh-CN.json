@@ -4866,6 +4866,23 @@
   },
   "nav2": {
     "accueil": "首页",
-    "profil": "个人资料"
+    "profil": "个人资料",
+    "monEglise": "我的教会",
+    "mesApplis": "我的应用",
+    "reglages": "设置",
+    "apparence": "外观",
+    "aide": "帮助",
+    "mesDates": "我的日期",
+    "mesAbsences": "我的缺席",
+    "mesTaches": "我的任务",
+    "mesEquipes": "我的团队",
+    "backOffice": "后台",
+    "ouvreDepuis": "请从主屏幕打开 {{app}}",
+    "ouvreDepuisTexte": "这个应用是单独安装的：请在主屏幕上点它的图标。",
+    "aRemplir": {
+      "titre": "待填写",
+      "texte_one": "{{count}} 个排班表还缺人",
+      "texte_other": "{{count}} 个排班表还缺人"
+    }
   }
 }

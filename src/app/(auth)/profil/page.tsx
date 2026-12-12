@@ -25,6 +25,7 @@ import {
 import { EnTetePage } from "@/components/layout/EnTetePage";
 import { PushToggle } from "@/components/push/PushToggle";
 import { MesAbsences } from "@/components/profil/MesAbsences";
+import { NAVIGATION_2 } from "@/lib/navigation2";
 import { CarteMesEquipes } from "@/components/moi/CartesAcces";
 import { cn } from "@/lib/utils";
 import { Squelette } from "@/components/layout/Squelette";
@@ -124,7 +125,7 @@ export default function ProfilPage() {
   return (
     <div className="pb-10">
       <EnTetePage
-        retour={{ href: "/moi", label: t("moi.title") }}
+        retour={{ href: "/moi", label: t(NAVIGATION_2 ? "nav2.profil" : "moi.title") }}
         titre={t("profile.title")}
         sousTitre={user.email}
         action={canEdit && (
@@ -201,7 +202,7 @@ export default function ProfilPage() {
             </Button>
           )}
         </form>
-        <div className="order-2 min-w-0 md:col-start-1 md:row-start-2"><MesAbsences /></div>
+        <div id={NAVIGATION_2 ? "absences" : undefined} className="order-2 min-w-0 md:col-start-1 md:row-start-2"><MesAbsences /></div>
         </div>
       </div>
     </div>
