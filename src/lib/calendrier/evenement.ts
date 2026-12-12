@@ -44,7 +44,7 @@ export function bornes(e: EvenementCalendrier): { debut: string; fin: string; jo
 }
 
 /** Texte iCalendar : `\`, `;`, `,` et les retours à la ligne échappés (RFC 5545, 3.3.11). */
-const echapper = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n")
+const echapper = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n")
 
 /** Lignes de 75 octets au plus, suite précédée d'une espace (RFC 5545, 3.1). */
 function plier(ligne: string): string {

@@ -7,7 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { ChevronDown, Pencil, SlidersHorizontal, PenLine, Play, MoreHorizontal, Download, Copy, Presentation, Share2 } from "lucide-react";
 
 /** Un bouton libellé de la rangée d'actions (Navigation 2.0, E4). */
-const ACTION_NAV2 = "inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-semibold transition-transform duration-150 active:scale-[.97]";
+const ACTION_NAV2 = "inline-flex h-11 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-semibold transition-transform duration-150 active:scale-[.97]";
 import { categoryColor } from "@/lib/serviceColors";
 import { Halo } from "@/components/layout/Halo";
 import { FondDeBarre } from "@/components/layout/FondDeBarre";
@@ -2549,11 +2549,11 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
                   </button>
                   {canEdit && (
                     <Link href={`/setlists/${id}/edit`} className={`${ACTION_NAV2} bg-secondary text-foreground`}>
-                      <Pencil className="h-3.5 w-3.5" aria-hidden />{t("setlists.detail.editButton")}
+                      <Pencil className="h-3.5 w-3.5 max-[440px]:hidden" aria-hidden />{t("setlists.detail.editButton")}
                     </Link>
                   )}
                   <button type="button" onClick={handleShare} className={`${ACTION_NAV2} bg-secondary text-foreground`}>
-                    <Share2 className="h-3.5 w-3.5" aria-hidden />{t("nav2.partager")}
+                    <Share2 className="h-3.5 w-3.5 max-[440px]:hidden" aria-hidden />{t("nav2.partager")}
                   </button>
                 </div>
               )}

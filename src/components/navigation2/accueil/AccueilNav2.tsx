@@ -303,11 +303,25 @@ function CarteNotifications({ uid }: { uid: string }) {
   )
 }
 
+/** L'Accueil suit l'heure (D1) : un nouveau rendu chaque minute et au retour de l'app au premier plan, pour la
+ *  salutation, l'entrée et la sortie du mode dimanche, « Maintenant » et sa barre. */
+function useMinuteQuiPasse(): void {
+  const [, setTic] = useState(0)
+  useEffect(() => {
+    const tic = () => setTic((n) => n + 1)
+    const id = setInterval(tic, 60_000)
+    const auRetour = () => { if (document.visibilityState === "visible") tic() }
+    document.addEventListener("visibilitychange", auRetour)
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", auRetour) }
+  }, [])
+}
+
 /** Le titre de l'Accueil : « Bonjour Maud » (ou Bonsoir, Bon dimanche), et la date du jour dessous ; l'onglet garde le
  *  nom « Accueil ». */
 export function useSalutation(): { titre: string; date: string } {
   const { t, i18n } = useTranslation()
   const { profile } = useProfile()
+  useMinuteQuiPasse()
   const d = maintenant()
   const salut = salutation(d)
   const prenom = profile?.firstName?.trim() ?? ""
@@ -323,6 +337,7 @@ export function AccueilNav2() {
   const disposition = useDisposition()
   const { aVenir, tous, aujourdhui, chargement, erreur, data, petitDejLu } = useServicesAVenir()
 
+  useMinuteQuiPasse()
   const maintenantLu = maintenant()
   const dimanche = dimancheAffiche(maintenantLu)
 

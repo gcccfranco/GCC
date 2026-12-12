@@ -18,9 +18,10 @@ function LoginForm() {
   const { t } = useTranslation();
   const router = useRouter();
   const params = useSearchParams();
-  // Navigation 2.0 : l'Accueil par défaut. `from` ne garde qu'une adresse du site (jamais « //ailleurs »).
+  // Navigation 2.0 : l'Accueil par défaut. `from` ne garde qu'une adresse du site (jamais « //ailleurs » ni
+  // « /\ailleurs », que le navigateur lit comme une autre origine).
   const demande = params.get("from");
-  const from = demande && demande.startsWith("/") && !demande.startsWith("//") ? demande : NAVIGATION_2 ? "/accueil" : "/setlists";
+  const from = demande && /^\/(?![/\\])/.test(demande) ? demande : NAVIGATION_2 ? "/accueil" : "/setlists";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

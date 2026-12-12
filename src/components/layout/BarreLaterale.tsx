@@ -321,7 +321,7 @@ function ContenuBarre({
               <Icone className="h-5 w-5 shrink-0" strokeWidth={active ? 2.1 : 1.9} aria-hidden />
               <span className="barre-texte">{t(cle)}</span>
               {/* B13 : barre réduite, le même nom sous l'icône (le `barre-texte` ci-dessus y est masqué par le CSS). */}
-              {enIcones && <span aria-hidden className="-mx-2 line-clamp-2 block w-[calc(100%+16px)] text-center text-[10px] font-semibold leading-[11px] tracking-[-0.01em]">{t(cle)}</span>}
+              {enIcones && <span aria-hidden className="-mx-2 -mt-[3px] line-clamp-2 block w-[calc(100%+16px)] pt-[3px] text-center text-[10px] font-semibold leading-[11px] tracking-[-0.01em]">{t(cle)}</span>}
               {n > 0 && (
                 // Le nom de l'entrée (aria-label) le tait : la pastille le dit en description.
                 <span

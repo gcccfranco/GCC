@@ -11,6 +11,8 @@ const SERVITEUR: FakeProfile = { uid: "u-leandre", email: "leandre.test@example.
 
 const csv = (rows: string[][]) => rows.map((r) => r.map((c) => `"${c}"`).join(",")).join("\n");
 const FEUILLES: Record<string, string> = {
+  Campus_Louange: csv([["DATE", "MOMENT", "PRESIDENT"], ["15/12/2026", "Matin", "Léandre V.", "Ysé D."], ["16/12/2026", "Matin", "Ysé D.", ""]]),
+  Paix_T4: csv([["DATE", "Présidence", "Musiciens", "Orateur"], ["13/12", "Clara B.", "Ysé D.", "Orateur Z."]]),
   Franco_Louange: csv([
     ["6/12", "Odile T.", "Basile N.", "", "Ilian M.", "Ilian M.", "Ysé D.", "Corentin H.", "Maëlys C.", "Ambroise L.", ""],
     ["13/12", "Odile T.", "Basile N.", "", "Léandre V.", "Ilian M.", "Ysé D.", "Corentin H.", "Maëlys C.", "Ambroise L.", ""],
@@ -39,21 +41,30 @@ test("pastilles : une rangée de liens à point de couleur, l'active à l'encre"
   await expect(page.getByRole("tab", { name: "Fidélité" }).filter({ visible: true })).toBeVisible();
 });
 
-test("Seulement mes dates : n sur m, masque les autres dates, se retient par planning", async ({ page }) => {
+test("Seulement mes dates : allumé au départ, n sur m, se retient par planning, s'éteint seul sans date", async ({ page }) => {
   await ouvrir(page, "/planning/culte");
   const bloc = page.getByTestId("seulement-mes-dates");
   await expect(bloc).toContainText("2 sur 3 ce trimestre");
-  await expect(date(page, "2026-12-06")).toHaveCount(1);
-  await bloc.getByRole("switch").click();
+  // V4 : allumé au départ, mes dates seules.
+  await expect(bloc.getByRole("switch")).toBeChecked();
   await expect(date(page, "2026-12-06")).toHaveCount(0);
   await expect(date(page, "2026-12-13")).toHaveCount(1);
+  await bloc.getByRole("switch").click();
+  await expect(date(page, "2026-12-06")).toHaveCount(1);
   await page.reload();
-  await expect(page.getByTestId("seulement-mes-dates").getByRole("switch")).toBeChecked();
-  await expect(date(page, "2026-12-06")).toHaveCount(0);
-  // Un autre planning ne le retient pas : la Table n'a aucune de mes dates, la bascule s'éteint seule.
-  await page.getByRole("navigation", { name: "Plannings" }).getByRole("link", { name: "Prépa. Table" }).click();
-  await expect(page).toHaveURL(/\/planning\/table/);
-  await expect(page.getByTestId("seulement-mes-dates")).toHaveCount(0);
+  await expect(page.getByTestId("seulement-mes-dates").getByRole("switch")).not.toBeChecked();
+  await expect(date(page, "2026-12-06")).toHaveCount(1);
+  // Le Groupe Paix a des lignes mais aucune des miennes : la bascule est là, éteinte et grisée.
+  await page.goto("/planning/groupes?groupe=paix");
+  const table = page.getByTestId("seulement-mes-dates");
+  await expect(table).toContainText("Aucune de tes dates ce trimestre");
+  await expect(table.getByRole("switch")).not.toBeChecked();
+  await expect(table.getByRole("switch")).toBeDisabled();
+  // Campus est à l'année : le décompte ne dit pas « ce trimestre ».
+  await page.goto("/planning/campus");
+  await page.getByRole("tab", { name: "Grille" }).filter({ visible: true }).click();
+  await expect(page.getByTestId("seulement-mes-dates").first()).toContainText("1 sur 2");
+  await expect(page.getByTestId("seulement-mes-dates").first()).not.toContainText("trimestre");
 });
 
 test("« À remplir » en rouge pour un dimanche à venir, jamais pour un passé", async ({ page }) => {

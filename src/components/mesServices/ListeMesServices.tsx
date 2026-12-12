@@ -23,6 +23,11 @@ import { GROUPE } from "@/components/ui/group";
 import { cn } from "@/lib/utils";
 import { PastilleRole } from "./PastilleRole";
 import { nomDuService } from "@/lib/planning/names";
+import { libelleDuService } from "@/lib/planning/libelles";
+import { NAVIGATION_2 } from "@/lib/navigation2";
+
+// Navigation 2.0 (BUG-10) : le nom affiché d'un service vient de `libelles.ts` (« Prépa. Table » traduit en 中文).
+const nomAffiche = NAVIGATION_2 ? libelleDuService : nomDuService;
 import { EtatVide } from "@/components/layout/EtatVide";
 
 export type Onglet = "upcoming" | "past";
@@ -145,14 +150,14 @@ function LigneService({ e, href, setlistId, jours, actif, carte, chevron }: {
       {/* Toute la ligne ouvre le service ; le lien « Setlist » passe au-dessus. */}
       <Link
         href={href}
-        aria-label={`${nomDuService(e.service, t)}, ${date}`}
+        aria-label={`${nomAffiche(e.service, t)}, ${date}`}
         aria-current={actif ? "page" : undefined}
         className="absolute inset-0 rounded-[inherit] transition-colors active:bg-secondary/40"
       />
       <Tile color={color} big={jour.getDate()} small={moisCourt} size="lg" className={cn(actif && "!bg-background")} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
-          <p className="text-base font-semibold">{nomDuService(e.service, t)}</p>
+          <p className="text-base font-semibold">{nomAffiche(e.service, t)}</p>
           {jours === 0 && (
             <span className="text-xs font-bold px-1.5 py-0.5 rounded-full bg-foreground text-background">{t("mesServices.today")}</span>
           )}

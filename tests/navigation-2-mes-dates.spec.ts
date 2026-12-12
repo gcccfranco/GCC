@@ -9,7 +9,7 @@ test.use({ baseURL: BASE_URL_NAV2 });
 
 const csv = (rows: string[][]) => rows.map((r) => r.map((c) => `"${c}"`).join(",")).join("\n");
 const ENTETE = ["2026 DATE", "Présidence", "Choristes", "", "Pianiste", "Guitariste", "Batterie", "Sono + Live", "PPT", "Orateur", "Traducteur", "Sainte cène", "Notes"];
-const culte = (date: string, pres: string) => [date, pres, "Noé T.", "Inès V.", "Ruth K.", "Samuel K.", "Paul D.", "Marc A.", "Rémi K.", "Hélène W.", "Jun L.", "", ""];
+const culte = (date: string, pres: string) => [date, pres, "Noé T.", "Ombeline V.", "Ruth K.", "Samuel K.", "Tancrède D.", "Marc A.", "Rémi K.", "Gwenola W.", "Jun L.", "", ""];
 const FEUILLES: Record<string, string> = {
   Franco_Louange: csv([ENTETE, culte("04/10", "Léa M."), culte("11/10", "Hugo L."), culte("18/10", "Léa M.")]),
   Paix_T4: csv([["DATE", "Présidence", "Musiciens", "Orateur"], ["11/10", "Clara B.", "Ruth K.", "Orateur Z."]]),

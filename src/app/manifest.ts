@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { NAVIGATION_2 } from "@/lib/navigation2";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -8,7 +9,9 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "GCC",
     short_name: "GCC",
     description: "L'app de l'église GCC : chants, setlists, planning, évènements",
-    start_url: "/planning/",
+    // Navigation 2.0 : l'app installée s'ouvre sur l'Accueil (mode dimanche, prochain service). Une app déjà installée
+    // garde l'adresse de son installation : `/planning/` y mène au dernier planning vu.
+    start_url: NAVIGATION_2 ? "/accueil/" : "/planning/",
     // Portée : tout le site. Sans elle, la portée par défaut est le dossier de start_url (/planning/) et iPadOS
     // affiche sa barre de navigateur dès qu'on en sort (setlists, chants, back-office) : Timothée, 13/11/2026.
     scope: "/",

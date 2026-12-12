@@ -8,9 +8,8 @@ test.use({ baseURL: BASE_URL_NAV2 });
 
 const MEMBRE = { uid: "u-ysaline", email: "ysaline.test@example.com", firstName: "Ysaline", lastName: "K.", planningName: "Ysaline K." };
 
-/** La barre qui porte les onglets à cette taille : latérale sur ordinateur, du bas ailleurs. */
-const barre = (page: Page) =>
-  page.getByTestId((page.viewportSize()?.width ?? 0) >= 1024 && test.info().project.name.startsWith("ordinateur") ? "barre-laterale" : "barre-du-bas");
+/** La barre qui porte les onglets à cette taille : latérale dès 1 024 px (ordinateur, tablette couchée), du bas ailleurs. */
+const barre = (page: Page) => page.getByTestId((page.viewportSize()?.width ?? 0) >= 1024 ? "barre-laterale" : "barre-du-bas");
 
 test("sans session, une page de l'app ouvre la connexion, puis y revient", async ({ page }) => {
   await page.goto("/setlists");

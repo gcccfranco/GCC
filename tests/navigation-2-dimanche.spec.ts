@@ -88,14 +88,14 @@ test("13:10, membre de Paix qui sert à Fidélité : Fidélité", async ({ page 
 });
 
 test("13:10, groupe Amour : le groupe et la salle, sans équipe", async ({ page }) => {
-  await ouvrir(page, "13:10", profil("u-ines", "Inès V.", "amour"));
+  await ouvrir(page, "13:10", profil("u-ombeline", "Ombeline V.", "amour"));
   await expect(maintenant(page)).toContainText("Groupe Amour");
   await expect(maintenant(page)).toContainText("Salle Amour");
   await expect(maintenant(page).getByRole("button", { name: "L'équipe" })).toHaveCount(0);
 });
 
 test("13:10, dimanche Intergroupe : Intergroupe pour tous", async ({ page }) => {
-  await ouvrir(page, "13:10", profil("u-ines", "Inès V.", "amour"), INTERGROUPE);
+  await ouvrir(page, "13:10", profil("u-ombeline", "Ombeline V.", "amour"), INTERGROUPE);
   await expect(maintenant(page)).toContainText("Intergroupe");
   await expect(maintenant(page)).toContainText("Grande salle");
 });
@@ -107,7 +107,7 @@ test("13:10, dimanche Interfranco, groupe Joie : Joie dans sa salle du jour", as
 });
 
 test("13:10, compte sans groupe : « Temps de groupe », sans salle", async ({ page }) => {
-  await ouvrir(page, "13:10", profil("u-paul", "Paul D.", ""));
+  await ouvrir(page, "13:10", profil("u-tancrede", "Tancrède D.", ""));
   await expect(maintenant(page)).toContainText("Temps de groupe");
   await expect(maintenant(page)).toContainText("13:00 – 14:30");
   await expect(maintenant(page)).not.toContainText("Salle");
@@ -125,5 +125,17 @@ test("12:30 : pas de Maintenant, « Ensuite aujourd'hui » en tête", async ({ p
 test("17:05 : retour à l'Accueil de la semaine", async ({ page }) => {
   await ouvrir(page, "17:05", profil("u-leandre", "Léandre V.", "paix"));
   await expect(page.getByTestId("ligne-dimanche").first()).toBeVisible();
+  await expect(page.getByTestId("mode-dimanche")).toHaveCount(0);
+});
+
+test("l'heure avance sans recharger : au retour de l'app, « Maintenant » passe du culte au groupe", async ({ page }) => {
+  await ouvrir(page, "10:50", profil("u-noemie", "Noémie R.", "paix"));
+  await expect(maintenant(page)).toHaveAttribute("data-cle", "culte");
+  await page.clock.setFixedTime(new Date("2026-12-13T13:10:00"));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(maintenant(page)).toHaveAttribute("data-cle", "groupe");
+  // Après 17:00, l'Accueil sort du mode dimanche.
+  await page.clock.setFixedTime(new Date("2026-12-13T17:05:00"));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(page.getByTestId("mode-dimanche")).toHaveCount(0);
 });

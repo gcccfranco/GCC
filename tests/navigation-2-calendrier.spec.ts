@@ -19,7 +19,7 @@ test.describe("le fichier et le lien, sans navigateur", () => {
     expect(ics).toContain("DTSTART;TZID=Europe/Paris:20261219T140000");
     expect(ics).toContain("DTEND;TZID=Europe/Paris:20261219T173000");
     expect(ics).toContain("SUMMARY:Kermesse de Noël\\, à l'église");
-    expect(ics).toContain("LOCATION:Jardin\; derrière");
+    expect(ics).toContain("LOCATION:Jardin\\; derrière");
     expect(ics).toContain("DESCRIPTION:Jeux\\net goûter");
     expect(ics).toContain("UID:kermesse@gcc-evenements");
     expect(ics).toContain("DTSTAMP:20261211T090000Z");

@@ -93,3 +93,16 @@ test("BUG-05 : les sous-titres de la cloche partent du bord gauche", async ({ pa
   const [titre, sous] = await lien.locator("span").evaluateAll((els) => els.slice(0, 2).map((e) => e.getBoundingClientRect().left));
   expect(Math.abs(titre - sous)).toBeLessThan(1);
 });
+
+test("l'app installée s'ouvre sur l'Accueil", async ({ request }) => {
+  const manifeste = await (await request.get("/manifest.webmanifest")).json();
+  expect(manifeste.start_url).toBe("/accueil/");
+  expect(manifeste.scope).toBe("/");
+});
+
+test("BUG-10 : en 中文, Mes dates nomme la Table comme les onglets du planning", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("i18nextLng", "zh-CN"));
+  await ouvrir(page, "/mes-services", { ...FEUILLES, Franco_Table_PtD: csv([["", "13/12", "Solène K.", "Maëlys C."]]) });
+  await expect(page.getByText("圣餐预备").first()).toBeVisible();
+  await expect(page.getByText("Prépa. Table")).toHaveCount(0);
+});

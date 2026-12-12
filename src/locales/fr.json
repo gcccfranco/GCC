@@ -5011,6 +5011,8 @@
     "seulementMesDates": "Seulement mes dates",
     "nSurM": "{{n}} sur {{m}} ce trimestre",
     "aucuneDate": "Aucune de tes dates ce trimestre",
+    "nSurMSansPeriode": "{{n}} sur {{m}}",
+    "aucuneDateSansPeriode": "Aucune de tes dates ici",
     "caseARemplir": "À remplir",
     "ouvrirSetlist": "Ouvrir la setlist",
     "partager": "Partager",

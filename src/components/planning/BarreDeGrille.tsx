@@ -62,13 +62,14 @@ export function useFiltreNom(): FiltreNom {
   const { profile } = useProfile()
   const [nom, setNom] = useState("")
   const [mesDates, setMesDates] = useState(false)
-  // Navigation 2.0 (E2) : plus de champ de nom ; « Seulement mes dates » suit le nom de planning du compte et se
-  // retient par planning (l'adresse de la page, ?groupe= compris).
+  // Navigation 2.0 (E2) : plus de champ de nom ; « Seulement mes dates » suit le nom de planning du compte, allumé
+  // au départ (V4 ; la grille l'éteint d'elle-même sans aucune de mes dates) et retenu par page du planning (Paix,
+  // Fidélité et Bonté partagent le choix de la page Groupes : décision déléguée, 12/12).
   const chemin = usePathname() ?? ""
   const cleMesDates = `gcc-nav2-mes-dates:${chemin.replace(/\/$/, "")}`
   useEffect(() => {
     if (!NAVIGATION_2) return
-    try { setMesDates(localStorage.getItem(cleMesDates) === "1") } catch { /* stockage indisponible */ }
+    try { setMesDates(localStorage.getItem(cleMesDates) !== "0") } catch { /* stockage indisponible */ }
   }, [cleMesDates])
   useEffect(() => {
     if (NAVIGATION_2) { setNom(profile?.planningName ?? ""); return }

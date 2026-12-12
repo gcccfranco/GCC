@@ -4954,6 +4954,8 @@
     "seulementMesDates": "只看我的日期",
     "nSurM": "本季度 {{m}} 次中的 {{n}} 次",
     "aucuneDate": "本季度没有你的日期",
+    "nSurMSansPeriode": "{{m}} 次中的 {{n}} 次",
+    "aucuneDateSansPeriode": "这里没有你的日期",
     "caseARemplir": "待填写",
     "ouvrirSetlist": "打开歌单",
     "partager": "分享",

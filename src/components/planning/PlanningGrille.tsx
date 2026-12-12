@@ -246,6 +246,7 @@ export function PlanningGrille({
   const nav2 = NAVIGATION_2 && app
   const mesLignes = aUnNom ? lignes.filter((l) => definition.colonnes.some((c) => estMoi(valeur(l.row[0], c, l.row)))) : []
   const filtreActif = mesDates && aUnNom && (!nav2 || mesLignes.length > 0)
+  const auTrimestre = /^T\d/.test(periode ?? "")
   const affichees = filtreActif ? mesLignes : lignes
   /** Navigation 2.0 (E2) : une case à remplir d'un dimanche à venir (ni optionnelle, ni remplie ailleurs) se dit en rouge. */
   const aRemplir = (date: string, c: ColonneGrille, row: string[]) =>
@@ -905,7 +906,10 @@ export function PlanningGrille({
           <div className="min-w-0">
             <p id={`${idAide}-mes-dates`} className="text-base font-semibold">{t("nav2.seulementMesDates")}</p>
             <p className="text-sm text-muted-foreground">
-              {mesLignes.length ? t("nav2.nSurM", { n: mesLignes.length, m: lignes.length }) : t("nav2.aucuneDate")}
+              {/* « ce trimestre » seulement pour un planning au trimestre (Campus est à l'année, l'EDD par période). */}
+              {mesLignes.length
+                ? t(auTrimestre ? "nav2.nSurM" : "nav2.nSurMSansPeriode", { n: mesLignes.length, m: lignes.length })
+                : t(auTrimestre ? "nav2.aucuneDate" : "nav2.aucuneDateSansPeriode")}
             </p>
           </div>
           <Switch
