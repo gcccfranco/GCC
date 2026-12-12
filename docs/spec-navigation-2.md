@@ -113,15 +113,30 @@ Ses mots : « on retire la page pour les invités quand on arrive sur le site fa
 remplace la décision du 11/12 (« deux onglets, Église puis Chants ») et le § 3.4 du brief sur « S'inscrire ».
 
 - Interrupteur allumé, toute page de l'app demande une session : sans elle, `/login?from=<adresse>`, puis retour à
-  l'adresse demandée. Restent ouvertes : `/login`, `/signup`, la page de mot de passe oublié, les routes API, les
+  l'adresse demandée. Restent ouvertes : `/login` (qui porte aussi « mot de passe oublié »), `/signup`, les routes API, les
   fichiers (`songs-index.json`, polices, icônes), et l'app GCC Louange (qui a déjà sa garde, hors lot).
 - La garde est côté navigateur (la session Firebase n'est connue que là), comme `RequireAuth` ; la marque « était
   connecté » (`data-connecte`) évite qu'un membre voie la connexion passer au chargement.
 - Ce qui ferme avec elle : les chants et le calendrier publics, la fiche publique d'un évènement, et l'inscription
-  d'une personne sans compte (`sansCompte`, route `api/evenements/inscription`). La route API n'est pas modifiée dans
-  ce lot : sans page, elle n'est plus appelée ; elle sera revue avec le lot BA.
-- Ce qui ne change pas : les droits (aucune règle Firestore ne bouge), la création de compte, l'app installée (qui
-  s'ouvre sur la connexion si la session a expiré).
+  d'une personne sans compte (`sansCompte`, route `api/evenements/inscription`). Interrupteur allumé, cette route
+  refuse aussi une inscription sans compte (sinon elle reste ouverte à qui connaît l'adresse) ; la case « sans
+  compte » du formulaire d'évènement (Back-Office) reste telle quelle, le lot BA la remplacera par le « +N ».
+- Ce qui ne change pas : la création de compte (ouverte ou fermée par le réglage d'aujourd'hui, `registrationOpen`),
+  l'app installée (qui s'ouvre sur la connexion si la session a expiré).
+- **L'écran de connexion devient la porte d'entrée.** Aujourd'hui il n'a ni logo ni langue : les deux venaient de
+  la barre du haut, qui disparaît. Il gagne le logo, « Grace Church » et « 恩典堂 » (capitales initiales, décision
+  déléguée du 12/12), et le choix FR · 中文 ; le thème suit l'appareil. Même chose sur `/signup`.
+- **Une règle Firestore à resserrer, au moment d'allumer** : `evenements` se lit sans session quand
+  `pour == 'eglise'` (`firestore.rules:460`). Une fois la porte en place, plus rien ne doit la lire sans compte :
+  la règle devient `signedIn()`. Comme la base est la même en local et en ligne, ce changement **n'entre pas dans
+  `firestore.rules` pendant le lot** (une publication pour un autre lot casserait le site en ligne, encore ouvert aux
+  visiteurs) ; il est écrit ici et Timothée le fait en même temps qu'il allume l'interrupteur sur Vercel.
+- **Avant d'allumer en ligne** : vérifier qu'aucun évènement à venir n'accepte d'inscription sans compte (Noël,
+  24/12), sinon les personnes qui ont reçu le lien ne peuvent plus s'inscrire.
+- À savoir, hors lot : le planning est un Google Sheet public lu en CSV ; ses noms restent lisibles par qui en a
+  l'adresse, porte ou pas.
+- Le code des visiteurs (`ENTREES_VISITEUR`, bouton « Connexion » de la barre du haut) n'est plus monté
+  interrupteur allumé ; il n'est pas supprimé (ménage plus tard).
 - **Lot BA, réponse de Timothée (12/12, après avis d'un membre de l'église)** : une personne extérieure vient
   toujours par un membre, qui l'inscrit en « +1 » (nom, prénom, « sous la responsabilité de la personne qui l'a
   invité »). Le site invité est abandonné (le site vitrine de l'église n'est pas de ce projet) ; le
@@ -153,7 +168,7 @@ Allumé. « Onglet » = l'entrée de barre qui s'allume.
 | `/notifier`, `/admin` (interrupteur `BACK_OFFICE` coupé) | Profil, mêmes conditions qu'aujourd'hui | aucun |
 | `/accords`, `/harmonie/*` (espace Musiciens) | Profil › Mes applis › GCC Louange › Outils ; adresses inchangées (renvoyées vers `/musiciens` si `RETRAIT_LOUANGE`) | Louange |
 | `/back-office/*` | inchangé, ouvert par Mes applis et « À remplir » | barre du Back-Office |
-| `/login`, `/signup` | inchangés (le logo y reste) | — |
+| `/login`, `/signup` | porte d'entrée : logo, « Grace Church · 恩典堂 », langue (§ 2.5) | — |
 
 ### 3.2 Fonctions et blocs
 
@@ -296,7 +311,8 @@ Toutes derrière `NAVIGATION_2`. Ordre : N1, N2, E1, E2, E3, E4, D1, C1, F1. Un 
 - Louange : contrôle segmenté Setlists · Chants en tête de `/setlists` et `/songs`, l'onglet rouvre le dernier vu ;
   Église : Évènements · Salles.
 - Barre du haut retirée au téléphone et à la tablette portrait, `--nav-h` ramenée à la zone sûre ; `EnTetePage`
-  reçoit la cloche et le cercle (pages principales). Porte de connexion du § 2.5. Logo et sélecteur
+  reçoit la cloche et le cercle (pages principales). Porte de connexion du § 2.5 (garde, écran de connexion
+  refait, route d'inscription sans compte fermée). Logo et sélecteur
   retirés au téléphone et à la tablette ; la barre latérale (ordinateur, tablette paysage) garde le logo, suivi de
   « GCC », sans sélecteur.
 - Barre d'onglets toujours visible (BUG-11) ; + dans l'en-tête.
@@ -327,6 +343,9 @@ Toutes derrière `NAVIGATION_2`. Ordre : N1, N2, E1, E2, E3, E4, D1, C1, F1. Un 
 - « Bientôt dans l'église » : prochain évènement visible (`canSeeEvenement`, sans les réunions).
 - « Active les notifications » tant qu'elles sont coupées et possibles (`isPushSupported`, permission non refusée) :
   Activer (`subscribeToPush`) et Plus tard (masquée 14 jours sur l'appareil).
+- Compte sans nom de planning, ou sans aucune date à venir (cas fréquent maintenant que tout le monde passe par la
+  connexion) : à la place de « Ton prochain service », une carte « Relie ton compte au planning » → `/profil` (nom
+  dans les plannings), ou « Aucun service prévu » ; le reste de l'Accueil est le même.
 - Verset en bas.
 - Grand écran : deux colonnes comme la planche (ordinateur).
 - **Critères** : salutation aux trois moments (horloge simulée) ; les trois services d'un même jour apparaissent
@@ -451,4 +470,5 @@ scripts/build-fonts.py` après tout ajout (CLAUDE.md).
 | 11/12/2026 | Spec | 94de8b4 | — | Écrite en session cloud, après lecture du brief, de la planche (modèle A, trois profils, semaine et dimanche) et du code. Attend le go de Timothée. |
 | 12/12/2026 | Spec, reprise | 038b297 | — | Réponses de Timothée : Fidélité 14:30 ; C2 hors lot ; tous les bugs du lot D à corriger ; logo gardé sur ordinateur, « Grace Church » pour le visiteur. V1, V2, V4 à V7 sans objection : appliquées. Attend le go explicite. |
 | 12/12/2026 | Spec, reprise | d7e586b | — | Nom chinois du visiteur : 恩典堂 ; tout bug vu pendant le lot se corrige (F1). |
-| 12/12/2026 | Spec, reprise | (ce commit) | — | Plus de visiteur : connexion d'abord (§ 2.5) ; réponse sur le lot BA notée (« +1 » par un membre), hors lot. |
+| 12/12/2026 | Spec, reprise | 48d31ee | — | Plus de visiteur : connexion d'abord (§ 2.5) ; réponse sur le lot BA notée (« +1 » par un membre), hors lot. |
+| 12/12/2026 | Spec, ajustements | (ce commit) | — | Relecture après « connexion d'abord » : écran de connexion comme porte (logo, nom, langue), route d'inscription sans compte fermée avec l'interrupteur, règle `evenements` à resserrer à l'allumage (hors du fichier pendant le lot), vérification de Noël avant d'allumer, Accueil d'un compte sans service. |
