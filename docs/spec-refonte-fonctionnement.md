@@ -191,4 +191,9 @@ autre fichier, soit listée ici comme retirée ; le hook est essayé sur un faux
     depuis le 11/12/2026 ») mis à jour.
   - Branche : **`sous-domaines` devient la branche de travail commune** (Timothée, 11/12/2026 : « on va travailler
     sur celle là ») ; `claude/corrections-design` n'avance plus depuis le 29/11.
+- **12/12/2026, relecture adversariale** : le garde-fou git laissait passer dix formes (`git checkout main && … && git
+  push`, `git switch main; git push origin HEAD`, `--all`, une parenthèse, `&`, `then`, `--no-pager`, `-uf`, `git branch
+  -d`, `git add -Av`). Réécrit : la commande se découpe en mots comme le fait le shell (un message de commit ou le
+  corps d'un heredoc n'est pas une commande), chaque mot `git` ouvre une sous-commande, la branche où la commande
+  passe compte pour un push sans cible. 54 formes rejouées à vide dans `tests/garde-git.spec.ts`.
 - **Reste** : mesurer avec `/usage` et `/doctor prompt-audit` dans une session sur le Mac ; spécifier AX.

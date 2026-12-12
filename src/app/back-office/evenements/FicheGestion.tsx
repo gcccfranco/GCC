@@ -30,6 +30,7 @@ import { fdFullL } from "@/lib/planning/utils"
 import { categoryLabel } from "@/lib/serviceColors"
 import { cn } from "@/lib/utils"
 import { TOUCHER_44 } from "@/lib/toucher44"
+import { langueSalle, lieuAffiche } from "@/lib/salles/salles"
 import type { Evenement, Inscription, Invite } from "@/types/evenement"
 import type { UserProfile } from "@/types/user"
 import { TypePour } from "@/app/evenements/EvenementCard"
@@ -83,7 +84,7 @@ export function FicheGestion({ e, user, profile, onSupprimer, erreur, onChange }
       ? t("evenements.du", { from: fdFullL(e.date, i18n.language), to: fdFullL(e.dateFin, i18n.language) })
       : fdFullL(e.date, i18n.language)] as [typeof CalendarDays, string]]),
     ...(e.heure ? [[Clock, `${e.heure}${e.heureFin ? ` – ${e.heureFin}` : ""}`] as [typeof CalendarDays, string]] : []),
-    ...(e.lieu ? [[MapPin, e.lieu] as [typeof CalendarDays, string]] : []),
+    ...(lieuAffiche(e) ? [[MapPin, lieuAffiche(e, langueSalle(i18n.language))] as [typeof CalendarDays, string]] : []),
     [Users, publicLabel],
     [Info, t("backOffice.gestion.contact", { nom: e.contact || e.organisateurNom })],
   ]

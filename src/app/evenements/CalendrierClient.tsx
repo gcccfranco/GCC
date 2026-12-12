@@ -121,7 +121,7 @@ export function CalendrierClient({ enTete, peutCreer, children }: {
   const premiereEntree = premier ? undefined : upcoming.flatMap((g) => g.elements).find((x) => x.source === "sheet")
   // Rien à ouvrir à droite (ni fiche, ni entrée du Sheet, ni fête) : en grand, la liste prend seule la colonne et le
   // message vide y entre, au lieu d'une carte réduite au lien du guide à côté d'un message qui flotte (fin du lot AY).
-  const rienAOuvrir = !chargement && !premier && !premiereEntree && !enVue
+  const rienAOuvrir = !chargement && !(avecAgenda && sheetEnLecture) && !premier && !premiereEntree && !enVue
   // Agencement AS12 : tablette portrait (un volet, md) à trois cartes ou plus = une seule rangée qui défile ;
   // cartes à 44 % pour que la troisième dépasse. Barre de défilement masquée au toucher seulement (pas en grand).
   const total = grandes.length + (enVue ? 1 : 0)

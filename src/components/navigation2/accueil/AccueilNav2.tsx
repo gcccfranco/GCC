@@ -36,7 +36,7 @@ import { serviceButtonFill } from "@/lib/serviceButton"
 import { TOUCHER_44 } from "@/lib/toucher44"
 import { isIOS, isPushSupported, isStandalone, isSubscribed, permissionState, subscribeToPush } from "@/lib/push/client"
 import { maintenant, isoLocal, heureLocale } from "@/lib/accueil/horloge"
-import { langueSalle } from "@/lib/salles/salles"
+import { langueSalle, lieuAffiche } from "@/lib/salles/salles"
 import { HORAIRES, libelleSalle } from "@/lib/accueil/horaires"
 import {
   creneauxDuDimanche, dimancheAffiche, enModeDimanche, lignesDuDimanche, momentDuDimanche, salutation, tempsDeGroupeDe, type LigneDimanche,
@@ -258,7 +258,7 @@ function Bientot({ evenement }: { evenement: Evenement }) {
         <Tile color={PLANNING_COLORS.scene} big={jour.getDate()} small={new Intl.DateTimeFormat(locale(i18n.language), { month: "short" }).format(jour)} size="lg" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-base font-bold">{evenement.titre}</span>
-          <span className="block truncate text-sm text-muted-foreground">{[majuscule(quand), evenement.lieu].filter(Boolean).join(" · ")}</span>
+          <span className="block truncate text-sm text-muted-foreground">{[majuscule(quand), lieuAffiche(evenement, langueSalle(i18n.language))].filter(Boolean).join(" · ")}</span>
         </span>
         <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground/70" />
       </Link>

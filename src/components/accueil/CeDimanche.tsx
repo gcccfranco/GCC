@@ -14,6 +14,7 @@ import { PLANNING_COLORS } from "@/lib/serviceColors"
 import { serviceButtonFill } from "@/lib/serviceButton"
 import { TOUCHER_44 } from "@/lib/toucher44"
 import { porteLeNom } from "@/lib/planning/accueil"
+import { langueSalle, lieuAffiche } from "@/lib/salles/salles"
 import { isFirstSundayOfMonth } from "@/lib/planning/utils"
 import { Tile } from "@/components/ui/tile"
 import type { Evenement } from "@/types/evenement"
@@ -308,7 +309,7 @@ export function CeDimanche({
           const quand = [
             majuscule(new Intl.DateTimeFormat(locale, { weekday: "long" }).format(jour)),
             e.heure,
-            e.lieu,
+            lieuAffiche(e, langueSalle(i18n.language)),
           ].filter(Boolean).join(" · ")
           return (
             <li key={e.id} className={disposition === "grand" ? "min-w-0" : "border-t border-border/70 py-2 first:border-t-0"}>

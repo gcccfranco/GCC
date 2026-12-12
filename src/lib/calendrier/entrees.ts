@@ -38,6 +38,7 @@ import type { LignePetitDej } from "@/types/petitDej";
 import type { Fois, Tache } from "@/types/tache";
 import type { NotifLang, UserProfile } from "@/types/user";
 import { libelleQui } from "@/lib/fetes/qui";
+import { langueSalle, lieuAffiche } from "@/lib/salles/salles";
 
 export type SourceCalendrier = "services" | "evenements" | "taches" | "reunions" | "scene" | "petitDej" | "setlists";
 
@@ -373,7 +374,7 @@ function evenements(d: DonneesCalendrier, c: ContexteCalendrier, debut: string, 
     const compteur = avecCompteur ? (e.placesMax ? `${e.inscrits}/${e.placesMax}` : String(e.inscrits)) : undefined;
     const compteurAria = avecCompteur ? m.inscrits(e.inscrits, e.placesMax) : undefined;
     const complet = avecCompteur && !!e.placesMax && e.inscrits >= e.placesMax;
-    const detail = joindre([plage(e.heure, e.heureFin), e.lieu]);
+    const detail = joindre([plage(e.heure, e.heureFin), lieuAffiche(e, langueSalle(c.lang))]);
     const deplacable = peutDeplacer(c.user, c.profile, { source, evenement: e }, c.today);
     // Une fin mal formée ne compte pas ; on ne parcourt que les jours de la fenêtre.
     const dernier = ISO.test(e.dateFin) && e.dateFin > e.date ? e.dateFin : e.date;

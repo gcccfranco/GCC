@@ -271,6 +271,12 @@ du journal est du 08/11/2026 : ce qui s'est passé depuis n'est pas écrit ici.*
 
 ## Ce qui reste ouvert
 
+- **Relecture adversariale du 12/12/2026** (`b8c6b9e..de86844` : AY, BA, App Musiciens, AU) : sept constats importants
+  et les mineurs corrigés le soir même sur `sous-domaines` (go de Timothée « oui go pour tout corriger ») ; détail dans
+  la dernière ligne d'Avancement de `spec-navigation-2.md`, `spec-app-musiciens.md`, `spec-inscription-invites.md` et
+  dans `spec-refonte-fonctionnement.md`. **À la main, par Timothée** : publier `firestore.rules` (règles `invites` et
+  `reglages`) ; essai sur iPhone et iPad (hors ligne de l'app Musiciens installée, `.ics`, zones sûres).
+
 Mentions encore ouvertes à la dernière écriture de chaque section ; plusieurs datent d'avant la fusion de fin octobre
 et **n'ont pas été reconfirmées** : vérifier dans le § Avancement de la spec avant d'agir. Les points « à la main »
 (règles, scripts, 中文) sont **à faire confirmer par Timothée** : certains sont peut-être déjà faits.

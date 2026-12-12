@@ -304,8 +304,8 @@ export function commence(jour: string, debut: string, today: string, maintenant:
 export type Place = { jour: string; debut: string; fin: string };
 
 /** Où déplacer une réservation (le Calendrier) : dans chaque fenêtre libre d'un jour à venir assez longue pour sa
- *  durée, la même heure de début si elle y tient, sinon le début de la fenêtre. `autresDu` : les autres occupations
- *  de la scène ; `sauf` : la réservation qu'on déplace. */
+ *  durée, le début de la fenêtre et, si elle y tient, la même heure de début (deux places quand elles diffèrent).
+ *  `autresDu` : les autres occupations de la scène ; `sauf` : la réservation qu'on déplace. */
 export function creneauxLibres<C extends CreneauLike & { id: string }>(
   saison: Pick<Saison, "debut" | "fin" | "plages">,
   jourJ: string,

@@ -35,11 +35,14 @@
       ".next-coupe/types/**/*.ts",
       ".next-coupe/dev/types/**/*.ts",
       ".next-retrait/types/**/*.ts",
-      ".next-retrait/dev/types/**/*.ts"
+      ".next-retrait/dev/types/**/*.ts",
+      ".next-nav2/types/**/*.ts",
+      ".next-nav2/dev/types/**/*.ts"
     ],
     "exclude": [
       "node_modules",
       ".next-coupe",
-      ".next-retrait"
+      ".next-retrait",
+      ".next-nav2"
     ]
   }

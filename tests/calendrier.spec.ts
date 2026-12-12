@@ -308,6 +308,14 @@ test.describe("sources du calendrier (pur)", () => {
     expect(e[1]).toMatchObject({ heure: "12:00", heureFin: "14:00", detail: "12:00 – 14:00 · Salle 1", compteur: "3", compteurAria: "3 inscrits" });
   });
 
+  // Relecture du 12/12 : le lieu d'un évènement posé dans une salle de l'église restait en français en 中文.
+  test("évènements : la salle de l'église est nommée dans la langue de l'app (« 信实教室 · 小班 » en 中文)", () => {
+    const d = vide();
+    d.evenements = [evenement({ id: "repas", titre: "Repas", lieu: "Salle Fidélité", salle: "fidelite" })];
+    expect(de(entreesCalendrier(...OCT, d, ctx(ADMIN, null)), "evenements")[0].detail).toBe("19:00 · Salle Fidélité · 小班");
+    expect(de(entreesCalendrier(...OCT, d, ctx(ADMIN, null, "zh-CN")), "evenements")[0].detail).toBe("19:00 · 信实教室 · 小班");
+  });
+
   test("évènements : un évènement sur plusieurs jours a une entrée par jour, l'heure le premier jour", () => {
     const d = vide();
     d.evenements = [evenement({ id: "camp", titre: "Camp", date: "2026-10-30", dateFin: "2026-11-01", heure: "18:00" })];

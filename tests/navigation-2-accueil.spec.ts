@@ -163,3 +163,22 @@ test("pur : salutation, dimanche montré et lignes d'un dimanche d'Interfranco",
   expect(lignes[2].mesRoles).toEqual(["Piano"]);
   expect(lignes[2].equipes[0].roles[0]).toEqual(["planning.roles.presidence", "Ysé D."]);
 });
+
+// Relecture du 12/12 : « Bientôt dans l'église » montrait le lieu brut ; une salle de l'église restait en français en 中文.
+for (const [langue, salle] of [["fr", "Salle Fidélité · 小班"], ["zh-CN", "信实教室 · 小班"]] as const) {
+  test(`Bientôt dans l'église : la salle de l'évènement est nommée dans la langue de l'app (${langue})`, async ({ page }) => {
+    await feuilles(page);
+    await page.clock.setFixedTime(new Date("2026-12-11T10:00:00"));
+    if (langue === "zh-CN") await page.addInitScript(() => localStorage.setItem("i18nextLng", "zh-CN"));
+    await signInAs(page, SERVITEUR, {
+      "evenements/repas": {
+        titre: "Repas de Noël", type: "eglise", pour: "eglise", date: "2026-12-19", heure: "12:30", heureFin: "", dateFin: "",
+        lieu: "Salle Fidélité", salle: "fidelite", description: "", liens: [], images: [], placesMax: null, inscriptions: "auto",
+        inscriptionDebut: "", inscriptionFin: "", sansCompte: false, lienExterne: "", contact: "", organisateurUid: "u-autre",
+        organisateurNom: "Odile T.", epingle: false, expiresAt: null, inscrits: 0, createdAt: "2026-12-01T10:00:00Z", updatedAt: "2026-12-01T10:00:00Z",
+      },
+    }, "/accueil");
+    await expect(page.getByTestId("bientot")).toContainText("Repas de Noël");
+    await expect(page.getByTestId("bientot")).toContainText(salle);
+  });
+}
