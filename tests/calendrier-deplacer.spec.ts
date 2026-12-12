@@ -203,25 +203,34 @@ test.describe("déplacer (pur)", () => {
       .toMatchObject({ type: "evenement", prevenir: "membres", champs: { date: "2026-10-05" } });
   });
 
-  test("créneau : les créneaux libres du jour visé (grille de U1), la même heure d'office si elle est libre", () => {
+  // Lot AR T5b (spec-salles.md, décision déléguée du 16/11) : plus de grille ; dans chaque fenêtre libre du jour visé,
+  // la même heure de début si elle y tient, sinon le début de la fenêtre, à la durée de la réservation.
+  test("créneau : les fenêtres libres du jour visé, la même heure d'office si elle y tient", () => {
     const c25 = creneau({ id: "c25" });
     const c11 = creneau({ id: "c11", dimanche: "2026-10-11", debut: "14:00", fin: "15:30" });
     const scene = [{ programme: programme(), creneaux: [c25, c11] }];
     const plan = planDeplacement(entree("scene", "c25", "2026-10-25"), "2026-10-11", donnees({ scene }), horloge);
+    // Une fenêtre, 15:30 – 19:00 : son début et la même heure (17:00).
     expect(plan).toMatchObject({
       type: "creneau",
       programmeId: "noel",
       places: [
-        { jour: "2026-10-11", debut: "16:00", fin: "17:00" },
+        { jour: "2026-10-11", debut: "15:30", fin: "16:30" },
         { jour: "2026-10-11", debut: "17:00", fin: "18:00" },
-        { jour: "2026-10-11", debut: "18:00", fin: "19:00" },
       ],
       parDefaut: { jour: "2026-10-11", debut: "17:00", fin: "18:00" },
     });
-    // 16:00 prise : rien d'office, la personne choisit.
+    // 17:00 prise : deux fenêtres (15:30 – 17:00, 18:00 – 19:00), leurs débuts, rien d'office.
     const c11b = creneau({ id: "c11b", dimanche: "2026-10-11", debut: "17:00", fin: "18:00" });
     const plein = planDeplacement(entree("scene", "c25", "2026-10-25"), "2026-10-11", donnees({ scene: [{ ...scene[0], creneaux: [c25, c11, c11b] }] }), horloge);
-    expect(plein).toMatchObject({ type: "creneau", parDefaut: null });
+    expect(plein).toMatchObject({
+      type: "creneau",
+      places: [
+        { jour: "2026-10-11", debut: "15:30", fin: "16:30" },
+        { jour: "2026-10-11", debut: "18:00", fin: "19:00" },
+      ],
+      parDefaut: null,
+    });
   });
 
   test("créneau : jour fermé (sans plage, hors saison, jour J) ou sans place libre = refus nommé", () => {
@@ -421,7 +430,7 @@ const panneauADroite = (info: TestInfo) => info.project.name.startsWith("ordinat
 const GLISSER = "glisser : vue Mois sur ordinateur et tablettes ; le téléphone passe par « Déplacer… »";
 /** Les écritures des sources du calendrier (la connexion écrit aussi son profil, ailleurs). */
 const ecritures = (db: Awaited<ReturnType<typeof ouvrir>>) =>
-  db.writes.filter((w) => /^(evenements|equipes\/[^/]+\/taches|programmes|setlists|petitDej)\//.test(w.path));
+  db.writes.filter((w) => /^(evenements|equipes\/[^/]+\/taches|programmes|setlists|petitDej|reservations)\//.test(w.path));
 
 /** Soulève `source` et l'amène au-dessus de `cible`, sans lâcher. */
 async function soulever(page: Page, source: Locator, cible: Locator) {
@@ -612,20 +621,21 @@ test.describe("C6 : glisser en vue Mois", () => {
     ]);
   });
 
-  test("créneau : la confirmation propose les créneaux libres du jour visé, la même heure cochée ; « Déplacer » écrit jour et heures (ordinateur et tablettes)", async ({ page }, info) => {
+  test("créneau : la confirmation propose les fenêtres libres du jour visé, la même heure cochée ; « Déplacer » écrit jour et heures (ordinateur et tablettes)", async ({ page }, info) => {
     test.skip(estTelephone(info), GLISSER);
     const db = await ouvrir(page);
     await glisser(page, jour(page, "2026-10-25").locator('[data-source="scene"]'), jour(page, "2026-10-11"));
     const dlg = page.getByRole("alertdialog", { name: /^Déplacer « Scène · Chant Jeunes » du dimanche 25 au dimanche 11 octobre \?$/ });
     const places = dlg.getByRole("radiogroup", { name: "Créneaux libres le dimanche 11 octobre" });
-    await expect(places.getByRole("radio")).toHaveCount(3);
-    await expect(places.getByRole("radio", { name: "16:00 – 17:00" })).not.toBeChecked();
+    // Fenêtre libre 15:30 – 19:00 (AR T5b) : son début, et la même heure, cochée.
+    await expect(places.getByRole("radio")).toHaveCount(2);
+    await expect(places.getByRole("radio", { name: "15:30 – 16:30" })).not.toBeChecked();
     await expect(places.getByRole("radio", { name: "17:00 – 18:00" })).toBeChecked();
-    await places.getByRole("radio", { name: "18:00 – 19:00" }).check();
+    await places.getByRole("radio", { name: "15:30 – 16:30" }).check();
     await dlg.getByRole("button", { name: "Déplacer", exact: true }).click();
     await expect(dlg).toHaveCount(0);
     expect(ecritures(db)).toMatchObject([
-      { method: "PATCH", path: "reservations/c25", data: { date: "2026-10-11", debut: "18:00", fin: "19:00" } },
+      { method: "PATCH", path: "reservations/c25", data: { date: "2026-10-11", debut: "15:30", fin: "16:30" } },
     ]);
   });
 
