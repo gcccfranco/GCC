@@ -3,9 +3,11 @@
 // afficher dans la cloche les push qui n'ont AUCUNE autre trace persistée. Les
 // notifications « setlist prête » et « annonce » ne passent pas par ici : elles
 // apparaissent déjà dans la cloche via les collections setlists / annonces.
-// Serveur uniquement (Admin SDK, contourne firestore.rules).
+// Serveur uniquement : persistées dans gcc_import.notifications.
 
-import { adminDb } from "./admin";
+import { notifications } from "@/db/schema";
+import { db } from "@/lib/server/db";
+import { newId } from "@/lib/server/ids";
 
 /** Chemin interne avec sa barre finale (le site sert ses pages ainsi ; sans elle, c'est une redirection 308 que le
  *  service worker ne rejoue pas hors ligne). La barre se met avant « ? » et « # » ; une adresse à extension est laissée. */
@@ -33,14 +35,14 @@ export interface RecordNotificationInput {
 
 /** Écrit l'entrée de cloche correspondant à un envoi push. N'écrit rien si
  *  personne n'est ciblé (ni destinataires, ni diffusion) — évite les docs
- *  orphelins, donc des lectures inutiles côté cloche. La date est un vrai
- *  timestamp Firestore (≠ notifLog qui stocke un nombre) pour permettre le tri
- *  et la requête incrémentale `createdAt > since` côté client. */
+ *  orphelins, donc des lectures inutiles côté cloche. La date persistée permet
+ *  le tri et la requête incrémentale `createdAt > since` côté client. */
 export async function recordNotification(input: RecordNotificationInput): Promise<void> {
   const recipients = [...new Set(input.recipients ?? [])];
   const everyone = input.everyone ?? false;
   if (!everyone && recipients.length === 0) return;
-  await adminDb().collection("notifications").add({
+  await db.insert(notifications).values({
+    id: newId(),
     title: input.title,
     body: input.body,
     url: avecBarreFinale(input.url),

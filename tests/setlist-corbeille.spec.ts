@@ -67,10 +67,10 @@ const ecrituresSetlists = (db: { writes: { method: string; path: string }[] }) =
   db.writes.filter((w) => w.path.startsWith("setlists")).map((w) => `${w.method} ${w.path}`);
 
 test("fiche : le créateur met à la corbeille, le bandeau propose d'annuler", async ({ page }) => {
-  const masques: string[][] = [];
+  const appelsCorbeille: string[] = [];
   page.on("request", (r) => {
-    if (r.method() !== "PATCH" || !r.url().includes("/setlists/c1")) return;
-    masques.push(new URL(r.url()).searchParams.getAll("updateMask.fieldPaths"));
+    if (!r.url().includes("/api_test/setlists/c1/corbeille")) return;
+    appelsCorbeille.push(`${r.method()} ${new URL(r.url()).pathname}`);
   });
   const db = await ouvrir(page, NINA, { "setlists/c1": setlist({ title: "Culte des familles", date: "2099-01-10" }) }, "/setlists/c1");
   await expect(page.getByRole("heading", { name: "Culte des familles" })).toBeVisible();
@@ -83,10 +83,10 @@ test("fiche : le créateur met à la corbeille, le bandeau propose d'annuler", a
   const bandeau = page.getByTestId("bandeau-corbeille");
   await expect(bandeau).toHaveText(/Setlist mise à la corbeille/);
   expect(new URL(page.url()).pathname.replace(/\/$/, "")).toBe("/setlists");
-  expect(ecrituresSetlists(db)).toEqual(["PATCH setlists/c1"]);
+  expect(ecrituresSetlists(db)).toEqual(["POST setlists/c1"]);
   expect(db.writes.find((w) => w.path === "setlists/c1")!.data).toMatchObject({ supprimeePar: NINA.uid, supprimeeLe: expect.any(String) });
   expect(db.writes.some((w) => w.method === "DELETE")).toBe(false);
-  expect(masques[0]).toEqual(["supprimeeLe", "supprimeePar"]);
+  expect(appelsCorbeille).toEqual(["POST /api_test/setlists/c1/corbeille"]);
   // Le paramètre `?corbeille=` ne reste pas dans l'adresse.
   await expect.poll(() => new URL(page.url()).search).not.toContain("corbeille");
 
@@ -95,9 +95,11 @@ test("fiche : le créateur met à la corbeille, le bandeau propose d'annuler", a
   await expect.poll(() => db.doc("setlists/c1")).toBeDefined();
   await expect.poll(() => "supprimeeLe" in (db.doc("setlists/c1") ?? {})).toBe(false);
   expect(db.doc("setlists/c1")).not.toHaveProperty("supprimeePar");
-  // Annuler ne touche que ces deux champs : le masque les nomme, le corps n'en porte aucun.
-  expect(masques[1]).toEqual(["supprimeeLe", "supprimeePar"]);
-  expect(ecrituresSetlists(db)).toEqual(["PATCH setlists/c1", "PATCH setlists/c1"]);
+  expect(appelsCorbeille).toEqual([
+    "POST /api_test/setlists/c1/corbeille",
+    "DELETE /api_test/setlists/c1/corbeille",
+  ]);
+  expect(ecrituresSetlists(db)).toEqual(["POST setlists/c1", "DELETE setlists/c1/corbeille"]);
   await expect(page.getByText("Culte des familles").first()).toBeVisible();
 });
 
@@ -131,7 +133,7 @@ test("une setlist à la corbeille n'est ni dans « À venir » ni dans « Archiv
   await expect(page.getByTestId("corbeille")).toHaveCount(0);
   await expect(page.getByRole("main").getByRole("listitem").filter({ hasText: "Veillée de printemps" })).toBeVisible();
   expect(db.doc("setlists/c2")).not.toHaveProperty("supprimeeLe");
-  expect(ecrituresSetlists(db)).toEqual(["PATCH setlists/c2"]);
+  expect(ecrituresSetlists(db)).toEqual(["DELETE setlists/c2/corbeille"]);
 });
 
 test("« Mes setlists » ne montre pas une setlist privée mise à la corbeille", async ({ page }) => {

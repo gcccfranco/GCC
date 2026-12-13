@@ -1,7 +1,48 @@
-import type { CleCollection } from "@/db/schema/documents";
 import type { Doc, Donnees } from "@/lib/donneesTypes";
 
-export type { CleCollection, Doc, Donnees };
+export type {
+  Doc,
+  Donnees,
+};
+
+/** Collections conservées par le moteur générique en attente d'une architecture dédiée. */
+export type CleCollection =
+  | "setlists"
+  | "setlists/history"
+  | "setlists/versions"
+  | "programmes"
+  | "programmes/creneaux"
+  | "reservations"
+  | "evenements"
+  | "evenements/inscriptions"
+  | "evenements/sujets"
+  | "equipes"
+  | "equipes/taches"
+  | "equipes/taches/fois"
+  | "groupes"
+  | "plannings"
+  | "planningReleases"
+  | "plannings/dimanches"
+  | "plannings/history"
+  | "petitDej"
+  | "users/absences"
+  | "annotations"
+  | "pushSubscriptions"
+  | "partitions"
+  | "harmonie"
+  | "harmonie/rejets"
+  | "harmonie/idees"
+  | "annonces"
+  | "songProposals"
+  | "reports"
+  | "notifications"
+  | "notifLog"
+  | "usage"
+  | "surveyResponses"
+  | "notifPrefs"
+  | "coursProgres"
+  | "onboarding"
+  | "backOffice";
 
 /** Le stockage vu par le moteur (Postgres en production, mémoire dans les tests). */
 export interface Depot {

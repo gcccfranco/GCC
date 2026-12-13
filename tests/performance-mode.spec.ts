@@ -307,7 +307,7 @@ test.describe("tonalité choisie sur la page du chant", () => {
       const writes: string[] = [];
       page.on("request", (r) => {
         // Seules les écritures de la setlist comptent (la navbar écrit la langue dans notifPrefs).
-        if (/firestore\.googleapis\.com.*\/documents\/setlists\//.test(r.url()) && r.method() !== "GET" && !r.url().endsWith(":runQuery")) writes.push(`${r.method()} ${r.url()}`);
+        if (/\/api_test\/setlists(?:\/[^/?]+)?(?:\?.*)?$/.test(r.url()) && r.method() !== "GET") writes.push(`${r.method()} ${r.url()}`);
       });
       await page.addInitScript(() => localStorage.setItem("perf-role-preset", "pianiste"));
       await signInAs(page, MUSICIEN, {

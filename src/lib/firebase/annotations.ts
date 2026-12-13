@@ -1,18 +1,5 @@
 import { delaiMax } from "@/lib/delaiMax";
-import { auth } from "@/lib/firebase/config";
-
-const FS_BASE =
-  "https://firestore.googleapis.com/v1/projects/gcclouange/databases/(default)/documents";
-
-async function authHeader(): Promise<Record<string, string>> {
-  if (!auth.currentUser) return {};
-  const token = await auth.currentUser.getIdToken();
-  return { Authorization: `Bearer ${token}` };
-}
-
-function docId(userId: string, setlistId: string, pageKey: string) {
-  return `${userId}__${setlistId}__${pageKey}`;
-}
+import { checkPostgresApi, fetchPostgresApi } from "./api";
 
 /**
  * Charge les traits vectoriels (champ `strokes`, JSON sérialisé).
@@ -21,47 +8,40 @@ function docId(userId: string, setlistId: string, pageKey: string) {
  * l'appelant n'initialise pas la page à vide et n'enregistre rien, sinon le premier trait écraserait les anciens.
  */
 export async function loadAnnotation(
-  userId: string,
+  _userId: string,
   setlistId: string,
   pageKey: string,
 ): Promise<string | null> {
-  const headers = await authHeader();
-  const id = docId(userId, setlistId, pageKey);
-  const res = await fetch(`${FS_BASE}/annotations/${encodeURIComponent(id)}`, {
-    headers,
-    signal: delaiMax(10_000),
-  });
+  const res = await fetchPostgresApi(
+    `/api_test/annotations/${encodeURIComponent(setlistId)}/${encodeURIComponent(pageKey)}`,
+    {
+      signal: delaiMax(10_000),
+    },
+  );
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`Annotations illisibles (HTTP ${res.status})`);
-  const raw = await res.json();
-  return (raw.fields?.strokes?.stringValue as string) ?? null;
+  await checkPostgresApi(res);
+  const data = await res.json() as { strokes?: unknown };
+  if (data.strokes !== null && typeof data.strokes !== "string") {
+    throw new Error("Annotation invalide reçue de l'API");
+  }
+  return data.strokes ?? null;
 }
 
 export async function saveAnnotation(
-  userId: string,
+  _userId: string,
   setlistId: string,
   pageKey: string,
   strokesJson: string,
 ): Promise<void> {
   try {
-    const headers = await authHeader();
-    const id = docId(userId, setlistId, pageKey);
-    const encodedId = encodeURIComponent(id);
-    const docName = `projects/gcclouange/databases/(default)/documents/annotations/${id}`;
-    await fetch(
-      `${FS_BASE}/annotations/${encodedId}?updateMask.fieldPaths=strokes&updateMask.fieldPaths=updatedAt`,
+    const res = await fetchPostgresApi(
+      `/api_test/annotations/${encodeURIComponent(setlistId)}/${encodeURIComponent(pageKey)}`,
       {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json", ...headers },
-        body: JSON.stringify({
-          name: docName,
-          fields: {
-            strokes: { stringValue: strokesJson },
-            updatedAt: { timestampValue: new Date().toISOString() },
-          },
-        }),
+        method: "PUT",
+        body: JSON.stringify({ strokes: strokesJson }),
       },
     );
+    await checkPostgresApi(res);
   } catch {
     // Annotations are best-effort
   }

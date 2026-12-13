@@ -1,90 +1,60 @@
-import {
-  FS_BASE,
-  authHeader,
-  checkRest,
-  toFsFields,
-  fromFsValue,
-  type RawDoc,
-} from "./setlists";
-import { versDate } from "@/lib/utils/formatDate";
+import { checkPostgresApi, fetchPostgresApi } from "./api";
 import type { SongProposal, SongProposalStatus } from "@/types/songProposal";
 
-function fromFsProposal(raw: RawDoc): SongProposal {
-  const id = raw.name.split("/").pop()!;
-  const data = Object.fromEntries(
-    Object.entries(raw.fields ?? {}).map(([k, v]) => [k, fromFsValue(v)])
-  );
+function fromApiProposal(value: unknown): SongProposal {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Proposition invalide reçue de l'API");
+  }
+  const data = value as Record<string, unknown>;
+  const createdAt = data.createdAt == null ? null : new Date(String(data.createdAt));
+  if (createdAt && Number.isNaN(createdAt.getTime())) throw new Error("Date de proposition invalide reçue de l'API");
   return {
-    id,
-    title: (data.title as string) ?? "",
-    youtubeUrl: (data.youtubeUrl as string) ?? "",
-    pdfUrl: (data.pdfUrl as string) ?? "",
+    id: String(data.id ?? ""),
+    title: String(data.title ?? ""),
+    youtubeUrl: String(data.youtubeUrl ?? ""),
+    pdfUrl: String(data.pdfUrl ?? ""),
     status: (data.status as SongProposalStatus) ?? "pending",
-    authorId: (data.authorId as string) ?? "",
-    authorName: (data.authorName as string) ?? "",
-    createdAt: versDate(data.createdAt),
-    ...(data.setlistId ? { setlistId: data.setlistId as string, setlistTitre: (data.setlistTitre as string) ?? "" } : {}),
+    authorId: String(data.authorId ?? ""),
+    authorName: String(data.authorName ?? ""),
+    createdAt,
+    ...(typeof data.setlistId === "string" ? { setlistId: data.setlistId, setlistTitre: String(data.setlistTitre ?? "") } : {}),
   };
 }
 
 /** Toutes les propositions, les plus récentes d'abord (lecture réservée aux admins). */
 export async function getSongProposals(): Promise<SongProposal[]> {
-  const headers = await authHeader();
-  const res = await fetch(`${FS_BASE}:runQuery`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...headers },
-    body: JSON.stringify({
-      structuredQuery: {
-        from: [{ collectionId: "songProposals" }],
-        orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
-      },
-    }),
-  });
-  if (!res.ok) return [];
-  const rows = (await res.json()) as Array<{ document?: RawDoc }>;
-  return rows.filter((r) => r.document).map((r) => fromFsProposal(r.document!));
+  const res = await fetchPostgresApi("/api_test/song-proposals");
+  await checkPostgresApi(res);
+  const rows = await res.json() as unknown;
+  if (!Array.isArray(rows)) throw new Error("Liste de propositions invalide reçue de l'API");
+  return rows.map(fromApiProposal);
 }
 
 export async function createSongProposal(
-  data: Pick<SongProposal, "title" | "youtubeUrl" | "pdfUrl" | "authorId" | "authorName" | "setlistId" | "setlistTitre">
+  data: Pick<SongProposal, "title" | "youtubeUrl" | "pdfUrl" | "setlistId" | "setlistTitre">
 ): Promise<string> {
-  const headers = await authHeader();
-  const fields = {
-    ...toFsFields({ ...data, status: "pending" satisfies SongProposalStatus }),
-    createdAt: { timestampValue: new Date().toISOString() },
-  };
-  const res = await fetch(`${FS_BASE}/songProposals`, {
+  const res = await fetchPostgresApi("/api_test/song-proposals", {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...headers },
-    body: JSON.stringify({ fields }),
+    body: JSON.stringify(data),
   });
-  await checkRest(res);
-  const doc = (await res.json()) as RawDoc;
-  return doc.name.split("/").pop()!;
+  await checkPostgresApi(res);
+  const result = await res.json() as { id?: unknown };
+  if (typeof result.id !== "string") throw new Error("Identifiant de proposition absent de l'API");
+  return result.id;
 }
 
 export async function setProposalStatus(
   id: string,
   status: SongProposalStatus
 ): Promise<void> {
-  const headers = await authHeader();
-  const docName = `projects/gcclouange/databases/(default)/documents/songProposals/${id}`;
-  const res = await fetch(
-    `${FS_BASE}/songProposals/${id}?updateMask.fieldPaths=status`,
-    {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify({ name: docName, fields: toFsFields({ status }) }),
-    }
-  );
-  await checkRest(res);
+  const res = await fetchPostgresApi(`/api_test/song-proposals/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
+  await checkPostgresApi(res);
 }
 
 export async function deleteSongProposal(id: string): Promise<void> {
-  const headers = await authHeader();
-  const res = await fetch(`${FS_BASE}/songProposals/${id}`, {
-    method: "DELETE",
-    headers,
-  });
-  await checkRest(res);
+  const res = await fetchPostgresApi(`/api_test/song-proposals/${encodeURIComponent(id)}`, { method: "DELETE" });
+  await checkPostgresApi(res);
 }

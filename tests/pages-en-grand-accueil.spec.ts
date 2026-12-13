@@ -74,14 +74,13 @@ async function ouvrir(page: Page, profil: FakeProfile = RUTH, feuilles: Record<s
   await signInAs(page, profil, docs, "/planning");
 }
 
-/** Les requêtes sur la collection des setlists (`runQuery`), relevées pendant le test : leur
- *  filtre (`where`) et leur borne (`limit`). Sans l'un ni l'autre, toute la collection est lue. */
+/** Les requêtes sur l'API des setlists : leur borne de date et leur maximum. */
 function lecturesDesSetlists(page: Page) {
-  const lues: { where?: unknown; limit?: number }[] = [];
+  const lues: { from: string | null; max: string | null }[] = [];
   page.on("request", (r) => {
-    if (!r.url().includes(":runQuery")) return;
-    const q = (r.postDataJSON() as { structuredQuery?: { from?: { collectionId: string }[]; where?: unknown; limit?: number } } | null)?.structuredQuery;
-    if (q?.from?.[0]?.collectionId === "setlists") lues.push({ where: q.where, limit: q.limit });
+    const url = new URL(r.url());
+    if (url.pathname !== "/api_test/setlists" || !url.searchParams.has("from")) return;
+    lues.push({ from: url.searchParams.get("from"), max: url.searchParams.get("max") });
   });
   return lues;
 }
@@ -191,9 +190,7 @@ test.describe("Accueil A : les quatre dispositions", () => {
     // Une lecture en trop partirait dès le montage : une seconde suffit à la voir (le réseau
     // n'est jamais au repos sous charge, `networkidle` n'est pas fiable ici).
     await page.waitForTimeout(1000);
-    expect(lues.filter((q) => !q.where && !q.limit), "jamais toute la collection").toEqual([]);
-    const bornees = lues.filter((q) => JSON.stringify(q.where ?? null).includes('"stringValue":"2026-10-04"'));
-    expect([...new Set(bornees.map((q) => q.limit))], "depuis le prochain service, 30 au plus").toEqual([30]);
+    expect(lues, "depuis le prochain service, 30 au plus").toEqual([{ from: "2026-10-04", max: "30" }]);
   });
 
   test("sans service à venir, aucune setlist lue", async ({ page }) => {
@@ -203,7 +200,7 @@ test.describe("Accueil A : les quatre dispositions", () => {
     // Une lecture en trop partirait dès le montage : une seconde suffit à la voir (le réseau
     // n'est jamais au repos sous charge, `networkidle` n'est pas fiable ici).
     await page.waitForTimeout(1000);
-    expect(lues.filter((q) => !q.limit || JSON.stringify(q.where ?? null).includes('"fieldPath":"date"'))).toEqual([]);
+    expect(lues).toEqual([]);
   });
 
   test("« Ce dimanche » : le Culte avec ses rôles et la personne en évidence, Groupes et EDD en une ligne par groupe", async ({ page }, info) => {

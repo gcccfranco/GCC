@@ -1,9 +1,6 @@
-// Abonnement aux notifications Web Push côté navigateur.
-// L'abonnement est stocké dans Firestore via l'API REST (comme le reste du
-// projet) : collection pushSubscriptions, un document par appareil, id
-// `{uid}__{hashEndpoint}` (mirroir des règles, cf. firestore.rules).
+// Abonnement aux notifications Web Push côté navigateur, stocké dans PostgreSQL.
 
-import { FS_BASE, authHeader, toFsFields } from "@/lib/firebase/setlists";
+import { checkPostgresApi, fetchPostgresApi } from "@/lib/firebase/api";
 
 export function isPushSupported(): boolean {
   return (
@@ -49,14 +46,9 @@ function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
   return out;
 }
 
-async function hashEndpoint(endpoint: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(endpoint));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
 /** Demande la permission, abonne l'appareil et enregistre l'abonnement.
  *  Lève une erreur si non supporté ou permission refusée. */
-export async function subscribeToPush(uid: string): Promise<void> {
+export async function subscribeToPush(_uid: string): Promise<void> {
   if (!isPushSupported()) throw new Error("Notifications non supportées sur cet appareil");
 
   const vapid = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
@@ -74,33 +66,28 @@ export async function subscribeToPush(uid: string): Promise<void> {
     }));
 
   const json = sub.toJSON();
-  const id = `${uid}__${await hashEndpoint(sub.endpoint)}`;
-  const headers = await authHeader();
-  const res = await fetch(`${FS_BASE}/pushSubscriptions/${id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json", ...headers },
+  const res = await fetchPostgresApi("/api_test/push-subscriptions", {
+    method: "PUT",
     body: JSON.stringify({
-      fields: toFsFields({
-        uid,
-        endpoint: sub.endpoint,
-        p256dh: json.keys?.p256dh ?? "",
-        auth: json.keys?.auth ?? "",
-        ua: navigator.userAgent,
-        createdAt: new Date().toISOString(),
-      }),
+      endpoint: sub.endpoint,
+      p256dh: json.keys?.p256dh ?? "",
+      auth: json.keys?.auth ?? "",
+      ua: navigator.userAgent,
     }),
   });
-  if (!res.ok) throw new Error("Enregistrement de l'abonnement échoué");
+  await checkPostgresApi(res);
 }
 
-/** Désabonne l'appareil et supprime son document Firestore. */
-export async function unsubscribeFromPush(uid: string): Promise<void> {
+/** Désabonne l'appareil et supprime son enregistrement PostgreSQL. */
+export async function unsubscribeFromPush(_uid: string): Promise<void> {
   if (!isPushSupported()) return;
   const reg = await navigator.serviceWorker.ready;
   const sub = await reg.pushManager.getSubscription();
   if (!sub) return;
-  const id = `${uid}__${await hashEndpoint(sub.endpoint)}`;
-  await sub.unsubscribe().catch(() => {});
-  const headers = await authHeader();
-  await fetch(`${FS_BASE}/pushSubscriptions/${id}`, { method: "DELETE", headers }).catch(() => {});
+  await sub.unsubscribe();
+  const res = await fetchPostgresApi("/api_test/push-subscriptions", {
+    method: "DELETE",
+    body: JSON.stringify({ endpoint: sub.endpoint }),
+  });
+  await checkPostgresApi(res);
 }

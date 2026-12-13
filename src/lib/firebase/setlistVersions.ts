@@ -1,5 +1,5 @@
 import { delaiMax } from "@/lib/delaiMax";
-import { FS_BASE, authHeader, checkRest, fromFsValue, toFsFields, type RawDoc } from "@/lib/firebase/setlists";
+import { checkSetlistsApi, fetchSetlistsApi } from "@/lib/firebase/setlists";
 import type { JianpuChords } from "@/types/setList";
 import { repairCopyIds } from "@/lib/setlist/sectionOrigins";
 
@@ -39,47 +39,33 @@ export type SetlistVersions = {
 
 /** Toutes les versions d'une setlist, par uid de leur auteur. */
 export async function getSetlistVersions(setlistId: string): Promise<Record<string, SetlistVersions>> {
-  const res = await fetch(`${FS_BASE}/setlists/${setlistId}:runQuery`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...(await authHeader()) },
-    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "versions" }] } }),
+  const res = await fetchSetlistsApi(`/${encodeURIComponent(setlistId)}/versions`, {
     // Réseau qui traîne : une erreur au bout de 10 s plutôt qu'une page qui attend (la présidence seule s'affiche).
     signal: delaiMax(10_000),
   });
-  await checkRest(res);
-  const rows = (await res.json()) as Array<{ document?: RawDoc }>;
-  const out: Record<string, SetlistVersions> = {};
-  for (const { document } of rows) {
-    if (!document) continue;
-    const uid = document.name.split("/").pop()!;
-    const data = Object.fromEntries(Object.entries(document.fields).map(([k, v]) => [k, fromFsValue(v)]));
-    out[uid] = {
+  await checkSetlistsApi(res);
+  const rows = await res.json() as Record<string, SetlistVersions>;
+  return Object.fromEntries(Object.entries(rows).map(([uid, data]) => [
+    uid,
+    {
       authorUid: String(data.authorUid ?? uid),
       authorName: String(data.authorName ?? ""),
-      // « Seulement ce passage » : même réparation à la lecture que les setlists.
       items: Object.fromEntries(
-        Object.entries((data.items as Record<string, VersionItem> | null) ?? {}).map(([slug, v]) => [
+        Object.entries(data.items ?? {}).map(([slug, item]) => [
           slug,
-          v.content && v.sectionOrigins ? { ...v, content: repairCopyIds(v.content, v.sectionOrigins) } : v,
-        ])
+          item.content && item.sectionOrigins ? { ...item, content: repairCopyIds(item.content, item.sectionOrigins) } : item,
+        ]),
       ),
-      choices: (data.choices as Record<string, string> | null) ?? {},
-    };
-  }
-  return out;
+      choices: data.choices ?? {},
+    },
+  ]));
 }
 
 /** Réécrit mon document en entier (petit document). */
 export async function saveSetlistVersions(setlistId: string, uid: string, doc: SetlistVersions): Promise<void> {
-  const res = await fetch(`${FS_BASE}/setlists/${setlistId}/versions/${uid}`, {
+  const res = await fetchSetlistsApi(`/${encodeURIComponent(setlistId)}/versions/${encodeURIComponent(uid)}`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json", ...(await authHeader()) },
-    body: JSON.stringify({
-      fields: {
-        ...toFsFields({ ...doc }),
-        updatedAt: { timestampValue: new Date().toISOString() },
-      },
-    }),
+    body: JSON.stringify(doc),
   });
-  await checkRest(res);
+  await checkSetlistsApi(res);
 }

@@ -43,7 +43,7 @@ const SETLIST = {
   items: [item("abba-pere", 1), item("a-la-croix", 2)],
 };
 
-const URL_SETLIST = new RegExp(`firestore\\.googleapis\\.com/.*/setlists/${SETLIST_ID}(\\?|$)`);
+const URL_SETLIST = new RegExp(`/api_test/setlists/${SETLIST_ID}(?:\\?|$)`);
 const COPIE = /Copie hors ligne du/;
 
 /** Nombre de copies gardées (IndexedDB, sinon localStorage). */
@@ -99,6 +99,7 @@ test.describe("copie hors ligne d'une setlist", () => {
     await page.keyboard.press("Escape");
     // Tout Firestore injoignable, profil (users/{uid}) compris : l'existence de la copie vaut accès.
     await page.route(/firestore\.googleapis\.com/, (route) => route.abort("internetdisconnected"));
+    await page.route(URL_SETLIST, (route) => route.abort("internetdisconnected"));
     await page.reload();
     await expect(page.getByText(COPIE)).toBeVisible();
     await expect(page.getByText(/Tu n'as pas accès à cette setlist/)).toHaveCount(0);
@@ -270,6 +271,7 @@ test("copie d'un autre compte : jamais servie, et effacée", async ({ page }) =>
 test("même compte au rechargement hors ligne : la copie est servie et gardée", async ({ page }) => {
   await signInAsPuisCopie(page);
   await page.route(/firestore\.googleapis\.com/, (route) => route.abort("internetdisconnected"));
+  await page.route(URL_SETLIST, (route) => route.abort("internetdisconnected"));
   await page.reload();
   await expect(page.getByText(COPIE)).toBeVisible();
   await page.reload();
@@ -344,7 +346,7 @@ test("« Ma version » est rangée dans la copie et servie hors ligne", async ({
 
 // ─── A3 bis, point 6 : annotations ──────────────────────────────────────────────
 
-const URL_ANNOTATIONS = /firestore\.googleapis\.com\/.*\/annotations\//;
+const URL_ANNOTATIONS = /\/api_test\/annotations\//;
 const canevas = (page: Page) => page.locator("[data-performance-mode] > canvas");
 const ecritesAnnotations = (db: { writes: { path: string }[] }) => db.writes.filter((w) => w.path.startsWith("annotations/"));
 
@@ -372,6 +374,7 @@ test("annotations : document absent (404) → page vide, canevas offert, pas de 
 test("annotations : copie hors ligne → « Annoter » est masqué, rien n'est enregistré", async ({ page }) => {
   const db = await signInAsPuisCopie(page);
   await page.route(/firestore\.googleapis\.com/, (route) => route.abort("internetdisconnected"));
+  await page.route(URL_SETLIST, (route) => route.abort("internetdisconnected"));
   await page.reload();
   await expect(page.getByText(COPIE)).toBeVisible();
   await page.getByRole("button", { name: /Mode Louange/ }).click();

@@ -39,7 +39,7 @@ export interface ProposerPourUneFete {
  *  « + Proposer un chant », dès 768 px seulement ; le téléphone garde le lien de la liste. */
 export function SongProposalDrawer({ enTete = false, controle }: { enTete?: boolean; controle?: ProposerPourUneFete } = {}) {
   const { t } = useTranslation();
-  const { user, profile, loading } = useProfile();
+  const { user, loading } = useProfile();
   const [ouvert, setOuvert] = useState(false);
   const open = controle ? controle.open : ouvert;
   const setOpen = controle ? controle.onOpenChange : setOuvert;
@@ -52,11 +52,6 @@ export function SongProposalDrawer({ enTete = false, controle }: { enTete?: bool
   const [done, setDone] = useState(false);
 
   if (loading || !user) return null;
-
-  const authorName =
-    profile && (profile.firstName || profile.lastName)
-      ? `${profile.firstName} ${profile.lastName}`.trim()
-      : user.email ?? t("proposition.utilisateur");
 
   function reset() {
     setTitle("");
@@ -90,8 +85,6 @@ export function SongProposalDrawer({ enTete = false, controle }: { enTete?: bool
         title: title.trim(),
         youtubeUrl: youtubeUrl.trim(),
         pdfUrl: pdfUrl.trim(),
-        authorId: user!.uid,
-        authorName,
         ...(controle ? { setlistId: controle.setlistId, setlistTitre: controle.setlistTitre } : {}),
       });
       if (controle) {

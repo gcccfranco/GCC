@@ -1,19 +1,20 @@
-import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { dateText, gccImport } from "./import";
+import { text } from "drizzle-orm/pg-core";
 import type { ReportKind, ReportStatus } from "@/types/report";
 
-export const reports = pgTable("reports", {
+export const reports = gccImport.table("reports", {
   id: text("id").primaryKey(),
-  kind: text("kind").$type<ReportKind>().notNull(),
-  title: text("title").notNull(),
-  description: text("description").notNull().default(""),
-  songSlug: text("song_slug").notNull().default(""),
-  songTitle: text("song_title").notNull().default(""),
-  pageUrl: text("page_url").notNull().default(""),
-  authorId: text("author_id").notNull(),
-  authorName: text("author_name").notNull().default(""),
-  authorEmail: text("author_email").notNull().default(""),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  status: text("status").$type<ReportStatus>().notNull().default("pending"),
+  kind: text("kind").$type<ReportKind>(),
+  title: text("title"),
+  description: text("description"),
+  songSlug: text("song_slug"),
+  songTitle: text("song_title"),
+  pageUrl: text("page_url"),
+  authorId: text("author_id"),
+  authorName: text("author_name"),
+  authorEmail: text("author_email"),
+  createdAt: dateText("created_at"),
+  status: text("status").$type<ReportStatus>(),
 });
 
 export type ReportRow = typeof reports.$inferSelect;

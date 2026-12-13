@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { reports } from "@/db/schema";
+import { db } from "@/lib/server/db";
+import { getUser } from "@/lib/server/repo/users";
+import { newId } from "@/lib/server/ids";
 import { ValidationError } from "@/lib/report";
-import { adminDb, verifyIdToken } from "@/lib/push/admin";
+import { verifyIdToken } from "@/lib/push/admin";
 import { adminUids } from "@/lib/push/recipients";
 import { sendPushToUids } from "@/lib/push/send";
 import { BACK_OFFICE } from "@/lib/backOffice";
@@ -51,15 +55,14 @@ export async function POST(req: NextRequest) {
     const { report, kind, songSlug, songTitle } = lireCorpsReport(await req.json().catch(() => ({})));
     const pageUrl = cheminDeLaPage(req.headers.get("referer"), req.nextUrl.origin);
 
-    const db = adminDb();
-
     // 3. Nom affiché de l'auteur (profil), email en repli.
-    const userSnap = await db.collection("users").doc(uid).get();
-    const u = userSnap.data() as { firstName?: string; lastName?: string } | undefined;
+    const u = await getUser(uid);
     const authorName = [u?.firstName, u?.lastName].filter(Boolean).join(" ").trim() || email || "Inconnu";
 
     // 4. Enregistrement du signalement (inbox /admin).
-    const docRef = await db.collection("reports").add({
+    const reportId = newId();
+    await db.insert(reports).values({
+      id: reportId,
       kind,
       title: report.title,
       description: report.description ?? "",
@@ -82,7 +85,7 @@ export async function POST(req: NextRequest) {
         body: report.title,
         // Lot U6, B2 : les signalements sont dans Messages › Réception (en ligne : /admin).
         url: BACK_OFFICE ? "/back-office/messages" : "/admin",
-        tag: `report-${docRef.id}`,
+        tag: `report-${reportId}`,
       });
     } catch (e) {
       console.warn("[report] échec de la notification aux admins:", e);

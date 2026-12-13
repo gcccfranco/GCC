@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createUserWithEmailAndPassword, type User } from "firebase/auth";
 import { auth } from "./config";
+import { checkPostgresApi, fetchPostgresApi } from "./api";
 import {
   FS_BASE,
   authHeader,
@@ -115,24 +116,21 @@ export async function listProfiles(): Promise<UserProfile[]> {
 
 export async function getRegistrationOpen(): Promise<boolean> {
   // Lecture publique : la page d'inscription est consultée sans compte
-  const res = await fetch(`${FS_BASE}/config/app`);
-  if (!res.ok) return true; // doc absent → inscriptions ouvertes
-  const raw = (await res.json()) as RawDoc;
-  const v = raw.fields?.registrationOpen;
-  return v ? fromFsValue(v) !== false : true;
+  const res = await fetchPostgresApi("/api_test/config/registration");
+  await checkPostgresApi(res);
+  const data = await res.json() as { registrationOpen?: unknown };
+  if (typeof data.registrationOpen !== "boolean") {
+    throw new Error("État des inscriptions invalide reçu de l'API");
+  }
+  return data.registrationOpen;
 }
 
 export async function setRegistrationOpen(open: boolean): Promise<void> {
-  const headers = await authHeader();
-  const res = await fetch(
-    `${FS_BASE}/config/app?updateMask.fieldPaths=registrationOpen`,
-    {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify({ fields: { registrationOpen: { booleanValue: open } } }),
-    }
-  );
-  await checkRest(res);
+  const res = await fetchPostgresApi("/api_test/config/registration", {
+    method: "PUT",
+    body: JSON.stringify({ registrationOpen: open }),
+  });
+  await checkPostgresApi(res);
 }
 
 // ─── Hook useProfile (cache partagé entre composants) ────────────────────────

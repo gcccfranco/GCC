@@ -417,13 +417,13 @@ test.describe("partage : la liste des setlists (PS10)", () => {
     await horloge(page);
     await planningVide(page);
     const requetes: string[] = [];
-    page.on("request", (r) => { if (r.url().includes(":runQuery") && r.postData()) requetes.push(r.postData()!); });
+    page.on("request", (r) => { if (r.url().includes("/api_test/setlists")) requetes.push(r.url()); });
     await signInAs(page, fp(JOEL), { ...ANNUAIRE, ...LISTE }, "/setlists");
     await expect(rangee(page, "Culte partagé")).toContainText("Dans l'équipe");
     await expect(rangee(page, "Privée partagée")).toContainText("Dans l'équipe");
     await expect(rangee(page, "Privée partagée").getByLabel("Privée")).toBeVisible();
     await expect(page.getByRole("link", { name: /Privée de Léa/ })).toHaveCount(0);
-    expect(requetes.some((b) => b.includes("ARRAY_CONTAINS") && b.includes('"joel"'))).toBe(true);
+    expect(requetes.some((url) => new URL(url).pathname.endsWith("/setlists/partagees"))).toBe(true);
     // L'équipe ne supprime pas : pas de suppression groupée.
     await expect(page.getByRole("button", { name: "Sélectionner" })).toHaveCount(0);
   });

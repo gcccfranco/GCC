@@ -10,6 +10,7 @@ import { lireGroupes } from "@/lib/equipes/serveur";
 import { groupeDe } from "@/lib/groupes/organigramme";
 import { anneeDe, feteDe, type Fete } from "@/lib/scene/fetes";
 import type { Passage, Programme } from "@/types/programme";
+import type { FeteSetlistInput } from "@/lib/server/repo/setlists";
 import {
   droitsDeSaisie, ayantsDroitDuQui, titreSetlistFete,
   type ContexteFetes, type DroitsDeSaisie, type PlanningEddFete, type ProfilFete,
@@ -131,6 +132,7 @@ export async function saisirChants(
   passage: string,
   edd: PlanningEddFete,
   aujourdhui: string,
+  persisterSetlist?: (setlist: FeteSetlistInput) => Promise<void>,
 ): Promise<{ setlistId: string }> {
   const progRef = db.collection("programmes").doc(programme);
   const avant = lireEdition(programme, (await progRef.get()).data());
@@ -138,10 +140,10 @@ export async function saisirChants(
   const auteur = nomDeLAuteur((await db.collection("users").doc(appelant.uid).get()).data());
   const setlistId = `${programme}-${passage}`;
   const slRef = db.collection("setlists").doc(setlistId);
+  let aPersister: FeteSetlistInput | null = null;
 
   await db.runTransaction(async (tx) => {
     const ed = lireEdition(programme, (await tx.get(progRef)).data());
-    const sl = await tx.get(slRef);
     const p = ed.passages.find((x) => x.id === passage);
     // Un seul Qui (décision 37) ; un jour J changé depuis la lecture fausserait la période EDD.
     if (!p || p.qui.length !== 1 || ed.jourJ !== avant.jourJ) throw new HttpError(409, "Ce passage a changé : recharge");
@@ -152,6 +154,20 @@ export async function saisirChants(
     if (!coordination && !ayants.includes(appelant.uid)) throw new HttpError(403, "Tu ne saisis pas les chants de ce passage");
     const fete = { programme, passage, qui };
     const titre = titreSetlistFete(ed.fete, ed.annee, qui);
+    const data: FeteSetlistInput = {
+      id: setlistId,
+      title: titre,
+      leader: auteur,
+      category: ed.fete === "noel" ? "Noël" : "Pâques",
+      date: ed.jourJ,
+      editeurs: ayants,
+      fete,
+    };
+    if (persisterSetlist) {
+      aPersister = data;
+      return;
+    }
+    const sl = await tx.get(slRef);
     if (sl.exists) {
       // L'identifiant se devine : une setlist posée d'avance par un navigateur n'est pas reprise.
       const x = sl.data() ?? {};
@@ -168,6 +184,7 @@ export async function saisirChants(
       });
     }
   });
+  if (aPersister) await persisterSetlist?.(aPersister);
   return { setlistId };
 }
 

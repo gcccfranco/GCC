@@ -2,7 +2,9 @@
 // Serveur uniquement.
 
 import webpush from "web-push";
-import { adminDb } from "./admin";
+import { inArray, eq } from "drizzle-orm";
+import { pushSubscriptions } from "@/db/schema";
+import { db } from "@/lib/server/db";
 import { avecBarreFinale } from "./notifications";
 
 let configured = false;
@@ -38,19 +40,13 @@ interface SubDoc {
 /** Tous les abonnements push des uid donnés (collection pushSubscriptions). */
 async function subscriptionsForUids(uids: string[]): Promise<SubDoc[]> {
   if (!uids.length) return [];
-  const db = adminDb();
   const out: SubDoc[] = [];
-  // L'opérateur `in` accepte 30 valeurs max → on découpe.
-  for (let i = 0; i < uids.length; i += 30) {
-    const chunk = uids.slice(i, i + 30);
-    const snap = await db
-      .collection("pushSubscriptions")
-      .where("uid", "in", chunk)
-      .get();
-    for (const doc of snap.docs) {
-      const d = doc.data();
-      if (d.endpoint && d.p256dh && d.auth) {
-        out.push({ id: doc.id, endpoint: d.endpoint, p256dh: d.p256dh, auth: d.auth });
+  for (let i = 0; i < uids.length; i += 500) {
+    const rows = await db.select().from(pushSubscriptions)
+      .where(inArray(pushSubscriptions.uid, uids.slice(i, i + 500)));
+    for (const row of rows) {
+      if (row.endpoint && row.p256dh && row.auth) {
+        out.push({ id: row.id, endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth });
       }
     }
   }
@@ -59,15 +55,12 @@ async function subscriptionsForUids(uids: string[]): Promise<SubDoc[]> {
 
 /** Tous les abonnements push enregistrés (toute la collection). */
 async function allSubscriptions(): Promise<SubDoc[]> {
-  const snap = await adminDb().collection("pushSubscriptions").get();
-  const out: SubDoc[] = [];
-  for (const doc of snap.docs) {
-    const d = doc.data();
-    if (d.endpoint && d.p256dh && d.auth) {
-      out.push({ id: doc.id, endpoint: d.endpoint, p256dh: d.p256dh, auth: d.auth });
-    }
-  }
-  return out;
+  const rows = await db.select().from(pushSubscriptions);
+  return rows.flatMap((row) =>
+    row.endpoint && row.p256dh && row.auth
+      ? [{ id: row.id, endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth }]
+      : [],
+  );
 }
 
 /** Envoie `payload` à une liste d'abonnements. Supprime ceux rejetés en
@@ -75,7 +68,6 @@ async function allSubscriptions(): Promise<SubDoc[]> {
 async function dispatch(subs: SubDoc[], payload: PushPayload): Promise<{ sent: number; failed: number }> {
   if (!subs.length) return { sent: 0, failed: 0 };
   configure();
-  const db = adminDb();
   const body = JSON.stringify(payload.url ? { ...payload, url: avecBarreFinale(payload.url) } : payload);
 
   let sent = 0;
@@ -92,7 +84,11 @@ async function dispatch(subs: SubDoc[], payload: PushPayload): Promise<{ sent: n
         failed++;
         const code = (err as { statusCode?: number }).statusCode;
         if (code === 404 || code === 410) {
-          await db.collection("pushSubscriptions").doc(s.id).delete().catch(() => {});
+          try {
+            await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, s.id));
+          } catch (deleteError) {
+            console.error("Échec de suppression d'un abonnement push expiré", deleteError);
+          }
         }
       }
     })
@@ -116,8 +112,8 @@ export async function sendPushToUids(
  *  fournées par langue (sendPushToUids), là où sendPushToAll ne sait envoyer
  *  qu'un seul texte. */
 export async function allSubscriberUids(): Promise<string[]> {
-  const snap = await adminDb().collection("pushSubscriptions").get();
-  return [...new Set(snap.docs.map((d) => d.data().uid as string | undefined).filter((u): u is string => !!u))];
+  const rows = await db.select({ uid: pushSubscriptions.uid }).from(pushSubscriptions);
+  return [...new Set(rows.map((row) => row.uid).filter((uid): uid is string => !!uid))];
 }
 
 /** Diffuse `payload` à TOUS les abonnés (toutes notifications activées). */

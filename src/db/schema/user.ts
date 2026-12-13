@@ -1,29 +1,37 @@
-import { boolean, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { booleanText, gccImport, jsonText } from "./import";
+import { text } from "drizzle-orm/pg-core";
 import type { ServiceRole } from "@/types/user";
-import { liste } from "./commun";
 
-export const users = pgTable("users", {
+export const users = gccImport.table("users", {
   id: text("id").primaryKey(), // UID Firebase Auth
-  email: text("email").notNull().default(""),
-  firstName: text("first_name").notNull().default(""),
-  lastName: text("last_name").notNull().default(""),
-  planningName: text("planning_name").notNull().default(""),
-  serviceRoles: jsonb("service_roles").$type<Record<string, ServiceRole[]>>().notNull().default({}),
-  annonces: liste("annonces"),
-  notify: liste("notify"),
-  coordination: boolean("coordination").notNull().default(false),
-  equipes: boolean("equipes").notNull().default(false),
-  plannings: liste("plannings"),
-  dansEquipes: liste("dans_equipes"),
-  referentDe: liste("referent_de"),
-  sousEquipes: liste("sous_equipes"),
-  referentSous: liste("referent_sous"),
-  lieuxRegie: liste("lieux_regie"),
-  joue: liste("joue"),
-  responsabilites: liste("responsabilites"),
-  autres: jsonb("autres").$type<Record<string, unknown>>().notNull().default({}),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  email: text("email"),
+  firstName: text("first_name"),
+  lastName: text("last_name"),
+  planningName: text("planning_name"),
+  serviceRoles: jsonText<Record<string, ServiceRole[]>>()("service_roles"),
+  annonces: jsonText<string[]>()("annonces"),
+  notify: jsonText<string[]>()("notify"),
+  equipes: booleanText("equipes"),
+  plannings: jsonText<string[]>()("plannings"),
+  dansEquipes: jsonText<string[]>()("dans_equipes"),
+  referentDe: jsonText<string[]>()("referent_de"),
+  coordination: booleanText("coordination"),
 });
 
-export type User = typeof users.$inferSelect;
+export type UserRow = typeof users.$inferSelect;
+export type User = {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  planningName: string;
+  serviceRoles: Record<string, ServiceRole[]>;
+  annonces: string[];
+  notify: string[];
+  coordination: boolean;
+  equipes: boolean;
+  plannings: string[];
+  dansEquipes: string[];
+  referentDe: string[];
+};
 export type NouveauUser = typeof users.$inferInsert;

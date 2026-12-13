@@ -1,53 +1,43 @@
-import {
-  FS_BASE,
-  authHeader,
-  checkRest,
-  toFsFields,
-  fromFsValue,
-  type RawDoc,
-} from "./setlists";
+import { checkPostgresApi, fetchPostgresApi } from "./api";
 import type { SurveyAnswers, SurveyResponse } from "@/types/survey";
 
-function fromFsResponse(raw: RawDoc): SurveyResponse {
-  const uid = raw.name.split("/").pop()!;
-  const data = Object.fromEntries(
-    Object.entries(raw.fields ?? {}).map(([k, v]) => [k, fromFsValue(v)])
-  );
+function fromApiResponse(value: unknown): SurveyResponse {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Réponse au questionnaire invalide reçue de l'API");
+  }
+  const data = value as Record<string, unknown>;
+  const readDate = (key: string) => {
+    if (data[key] == null) return null;
+    const date = new Date(String(data[key]));
+    if (Number.isNaN(date.getTime())) throw new Error(`Date ${key} invalide reçue de l'API`);
+    return date;
+  };
   return {
-    uid,
-    authorName: (data.authorName as string) ?? "",
-    authorEmail: (data.authorEmail as string) ?? "",
+    uid: String(data.uid ?? ""),
+    authorName: String(data.authorName ?? ""),
+    authorEmail: String(data.authorEmail ?? ""),
     answers: (data.answers as SurveyAnswers) ?? {},
-    submitted: (data.submitted as boolean) ?? false,
-    createdAt: (data.createdAt as Date | null) ?? null,
-    updatedAt: (data.updatedAt as Date | null) ?? null,
+    submitted: data.submitted === true,
+    createdAt: readDate("createdAt"),
+    updatedAt: readDate("updatedAt"),
   };
 }
 
 /** Réponse de la personne connectée (null si elle n'a pas encore répondu). */
 export async function getMySurveyResponse(uid: string): Promise<SurveyResponse | null> {
-  const headers = await authHeader();
-  const res = await fetch(`${FS_BASE}/surveyResponses/${uid}`, { headers });
-  if (!res.ok) return null;
-  return fromFsResponse((await res.json()) as RawDoc);
+  const res = await fetchPostgresApi(`/api_test/survey/${encodeURIComponent(uid)}`);
+  if (res.status === 404) return null;
+  await checkPostgresApi(res);
+  return fromApiResponse(await res.json());
 }
 
 /** Toutes les réponses, les plus récentes d'abord (lecture réservée aux admins). */
 export async function getSurveyResponses(): Promise<SurveyResponse[]> {
-  const headers = await authHeader();
-  const res = await fetch(`${FS_BASE}:runQuery`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...headers },
-    body: JSON.stringify({
-      structuredQuery: {
-        from: [{ collectionId: "surveyResponses" }],
-        orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
-      },
-    }),
-  });
-  if (!res.ok) return [];
-  const rows = (await res.json()) as Array<{ document?: RawDoc }>;
-  return rows.filter((r) => r.document).map((r) => fromFsResponse(r.document!));
+  const res = await fetchPostgresApi("/api_test/survey");
+  await checkPostgresApi(res);
+  const rows = await res.json() as unknown;
+  if (!Array.isArray(rows)) throw new Error("Liste des réponses au questionnaire invalide reçue de l'API");
+  return rows.map(fromApiResponse);
 }
 
 /** Enregistre (ou met à jour) la réponse d'un membre — l'id du document est son uid.
@@ -56,33 +46,16 @@ export async function getSurveyResponses(): Promise<SurveyResponse[]> {
  *  `createdAt` conserve la date de la première réponse. */
 export async function saveSurveyResponse(
   uid: string,
-  data: Pick<SurveyResponse, "authorName" | "authorEmail" | "answers" | "submitted">,
-  createdAt: Date | null
+  data: Pick<SurveyResponse, "authorName" | "authorEmail" | "answers" | "submitted">
 ): Promise<void> {
-  const headers = await authHeader();
-  const now = new Date();
-  const fields = {
-    ...toFsFields({ uid, ...data }),
-    createdAt: { timestampValue: (createdAt ?? now).toISOString() },
-    updatedAt: { timestampValue: now.toISOString() },
-  };
-  const mask = Object.keys(fields)
-    .map((f) => `updateMask.fieldPaths=${f}`)
-    .join("&");
-  const docName = `projects/gcclouange/databases/(default)/documents/surveyResponses/${uid}`;
-  const res = await fetch(`${FS_BASE}/surveyResponses/${uid}?${mask}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json", ...headers },
-    body: JSON.stringify({ name: docName, fields }),
+  const res = await fetchPostgresApi(`/api_test/survey/${encodeURIComponent(uid)}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
   });
-  await checkRest(res);
+  await checkPostgresApi(res);
 }
 
 export async function deleteSurveyResponse(uid: string): Promise<void> {
-  const headers = await authHeader();
-  const res = await fetch(`${FS_BASE}/surveyResponses/${uid}`, {
-    method: "DELETE",
-    headers,
-  });
-  await checkRest(res);
+  const res = await fetchPostgresApi(`/api_test/survey/${encodeURIComponent(uid)}`, { method: "DELETE" });
+  await checkPostgresApi(res);
 }

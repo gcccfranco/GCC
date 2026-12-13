@@ -1,18 +1,19 @@
-import { bigint, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { dateText, gccImport, jsonText, numberText } from "./import";
+import { text } from "drizzle-orm/pg-core";
 
-export const notifLog = pgTable("notif_log", {
+export const notifLog = gccImport.table("notif_log", {
   id: text("id").primaryKey(),
-  at: bigint("at", { mode: "number" }),
+  at: numberText("at"),
   uid: text("uid"),
   date: text("date"),
   moment: text("moment"),
   kind: text("kind"),
   evenementId: text("evenement_id"),
   pour: text("pour"),
-  recipients: text("recipients").array(),
+  recipients: jsonText<string[]>()("recipients"),
   setlistId: text("setlist_id"),
   tag: text("tag"),
-  lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
+  lastSentAt: dateText("last_sent_at"),
 });
 
 export type NotifLog = typeof notifLog.$inferSelect;

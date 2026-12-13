@@ -13,6 +13,7 @@ import { BACK_OFFICE } from "@/lib/backOffice";
 import { prendreVerrou, rendreVerrou, reponseEnvoiEnCours } from "@/lib/push/reserver";
 import { lireCorpsNotifySetlist } from "@/lib/push/bornes";
 import { errorResponse } from "@/lib/evenements/serveur";
+import { getSetlistRow, toSetlist } from "@/lib/server/repo/setlists";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -60,22 +61,9 @@ export async function POST(req: NextRequest) {
   const db = adminDb();
 
   // 2. Chargement de la setlist
-  const snap = await db.collection("setlists").doc(setlistId).get();
-  if (!snap.exists) return NextResponse.json({ error: "Setlist introuvable" }, { status: 404 });
-  // Une setlist à la corbeille n'existe plus pour personne (SC2.2).
-  if (snap.get("supprimeeLe")) return NextResponse.json({ error: "Setlist introuvable" }, { status: 404 });
-  const sl = snap.data() as {
-    title?: string;
-    leader?: string;
-    category?: string;
-    date?: string;
-    moment?: "matin" | "soir";
-    ownerId?: string;
-    isPrivate?: boolean;
-    editeurs?: string[];
-    fete?: unknown;
-    items?: { type?: string }[];
-  };
+  const row = await getSetlistRow(setlistId);
+  if (!row || row.supprimeeLe) return NextResponse.json({ error: "Setlist introuvable" }, { status: 404 });
+  const sl = toSetlist(row);
 
   // Une setlist de fête n'existe pas en ligne (CF24) et n'a ni équipe de planning ni « setlist prête »
   // (CF15) : ses `editeurs` ne sont pas une équipe à prévenir.

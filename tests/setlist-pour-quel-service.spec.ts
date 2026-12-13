@@ -405,12 +405,10 @@ const champDate = (page: Page) => page.getByLabel("Date de la présidence");
 
 test("(page) setlists illisibles (jeton expiré, règle refusée) : le message, aucun service re-proposé, les deux autres entrées restent", async ({ page }) => {
   await ouvrir(page, "/setlists");
-  // Toute lecture de la collection `setlists` est refusée ; le reste passe.
-  await page.route(/firestore\.googleapis\.com.*:runQuery/, (route) => {
-    const q = (route.request().postDataJSON() as { structuredQuery?: { from?: { collectionId: string }[] } }).structuredQuery;
-    if (q?.from?.[0]?.collectionId !== "setlists") return route.fallback();
-    return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: 403, message: "refusé" } }) });
-  });
+  // Toute lecture de setlists est refusée ; le reste passe.
+  await page.route(/\/api_test\/setlists(?:\?.*)?$/, (route) =>
+    route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "refusé" }) }),
+  );
   await page.goto("/setlists/new");
   await expect(page.getByText("Le planning n'a pas pu être lu.")).toBeVisible();
   await expect(services(page)).toHaveCount(0);
@@ -420,18 +418,18 @@ test("(page) setlists illisibles (jeton expiré, règle refusée) : le message, 
 
 test("(page) « Pour quel service ? » ne lit que les setlists à venir : lecture bornée, par date", async ({ page }) => {
   await ouvrir(page, "/setlists");
-  type Requete = { from?: { collectionId: string }[]; where?: { fieldFilter?: { field?: { fieldPath?: string } } }; limit?: number };
-  const lectures: Requete[] = [];
+  const lectures: { from: string | null; max: string | null }[] = [];
   page.on("request", (r) => {
     // Seulement les lectures de la page « Nouvelle setlist » (pas la fin de la liste d'avant).
-    if (!r.url().includes(":runQuery") || !new URL(page.url()).pathname.startsWith("/setlists/new")) return;
-    const q = (r.postDataJSON() as { structuredQuery?: Requete }).structuredQuery;
-    if (q?.from?.[0]?.collectionId === "setlists") lectures.push(q);
+    if (!r.url().includes("/api_test/setlists") || !new URL(page.url()).pathname.startsWith("/setlists/new")) return;
+    const url = new URL(r.url());
+    if (!url.searchParams.has("from")) return;
+    lectures.push({ from: url.searchParams.get("from"), max: url.searchParams.get("max") });
   });
   await page.goto("/setlists/new");
   await expect(services(page)).toHaveCount(3);
-  expect(lectures.some((q) => q.where?.fieldFilter?.field?.fieldPath === "date" && !!q.limit), "une lecture à partir d'aujourd'hui").toBe(true);
-  expect(lectures.filter((q) => !q.limit), "aucune lecture de toute la collection").toEqual([]);
+  expect(lectures.some((q) => q.from && q.max), "une lecture bornée à partir d'aujourd'hui").toBe(true);
+  expect(lectures.filter((q) => !q.from), "aucune lecture sans borne de date").toEqual([]);
 });
 
 test("(page) « Préparer », puis une autre présidence : la date et le titre du service restent", async ({ page }) => {

@@ -1,9 +1,14 @@
-import { db } from "@/db";
-import { users } from "@/db/schema"
-import { NextRequest } from "next/server";
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
-export async function GET(request: NextRequest){
-    try {
-        const usersList = await db.select().from(users)
-    } catch (error) {}
-}
+import { api } from "@/lib/server/http";
+import { requireAdmin, requireMe } from "@/lib/server/access";
+import { listUsers, toProfile } from "@/lib/server/repo/users";
+
+/** listProfiles() — tous les profils, triés par nom (page admin). */
+export const GET = api(async (req) => {
+  requireAdmin(await requireMe(req));
+  return (await listUsers())
+    .map(toProfile)
+    .sort((a, b) => a.lastName.localeCompare(b.lastName, "fr") || a.firstName.localeCompare(b.firstName, "fr"));
+});

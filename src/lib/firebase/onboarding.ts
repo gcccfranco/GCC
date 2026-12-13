@@ -5,7 +5,7 @@
 // lui-même (le profil users/{uid} est verrouillé). Même patron que notifPrefs/{uid}. REST.
 // `version` : 2 = la visite par rôle ; absent = l'accueil du lot 8 (version 1) ; pas de document = jamais vue.
 
-import { FS_BASE, authHeader, toFsFields } from "@/lib/firebase/setlists";
+import { fetchPostgresApi } from "./api";
 
 /** Version de la visite que `setAccueilVu` écrit. */
 export const VERSION_VISITE = 2;
@@ -15,11 +15,10 @@ export const VERSION_VISITE = 2;
  *  l'impose pas. */
 export async function getAccueilVu(uid: string): Promise<number> {
   try {
-    const res = await fetch(`${FS_BASE}/onboarding/${uid}`, { headers: await authHeader() });
-    if (res.status === 404) return 0;
+    const res = await fetchPostgresApi(`/api_test/onboarding/${encodeURIComponent(uid)}`);
     if (!res.ok) return VERSION_VISITE;
-    const doc = (await res.json()) as { fields?: { version?: { integerValue?: string } } };
-    const version = Number(doc.fields?.version?.integerValue);
+    const doc = await res.json() as { version?: unknown };
+    const version = Number(doc.version);
     return Number.isInteger(version) ? version : 1;
   } catch {
     return VERSION_VISITE;
@@ -29,10 +28,9 @@ export async function getAccueilVu(uid: string): Promise<number> {
 /** Mémorise la visite comme vue ; renvoie faux si l'écriture a échoué. */
 export async function setAccueilVu(uid: string): Promise<boolean> {
   try {
-    const res = await fetch(`${FS_BASE}/onboarding/${uid}`, {
+    const res = await fetchPostgresApi(`/api_test/onboarding/${encodeURIComponent(uid)}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json", ...(await authHeader()) },
-      body: JSON.stringify({ fields: toFsFields({ vu: true, version: VERSION_VISITE, le: new Date().toISOString() }) }),
+      body: JSON.stringify({ version: VERSION_VISITE }),
     });
     return res.ok;
   } catch {

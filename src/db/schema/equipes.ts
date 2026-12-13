@@ -1,11 +1,12 @@
-import { jsonb, pgTable, text } from "drizzle-orm/pg-core";
+import { jsonText, gccImport } from "./import";
+import { text } from "drizzle-orm/pg-core";
 import type { MembreEquipe } from "@/types/equipe";
 
-export const equipes = pgTable("equipes", {
+export const equipes = gccImport.table("equipes", {
   id: text("id").primaryKey(),
   parNom: text("par_nom"),
   parUid: text("par_uid"),
-  membres: jsonb("membres").$type<MembreEquipe[]>().notNull().default([]),
+  membres: jsonText<MembreEquipe[]>()("membres"),
   updatedAt: text("updated_at"),
 });
 

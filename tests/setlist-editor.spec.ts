@@ -127,7 +127,7 @@ test("création : « Publier » juste après une retouche, sur réseau lent, ne 
   await page.getByPlaceholder("ex. Timothée").fill("Jonathan Z.");
   await expect.poll(() => setlistWrites(db).length, { timeout: 10_000 }).toBeGreaterThan(0);
   // Réseau lent : chaque écriture de la setlist met 2,5 s à partir.
-  await page.route(/documents\/setlists\/[^/:?]+\?/, async (route) => {
+  await page.route(/\/api_test\/setlists(?:\/[^/?]+)?(?:\?.*)?$/, async (route) => {
     await new Promise((r) => setTimeout(r, 2_500));
     await route.fallback();
   });

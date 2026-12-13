@@ -14,10 +14,10 @@ import { visibleCategories, isAdminUser, canSeeEvenement } from "@/lib/access";
 // diffusions — cf. src/lib/push/notifications.ts), filtrées sur le destinataire.
 // Le « vu » est par appareil (localStorage), comme le badge annonces historique.
 //
-// Coût Firestore : chaque rafraîchissement est INCRÉMENTAL — il ne lit que ce
-// qui est apparu depuis la dernière fois (`latestTs`), via getAnnoncesSince /
-// getSetlistsSince (where createdAt/updatedAt > since + limit). Au premier
-// chargement on lit un lot borné (limit), ensuite ~0 lecture quand rien de neuf.
+// Coût Firestore pour les évènements et setlists ; les notifications ponctuelles
+// viennent de PostgreSQL. Les collections sont lues incrémentalement via
+// getAnnoncesSince / getSetlistsSince. Chaque source reste bornée au premier
+// chargement et ne lit ensuite que les nouveautés.
 // Le polling est espacé (cf. POLL_INTERVAL_MS) + rafraîchi au retour de focus.
 //
 // N.B. ciblage volontairement différent du push : la cloche montre tout ce que

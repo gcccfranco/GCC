@@ -1,11 +1,12 @@
-import { boolean, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { booleanText, gccImport, numberText } from "./import";
+import { text } from "drizzle-orm/pg-core";
 
-export const onboarding = pgTable("onboarding", {
+export const onboarding = gccImport.table("onboarding", {
   id: text("id").primaryKey(),
-  vu: boolean("vu").notNull().default(false),
-  version: integer("version"),
+  vu: booleanText("vu"),
+  version: numberText("version"),
   le: text("le"),
-  seenAt: timestamp("seen_at", { withTimezone: true }),
+  seenAt: text("seen_at"),
 });
 
 export type Onboarding = typeof onboarding.$inferSelect;

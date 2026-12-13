@@ -140,9 +140,8 @@ test.describe("Harmonie : le catalogue", () => {
   test("les setlists ne se lisent qu'une fois, d'une fiche à l'autre", async ({ page }, info) => {
     const completes: string[] = [];
     page.on("request", (r) => {
-      if (!r.url().includes(":runQuery")) return;
-      const q = (r.postDataJSON() as { structuredQuery?: { from?: { collectionId: string }[]; where?: unknown; limit?: number } } | null)?.structuredQuery;
-      if (q?.from?.[0]?.collectionId === "setlists" && !q.where && !q.limit) completes.push(r.url());
+      const url = new URL(r.url());
+      if (url.pathname === "/api_test/setlists" && !url.search) completes.push(r.url());
     });
     await entrer(page, "/harmonie");
     for (const f of [fichesPiano[1], fichesPiano[2], fichesPiano[3]]) {

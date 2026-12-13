@@ -1,9 +1,10 @@
-import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { dateText, gccImport } from "./import";
+import { text } from "drizzle-orm/pg-core";
 
-export const annotations = pgTable("annotations", {
+export const annotations = gccImport.table("annotations", {
   id: text("id").primaryKey(),
   strokes: text("strokes"),
-  updatedAt: timestamp("updated_at", { withTimezone: true }),
+  updatedAt: dateText("updated_at"),
 });
 
 export type Annotation = typeof annotations.$inferSelect;

@@ -1,6 +1,7 @@
-import { boolean, pgTable, text } from "drizzle-orm/pg-core";
+import { booleanText, gccImport } from "./import";
+import { text } from "drizzle-orm/pg-core";
 
-export const appConfig = pgTable("app_config", {
+export const appConfig = gccImport.table("config", {
   id: text("id").primaryKey(), // une seule ligne : "app"
-  registrationOpen: boolean("registration_open").notNull().default(true),
+  registrationOpen: booleanText("registration_open"),
 });

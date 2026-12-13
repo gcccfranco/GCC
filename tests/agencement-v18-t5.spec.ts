@@ -10,7 +10,7 @@ import type { MembreEquipe } from "../src/types/equipe";
 // (Organigramme en bandeau, « Recalculer » dans l'en-tête, crayon → panneau d'édition ;
 // Personnes en deux volets, inscriptions en tête, `?uid=`) et Messages (un seul en-tête pour
 // les trois onglets ; Réception « ⋯ », chant signalé, du même membre ; Notifier avec l'aperçu et
-// les derniers envois ; Questionnaire en deux volets). Firestore et Sheets simulés ; personnes
+// les derniers envois ; Questionnaire en deux volets). Firestore, routes PostgreSQL et Sheets simulés ; personnes
 // fictives ; aucune notification réelle (la route d'envoi est simulée).
 
 const ADMIN: FakeProfile = { uid: "uid-admin", email: ADMIN_EMAIL, firstName: "Alix", lastName: "D." };
@@ -508,32 +508,24 @@ test.describe("T5 : Messages", () => {
     }
     const requetes: string[] = [];
     page.on("request", (r) => {
-      const corps = r.postData() ?? "";
-      if (/documents:runQuery/.test(r.url()) && /"collectionId":"notifications"/.test(corps)) requetes.push(corps);
+      if (new URL(r.url()).pathname === "/api_test/notifications/envois-manuels") requetes.push(r.url());
     });
     await ouvrir(page, "/back-office/messages/notifier", docs);
     const envois = page.getByRole("region", { name: "Derniers envois" });
     await expect(envois.getByRole("listitem")).toHaveCount(1);
     await expect(envois).toContainText("Envoi ancien");
     await expect(envois).not.toContainText("Rappel");
-    // Le filtre est dans la requête (Firestore ne renvoie que les envois manuels), sans tri : une
-    // égalité seule ne demande pas d'index composite. (La cloche lit aussi `notifications`.)
-    const requete = requetes.map((c) => JSON.parse(c).structuredQuery)
-      .find((q) => q.where?.fieldFilter?.field?.fieldPath === "kind");
-    expect(requete?.where).toEqual({
-      fieldFilter: { field: { fieldPath: "kind" }, op: "EQUAL", value: { stringValue: "manual" } },
-    });
-    expect(requete?.orderBy).toBeUndefined();
+    // L'API dédiée filtre côté PostgreSQL et ne charge que les envois manuels.
+    expect(requetes.length).toBeGreaterThan(0);
+    expect(requetes.every((url) => new URL(url).searchParams.get("max") === "5")).toBe(true);
   });
 
   test("Notifier : une lecture refusée se dit, au lieu de « aucun envoi »", async ({ page }) => {
     await ouvrir(page, "/back-office/messages/notifier", DOCS);
     await expect(page.getByRole("region", { name: "Derniers envois" })).toContainText("Aucune notification envoyée pour l'instant.");
     // Après la session simulée : cette route passe avant la sienne.
-    await page.route(/documents:runQuery/, (route) =>
-      /"collectionId":"notifications"/.test(route.request().postData() ?? "")
-        ? route.fulfill({ status: 500, contentType: "application/json", body: "{}" })
-        : route.fallback());
+    await page.route("**/api_test/notifications/envois-manuels*", (route) =>
+      route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Erreur serveur" }) }));
     await page.goto("/back-office/messages/notifier");
     const envois = page.getByRole("region", { name: "Derniers envois" });
     await expect(envois).toContainText("Impossible de lire les derniers envois.");

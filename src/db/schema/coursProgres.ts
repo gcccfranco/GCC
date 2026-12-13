@@ -1,8 +1,9 @@
-import { jsonb, pgTable, text } from "drizzle-orm/pg-core";
+import { jsonText, gccImport } from "./import";
+import { text } from "drizzle-orm/pg-core";
 
-export const coursProgres = pgTable("cours_progres", {
+export const coursProgres = gccImport.table("cours_progres", {
   id: text("id").primaryKey(),
-  fini: jsonb("fini").$type<Record<string, string>>().notNull().default({}),
+  fini: jsonText<Record<string, string>>()("fini"),
 });
 
 export type CoursProgres = typeof coursProgres.$inferSelect;

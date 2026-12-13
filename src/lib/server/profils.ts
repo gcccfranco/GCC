@@ -1,9 +1,7 @@
 import "server-only";
-import { eq } from "drizzle-orm";
-import { db } from "@/db";
-import { users } from "@/db/schema";
-import { lireChampsGroupe } from "@/lib/groupes/organigramme";
+import type { User } from "@/db/schema";
 import type { UserProfile } from "@/types/user";
+import { getUser, toProfile } from "./repo/users";
 
 type Validateur = (v: unknown) => boolean;
 const texte: Validateur = (v) => typeof v === "string" && v.length <= 320;
@@ -16,23 +14,15 @@ const roles: Validateur = (v) =>
 export const VALIDATEURS: Record<string, Validateur> = {
   email: texte, firstName: texte, lastName: texte, planningName: texte, serviceRoles: roles,
   annonces: textes, notify: textes, coordination: booleen, equipes: booleen, plannings: textes,
-  dansEquipes: textes, referentDe: textes, sousEquipes: textes, referentSous: textes,
-  lieuxLouange: textes, lieuxRegie: textes, joue: textes, responsabilites: textes,
+  dansEquipes: textes, referentDe: textes,
 };
 
-export function versProfil({ id, autres, createdAt, ...champs }: typeof users.$inferSelect) {
-  return {
-    uid: id,
-    ...champs,
-    ...lireChampsGroupe({ ...autres, ...champs }),
-    createdAt: createdAt.toISOString(),
-  };
-}
+export const versProfil = (user: User) => toProfile(user);
 
 /** Le profil d'un compte, pour les routes serveur. */
 export async function lireProfilServeur(uid: string): Promise<UserProfile | null> {
-  const [ligne] = await db.select().from(users).where(eq(users.id, uid)).limit(1);
-  return ligne ? ({ ...versProfil(ligne), createdAt: ligne.createdAt } as UserProfile) : null;
+  const user = await getUser(uid);
+  return user ? versProfil(user) as UserProfile : null;
 }
 
 export const refus = (status: number, message: string) =>

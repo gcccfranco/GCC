@@ -1,25 +1,29 @@
-import { boolean, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { booleanText, dateText, gccImport, jsonText } from "./import";
+import { text } from "drizzle-orm/pg-core";
 import type { FSSetlist } from "@/lib/firebase/setlists";
 import type { SetlistItem } from "@/types/setList";
 
-export const setlists = pgTable("setlists", {
+export const setlists = gccImport.table("setlists", {
   id: text("id").primaryKey(),
-  title: text("title").notNull().default(""),
-  leader: text("leader").notNull().default(""),
-  category: text("category").notNull().default(""),
-  date: text("date").notNull().default(""),
+  title: text("title"),
+  leader: text("leader"),
+  category: text("category"),
+  date: text("date"),
   moment: text("moment"),
-  notes: text("notes").notNull().default(""),
-  isDraft: boolean("is_draft").notNull().default(false),
+  notes: text("notes"),
+  isDraft: booleanText("is_draft"),
   ownerId: text("owner_id"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  isPrivate: boolean("is_private").notNull().default(false),
-  language: text("language").$type<FSSetlist["language"]>().notNull().default("fr"),
-  items: jsonb("items").$type<SetlistItem[]>().notNull().default([]),
-  updatedAt: timestamp("updated_at", { withTimezone: true }),
+  createdAt: dateText("created_at"),
+  isPrivate: booleanText("is_private"),
+  language: text("language").$type<FSSetlist["language"]>(),
+  items: jsonText<SetlistItem[]>()("items"),
+  updatedAt: dateText("updated_at"),
   presentationUrl: text("presentation_url"),
-  editeurs: text("editeurs").array(),
-  fete: jsonb("fete").$type<FSSetlist["fete"]>(),
+  editeurs: jsonText<string[]>()("editeurs"),
+  rolesPartage: jsonText<Record<string, "musicien" | "chanteur">>()("roles_partage"),
+  fete: jsonText<FSSetlist["fete"]>()("fete"),
+  supprimeeLe: text("supprimee_le"),
+  supprimeePar: text("supprimee_par"),
 });
 
 export type SetlistRow = typeof setlists.$inferSelect;

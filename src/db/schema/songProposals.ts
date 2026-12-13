@@ -1,15 +1,16 @@
-import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { dateText, gccImport } from "./import";
+import { text } from "drizzle-orm/pg-core";
 import type { SongProposalStatus } from "@/types/songProposal";
 
-export const songProposals = pgTable("song_proposals", {
+export const songProposals = gccImport.table("song_proposals", {
   id: text("id").primaryKey(),
-  title: text("title").notNull(),
-  youtubeUrl: text("youtube_url").notNull().default(""),
-  pdfUrl: text("pdf_url").notNull().default(""),
-  authorId: text("author_id").notNull(),
-  authorName: text("author_name").notNull().default(""),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  status: text("status").$type<SongProposalStatus>().notNull().default("pending"),
+  title: text("title"),
+  youtubeUrl: text("youtube_url"),
+  pdfUrl: text("pdf_url"),
+  authorId: text("author_id"),
+  authorName: text("author_name"),
+  createdAt: dateText("created_at"),
+  status: text("status").$type<SongProposalStatus>(),
   setlistId: text("setlist_id"),
   setlistTitre: text("setlist_titre"),
 });

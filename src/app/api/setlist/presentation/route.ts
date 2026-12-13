@@ -1,5 +1,4 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { FieldValue } from "firebase-admin/firestore";
 import { adminDb, verifyIdToken } from "@/lib/push/admin";
 import { sendPushToUids } from "@/lib/push/send";
 import { recordNotification } from "@/lib/push/notifications";
@@ -17,6 +16,7 @@ import {
 } from "@/lib/setlist/presentationLink";
 import type { FSSetlist } from "@/lib/firebase/setlists";
 import type { UserProfile } from "@/types/user";
+import { getSetlistRow, SERVER_FIELDS, toSetlist, updateSetlistRow } from "@/lib/server/repo/setlists";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -82,12 +82,9 @@ export async function POST(req: NextRequest) {
   }
 
   const db = adminDb();
-  const ref = db.collection("setlists").doc(setlistId);
-  const snap = await ref.get();
-  if (!snap.exists) return NextResponse.json({ error: "Setlist introuvable" }, { status: 404 });
-  // Une setlist à la corbeille n'existe plus pour personne (SC2.2).
-  if (snap.get("supprimeeLe")) return NextResponse.json({ error: "Setlist introuvable" }, { status: 404 });
-  const setlist = { id: setlistId, ...snap.data() } as FSSetlist;
+  const row = await getSetlistRow(setlistId);
+  if (!row || row.supprimeeLe) return NextResponse.json({ error: "Setlist introuvable" }, { status: 404 });
+  const setlist = toSetlist(row) as FSSetlist;
   // Une setlist de fête n'existe pas en ligne (docs/spec-chants-fetes.md, CF24) : même Firestore, autre site.
   if (setlist.fete && !BACK_OFFICE) return new Response(null, { status: 404 });
   const profile = ((await db.collection("users").doc(user.uid).get()).data() ?? null) as UserProfile | null;
@@ -111,7 +108,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  await ref.update({ presentationUrl: presentationUrl || FieldValue.delete() });
+  await updateSetlistRow(setlistId, { presentationUrl: presentationUrl || null }, SERVER_FIELDS);
   const changed = presentationUrl && presentationUrl !== (setlist.presentationUrl ?? "");
   const notice = changed ? await notifyPresident(db, setlist, presentationUrl, { uid: user.uid, profile: profile }) : {};
   return NextResponse.json({ ok: true, presentationUrl: presentationUrl || null, ...notice });

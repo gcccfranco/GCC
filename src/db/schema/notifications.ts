@@ -1,14 +1,15 @@
-import { boolean, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { booleanText, dateText, gccImport, jsonText } from "./import";
+import { text } from "drizzle-orm/pg-core";
 
-export const notifications = pgTable("notifications", {
+export const notifications = gccImport.table("notifications", {
   id: text("id").primaryKey(),
-  title: text("title").notNull().default(""),
-  body: text("body").notNull().default(""),
-  url: text("url").notNull().default("/"),
-  kind: text("kind").notNull().default("manual"),
-  recipients: jsonb("recipients").$type<string[]>().notNull().default([]),
-  everyone: boolean("everyone").notNull().default(false),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  title: text("title"),
+  body: text("body"),
+  url: text("url"),
+  kind: text("kind"),
+  recipients: jsonText<string[]>()("recipients"),
+  everyone: booleanText("everyone"),
+  createdAt: dateText("created_at"),
 });
 
 export type Notification = typeof notifications.$inferSelect;

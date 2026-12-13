@@ -190,6 +190,8 @@ export type FakeDb = {
   list(collection: string): string[];
   /** Ajoute ou remplace un document en cours de test (simule une écriture d'un autre membre). */
   set(path: string, data: Record<string, unknown>): void;
+  /** Supprime un document en cours de test. */
+  delete(path: string): void;
 };
 
 /** État d'une base simulée : partagé quand deux sessions (deux contextes) écrivent dans la même
@@ -357,9 +359,418 @@ export async function fakeFirestore(
     doc: (path) => (store.has(path) ? jsFields(store.get(path)!) : undefined),
     list: (collection) => children(collection),
     set: (path, data) => { store.set(path, fsDoc(path, data).fields); nouvelleVersion(etat, path); },
+    delete: (path) => { store.delete(path); versions.delete(path); },
   };
   etats.set(db, etat);
   return db;
+}
+
+async function fakeSetlistApi(page: Page, db: FakeDb, profile: FakeProfile): Promise<void> {
+  let nextId = 1;
+  const rows = () => db.list("setlists").flatMap((path) => {
+    const data = db.doc(path);
+    return data ? [toApiSetlist(path.slice("setlists/".length), data)] : [];
+  });
+  const publicAndActive = (s: Record<string, unknown>) =>
+    !s.isPrivate && !s.isDraft && !s.supprimeeLe;
+  const visible = (s: Record<string, unknown>) =>
+    !s.supprimeeLe && (publicAndActive(s) || s.ownerId === profile.uid
+      || (Array.isArray(s.editeurs) && s.editeurs.includes(profile.uid)));
+  const newPath = () => {
+    let path: string;
+    do { path = `setlists/fake-${nextId++}`; } while (db.doc(path));
+    return path;
+  };
+  const timestamp = (value: unknown) => {
+    const parsed = value instanceof Date ? value.getTime() : Date.parse(String(value ?? ""));
+    return Number.isNaN(parsed) ? 0 : parsed;
+  };
+  const toApiSetlist = (id: string, data: Record<string, unknown>): Record<string, unknown> => ({
+    ...data,
+    id,
+    title: data.title ?? "",
+    leader: data.leader ?? "",
+    category: data.category ?? "",
+    date: data.date ?? "",
+    language: data.language ?? "fr",
+    notes: data.notes ?? "",
+    items: Array.isArray(data.items) ? data.items : [],
+    isDraft: data.isDraft ?? false,
+    isPrivate: data.isPrivate ?? false,
+    ownerId: data.ownerId ?? null,
+    editeurs: Array.isArray(data.editeurs) ? data.editeurs : [],
+    createdAt: data.createdAt ?? null,
+  });
+
+  await page.route(/\/api_test\/setlists(?:\/|\?|$)/, async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/\/$/, "").slice("/api_test/setlists".length);
+    const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
+    const method = request.method();
+    const payload = (request.postDataJSON() ?? {}) as Record<string, unknown>;
+
+    if (method === "GET" && parts.length === 0) {
+      let found = rows();
+      const from = url.searchParams.get("from");
+      const depuis = url.searchParams.get("depuis");
+      const since = Number(url.searchParams.get("since")) || 0;
+      const fete = url.searchParams.get("fete");
+      if (fete !== null) {
+        found = found.filter((s) => !s.isDraft && !s.supprimeeLe
+          && (s.fete as { programme?: string } | undefined)?.programme === fete);
+      } else if (from !== null) {
+        found = found.filter((s) => String(s.date ?? "") >= from && visible(s));
+        found.sort((a, b) => String(a.date ?? "").localeCompare(String(b.date ?? "")));
+        found = found.slice(0, Math.min(Number(url.searchParams.get("max")) || 30, 200));
+      } else if (depuis !== null) {
+        found = found.filter((s) => String(s.date ?? "") >= depuis && publicAndActive(s));
+      } else if (url.searchParams.has("since")) {
+        found = found.filter((s) => publicAndActive(s)
+          && (!since || Math.max(timestamp(s.createdAt), timestamp(s.updatedAt)) > since));
+        found.sort((a, b) => Math.max(timestamp(b.createdAt), timestamp(b.updatedAt))
+          - Math.max(timestamp(a.createdAt), timestamp(a.updatedAt)));
+        found = found.slice(0, Math.min(Number(url.searchParams.get("max")) || 50, 200));
+      } else {
+        found = found.filter(publicAndActive);
+        found.sort((a, b) => timestamp(b.createdAt) - timestamp(a.createdAt));
+      }
+      return json(route, found);
+    }
+    if (method === "POST" && parts.length === 0) {
+      const newSetlistPath = newPath();
+      const newSetlistId = newSetlistPath.slice("setlists/".length);
+      const data = { ...payload, ownerId: profile.uid, createdAt: new Date().toISOString() };
+      db.writes.push({ method: "POST", path: newSetlistPath, data });
+      db.set(newSetlistPath, data);
+      return json(route, { id: newSetlistId }, 201);
+    }
+
+    if (method === "GET" && parts[0] === "mine") {
+      return json(route, rows().filter((s) => s.ownerId === profile.uid && s.isPrivate === true && !s.isDraft && !s.supprimeeLe));
+    }
+    if (method === "GET" && parts[0] === "partagees") {
+      return json(route, rows().filter((s) => Array.isArray(s.editeurs) && s.editeurs.includes(profile.uid)
+        && !s.isDraft && !s.supprimeeLe));
+    }
+    if (method === "GET" && parts[0] === "corbeille") {
+      const found = rows().filter((s) => !!s.supprimeeLe && !s.isDraft);
+      found.sort((a, b) => String(b.supprimeeLe ?? "").localeCompare(String(a.supprimeeLe ?? "")));
+      return json(route, found);
+    }
+
+    const id = parts[0];
+    if (!id) return json(route, { error: "Introuvable" }, 404);
+    const setlistPath = `setlists/${id}`;
+    const setlist = db.doc(setlistPath);
+
+    if (parts.length === 1 && method === "GET") {
+      return setlist ? json(route, toApiSetlist(id, setlist)) : json(route, { error: "Introuvable" }, 404);
+    }
+    if (parts[1] === "duplicate" && method === "POST") {
+      if (!setlist) return json(route, { error: "Setlist introuvable" }, 404);
+      if (setlist.fete) return json(route, { error: "Une setlist de fête ne peut pas être dupliquée" }, 403);
+      const copyPath = newPath();
+      const copyId = copyPath.slice("setlists/".length);
+      const copy = {
+        title: typeof payload.title === "string" ? payload.title : `${String(setlist.title ?? "")} (copie)`,
+        leader: setlist.leader ?? "",
+        category: setlist.category ?? "",
+        date: setlist.date ?? "",
+        language: setlist.language ?? "fr",
+        notes: setlist.notes ?? "",
+        items: setlist.items ?? [],
+        isDraft: false,
+        isPrivate: true,
+        ownerId: profile.uid,
+        createdAt: new Date().toISOString(),
+        ...(setlist.moment ? { moment: setlist.moment } : {}),
+      };
+      db.writes.push({ method: "POST", path: copyPath, data: copy });
+      db.set(copyPath, copy);
+      return json(route, { id: copyId }, 201);
+    }
+    if (parts[1] === "corbeille" && method === "POST") {
+      if (!setlist) return json(route, { error: "Setlist introuvable" }, 404);
+      const data = { ...setlist, supprimeeLe: new Date().toISOString(), supprimeePar: profile.uid };
+      db.writes.push({ method: "POST", path: setlistPath, data: { supprimeeLe: data.supprimeeLe, supprimeePar: data.supprimeePar } });
+      db.set(setlistPath, data);
+      return json(route, { ok: true });
+    }
+    if (parts[1] === "corbeille" && method === "DELETE") {
+      if (!setlist) return json(route, { error: "Setlist introuvable" }, 404);
+      const { supprimeeLe: _le, supprimeePar: _par, ...data } = setlist;
+      db.writes.push({ method: "DELETE", path: `${setlistPath}/corbeille`, data: {} });
+      db.set(setlistPath, data);
+      return json(route, { ok: true });
+    }
+    if (parts[1] === "history" && parts.length === 2 && method === "GET") {
+      const entries = db.list(`${setlistPath}/history`).flatMap((entryPath): Record<string, unknown>[] => {
+        const entry = db.doc(entryPath);
+        return entry ? [{ id: entryPath.split("/").pop()!, ...entry }] : [];
+      }).sort((a, b) => timestamp(b.at) - timestamp(a.at));
+      const limit = Number(url.searchParams.get("limit"));
+      return json(route, limit > 0 ? entries.slice(0, limit) : entries);
+    }
+    if (parts[1] === "history" && parts.length === 3 && method === "PATCH") {
+      const entryPath = `${setlistPath}/history/${parts[2]}`;
+      const data = { ...payload, at: new Date().toISOString() };
+      db.writes.push({ method: "PATCH", path: entryPath, data });
+      db.set(entryPath, data);
+      return json(route, { ok: true });
+    }
+    if (parts[1] === "versions" && parts.length === 2 && method === "GET") {
+      const versions = db.list(`${setlistPath}/versions`).flatMap((versionPath) => {
+        const version = db.doc(versionPath);
+        const uid = versionPath.split("/").pop()!;
+        return version ? [[uid, version]] : [];
+      });
+      return json(route, Object.fromEntries(versions));
+    }
+    if (parts[1] === "versions" && parts.length === 3 && method === "PATCH") {
+      const versionPath = `${setlistPath}/versions/${parts[2]}`;
+      db.writes.push({ method: "PATCH", path: versionPath, data: payload });
+      db.set(versionPath, payload);
+      return json(route, { ok: true });
+    }
+    if (parts.length === 1 && method === "PATCH") {
+      if (!setlist) return json(route, { error: "Setlist introuvable" }, 404);
+      const data = { ...setlist, ...payload, updatedAt: new Date().toISOString() };
+      db.writes.push({ method: "PATCH", path: setlistPath, data: payload });
+      db.set(setlistPath, data);
+      return json(route, { ok: true });
+    }
+    if (parts.length === 1 && method === "DELETE") {
+      if (!setlist) return json(route, { error: "Setlist introuvable" }, 404);
+      db.writes.push({ method: "DELETE", path: setlistPath, data: {} });
+      db.delete(setlistPath);
+      return json(route, { ok: true });
+    }
+    return json(route, { error: "Méthode non prise en charge" }, 405);
+  });
+}
+
+async function fakePostgresApi(page: Page, db: FakeDb, profile: FakeProfile): Promise<void> {
+  await page.route(
+    /\/api_test\/(?:annotations|config\/registration|cours-progres|equipes|notifications|onboarding|push-subscriptions|reports|song-proposals|survey|users\/[^/]+\/(?:cours-progres|notif-prefs))(?:\/|\?|$)/,
+    async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const method = request.method();
+      const path = url.pathname.replace(/\/$/, "").slice("/api_test/".length);
+      const parts = path.split("/").map(decodeURIComponent);
+      const payload = (request.postDataJSON() ?? {}) as Record<string, unknown>;
+      const list = (collection: string) => db.list(collection).flatMap((docPath) => {
+        const data = db.doc(docPath);
+        return data ? [{ id: docPath.slice(collection.length + 1), ...data } as Record<string, unknown> & { id: string }] : [];
+      });
+      const record = (value: unknown): Record<string, unknown> =>
+        value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+
+      if (parts[0] === "config" && parts[1] === "registration") {
+        const docPath = "config/app";
+        const current = record(db.doc(docPath));
+        if (method === "GET") return json(route, { registrationOpen: current["registrationOpen"] ?? true });
+        if (method === "PUT") {
+          db.writes.push({ method, path: docPath, data: payload });
+          db.set(docPath, { ...current, registrationOpen: payload.registrationOpen });
+          return json(route, { registrationOpen: payload.registrationOpen });
+        }
+      }
+
+      if (parts[0] === "annotations" && parts.length === 3) {
+        const id = `${profile.uid}__${parts[1]}__${parts[2]}`;
+        const docPath = `annotations/${id}`;
+        if (method === "GET") {
+          const annotation = db.doc(docPath);
+          return annotation ? json(route, { strokes: annotation.strokes }) : json(route, { error: "Pas d'annotation" }, 404);
+        }
+        if (method === "PUT") {
+          db.writes.push({ method, path: docPath, data: payload });
+          db.set(docPath, { strokes: payload.strokes, updatedAt: new Date().toISOString() });
+          return json(route, { ok: true });
+        }
+      }
+
+      if (parts[0] === "users" && parts[2] === "cours-progres") {
+        const uid = parts[1];
+        const docPath = `coursProgres/${uid}`;
+        const existing = record(db.doc(docPath));
+        const fini = record(existing.fini);
+        if (method === "GET") return json(route, fini);
+        if (method === "PATCH" && uid === profile.uid && typeof payload.id === "string") {
+          if (payload.date === null) delete fini[payload.id];
+          else if (typeof payload.date === "string") fini[payload.id] = payload.date;
+          db.writes.push({ method, path: docPath, data: payload });
+          db.set(docPath, { ...existing, fini });
+          return json(route, { ok: true });
+        }
+      }
+
+      if (parts[0] === "users" && parts[2] === "notif-prefs") {
+        const docPath = `notifPrefs/${parts[1]}`;
+        const current = record(db.doc(docPath));
+        if (method === "GET") {
+          const prefs = Object.fromEntries(
+            ["reminders", "setlists", "evenements", "taches", "petitDej"]
+              .filter((key) => current[key] !== undefined)
+              .map((key) => [key, current[key]]),
+          );
+          return json(route, { prefs, lang: current.lang ?? null });
+        }
+        if (method === "PUT") {
+          const data = { ...record(payload.prefs), ...(typeof payload.lang === "string" ? { lang: payload.lang } : {}) };
+          db.writes.push({ method, path: docPath, data });
+          db.set(docPath, { ...current, ...data });
+          return json(route, { ok: true });
+        }
+      }
+
+      if (parts[0] === "onboarding" && parts.length === 2) {
+        const docPath = `onboarding/${parts[1]}`;
+        const current = record(db.doc(docPath));
+        if (method === "GET") return json(route, { version: current.version ?? (current.vu ? 1 : 0) });
+        if (method === "PATCH") {
+          const data = { vu: true, version: payload.version, le: new Date().toISOString() };
+          db.writes.push({ method, path: docPath, data });
+          db.set(docPath, data);
+          return json(route, { ok: true });
+        }
+      }
+
+      if (parts[0] === "push-subscriptions") {
+        const docPath = `pushSubscriptions/${profile.uid}__fake-endpoint`;
+        if (method === "PUT") {
+          db.writes.push({ method, path: docPath, data: payload });
+          db.set(docPath, { uid: profile.uid, ...payload });
+          return json(route, { ok: true });
+        }
+        if (method === "DELETE") {
+          db.writes.push({ method, path: docPath, data: {} });
+          db.delete(docPath);
+          return json(route, { ok: true });
+        }
+      }
+
+      if (parts[0] === "cours-progres" && parts.length === 1 && method === "GET") {
+        return json(route, Object.fromEntries(list("coursProgres").map((row) => [row.id, row["fini"] ?? {}])));
+      }
+
+      if (parts[0] === "equipes" && parts.length === 1 && method === "GET") {
+        return json(route, list("equipes").map((row) => ({
+          id: row.id,
+          membres: row["membres"] ?? [],
+          updatedAt: row["updatedAt"] ?? "",
+          parUid: row["parUid"] ?? "",
+          parNom: row["parNom"] ?? "",
+          version: row["updatedAt"] ?? null,
+        })));
+      }
+      if (parts[0] === "equipes" && parts.length === 2 && method === "PUT") {
+        const docPath = `equipes/${parts[1]}`;
+        const current = record(db.doc(docPath));
+        if (typeof payload.version === "string" && current.updatedAt !== payload.version) {
+          return json(route, { error: "Modifié entre-temps", code: "MODIFIE_ENTRE_TEMPS", prenom: current.parNom ?? "" }, 409);
+        }
+        const updatedAt = new Date().toISOString();
+        const data = { ...current, membres: payload.membres, updatedAt, parUid: profile.uid, parNom: profile.firstName ?? "" };
+        db.writes.push({ method, path: docPath, data: { membres: payload.membres } });
+        db.set(docPath, data);
+        return json(route, { version: updatedAt });
+      }
+
+      if (parts[0] === "notifications" && parts[1] === "envois-manuels" && method === "GET") {
+        const rows = list("notifications").filter((row) => row["kind"] === "manual");
+        rows.sort((a, b) => String(b["createdAt"] ?? "").localeCompare(String(a["createdAt"] ?? "")));
+        return json(route, rows.slice(0, Number(url.searchParams.get("max")) || 20));
+      }
+      if (parts[0] === "notifications" && parts.length === 1 && method === "GET") {
+        const since = Number(url.searchParams.get("since")) || 0;
+        const rows = list("notifications").filter((row) => {
+          const timestamp = Date.parse(String(row["createdAt"] ?? "")) || 0;
+          const recipients = Array.isArray(row["recipients"]) ? row["recipients"] : [];
+          return (!since || timestamp > since) && (row["everyone"] === true || recipients.includes(profile.uid));
+        });
+        rows.sort((a, b) => String(b["createdAt"] ?? "").localeCompare(String(a["createdAt"] ?? "")));
+        return json(route, rows.slice(0, Number(url.searchParams.get("max")) || 50));
+      }
+
+      if (parts[0] === "reports" || parts[0] === "song-proposals") {
+        const collection = parts[0] === "reports" ? "reports" : "songProposals";
+        const documents = list(collection);
+        if (parts[1] === "pending-count" && method === "GET") {
+          return json(route, { count: documents.filter((row) => row["status"] === "pending").length });
+        }
+        if (parts.length === 1 && method === "GET") {
+          const rows = documents.sort((a, b) => String(b["createdAt"] ?? "").localeCompare(String(a["createdAt"] ?? "")));
+          return json(route, rows);
+        }
+        if (parts.length === 1 && method === "POST") {
+          const id = `fake-${collection}-${db.writes.length + 1}`;
+          const docPath = `${collection}/${id}`;
+          const data = {
+            ...payload,
+            authorId: profile.uid,
+            authorName: [profile.firstName, profile.lastName].filter(Boolean).join(" "),
+            authorEmail: profile.email,
+            status: "pending",
+            createdAt: new Date().toISOString(),
+          };
+          db.writes.push({ method, path: docPath, data });
+          db.set(docPath, data);
+          return json(route, { id }, 201);
+        }
+        if (parts.length === 2 && method === "PATCH") {
+          const docPath = `${collection}/${parts[1]}`;
+          const current = db.doc(docPath);
+          if (!current) return json(route, { error: "Introuvable" }, 404);
+          db.writes.push({ method, path: docPath, data: payload });
+          db.set(docPath, { ...current, ...payload });
+          return json(route, { ok: true });
+        }
+        if (parts.length === 2 && method === "DELETE") {
+          db.writes.push({ method, path: `${collection}/${parts[1]}`, data: {} });
+          db.delete(`${collection}/${parts[1]}`);
+          return json(route, { ok: true });
+        }
+      }
+
+      if (parts[0] === "survey") {
+        if (parts.length === 1 && method === "GET") {
+          const rows: Array<Record<string, unknown>> = list("surveyResponses")
+            .map((row): Record<string, unknown> => ({ ...row, uid: row["uid"] ?? row.id }));
+          rows.sort((a, b) => String(b["createdAt"] ?? "").localeCompare(String(a["createdAt"] ?? "")));
+          return json(route, rows);
+        }
+        if (parts.length === 2) {
+          const docPath = `surveyResponses/${parts[1]}`;
+          const current = db.doc(docPath);
+          if (method === "GET") {
+            return current ? json(route, { uid: parts[1], ...current }) : json(route, { error: "Pas de réponse" }, 404);
+          }
+          if (method === "PUT") {
+            const data = {
+              ...current,
+              ...payload,
+              uid: parts[1],
+              createdAt: current?.createdAt ?? new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            };
+            db.writes.push({ method, path: docPath, data: payload });
+            db.set(docPath, data);
+            return json(route, { ok: true });
+          }
+          if (method === "DELETE") {
+            db.writes.push({ method, path: docPath, data: {} });
+            db.delete(docPath);
+            return json(route, { ok: true });
+          }
+        }
+      }
+
+      return json(route, { error: `Route simulée non prise en charge : ${method} ${path}` }, 501);
+    },
+  );
 }
 
 /**
@@ -454,6 +865,8 @@ export async function signInAs(
     }),
     ...traduits,
   }, partage);
+  await fakeSetlistApi(page, db, profile);
+  await fakePostgresApi(page, db, profile);
 
   await page.goto(`/login?from=${encodeURIComponent(to)}`);
   // Attendre que React ait hydraté le formulaire : sur un navigateur lent,
