@@ -1264,3 +1264,7 @@
 @layer utilities {
   :root[data-nav2]:not([data-bo]) .barre-haut { display: none; }
 }
+/* Index A–Z des chants : sa bande commence sous l'en-tête (avatar, sélecteur Setlists | Chants), mesuré par
+   SongListClient (`--index-entete`) ; 152 px avant la mesure. Sans cela il passait sur l'avatar et le sélecteur au
+   téléphone, et Safari le coupait au bord de la carte en deux volets (C10). */
+:root[data-nav2] .index-az-colonne { --index-bande-haut: var(--index-entete, calc(var(--sat) + 152px)); }

@@ -84,3 +84,47 @@ test("Église : « + Nouvel évènement » dans l'en-tête, à toutes les taille
   await expect(plus).toBeVisible();
   await expect(plus).toHaveAttribute("href", /\/back-office\/evenements\/nouveau/);
 });
+
+// C10 (docs/spec-corrections-app-installee.md, B7) : l'index A–Z passait sur l'avatar et sur le sélecteur
+// Setlists | Chants au téléphone ; en deux volets, il commençait au-dessus de la carte, où Safari le coupait.
+const boiteIndex = (page: Page) => page.evaluate(() => {
+  const r = (e: Element | null | undefined) => { const b = e!.getBoundingClientRect(); return { x0: Math.round(b.left), y0: Math.round(b.top), x1: Math.round(b.right), y1: Math.round(b.bottom) }; };
+  const index = document.querySelector('nav[aria-label="Index alphabétique"]');
+  return { index: r(index), a: r(index?.querySelector("button")), entete: r(document.querySelector(".chants-entete")), carte: r(document.querySelector(".chants-liste")) };
+});
+test("Chants : l'index A–Z commence sous l'en-tête (avatar, sélecteur), reste dans la carte et ne bouge pas au défilement", async ({ page }) => {
+  await ouvrir(page, "/songs");
+  const index = page.getByRole("navigation", { name: "Index alphabétique" });
+  await expect(index).toBeVisible({ timeout: 30_000 });
+  await expect(index.getByRole("button")).toHaveCount(26);
+  const haut = await boiteIndex(page);
+  // Sous l'en-tête : rien de ce qu'il porte n'est recouvert, à aucune taille.
+  expect(haut.index.y0).toBeGreaterThanOrEqual(haut.entete.y1);
+  for (const cible of [page.getByRole("navigation", { name: "Louange" }), page.getByRole("link", { name: /^Profil/ }).filter({ visible: true }).first()]) {
+    const b = (await cible.boundingBox())!;
+    const recouvre = b.x < haut.index.x1 && b.x + b.width > haut.index.x0 && b.y < haut.index.y1 && b.y + b.height > haut.index.y0;
+    expect(recouvre).toBe(false);
+  }
+  // Dans la carte de la liste (en deux volets, Safari coupe ce qui en sort), « A » entier et de taille lisible.
+  expect(haut.a.y0).toBeGreaterThanOrEqual(haut.carte.y0);
+  expect(haut.a.y1 - haut.a.y0).toBeGreaterThanOrEqual(14);
+  expect(haut.index.y1).toBeLessThanOrEqual(page.viewportSize()!.height);
+  await page.screenshot({ path: test.info().outputPath("index-az.png") });
+  // Même boîte une fois la liste défilée (décision du 16/11/2026 : l'index ne change ni de taille ni de place).
+  await page.locator(".chants-liste-contenu a[href*='/songs/']").nth(3).hover();
+  await page.mouse.wheel(0, 700);
+  await page.waitForTimeout(400);
+  expect((await boiteIndex(page)).index).toEqual(haut.index);
+});
+
+test("Chants sur un iPad mini couché (1 133 × 744) : l'index est entier, de A à Z, dans la carte", async ({ page }, info) => {
+  test.skip(info.project.name !== "tablette-paysage", "propre à la tablette couchée");
+  await page.setViewportSize({ width: 1133, height: 744 });
+  await ouvrir(page, "/songs");
+  const index = page.getByRole("navigation", { name: "Index alphabétique" });
+  await expect(index.getByRole("button")).toHaveCount(26, { timeout: 30_000 });
+  const b = await boiteIndex(page);
+  expect(b.a.y0).toBeGreaterThanOrEqual(b.carte.y0);
+  const z = (await index.getByRole("button", { name: /Z$/ }).boundingBox())!;
+  expect(z.y + z.height).toBeLessThanOrEqual(744);
+});

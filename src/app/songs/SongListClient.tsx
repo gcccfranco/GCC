@@ -260,6 +260,22 @@ export function SongListClient({ songs, themes, actif = null, erreur = false, on
   // Index fixe à l'écran : même taille et même place page en haut, défilée ou en fin de liste (décision du
   // 16/11/2026, qui remplace V1 du 07/11/2026). Centré dans la bande sûre (`--index-bande-haut`,
   // `--index-bande-bas`, globals.css), à 12 px au moins de ses bords ; 24 px par lettre + py-1.
+  // Nouvelle navigation (C10, docs/spec-corrections-app-installee.md B7) : l'en-tête porte l'avatar et le sélecteur
+  // Setlists | Chants, et l'index passait dessus ; en deux volets, Safari le coupait au bord de la carte. Le haut de la
+  // bande est alors le bas de l'en-tête, mesuré une fois (il ne suit pas le défilement : l'index garde sa taille et sa
+  // place). `--index-entete` n'est lu que sous `data-nav2` (globals.css).
+  const colonneIndex = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const colonne = colonneIndex.current;
+    const entete = colonne?.closest(".chants-volets")?.querySelector<HTMLElement>(":scope > .chants-entete");
+    if (!colonne || !entete) return;
+    const poser = () => colonne.style.setProperty("--index-entete", `${Math.round(entete.getBoundingClientRect().bottom + window.scrollY)}px`);
+    poser();
+    const ro = new ResizeObserver(poser);
+    ro.observe(entete);
+    window.addEventListener("resize", poser);
+    return () => { ro.disconnect(); window.removeEventListener("resize", poser); };
+  }, [showIndex]);
   const bandeIndex = `(100svh - var(--index-bande-haut, 0px) - var(--index-bande-bas, 0px))`;
   const indexHeight = `min(78svh, ${letterIndex.length * 24 + 8}px, ${bandeIndex} - 24px)`;
   const indexTop = `calc(var(--index-bande-haut, 0px) + (${bandeIndex} - ${indexHeight}) / 2)`;
@@ -434,7 +450,7 @@ export function SongListClient({ songs, themes, actif = null, erreur = false, on
         // dans la gouttière mais dans le contenu, plus à gauche que le bord de la gouttière
         // (`padding-right` de `.chants-liste-contenu` : 1.75rem − `--index-hors`, jamais négatif) ;
         // on la retranche à la règle de globals.css, qu'elle remplace.
-        <div className="index-az-colonne absolute top-0 bottom-0 w-11 flex justify-end pointer-events-none" style={{ right: "calc(-1rem - var(--index-hors, 0px) - max(0px, 1.75rem - var(--index-hors, 0px)))" }}>
+        <div ref={colonneIndex} className="index-az-colonne absolute top-0 bottom-0 w-11 flex justify-end pointer-events-none" style={{ right: "calc(-1rem - var(--index-hors, 0px) - max(0px, 1.75rem - var(--index-hors, 0px)))" }}>
           <nav
             aria-label={t("common.aria.indexAlphabetique")}
             onPointerDown={(e) => {
