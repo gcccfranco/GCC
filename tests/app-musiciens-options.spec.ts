@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { SetlistItem } from "../src/types/setList";
 import { musicien, type FakeProfile } from "./helpers/fakeSession";
-import { ouvrirApp } from "./helpers/musiciens";
+import { attendreLecteur, montrerIlots, ouvrirApp } from "./helpers/musiciens";
 
 // App Musiciens, T5 (docs/spec-app-musiciens.md, D3, D7, D19) : Options d'affichage (dépoli plein écran, colonne de
 // 246 px) ; chaque réglage garde son effet ; Sépia ; réglages gardés sur le compte (Firestore simulé). Spec d'agencement.
@@ -169,9 +169,40 @@ test.describe("app Musiciens : Options d'affichage", () => {
     // Nouveau lancement, le réseau revenu : l'appareil garde 110 % (le compte dit 120 %) et l'envoie.
     await page.unroute(/reglages\/louange/, coupe);
     await page.reload();
-    await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 30_000 });
+    await attendreLecteur(page);
+    await montrerIlots(page);
     await expect.poll(() => lire(page, "perf-font-scale")).toBe("1.1");
     await expect.poll(surLeCompte, { timeout: 10_000 }).toBe("1.1");
     expect(JSON.parse(String(db.doc(chemin)?.valeurs ?? "{}"))["perf-theme"], "le reste du compte est intact").toBe("dark");
+  });
+  // C6 (docs/spec-corrections-app-installee.md, B8) : iOS prend la couleur du bandeau de l'heure au fond de la page à
+  // son premier affichage. Ce fond est celui du thème du lecteur dès le chargement, pas celui du thème du site.
+  test("bandeau de l'heure : le fond de la page est celui du thème du lecteur dès le chargement, et le site retrouve le sien en sortant", async ({ page }) => {
+    const fond = () => page.evaluate(() => ({ attribut: document.documentElement.getAttribute("data-fond-app"), html: getComputedStyle(document.documentElement).backgroundColor, body: getComputedStyle(document.body).backgroundColor }));
+    // Le thème retenu est Sombre, l'appareil est en clair : au premier dessin, le fond est déjà noir.
+    await page.addInitScript(() => { if (!sessionStorage.getItem("pose")) { sessionStorage.setItem("pose", "1"); localStorage.setItem("perf-theme", "dark"); } });
+    let auPremierDessin: string | null = "jamais";
+    await page.exposeFunction("noterFond", (v: string | null) => { if (auPremierDessin === "jamais") auPremierDessin = v; });
+    await page.addInitScript(() => {
+      if (!location.pathname.startsWith("/musiciens")) return;
+      requestAnimationFrame(() => (window as unknown as { noterFond: (v: string | null) => void }).noterFond(getComputedStyle(document.documentElement).backgroundColor));
+    });
+    await ouvrirApp(page, MUSICIEN, docs, adresse);
+    // L'app relancée (un vrai chargement de page, comme à l'ouverture de l'icône).
+    await page.reload();
+    await attendreLecteur(page);
+    await montrerIlots(page);
+    expect(auPremierDessin).toBe("rgb(0, 0, 0)");
+    expect(await fond()).toEqual({ attribut: "sombre", html: "rgb(0, 0, 0)", body: "rgb(0, 0, 0)" });
+    // Le thème change : le fond suit (il servira au prochain lancement).
+    await ouvrirOptions(page);
+    await options(page).locator('[data-option="theme"]').click();
+    await expect.poll(async () => (await fond()).attribut).toBe("sepia");
+    expect((await fond()).body).toBe("rgb(247, 241, 227)");
+    await options(page).locator('[data-option="theme"]').click();
+    await expect.poll(fond).toEqual({ attribut: "clair", html: "rgb(255, 255, 255)", body: "rgb(255, 255, 255)" });
+    // Hors de l'app, le site garde son fond à lui.
+    await page.goto("/songs");
+    await expect(page.locator("html")).not.toHaveAttribute("data-fond-app");
   });
 });

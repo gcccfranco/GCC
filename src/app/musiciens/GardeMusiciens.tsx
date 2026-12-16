@@ -8,6 +8,7 @@ import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie";
 import { useEffect, useState } from "react";
 import { synchroniser } from "@/lib/performance/reglagesCompte";
 import { adresseGcc } from "@/lib/musiciens/retrait";
+import { poserFondApp, retirerFondApp } from "@/lib/musiciens/fondApp";
 
 /** Compte reconnu musicien à sa dernière visite en ligne (son uid), gardé sur l'appareil. */
 const RECONNU = "musiciens-reconnu";
@@ -49,6 +50,10 @@ export function GardeMusiciens({ children }: { children: React.ReactNode }) {
     const arreter = synchroniser(uid, () => setPretsPour(uid));
     return () => { clearTimeout(delai); arreter(); };
   }, [uid]);
+
+  // Bandeau de l'heure (C6) : le fond de la page est celui du thème du lecteur tant que l'app est à l'écran (arrivée
+  // sans rechargement comprise), et le site retrouve le sien en sortant.
+  useEffect(() => { poserFondApp(); return retirerFondApp; }, []);
 
   const ecran = (contenu: React.ReactNode) => (
     <div data-garde-musiciens className="fixed inset-0 z-[9998] overflow-auto bg-background">{contenu}</div>

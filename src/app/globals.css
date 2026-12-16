@@ -1246,6 +1246,11 @@
   .voile-entre { animation: voile-entre 0.22s ease-out; }
   .voile-sort { animation: voile-sort 0.16s ease-in forwards; }
 }
+/* App Musiciens, bandeau de l'heure (C6) : sous /musiciens, le fond de la page est celui du thème du lecteur, posé avant
+   le premier dessin (`data-fond-app`, src/lib/musiciens/fondApp.ts). Rien ne se voit de ce fond : la garde couvre l'écran. */
+:root[data-fond-app="clair"], :root[data-fond-app="clair"] body { background-color: #fff; }
+:root[data-fond-app="sombre"], :root[data-fond-app="sombre"] body { background-color: #000; }
+:root[data-fond-app="sepia"], :root[data-fond-app="sepia"] body { background-color: hsl(42 55.6% 92.94%); }
 /* App Musiciens, thème Sépia (D7) : le fond crème de la planche (#f7f1e3), dans le lecteur seulement ; les couleurs de
    section (--sec-*, zone gelée) ne changent pas. */
 [data-performance-mode][data-sepia], [data-fond-lecteur][data-sepia] { --background: 42 55.6% 92.94%; }

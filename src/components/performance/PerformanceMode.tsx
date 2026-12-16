@@ -8,6 +8,7 @@ import { Ilots, type BoutonIlot } from "@/components/musiciens/Ilots";
 import { BarrePoints } from "@/components/musiciens/BarrePoints";
 import { LARGEUR_PANNEAU, useCoquille, useCouche } from "@/components/musiciens/contexteCoquille";
 import { BAS_PASTILLES, usePlacePastilles } from "@/components/musiciens/pastilles";
+import { poserFondApp } from "@/lib/musiciens/fondApp";
 import { FournisseurPhase, Presence, SORTIE_PANNEAU } from "@/components/musiciens/Presence";
 import { PanneauSections } from "@/components/musiciens/PanneauSections";
 import { MenuChant, type AjoutSetlist } from "@/components/musiciens/MenuChant";
@@ -691,6 +692,8 @@ export function PerformanceMode({
   // App Musiciens (D7) : Sépia, un thème clair au fond crème, dans le lecteur seulement (`perf-sepia`).
   const [sepia, setSepiaEtat] = useState(() => { try { return !!app && localStorage.getItem("perf-sepia") === "1"; } catch { return false; } });
   const themeLecteur: ThemeLecteur = stageTheme === "dark" ? "sombre" : sepia ? "sepia" : "clair";
+  // Bandeau de l'heure de l'app installée (C6) : le fond de la page suit le thème du lecteur (fondApp.ts).
+  useEffect(() => { if (app) poserFondApp(themeLecteur); }, [app, themeLecteur]);
   const choisirTheme = (th: ThemeLecteur) => {
     compter("cmd.louange.themeScene");
     setTheme(th === "sombre" ? "dark" : "light");
