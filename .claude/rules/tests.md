@@ -15,4 +15,6 @@ paths:
 - Aucune vraie base ni vraie notification : tout est simulé (`tests/helpers/fakeSession.ts`). Noms **fictifs**,
   inventés pour chaque test : les lignes de `src/lib/planning/data.ts` sont de vrais noms (dépôt public).
 - Aucun test ne s'affaiblit pour passer au vert (ni `test.skip`, ni `test.fixme`, ni `retries`).
+- **Playwright vide `test-results/` à chaque lancement** : rien à garder n'y va ; une capture à conserver se range hors du
+  dépôt, dans `~/Site partitions/GCCLouange-captures/` (12/12/2026 : cent captures effacées ainsi).
 - Serveurs, helpers et pièges : `docs/reference-technique.md` § Tests, à lire avant d'écrire une spec.

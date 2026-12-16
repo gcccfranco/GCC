@@ -52,7 +52,7 @@ export function GardeMusiciens({ children }: { children: React.ReactNode }) {
     </div>
   );
 
-  if (loading || (user && chargement) || (uid && !reglagesPrets)) return ecran(<div className="flex min-h-full items-center justify-center"><p className="text-sm text-muted-foreground">{t("common.loading")}</p></div>);
+  if (loading || (user && chargement) || (uid && !reglagesPrets)) return ecran(<div className="flex min-h-full items-center justify-center"><p className="attente-lente text-sm text-muted-foreground">{t("common.loading")}</p></div>);
   // Non connecté : la connexion habituelle (lien vers /login, comme les autres pages protégées).
   // `from` : la page demandée (une setlist, un chant, `/` sur l'hôte de l'app), pas toujours l'accueil de l'app.
   if (!user) return ecran(message(t("setlists.detail.loginRequired"), { href: `/login?from=${encodeURIComponent(window.location.pathname + window.location.search)}`, label: t("common.header.login") }));

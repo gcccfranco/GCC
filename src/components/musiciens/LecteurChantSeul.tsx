@@ -11,6 +11,7 @@ import { useProfile } from "@/lib/firebase/users";
 import { vueMusicien } from "@/lib/planning/rolePlanning";
 import { ecrireDernier } from "@/lib/musiciens/memoire";
 import { LISTE_APP, OubliDernier } from "./OubliDernier";
+import { SignalPret } from "./contexteCoquille";
 import type { SetlistItem } from "@/types/setList";
 
 /** Un chant joué seul dans l'app Musiciens (D12) : le lecteur sur une setlist d'un seul chant, qui n'existe pas en base.
@@ -29,9 +30,11 @@ export function LecteurChantSeul({ slug }: { slug: string }) {
   }, [slug]);
   useEffect(() => { if (contenu) ecrireDernier({ slug }); }, [contenu, slug]);
 
-  if (contenu === undefined) return <div className="flex min-h-full items-center justify-center"><p className="text-sm text-muted-foreground">{t("common.loading")}</p></div>;
+  // Couche cachée pendant ce temps (Coquille).
+  if (contenu === undefined) return null;
   if (contenu === null) return (
-    <div className="flex min-h-full flex-col items-center justify-center gap-3 px-4">
+    <div className="fixed inset-0 flex flex-col items-center justify-center gap-3 px-4">
+      <SignalPret />
       <OubliDernier slug={slug} />
       <p className="text-sm text-muted-foreground">{t("appMusiciens.chantIntrouvable")}</p>
       <Link href={LISTE_APP} className="text-sm text-foreground hover:underline">{t("appMusiciens.ilots.setlists")}</Link>

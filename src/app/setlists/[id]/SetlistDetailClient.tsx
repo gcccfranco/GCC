@@ -91,6 +91,7 @@ import { ecrireDernier, ecrireDerniereSetlist } from "@/lib/musiciens/memoire";
 import { LISTE_APP, OubliDernier } from "@/components/musiciens/OubliDernier";
 import { vueMusicien } from "@/lib/planning/rolePlanning";
 import { PerformanceMode } from "@/components/performance/PerformanceMode";
+import { SignalPret } from "@/components/musiciens/contexteCoquille";
 import { choixScanDesAjouts, itemsAvecAjouts, positionApres, type AjoutLocal } from "@/lib/performance/ajoutsLocaux";
 import { EditLineSheet, type EditLineTarget } from "@/components/setlists/EditLineSheet";
 import { PdfChoiceSheet, type PdfVersion } from "@/components/pdf/PdfChoiceSheet";
@@ -158,12 +159,14 @@ type EditBase = {
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
+/** `idSetlist` : la setlist à lire quand elle ne vient pas de l'adresse (app Musiciens, où l'ancienne reste affichée
+ *  pendant que l'adresse désigne déjà la suivante). */
+export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idSetlist?: string } = {}) {
   const { t, i18n } = useTranslation();
   const params = useParams();
   const router = useRouter();
   const { user, profile, loading: authLoading } = useProfile();
-  const id = params.id as string;
+  const id = idSetlist ?? (params.id as string);
 
   const [setlist, setSetlist] = useState<FSSetlist | null>(null);
   const [backPath, setBackPath] = useState("/setlists");
@@ -1810,15 +1813,15 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
   }
 
   if (!user) {
-    return <EcranConnexion id={id} />;
+    return <><SignalPret /><EcranConnexion id={id} /></>;
   }
 
   if (loadError) {
-    return <EcranErreur onRetry={() => setRetryKey((k) => k + 1)} />;
+    return <><SignalPret /><EcranErreur onRetry={() => setRetryKey((k) => k + 1)} /></>;
   }
 
   if (!setlist) {
-    return app ? <><OubliDernier setlistId={id} /><EcranIntrouvable backPath={LISTE_APP} /></> : <EcranIntrouvable backPath={backPath} />;
+    return app ? <><SignalPret /><OubliDernier setlistId={id} /><EcranIntrouvable backPath={LISTE_APP} /></> : <EcranIntrouvable backPath={backPath} />;
   }
 
   // Accès : uniquement les setlists de ses services/groupe (ou créées par soi) ; lot AO (F1) : et celle d'une date
@@ -1829,7 +1832,7 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
     if (authLoading || (BACK_OFFICE && planningName && datesDuCompte === undefined)) {
       return <EcranChargement />;
     }
-    return app ? <><OubliDernier setlistId={id} /><EcranSansAcces backPath={LISTE_APP} /></> : <EcranSansAcces />;
+    return app ? <><SignalPret /><OubliDernier setlistId={id} /><EcranSansAcces backPath={LISTE_APP} /></> : <EcranSansAcces />;
   }
 
   // App Musiciens : jamais le détail de setlist, le lecteur s'ouvre seul (sauf chants manquants : le bandeau a besoin de la page).
@@ -2690,6 +2693,7 @@ export function SetlistDetailClient({ app }: { app?: "musiciens" } = {}) {
       />
 
       {/* Mode Louange */}
+      {chantsManquants && !performanceMode && <SignalPret />}
       {chantsManquants && !performanceMode && (
         <BandeauChantsManquants
           nombre={chantsManquants.length}

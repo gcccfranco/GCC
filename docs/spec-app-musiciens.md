@@ -304,7 +304,9 @@ Chacune a une proposition, qui vaut si personne ne répond autrement (décision 
 
 Relevé fait sans rien corriger. **À coder sur le go de Timothée**, un commit par groupe, dans l'ordre ; montrer le
 résultat filmé du groupe 1 avant de continuer. Captures et planches de films, gardées sur le Mac dans
-`test-results/verification-musiciens/` (hors git, vrais noms de membres : ne pas les publier), citées entre crochets.
+`~/Site partitions/GCCLouange-captures/verification-musiciens/` (hors du dépôt, vrais noms de membres : ne pas les
+publier), citées entre crochets. Rangées d'abord sous `test-results/`, elles ont été effacées par une passe Playwright
+le 12/12 : les captures d'écran sont des copies réduites, les planches de films sont d'origine.
 Les causes viennent de la lecture du code ; « probable » = à prouver avant de corriger.
 
 ### Groupe 1 — Transitions (contient le bloquant)

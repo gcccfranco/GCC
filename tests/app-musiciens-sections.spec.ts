@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { SetlistItem } from "../src/types/setList";
 import { musicien, type FakeProfile } from "./helpers/fakeSession";
-import { montrerIlots, ouvrirApp } from "./helpers/musiciens";
+import { attendreLecteur, montrerIlots, ouvrirApp } from "./helpers/musiciens";
 
 // App Musiciens, T6 (docs/spec-app-musiciens.md, D9) : menu du chant, panneau Sections, Rechercher. Spec d'agencement
 // (cinq projets). Noms fictifs.
@@ -51,7 +51,11 @@ test.describe("app Musiciens : menu du chant, Sections, Rechercher", () => {
     // La section en cours est la première de la page affichée : après le saut, elle est sur la page de la dernière.
     const pageDerniere = (await lignes.last().textContent())!.match(/p\. ?\d+/)![0];
     await lignes.last().click();
-    if (!(await sections(page).count())) await ouvrirSections(page);
+    // Le tiroir se referme (en glissant) ; épinglé, le panneau reste.
+    if (!["ordinateur", "ordinateur-1440", "tablette-paysage"].includes(info.project.name)) {
+      await expect(sections(page)).toHaveCount(0);
+      await ouvrirSections(page);
+    }
     await expect(sections(page).locator('[data-section][aria-current="true"]')).toContainText(pageDerniere);
     // Setlist : les deux chants ; le second saute au chant chinois.
     await sections(page).locator('[data-onglet-sections="setlist"]').click();
@@ -95,7 +99,7 @@ test.describe("app Musiciens : menu du chant, Sections, Rechercher", () => {
     const db = await ouvrir(page);
     // La setlist a été vue : un chant joué seul s'y ajoute d'un toucher.
     await page.goto("/musiciens/chants/a-la-croix/");
-    await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 30_000 });
+    await attendreLecteur(page);
     await ouvrirMenu(page);
     const ajouter = menu(page).locator('[data-entree="ajouter"]');
     await expect(ajouter).toContainText("Culte des sections");
@@ -140,17 +144,21 @@ test.describe("app Musiciens : menu du chant, Sections, Rechercher", () => {
     // Un chant touché se joue seul (D12).
     await pop.locator('[data-resultat-chant="一切歌颂赞美"]').click();
     await expect(page).toHaveURL(/\/musiciens\/chants\//);
-    await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 30_000 });
+    await attendreLecteur(page);
+    await expect(page.locator("[data-ilot-titre]")).toContainText("一切歌颂赞美");
   });
 
   test("Ma version : la feuille de ma structure s'ouvre par-dessus le lecteur", async ({ page }) => {
     await ouvrir(page);
     await ouvrirMenu(page);
     await menu(page).locator('[data-entree="maVersion"]').click();
-    const feuille = page.getByRole("dialog").filter({ hasText: /Sections/ }).last();
+    // Pas le menu du chant, qui finit de se fermer.
+    const feuille = page.locator("[role=dialog]:not([data-popover-ilot])").filter({ hasText: /Sections/ }).last();
     await expect(feuille).toBeVisible();
-    const b = (await feuille.boundingBox())!;
-    const dessus = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest("[role=dialog]"), [b.x + b.width / 2, b.y + 20]);
-    expect(dessus).toBe(true);
+    // Relu jusqu'à ce que la feuille, qui glisse, soit posée.
+    await expect.poll(async () => {
+      const b = (await feuille.boundingBox())!;
+      return page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest("[role=dialog]"), [b.x + b.width / 2, b.y + 20]);
+    }).toBe(true);
   });
 });

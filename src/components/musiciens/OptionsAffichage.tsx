@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Icone, type NomIcone } from "./Icones";
+import { useMaPhase } from "./Presence";
 
 export type ThemeLecteur = "clair" | "sombre" | "sepia";
 type Interrupteur = { on: boolean; set: (v: boolean) => void };
@@ -37,7 +38,9 @@ export function OptionsAffichage(props: {
   const fermerRef = useRef(onFermer);
   useEffect(() => { fermerRef.current = onFermer; }, [onFermer]);
   const colonne = useRef<HTMLDivElement>(null);
+  const sort = useMaPhase() === "sort";
   useEffect(() => {
+    if (sort) return;
     colonne.current?.querySelector<HTMLElement>("button")?.focus();
     const h = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
@@ -47,7 +50,7 @@ export function OptionsAffichage(props: {
     };
     document.addEventListener("keydown", h, true);
     return () => document.removeEventListener("keydown", h, true);
-  }, []);
+  }, [sort]);
 
   const tuile = (id: string, icone: NomIcone, label: string, on: boolean, onClick: () => void, large = false, role: "radio" | "switch" | "button" = "switch") => (
     <button
@@ -136,16 +139,17 @@ export function OptionsAffichage(props: {
   return (
     <div
       data-options-affichage
+      inert={sort}
       role="dialog"
       aria-modal="true"
       aria-label={t("appMusiciens.ilots.options")}
-      className={`fixed inset-0 z-[10001] flex items-center justify-center overflow-y-auto backdrop-blur-[30px] ${sombre ? "bg-black/55" : "bg-white/55"}`}
+      className={`fixed inset-0 z-[10001] flex items-center justify-center overflow-y-auto backdrop-blur-[30px] ${sort ? "voile-sort" : "voile-entre"} ${sombre ? "bg-black/55" : "bg-white/55"}`}
       style={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       onClick={(e) => { if (e.target === e.currentTarget) onFermer(); }}
       onPointerDown={(e) => e.stopPropagation()}
       onPointerUp={(e) => e.stopPropagation()}
     >
-      <div ref={colonne} data-options-colonne className={`popover-entre my-6 flex ${sous ? "w-[min(300px,calc(100vw-32px))]" : "w-[246px]"} flex-col gap-2 text-[11px] text-[#f2f2f7]`}>
+      <div ref={colonne} data-options-colonne className={`${sort ? "" : "popover-entre"} my-6 flex ${sous ? "w-[min(300px,calc(100vw-32px))]" : "w-[246px]"} flex-col gap-2 text-[11px] text-[#f2f2f7]`}>
         {contenu}
       </div>
     </div>

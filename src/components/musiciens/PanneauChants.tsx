@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
@@ -10,6 +10,7 @@ import type { SongIndexEntry, Theme } from "@/types/song";
 import themesJson from "../../../content/themes.json";
 import { Icone, type NomIcone } from "./Icones";
 import { PanneauLateral } from "./PanneauLateral";
+import { useMaPhase } from "./Presence";
 
 const THEMES = (themesJson as { themes: Theme[] }).themes;
 const CLES = ["C", "C#", "Db", "D", "D#", "Eb", "E", "F", "F#", "Gb", "G", "G#", "Ab", "A", "A#", "Bb", "B"];
@@ -31,6 +32,8 @@ const lettre = (s: SongIndexEntry) => {
   const l = sansAccents(c).toUpperCase();
   return /[A-Z]/.test(l) ? l : "#";
 };
+/** Rangées montées pendant l'entrée du panneau : de quoi remplir le plus grand écran. */
+const RANGEES_ENTREE = 30;
 const cleJouee = (s: SongIndexEntry) => s.recommendedKey ?? s.originalKey ?? "";
 
 /** Panneau Chants (D2, D12, T3) : six filtres, liste groupée avec un index qui mêle lettres et caractères chinois, (i)
@@ -60,6 +63,28 @@ export function PanneauChants({ epingle, slugCourant, onFermer, onJouer }: {
   const tries = useMemo(() => (songs ? [...songs].sort((a, b) => cleDeTri(a).localeCompare(cleDeTri(b)) || (a.language === "zh" ? 1 : 0) - (b.language === "zh" ? 1 : 0)) : []), [songs]);
   // Latins d'abord, puis chinois (par pinyin).
   const ordonnes = useMemo(() => [...tries.filter((s) => !estChinois(s.title)), ...tries.filter((s) => estChinois(s.title))], [tries]);
+
+  // Pendant l'entrée du panneau, seulement les rangées à l'écran, autour du chant lu ; la liste entière une fois posé
+  // (monter 377 chants d'un bloc retardait l'animation). La rangée du haut ne bouge pas d'un pixel.
+  const phase = useMaPhase();
+  const [entiere, setEntiere] = useState(phase === "pose");
+  const ancre = useRef<{ slug: string; haut: number } | null>(null);
+  useEffect(() => {
+    const el = liste.current;
+    if (entiere || phase !== "pose" || !el) return;
+    const haut = el.getBoundingClientRect().top;
+    const rangee = [...el.querySelectorAll<HTMLElement>("[data-chant]")].find((r) => r.getBoundingClientRect().bottom > haut);
+    ancre.current = rangee && el.scrollTop > 0 ? { slug: rangee.dataset.chant!, haut: rangee.getBoundingClientRect().top } : null;
+    setEntiere(true);
+  }, [phase, entiere]);
+  useLayoutEffect(() => {
+    const el = liste.current, a = ancre.current;
+    if (!entiere || !el || !a) return;
+    ancre.current = null;
+    const rangee = el.querySelector(`[data-chant="${CSS.escape(a.slug)}"]`);
+    if (rangee) el.scrollTop += rangee.getBoundingClientRect().top - a.haut;
+  }, [entiere]);
+  const debut = Math.max(0, Math.min(ordonnes.length - RANGEES_ENTREE, ordonnes.findIndex((s) => s.slug === slugCourant) - RANGEES_ENTREE / 2));
 
   const nomTheme = (slug: string) => { const th = THEMES.find((x) => x.slug === slug); return th ? (zh ? th.name_zh : th.name_fr) : slug; };
   // Groupes des filtres à deux niveaux : clé, libellé, chants.
@@ -107,7 +132,7 @@ export function PanneauChants({ epingle, slugCourant, onFermer, onJouer }: {
   let corps: React.ReactNode;
   if (fiche) corps = <FicheChant chant={fiche} nomTheme={nomTheme} onRetour={() => setFiche(null)} onJouer={() => jouer(fiche.slug)} />;
   else if (!songs) corps = <p className="px-4 py-3 text-sm text-[#98989f]">{t(erreur ? "appMusiciens.chants.erreur" : "common.loading")}</p>;
-  else if (filtre === "tous") corps = <ListeGroupee chants={ordonnes} ligne={ligne} />;
+  else if (filtre === "tous") corps = <ListeGroupee chants={entiere ? ordonnes : ordonnes.slice(debut, debut + RANGEES_ENTREE)} ligne={ligne} />;
   else if (filtre === "recents") {
     const recents = lireRecents().flatMap((slug) => songs.filter((s) => s.slug === slug));
     corps = recents.length ? <ul className="px-2 pb-4">{recents.map(ligne)}</ul> : <p className="px-4 py-3 text-sm text-[#98989f]">{t("appMusiciens.chants.aucunRecent")}</p>;
@@ -161,7 +186,7 @@ export function PanneauChants({ epingle, slugCourant, onFermer, onJouer }: {
         ))}
       </div>
       <div className="relative min-h-0 flex-1">
-        <div ref={liste} data-liste-chants className="h-full overflow-y-auto overscroll-contain">{corps}</div>
+        <div ref={liste} data-liste-chants className="h-full overflow-y-auto overscroll-contain [overflow-anchor:none]">{corps}</div>
         {filtre === "tous" && songs && !fiche && <IndexChants chants={ordonnes} conteneur={liste} />}
       </div>
     </PanneauLateral>

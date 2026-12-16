@@ -1208,15 +1208,34 @@
    elle, ne s'anime jamais. Rien sous prefers-reduced-motion. */
 @keyframes panneau-entre-gauche { from { transform: translateX(-100%); } }
 @keyframes panneau-entre-droite { from { transform: translateX(100%); } }
+@keyframes panneau-sort-gauche { to { transform: translateX(-100%); } }
+@keyframes panneau-sort-droite { to { transform: translateX(100%); } }
+/* La page, déjà posée à sa place finale, part de l'ancienne : elle suit le bord du panneau épinglé (323 px). */
+@keyframes page-poussee { from { transform: translateX(-323px); } }
+@keyframes page-rendue { from { transform: translateX(323px); } }
 @keyframes popover-entre { from { opacity: 0; transform: translateY(-6px) scale(0.98); } }
+@keyframes popover-sort { to { opacity: 0; transform: translateY(-6px) scale(0.98); } }
+@keyframes voile-entre { from { opacity: 0; } }
+@keyframes voile-sort { to { opacity: 0; } }
+/* Un texte d'attente ne se montre que si l'attente dure. */
+@keyframes attente-lente { from { opacity: 0; } }
+.attente-lente { animation: attente-lente 0.2s 0.8s both; }
 @media (prefers-reduced-motion: no-preference) {
   .panneau-entre-gauche { animation: panneau-entre-gauche 0.38s cubic-bezier(0.32, 0.72, 0, 1); }
   .panneau-entre-droite { animation: panneau-entre-droite 0.38s cubic-bezier(0.32, 0.72, 0, 1); }
+  .page-poussee { animation: page-poussee 0.38s cubic-bezier(0.32, 0.72, 0, 1); }
+  /* Sorties : durées reprises dans src/components/musiciens/Presence.tsx, qui démonte à la fin. */
+  .panneau-sort-gauche { animation: panneau-sort-gauche 0.28s cubic-bezier(0.32, 0.72, 0, 1) forwards; }
+  .panneau-sort-droite { animation: panneau-sort-droite 0.28s cubic-bezier(0.32, 0.72, 0, 1) forwards; }
+  .page-rendue { animation: page-rendue 0.28s cubic-bezier(0.32, 0.72, 0, 1); }
   .popover-entre { animation: popover-entre 0.22s cubic-bezier(0.32, 0.72, 0, 1); }
+  .popover-sort { animation: popover-sort 0.16s ease-in forwards; }
+  .voile-entre { animation: voile-entre 0.22s ease-out; }
+  .voile-sort { animation: voile-sort 0.16s ease-in forwards; }
 }
 /* App Musiciens, thème Sépia (D7) : le fond crème de la planche (#f7f1e3), dans le lecteur seulement ; les couleurs de
    section (--sec-*, zone gelée) ne changent pas. */
-[data-performance-mode][data-sepia] { --background: 42 55.6% 92.94%; }
+[data-performance-mode][data-sepia], [data-fond-lecteur][data-sepia] { --background: 42 55.6% 92.94%; }
 
 /* ══ Lot AY — Navigation 2.0 (docs/spec-navigation-2.md), `<html data-nav2>` posé par layout.tsx quand
    `NEXT_PUBLIC_NAVIGATION_2` est allumé ; sans lui, rien ici ne s'applique. Plus de barre du haut à aucune

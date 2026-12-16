@@ -86,6 +86,8 @@ test.describe("app Musiciens : les îlots", () => {
 
   test("pas d'animation de page : rien ne s'anime au tour de page (D16)", async ({ page }) => {
     await ouvrir(page);
+    // Les fondus de l'ouverture des îlots (barres, en-tête) sont finis : seul le tour de page compte.
+    await page.waitForFunction(() => document.getAnimations().length === 0);
     await page.keyboard.press("ArrowRight");
     const animees = await page.evaluate(() => document.getAnimations()
       .map((a) => (a.effect as KeyframeEffect | null)?.target)

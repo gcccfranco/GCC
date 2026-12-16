@@ -6,8 +6,8 @@ import { BarreHaut, ICONES_ROLE } from "./BarreHaut";
 import { BarreBas } from "./BarreBas";
 import { Ilots, type BoutonIlot } from "@/components/musiciens/Ilots";
 import { BarrePoints } from "@/components/musiciens/BarrePoints";
-import { PanneauChants } from "@/components/musiciens/PanneauChants";
-import { PanneauSetlists } from "@/components/musiciens/PanneauSetlists";
+import { LARGEUR_PANNEAU, useCoquille, useCouche } from "@/components/musiciens/contexteCoquille";
+import { FournisseurPhase, Presence, SORTIE_PANNEAU } from "@/components/musiciens/Presence";
 import { PanneauSections } from "@/components/musiciens/PanneauSections";
 import { MenuChant, type AjoutSetlist } from "@/components/musiciens/MenuChant";
 import { Rechercher } from "@/components/musiciens/Rechercher";
@@ -17,7 +17,7 @@ import { basculerPageMarquee, pagesMarquees } from "@/lib/musiciens/pagesMarquee
 import { ajouterChantASetlist } from "@/lib/musiciens/ajoutSetlist";
 import { OptionsAffichage, type ThemeLecteur } from "@/components/musiciens/OptionsAffichage";
 import { useRouter } from "next/navigation";
-import { ecrirePanneau, lireDerniereSetlist, lirePanneau, noterRecent, type PanneauGauche } from "@/lib/musiciens/memoire";
+import { lireDerniereSetlist, noterRecent } from "@/lib/musiciens/memoire";
 import { BarreAnnotation } from "./BarreAnnotation";
 import { MenuLouange, type MenuId } from "./MenuLouange";
 import { LigneFeuilleDeRoute } from "./FeuilleDeRoute";
@@ -476,6 +476,9 @@ interface PerformanceModeProps {
   onClose: () => void;
 }
 
+/** Hors de l'app Musiciens, pas de panneau de gauche. */
+const RIEN = () => {};
+
 /** App Musiciens (D17) : C Chants, S Sections, L Setlists, O Outils, / Rechercher. */
 const RACCOURCIS_APP: Record<string, BoutonIlot> = { c: "chants", s: "sections", l: "setlists", o: "outils", "/": "rechercher" };
 
@@ -599,11 +602,16 @@ export function PerformanceMode({
   const basculerMenu = useCallback((id: MenuId) => setPopoverOuvert((cur) => (cur === id ? null : id)), []);
   const fermerMenu = useCallback((id: MenuId) => setPopoverOuvert((cur) => (cur === id ? null : cur)), []);
   // R3 (21/11/2026) : la page derrière ne défile pas tant que le mode louange est monté.
+  // App Musiciens : la coquille s'en charge (deux lecteurs sont montés le temps d'un changement de chant).
+  const coquille = useCoquille();
+  const couche = useCouche();
+  const dansCoquille = !!coquille;
   useEffect(() => {
+    if (dansCoquille) return;
     const avant = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
     return () => { document.documentElement.style.overflow = avant; };
-  }, []);
+  }, [dansCoquille]);
   // Un toucher hors du menu le ferme, y compris sur les barres (qui arrêtent la propagation et cachent le toucher à Radix,
   // écouté plus haut dans le document) : écoute en capture. Sur la page, il est marqué pour que son pointerup ne tourne rien.
   useEffect(() => {
@@ -693,7 +701,6 @@ export function PerformanceMode({
   const choisirOngletMetro = (o: OngletMetronome) => { setOngletMetro(o); try { localStorage.setItem("musiciens-metro-onglet", o); } catch { /* stockage refusé */ } };
   const [marques, setMarques] = useState<{ slug: string; pages: number[] } | null>(null);
   const [ajoutApp, setAjoutApp] = useState<{ slug: string; etat: AjoutSetlist["etat"]; dedans: boolean } | null>(null);
-  const [aAjouterApp, setAAjouterApp] = useState<{ slug: string; titre: string; cle?: string | null } | null>(null);
   // La couleur affichée : le choix, corrigé pour garder 4,5:1 contre le fond. Posée sur la racine du mode et sur chaque menu (Portal).
   const couleursAccords = useCouleursAccords(uid, stageTheme, disposition);
   // Fond de la page : garde de lisibilité des traits (AN-4) et aperçu des préréglages.
@@ -874,15 +881,19 @@ export function PerformanceMode({
   const margeOuverte = popoverOuvert === "affichage";
   const reserveD = margeOuverte && placeMarge === "colonne" ? 320 : 0;
   // App Musiciens (D15) : un panneau de gauche (Chants, Sections, Setlists) est épinglé en paysage et à l'ordinateur ; il
-  // pousse alors la page de 323 px. Ouvert épinglé, il le reste d'un chant à l'autre (même quand l'adresse change).
-  const panneauEpingle = !!app && ecran.largeur >= 1000 && ecran.largeur > ecran.hauteur;
-  const [panneauG, setPanneauGEtat] = useState<PanneauGauche | null>(() => (app && panneauEpingle ? lirePanneau() : null));
-  const setPanneauG = useCallback((p: PanneauGauche | null) => { setPanneauGEtat(p); ecrirePanneau(p); }, []);
-  const reserveG = panneauG && panneauEpingle ? 323 : 0;
+  // pousse alors la page de 323 px. La coquille le tient (Coquille.tsx) : il reste en place d'un chant à l'autre.
+  const panneauEpingle = !!coquille?.epingle;
+  const panneauG = coquille?.panneau ?? null;
+  const setPanneauG = coquille?.setPanneau ?? RIEN;
+  const reserveG = panneauG && panneauEpingle ? LARGEUR_PANNEAU : 0;
   const reserveGRef = useRef(0);
   useInsertionEffect(() => { reserveGRef.current = reserveG; });
   const zoneL = ecran.largeur - reserveD - reserveG;
   const zoneH = ecran.hauteur;
+  // App Musiciens : la zone de la pagination affichée. Un panneau s'épingle : la page garde sa largeur jusqu'à la nouvelle
+  // pagination (quelques images), sinon ses colonnes se serrent un instant ; la copie de mesure, elle, a déjà la nouvelle.
+  const [zonePubliee, setZonePubliee] = useState<{ ecran: number; zone: number } | null>(null);
+  const zoneAttente = coquille && zonePubliee && zonePubliee.ecran === ecran.largeur && zonePubliee.zone !== zoneL ? zonePubliee.zone : null;
   // shortcut: deux colonnes repliées sous 960 px de zone (le seuil d'avant), pas sous 340 px par colonne comme la spec ; à reprendre si le 1 080 px marge ouverte le demande.
   // L'interrupteur de la marge se juge sur l'écran entier (il doit rester là marge ouverte) ; la mise en page, sur la zone qui reste.
   const twoColumnsAvailable = twoColumnsPossible(ecran.grand, ecran.largeur, fontScale) && !structureMode;
@@ -1213,6 +1224,7 @@ export function PerformanceMode({
       if (bande) bande = { ...bande, courant: bande.courant.map(marquerCoupe) };
       layoutBlocksRef.current = blocks;
       setLayout(computed);
+      setZonePubliee({ ecran: ecran.largeur, zone: zoneL });
       setLayoutAncien(ancienne);
       setReserveBarre(barre);
       setLayoutsBande(bande);
@@ -1318,6 +1330,27 @@ export function PerformanceMode({
     if (app && currentEntry?.block.songSlug) noterRecent(currentEntry.block.songSlug);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seulement au changement de chant
   }, [positionLue]);
+  // App Musiciens : la couche de ce chant prend l'écran quand sa page d'ouverture est prête : mise en page faite pour les
+  // blocs en cours, scans lus s'il y en a, images de la page chargées. Au plus 2,5 s après la première pagination.
+  const onPret = couche && !couche.active ? couche.onPret : undefined;
+  const aPages = pages.length > 0;
+  const avecScan = items.some((it) => it.songSlug && jianpuManifest?.[it.songSlug]);
+  const scansLus = !!jianpuManifest && (!avecScan || (!!jianpuSystemes && !!jianpuMarges));
+  useEffect(() => {
+    if (!onPret || !aPages) return;
+    const minuterie = setTimeout(onPret, 2500);
+    return () => clearTimeout(minuterie);
+  }, [onPret, aPages]);
+  useEffect(() => {
+    if (!onPret || !aPages || !scansLus || layoutBlocksRef.current !== blocks || (chantInitial != null && !chantInitialFait.current)) return;
+    let vivant = true;
+    // À l'image suivante : la page du chant demandé (`chantInitial`) est alors rendue.
+    const image = requestAnimationFrame(() => {
+      const images = Array.from(contentAreaRef.current?.querySelectorAll("img") ?? []).filter((i) => !i.complete);
+      void Promise.all(images.map((i) => i.decode().catch(() => {}))).then(() => { if (vivant) onPret(); });
+    });
+    return () => { vivant = false; cancelAnimationFrame(image); };
+  }, [onPret, aPages, scansLus, pages, blocks, chantInitial, currentPage]);
   // Capo du chant courant — une page ne chevauche jamais deux chants
   const currentCapo = capoActive ? capos[currentEntry?.block.songSlug ?? ""] ?? 0 : 0;
   const currentPersonalKey = currentEntry?.block.setlistKey ? currentEntry.block.songKey : "";
@@ -1816,6 +1849,8 @@ export function PerformanceMode({
   // useEffectEvent + inscription unique : un écouteur réinscrit pendant un dispatch (rendu synchrone après setClavierVu)
   // perd la première flèche.
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
+      // App Musiciens : un chant qui se prépare derrière n'écoute pas le clavier.
+      if (couche && !couche.active) return;
       const cible = e.target instanceof HTMLElement ? e.target : null;
       // Champs de texte : toutes les touches leur reviennent. Le curseur de page (range) garde Échap.
       if (cible instanceof HTMLTextAreaElement || (cible instanceof HTMLInputElement && cible.type !== "range")) return;
@@ -2149,7 +2184,7 @@ export function PerformanceMode({
       case "metronome": setPopoverOuvert(null); setMenuApp(menuApp === "metronome" ? null : "metronome"); return;
       case "outils": setPopoverOuvert(null); setMenuApp(null); setOutilsApp((o) => !o); return;
       case "chants": setPopoverOuvert(null); setMenuApp(null); setPanneauG(panneauG === "chants" ? null : "chants"); return;
-      case "setlists": setPopoverOuvert(null); setMenuApp(null); setAAjouterApp(null); setPanneauG(panneauG === "setlists" ? null : "setlists"); return;
+      case "setlists": setPopoverOuvert(null); setMenuApp(null); coquille?.setAAjouter(null); setPanneauG(panneauG === "setlists" ? null : "setlists"); return;
     }
   };
   // Panneau Sections, Rechercher, menu du chant (T6). Les pages se comptent dans le chant lu.
@@ -2195,6 +2230,20 @@ export function PerformanceMode({
     appui={appuiMetro}
   />
   );
+  // Le lecteur affiché dit aux panneaux de la coquille quel chant il joue, et y va quand ils le demandent.
+  const slugLu = currentEntry?.block.songSlug;
+  const setlistLue = app && !app.chantSeul ? setlistId : undefined;
+  const direSlugLu = couche?.active ? coquille?.setSlugLu : undefined;
+  useEffect(() => { direSlugLu?.(slugLu); }, [direSlugLu, slugLu]);
+  useEffect(() => {
+    if (!couche?.active) return;
+    coquille?.poserAllerChant((id, rang) => {
+      const cible = id === setlistLue ? chantsJoues[rang - 1] : undefined;
+      const page = cible ? pages.findIndex((p) => p.includes(cible.index)) : -1;
+      if (page >= 0) goToPage(page, pages.length);
+      return page >= 0;
+    });
+  });
   const allerApp = (page: number) => { goToPage(page, pages.length); if (!panneauEpingle && panneauG !== null) setPanneauG(null); };
   const sectionsApp = reperes.map((r) => ({ uid: r.uid, nom: formatSectionName(r.section, t), cle: paletteKeyOf(r.section), page: r.page }));
   const marquesChant = entreeSlug && marques?.slug === entreeSlug ? marques.pages : entreeSlug && app ? pagesMarquees(entreeSlug) : [];
@@ -2411,32 +2460,42 @@ export function PerformanceMode({
     </div>
   );
 
+  const variablesRacine = {
+    "--sat": "env(safe-area-inset-top, 0px)",
+    "--sab": "env(safe-area-inset-bottom, 0px)",
+    "--sal": "env(safe-area-inset-left, 0px)",
+    "--sar": "env(safe-area-inset-right, 0px)",
+    "--couleur-icones": couleurIcones,
+    ...couleursAccords,
+  };
+  const sepiaVu = sepia && stageTheme !== "dark" ? "" : undefined;
+  // Un panneau s'épingle ou se retire : la page glisse avec lui (globals.css, `page-poussee`, `page-rendue`).
+  const glissement = !panneauEpingle ? "" : coquille?.phase === "entre" ? " page-poussee" : coquille?.phase === "sort" ? " page-rendue" : "";
+
   return (
     <FournisseurIcis value={icisDuLouange}>
     <FournisseurNoms value={ideesActives && !annotateMode}>
     <AccordsProvider actif={reglageIdees && !annotateMode} louange>
+    {/* App Musiciens : fond opaque, pour que rien de la page setlist ne se voie quand la page glisse. */}
+    {app && <div aria-hidden="true" data-fond-lecteur data-sepia={sepiaVu} className="fixed inset-0 z-[9998] bg-background" />}
     <div
       data-performance-mode
       data-disposition={disposition}
       data-deux-colonnes={twoColumns || undefined}
       data-barre-ouverte={showChrome ? "" : undefined}
       data-demi-page={demiActif ? "" : undefined}
-      data-sepia={sepia && stageTheme !== "dark" ? "" : undefined}
+      data-sepia={sepiaVu}
       data-annotation={annotateMode ? "" : undefined}
       data-cle-ancienne={cleAncienne ?? undefined}
       data-cle-page={currentPageKey}
       data-passes-pagination={passesPagination}
       // En annotation, les repères de section et les lettres de Scène passent au-dessus de l'encre et ne répondent plus au toucher.
-      className="fixed inset-0 z-[9999] bg-background overflow-hidden select-none [-webkit-touch-callout:none] [&[data-annotation]_[data-repere-pastille]]:pointer-events-none [&[data-annotation]_[data-scene-bouton]]:pointer-events-none"
+      className={`fixed inset-0 z-[9999] bg-background overflow-hidden select-none [-webkit-touch-callout:none] [&[data-annotation]_[data-repere-pastille]]:pointer-events-none [&[data-annotation]_[data-scene-bouton]]:pointer-events-none${glissement}`}
       style={{
-        "--sat": "env(safe-area-inset-top, 0px)",
-        "--sab": "env(safe-area-inset-bottom, 0px)",
-        "--sal": "env(safe-area-inset-left, 0px)",
-        "--sar": "env(safe-area-inset-right, 0px)",
-        "--couleur-icones": couleurIcones,
-        ...couleursAccords,
+        ...variablesRacine,
         ...(reserveD ? { right: reserveD } : {}),
         ...(reserveG ? { left: reserveG } : {}),
+        ...(zoneAttente !== null ? { right: "auto", width: zoneAttente } : {}),
       } as React.CSSProperties}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -2446,7 +2505,7 @@ export function PerformanceMode({
       {/* ── Hidden measurement container ── */}
       <div
         className="absolute inset-0 pointer-events-none overflow-hidden"
-        style={{ opacity: 0, zIndex: -1 }}
+        style={{ opacity: 0, zIndex: -1, ...(zoneAttente !== null ? { right: "auto", width: zoneL } : {}) }}
         aria-hidden="true"
       >
         {/* Mesure à l'échelle 1, à la largeur de mise en page du contenu
@@ -3068,23 +3127,20 @@ export function PerformanceMode({
       </MenuLouange>
 
       {/* Panneau Métronome : remplace la feuille Tempo ; il remplacera la marge « Affichage » quand elle sera montée en louange (RU-5). */}
-      {app ? menuApp === "metronome" && (
-        <PopoverMetronome onglet={ongletMetro} setOnglet={choisirOngletMetro} cle={cleJouee} couleur={garderContraste(couleurChoix, SURFACE_MENU_SOMBRE)} metronome={panneauMetronome} onFermer={() => setMenuApp(null)} />
-      ) : panneauMetronome}
+      {!app && panneauMetronome}
       <MenuLouange id="outils" titre={t("performance.toolsMenu")} ouvert={popoverOuvert === "outils"} onOuvertChange={(o) => !o && fermerMenu("outils")} couleur={couleurMenus}>
         {contenuOutils}
       </MenuLouange>
 
-      {app && panneauG === "chants" && (
-        <PanneauChants
-          epingle={panneauEpingle}
-          slugCourant={currentEntry?.block.songSlug}
-          onFermer={() => setPanneauG(null)}
-          onJouer={() => { if (!panneauEpingle) setPanneauG(null); }}
-        />
-      )}
-
-      {app && optionsApp && (
+      <VoletHarmonieLouange volet={peutHarmonie && !annotateMode ? voletHarmonie : null} onClose={() => setVoletHarmonie(null)} />
+    </div>
+    {/* App Musiciens : les calques sont hors de la racine, que l'épinglage d'un panneau fait glisser et qui ne couvre pas
+        les panneaux de la coquille. */}
+    {app && <div className="select-none" style={{ display: "contents", ...variablesRacine } as React.CSSProperties}>
+      <Presence ouvert={menuApp === "metronome"}>{() => (
+        <PopoverMetronome onglet={ongletMetro} setOnglet={choisirOngletMetro} cle={cleJouee} couleur={garderContraste(couleurChoix, SURFACE_MENU_SOMBRE)} metronome={panneauMetronome} onFermer={() => setMenuApp(null)} />
+      )}</Presence>
+      <Presence ouvert={optionsApp}>{() => (
         <OptionsAffichage
           onFermer={() => setOptionsApp(false)}
           sombre={stageTheme === "dark"}
@@ -3103,25 +3159,9 @@ export function PerformanceMode({
           couleurBoutons={paletteIcones}
           disposition={<ChoixDisposition variante="panneau" souple langue={currentEntry?.block.language === "zh" ? "zh" : "fr"} couleur="var(--couleur-icones)" disposition={disposition} changeDisposition={changeDisposition} />}
         />
-      )}
-      {app && panneauG === "setlists" && (
-        <PanneauSetlists
-          epingle={panneauEpingle}
-          setlistCourante={app.chantSeul ? undefined : setlistId}
-          aAjouter={aAjouterApp ?? undefined}
-          onFermer={() => { setPanneauG(null); setAAjouterApp(null); }}
-          onAllerChant={(id, rang) => {
-            if (!panneauEpingle) setPanneauG(null);
-            const cible = !app.chantSeul && id === setlistId ? chantsJoues[rang - 1] : undefined;
-            const page = cible ? pages.findIndex((p) => p.includes(cible.index)) : -1;
-            if (page >= 0) goToPage(page, pages.length);
-            else router.push(`/musiciens/setlists/${encodeURIComponent(id)}?chant=${rang}`);
-          }}
-          // La setlist jouée a changé : on la relit (le lecteur repart de la setlist en base).
-          onModifiee={(id) => { if (!app.chantSeul && id === setlistId) window.location.reload(); }}
-        />
-      )}
-      {app && panneauG === "sections" && (
+      )}</Presence>
+      {coquille?.rendu === "sections" && (
+        <FournisseurPhase value={coquille.phase}>
         <PanneauSections
           epingle={panneauEpingle}
           sections={sectionsApp}
@@ -3133,8 +3173,9 @@ export function PerformanceMode({
           onRetirerRepere={(page) => { if (entreeSlug) setMarques({ slug: entreeSlug, pages: basculerPageMarquee(entreeSlug, page - songStartPage) }); }}
           onFermer={() => setPanneauG(null)}
         />
+        </FournisseurPhase>
       )}
-      {app && menuApp === "menuChant" && (
+      <Presence ouvert={menuApp === "menuChant"}>{() => (
         <MenuChant
           cle={cleModifiable ? cleJouee : undefined}
           tonalite={armure && astArmure?.metadata.key && currentEntry ? (
@@ -3156,13 +3197,13 @@ export function PerformanceMode({
           marquee={songStartPage >= 0 && marquesChant.includes(currentPage - songStartPage)}
           onMarquer={basculerMarque}
           ajout={ajoutMenu}
-          onAjouterAutre={entreeSlug ? () => { setAAjouterApp({ slug: entreeSlug, titre: currentEntry?.block.title ?? entreeSlug, cle: astArmure?.metadata.recommendedKey ?? cleJouee }); setPanneauG("setlists"); } : undefined}
+          onAjouterAutre={entreeSlug ? () => { coquille?.setAAjouter({ slug: entreeSlug, titre: currentEntry?.block.title ?? entreeSlug, cle: astArmure?.metadata.recommendedKey ?? cleJouee }); setPanneauG("setlists"); } : undefined}
           onSections={telephone || reserveG > 0 ? () => setPanneauG("sections") : undefined}
           onAfficherDansChants={() => setPanneauG("chants")}
           onFermer={() => setMenuApp(null)}
         />
-      )}
-      {app && outilsApp && (
+      )}</Presence>
+      <Presence ouvert={outilsApp} sortie={SORTIE_PANNEAU}>{() => (
         <PanneauOutils
           epingle={false}
           onAnnoter={user && !horsLigne && (crayonPret || crayonIndispo) ? (crayonIndispo ? signalerCrayonIndispo : basculerAnnotation) : undefined}
@@ -3173,8 +3214,8 @@ export function PerformanceMode({
           onReglages={() => basculerMenu("affichage")}
           onFermer={() => setOutilsApp(false)}
         />
-      )}
-      {app && menuApp === "rechercher" && (
+      )}</Presence>
+      <Presence ouvert={menuApp === "rechercher"}>{() => (
         <Rechercher
           sections={sectionsCherchables}
           debutChant={Math.max(0, songStartPage)}
@@ -3182,9 +3223,8 @@ export function PerformanceMode({
           onAller={allerApp}
           onFermer={() => setMenuApp(null)}
         />
-      )}
-      <VoletHarmonieLouange volet={peutHarmonie && !annotateMode ? voletHarmonie : null} onClose={() => setVoletHarmonie(null)} />
-    </div>
+      )}</Presence>
+    </div>}
     {/* Marge « Affichage » (RU-5) : Je joue et Options fusionnés. Hors de la racine du mode, qui se raccourcit de sa place
         (320 px à droite dès 1 024 px, sinon 40 % en bas) : rien de la musique dessous. */}
     <div style={{ display: "contents", "--couleur-icones": couleurMenus, ...couleursAccords } as React.CSSProperties}>

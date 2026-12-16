@@ -2,12 +2,13 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { SOMBRE } from "./PanneauLateral";
+import { useMaPhase } from "./Presence";
 
 const arreter = (e: React.PointerEvent) => e.stopPropagation();
 
 /** Popover sombre (D7) né sous un bouton des îlots (planche bande 5 : menu du chant, métronome). Un voile transparent
  *  le ferme au toucher sans tourner la page ; Échap le ferme avant le lecteur. Il entre comme les autres popovers
- *  (`popover-entre`, rien sous « mouvement réduit »). Le focus va à son premier bouton, et revient à l'ancre. */
+ *  (`popover-entre`, `popover-sort`, rien sous « mouvement réduit »). Le focus va à son premier bouton, et revient à l'ancre. */
 export function PopoverIlot({ id, ancre, largeur, label, onFermer, children }: {
   id: string;
   /** Le bouton sous lequel il naît (`data-ilot-bouton`). */
@@ -18,6 +19,7 @@ export function PopoverIlot({ id, ancre, largeur, label, onFermer, children }: {
   children: ReactNode;
 }) {
   const racine = useRef<HTMLDivElement>(null);
+  const sort = useMaPhase() === "sort";
   const [pos, setPos] = useState<{ left: number; top: number; fleche: number } | null>(null);
   const fermerRef = useRef(onFermer);
   useEffect(() => { fermerRef.current = onFermer; }, [onFermer]);
@@ -36,7 +38,9 @@ export function PopoverIlot({ id, ancre, largeur, label, onFermer, children }: {
     return () => window.removeEventListener("resize", placer);
   }, [ancre, largeur]);
 
+  // Dès la fermeture (avant la fin de l'animation), il n'écoute plus Échap et rend le focus.
   useEffect(() => {
+    if (sort) return;
     const retour = document.querySelector<HTMLElement>(`[data-ilot-bouton="${ancre}"]`);
     const boite = racine.current;
     boite?.querySelector<HTMLElement>("button, input")?.focus({ preventScroll: true });
@@ -49,24 +53,25 @@ export function PopoverIlot({ id, ancre, largeur, label, onFermer, children }: {
     document.addEventListener("keydown", h, true);
     return () => {
       document.removeEventListener("keydown", h, true);
-      // Le popover est déjà retiré quand ce nettoyage passe : le focus est alors sur `body`.
+      // Le popover est déjà inerte ou retiré quand ce nettoyage passe : le focus est alors sur `body`.
       const a = document.activeElement;
       if (retour?.isConnected && (!a || a === document.body || boite?.contains(a))) retour.focus({ preventScroll: true });
     };
-  }, [ancre]);
+  }, [ancre, sort]);
 
   return (
     <>
-      <div data-voile-popover aria-hidden="true" onClick={onFermer} onPointerDown={arreter} onPointerUp={arreter} className="fixed inset-0 z-[10002]" />
+      <div data-voile-popover aria-hidden="true" inert={sort} onClick={onFermer} onPointerDown={arreter} onPointerUp={arreter} className="fixed inset-0 z-[10002]" />
       <div
         ref={racine}
         id={id}
         data-popover-ilot={id}
+        inert={sort}
         role="dialog"
         aria-label={label}
         onPointerDown={arreter}
         onPointerUp={arreter}
-        className={`popover-entre fixed z-[10003] max-h-[calc(100dvh-80px)] overflow-y-auto overscroll-contain rounded-[14px] p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.35)] ${SOMBRE}`}
+        className={`${sort ? "popover-sort" : "popover-entre"} fixed z-[10003] max-h-[calc(100dvh-80px)] overflow-y-auto overscroll-contain rounded-[14px] p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.35)] ${SOMBRE}`}
         style={{ left: pos?.left ?? -9999, top: pos?.top ?? 0, width: `min(${largeur}px, calc(100vw - 16px))`, transformOrigin: pos ? `${pos.fleche}px 0` : undefined }}
       >
         {children}

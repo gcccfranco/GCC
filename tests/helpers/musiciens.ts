@@ -17,7 +17,10 @@ export async function entrerApp(page: Page, profil: FakeProfile, docs: Parameter
   return signInAs(page, profil, docs, adresse);
 }
 
+/** D'un chant à l'autre, deux lecteurs sont montés un instant (le nouveau, caché, se prépare) : on attend l'échange. */
 export async function attendreLecteur(page: Page) {
+  await expect(page.locator("[data-couche][data-prete]").first()).toBeAttached({ timeout: 30_000 });
+  await expect(page.locator("[data-couche]")).toHaveCount(1, { timeout: 30_000 });
   await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 30_000 });
   await attendreMiseEnPage(page);
 }

@@ -86,8 +86,12 @@ test.describe("app Musiciens : retrait du site principal", () => {
   });
 
   test("?louange=1 renvoie vers la setlist dans l'app, ?chant= compris", async ({ page }) => {
+    // L'app lit `?chant=2` puis l'ôte de l'adresse : c'est la demande qui se vérifie, pas l'adresse finale.
+    const demande = page.waitForRequest((r) => r.isNavigationRequest() && /\/musiciens\/setlists\/sl-1\/\?chant=2$/.test(r.url()), { timeout: 30_000 });
     await ouvrir(page, "/setlists/sl-1?louange=1&chant=2");
-    await expect(page).toHaveURL(/\/musiciens\/setlists\/sl-1\/\?chant=2$/, { timeout: 30_000 });
+    await demande;
+    await expect(page).toHaveURL(/\/musiciens\/setlists\/sl-1\/$/, { timeout: 30_000 });
+    await expect(page.locator("[data-ilot-titre]")).toContainText("一生爱你", { timeout: 30_000 });
     await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 30_000 });
   });
 

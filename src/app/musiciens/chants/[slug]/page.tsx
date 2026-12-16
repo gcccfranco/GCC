@@ -1,10 +1,5 @@
-"use client";
-
-import { useParams } from "next/navigation";
-import { LecteurChantSeul } from "@/components/musiciens/LecteurChantSeul";
-
-// Un chant joué seul, hors setlist (docs/spec-app-musiciens.md, D12) : le lecteur est l'écran racine.
+// Un chant joué seul, hors setlist (docs/spec-app-musiciens.md, D12) : rendu par la coquille du layout
+// (src/components/musiciens/Coquille.tsx), qui garde l'ancien chant affiché jusqu'au nouveau.
 export default function MusiciensChantPage() {
-  const { slug } = useParams<{ slug: string }>();
-  return <LecteurChantSeul key={slug} slug={decodeURIComponent(slug)} />;
+  return null;
 }
