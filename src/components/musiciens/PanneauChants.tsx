@@ -225,13 +225,38 @@ function IndexChants({ chants, conteneur }: { chants: SongIndexEntry[]; conteneu
   const latins = groupes.filter((l) => !estChinois(l));
   const chinois = groupes.filter(estChinois);
   const pas = Math.max(1, Math.ceil(chinois.length / 8));
-  const index = [...latins, ...chinois.filter((_, i) => i % pas === 0)];
+  const tout = [...latins, ...chinois.filter((_, i) => i % pas === 0)];
+  // iPhone couché (§ 8, groupe 5) : 34 repères dans 330 px s'écrasaient les uns sur les autres. On n'en montre que ce
+  // qui tient à 14 px l'un, pris à intervalles réguliers, le premier et le dernier toujours.
+  const nav = useRef<HTMLElement>(null);
+  const [hauteur, setHauteur] = useState(0);
+  useEffect(() => {
+    const el = nav.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setHauteur(el.clientHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const place = hauteur ? Math.max(2, Math.floor(hauteur / 14)) : tout.length;
+  const index = tout.length <= place ? tout : Array.from({ length: place }, (_, i) => tout[Math.round((i * (tout.length - 1)) / (place - 1))]);
   const aller = (l: string) => {
     const el = conteneur.current?.querySelector<HTMLElement>(`[data-groupe-lettre="${CSS.escape(l)}"]`);
     if (el) conteneur.current?.scrollTo({ top: el.offsetTop });
   };
+  // On le balaye du doigt, comme l'index des chants de GCC (famille 10 : « glisser ne fait rien »).
+  const suivre = (e: React.PointerEvent) => {
+    const l = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>("[data-index-lettre]")?.dataset.indexLettre;
+    if (l) aller(l);
+  };
   return (
-    <nav data-index-chants aria-label={t("appMusiciens.chants.index")} className="absolute bottom-0 right-0.5 top-0 flex w-6 flex-col items-center justify-center text-[11px] font-semibold text-[#98989f]">
+    <nav
+      ref={nav}
+      data-index-chants
+      aria-label={t("appMusiciens.chants.index")}
+      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); suivre(e); }}
+      onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) suivre(e); }}
+      className="absolute bottom-0 right-0.5 top-0 flex w-6 touch-none select-none flex-col items-center justify-center text-[11px] font-semibold text-[#98989f]"
+    >
       {index.map((l) => (
         <button key={l} type="button" data-index-lettre={l} onClick={() => aller(l)} className="min-h-0 shrink leading-[1.25] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/70">{l}</button>
       ))}

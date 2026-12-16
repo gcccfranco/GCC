@@ -20,6 +20,19 @@ export function lireDernier(): Dernier | null {
 
 export function ecrireDernier(d: Dernier) {
   try { localStorage.setItem(DERNIER, JSON.stringify(d)); } catch { /* stockage refusé */ }
+  window.dispatchEvent(new Event(CHANGE_DERNIER));
+}
+
+/** Pour qui montre le chant joué (panneau Setlists) : prévenu à chaque changement de chant. */
+const CHANGE_DERNIER = "musiciens-dernier-change";
+export function suivreDernier(maj: () => void) {
+  window.addEventListener(CHANGE_DERNIER, maj);
+  return () => window.removeEventListener(CHANGE_DERNIER, maj);
+}
+/** Rang (1-based) du chant joué dans cette setlist, ou 0 : le lecteur joue autre chose. */
+export function rangJoue(setlistId: string): number {
+  const d = lireDernier();
+  return d && "setlistId" in d && d.setlistId === setlistId ? d.chant : 0;
 }
 
 /** Page où l'on s'est arrêté dans le dernier chant (D13 : l'app rouvre le chant « à sa page », § 8 n° 14). `cle` dit de

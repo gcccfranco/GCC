@@ -161,4 +161,13 @@ test.describe("app Musiciens : menu du chant, Sections, Rechercher", () => {
       return page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest("[role=dialog]"), [b.x + b.width / 2, b.y + 20]);
     }).toBe(true);
   });
+  // § 8, groupe 5 : la tonalité personnelle part sur le compte (D19), la fenêtre disait « sur cet appareil ».
+  test("Tonalité et capo : « Pour moi, sur mon compte »", async ({ page }) => {
+    await ouvrir(page);
+    await ouvrirMenu(page);
+    await menu(page).locator('[data-entree="tonalite"]').click();
+    const vue = menu(page).locator('[data-sous-vue="tonalite"]');
+    await expect(vue.getByText("Pour moi, sur mon compte")).toBeVisible();
+    await expect(vue.getByText("Pour moi, sur cet appareil")).toHaveCount(0);
+  });
 });

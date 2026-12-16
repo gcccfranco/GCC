@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { ThemeProvider } from "next-themes";
+import { SCRIPT_FOND_APP } from "@/lib/musiciens/fondApp";
 import { I18nProvider } from "@/lib/I18nProvider";
 import { Navbar } from "@/components/layout/Navbar";
 import { ViewportLecture } from "@/components/layout/ViewportLecture";
@@ -70,6 +71,8 @@ export default function RootLayout({
             pour que le CSS cache l'en-tête des visiteurs pendant que Firebase lit la session. */}
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_MARQUE_CONNECTE }} />
         {NAVIGATION_2 && <script dangerouslySetInnerHTML={{ __html: SCRIPT_NAV2 }} />}
+        {/* App Musiciens, bandeau de l'heure (C6) : le fond du thème du lecteur avant le premier dessin (fondApp.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_FOND_APP }} />
       </head>
       <body className="font-sans antialiased min-h-screen">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>

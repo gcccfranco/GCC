@@ -238,4 +238,29 @@ test.describe("app Musiciens : Options d'affichage", () => {
     });
     expect(clarte).toBeGreaterThan(0.5);
   });
+  // § 8 n° 18 : en vue Structure, la ligne « ♩ · Tonalité » passait sous les îlots, plus hauts que la barre du site.
+  test("vue Structure : la ligne Tonalité paraît sous les îlots", async ({ page }) => {
+    await ouvrirApp(page, MUSICIEN, docs, adresse);
+    await ouvrirOptions(page);
+    await options(page).locator('[data-option="structure"]').click();
+    await page.keyboard.press("Escape");
+    await expect(options(page)).toHaveCount(0);
+    const tonalite = page.locator("[data-performance-mode] [data-entete-tonalite]").filter({ visible: true }).first();
+    await expect(tonalite).toBeVisible();
+    await expect.poll(async () => (await tonalite.boundingBox())!.y - await page.locator('[data-ilot="centre"]').evaluate((i) => i.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(4);
+    await page.screenshot({ path: test.info().outputPath("structure.png") });
+  });
+  // § 8, groupe 5 : sur la surface sombre des Options, la pastille « d'origine » (noire en thème clair) était invisible
+  // et le lien « Couleurs d'origine » peu lisible.
+  test("Options, couleur des accords : pastilles cernées de clair, lien lisible", async ({ page }) => {
+    await ouvrirApp(page, MUSICIEN, docs, adresse);
+    await ouvrirOptions(page);
+    await options(page).locator('[data-option="couleurAccords"]').click();
+    const clarte = (c: string) => { const [r, g, b, a = "1"] = c.match(/[\d.]+/g)!; return ((0.2126 * +r + 0.7152 * +g + 0.0722 * +b) / 255) * +a; };
+    const origine = options(page).locator('[data-teinte="origine"]').first();
+    await expect(origine).toBeVisible();
+    expect(clarte(await origine.evaluate((el) => getComputedStyle(el).borderTopColor))).toBeGreaterThan(0.35);
+    const lien = options(page).getByRole("button", { name: /origine/i }).last();
+    expect(clarte(await lien.evaluate((el) => getComputedStyle(el).color))).toBeGreaterThan(0.7);
+  });
 });

@@ -117,4 +117,33 @@ test.describe("app Musiciens : Outils", () => {
     await expect(page.locator("[data-champ-recherche]")).toHaveValue("c");
     await expect(panneau("panneau-chants")).toHaveCount(0);
   });
+  // § 8 n° 16 et 17 : aucun réglage de langue dans l'app ; « Réglages » disait « Retenu sur cet appareil » alors que ces
+  // réglages partent sur le compte.
+  test("Outils : la langue se change dans l'app ; Réglages dit que c'est retenu sur le compte", async ({ page }) => {
+    await ouvrirApp(page, PIANISTE, docs, `/musiciens/setlists/${ID}?chant=1`);
+    await ouvrirOutils(page);
+    const langue = outils(page).locator('[data-outil="langue"]');
+    await expect(langue).toContainText("Langue");
+    await expect(langue).toContainText("Français");
+    await langue.click();
+    await expect(langue).toContainText("中文");
+    await expect(outils(page).locator('[data-outil="reglages"]')).toContainText("设置");
+    expect(await page.evaluate(() => localStorage.getItem("i18nextLng"))).toBe("zh-CN");
+    await langue.click();
+    await expect(langue).toContainText("Français");
+    await outils(page).locator('[data-outil="reglages"]').click();
+    await expect(page.getByText("Retenu sur ton compte").first()).toBeVisible();
+    // (La page de la setlist, montée derrière le lecteur, garde sa propre marge, fermée : on ne compte que ce qui se voit.)
+    await expect(page.getByText("Retenu sur cet appareil").filter({ visible: true })).toHaveCount(0);
+  });
+  // § 8, groupe 5 : la moitié seulement des lignes d'Outils avait son sous-titre chinois ; « s'ouvre dans Safari »
+  // était faux (c'est une fenêtre par-dessus l'app).
+  test("Outils en français : chaque ligne a son sous-titre chinois, sauf le nom d'un appareil", async ({ page }) => {
+    await ouvrirApp(page, PIANISTE, docs, `/musiciens/setlists/${ID}?chant=1`);
+    await ouvrirOutils(page);
+    const lignes = await outils(page).locator("[data-outil]").evaluateAll((ls) => ls.map((l) => ({ id: (l as HTMLElement).dataset.outil!, chinois: /[\u4e00-\u9fff]/.test(l.textContent ?? "") })));
+    expect(lignes.length).toBeGreaterThanOrEqual(10);
+    for (const l of lignes) expect(l.chinois, `ligne « ${l.id} »`).toBe(l.id !== "rd2000");
+    await expect(outils(page).getByText("s'ouvre dans Safari")).toHaveCount(0);
+  });
 });

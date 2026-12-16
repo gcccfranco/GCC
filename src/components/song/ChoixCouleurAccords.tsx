@@ -23,7 +23,9 @@ const ORIGINE_CLAIR = { bleu: "#3f63cf", rouge: "#b3261d", texte: "#1c1c1e" };
 const ORIGINE_SOMBRE = { bleu: "#8fb0ff", rouge: "#ff7d72", texte: "#f2f2f7" };
 const ARC_EN_CIEL = "conic-gradient(hsl(0 70% 50%), hsl(60 70% 50%), hsl(120 70% 50%), hsl(180 70% 50%), hsl(240 70% 50%), hsl(300 70% 50%), hsl(360 70% 50%))";
 
-export function ChoixCouleurAccords({ variante, theme, sansMention }: { variante: "menu" | "panneau"; theme?: "light" | "dark"; sansMention?: boolean }) {
+/** `surSombre` : posé sur une surface toujours sombre (Options de l'app Musiciens), quel que soit le thème du lecteur :
+ *  les pastilles prennent un filet clair (celle d'origine, noire en thème clair, y était invisible) et le lien se lit. */
+export function ChoixCouleurAccords({ variante, theme, sansMention, surSombre }: { variante: "menu" | "panneau"; theme?: "light" | "dark"; sansMention?: boolean; surSombre?: boolean }) {
   const { t } = useTranslation();
   const { user, loading } = useAuth();
   const { resolvedTheme } = useTheme();
@@ -75,7 +77,7 @@ export function ChoixCouleurAccords({ variante, theme, sansMention }: { variante
         disabled={loading}
         tabIndex={choisie === id ? 0 : -1}
         onClick={onClick}
-        className={`h-11 w-11 shrink-0 rounded-full border border-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-[color:var(--chord-color)] disabled:opacity-40 ${choisie === id ? PASTILLE_CHOISIE : ""} ${id === "autre" && ouvert === langue ? "outline outline-1 outline-dashed outline-offset-[6px] outline-foreground" : ""}`}
+        className={`h-11 w-11 shrink-0 rounded-full border ${surSombre ? "border-white/45" : "border-border"} focus-visible:outline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-[color:var(--chord-color)] disabled:opacity-40 ${choisie === id ? PASTILLE_CHOISIE : ""} ${id === "autre" && ouvert === langue ? "outline outline-1 outline-dashed outline-offset-[6px] outline-foreground" : ""}`}
         style={{ background: fond }}
       />
     );
@@ -125,7 +127,7 @@ export function ChoixCouleurAccords({ variante, theme, sansMention }: { variante
         type="button"
         disabled={loading || (choix.fr === null && choix.zh === null)}
         onClick={() => { compter("cmd.louange.couleurAccords"); setOuvert(null); setCouleurAccords(uid ?? null, "fr", null); setCouleurAccords(uid ?? null, "zh", null); }}
-        className="flex min-h-11 items-center rounded-md px-2 text-sm font-medium text-[color:var(--chord-color)] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+        className={`flex min-h-11 items-center rounded-md px-2 text-sm font-medium ${surSombre ? "text-[#f2f2f7]" : "text-[color:var(--chord-color)]"} underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40`}
       >
         {t("couleurAccords.lien")}
       </button>

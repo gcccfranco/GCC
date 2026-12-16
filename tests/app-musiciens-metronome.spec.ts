@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { SetlistItem } from "../src/types/setList";
 import { musicien, type FakeProfile } from "./helpers/fakeSession";
-import { montrerIlots, ouvrirApp } from "./helpers/musiciens";
+import { attendreLecteur, montrerIlots, ouvrirApp } from "./helpers/musiciens";
 
 // App Musiciens, T7 (docs/spec-app-musiciens.md, D11) : popover Métronome et Diapason sous le bouton de l'îlot.
 // Spec d'agencement (cinq projets). Noms fictifs.
@@ -68,5 +68,42 @@ test.describe("app Musiciens : Métronome et Diapason", () => {
     // Rouvert, il reprend sur Diapason.
     await ouvrirMetronome(page);
     await expect(pop(page).locator('[data-onglet-metronome="diapason"]')).toHaveAttribute("aria-selected", "true");
+  });
+  // § 8, groupe 5 : « Tonique de F » restait écrit au-dessus d'une autre note ; le métronome affichait 72 sans dire que
+  // le chant n'a pas de tempo.
+  test("Diapason : le libellé suit la note choisie ; Métronome : un chant sans tempo le dit", async ({ page }) => {
+    await ouvrirApp(page, MUSICIEN, docs, `/musiciens/setlists/${ID}?chant=1`);
+    await ouvrirMetronome(page);
+    // 一切歌颂赞美 a un tempo : rien à dire.
+    await pop(page).locator('[data-onglet-metronome="metronome"]').click();
+    await expect(pop(page).locator("[data-sans-tempo]")).toHaveCount(0);
+    await pop(page).locator('[data-onglet-metronome="diapason"]').click();
+    const libelle = pop(page).locator("[data-diapason] p").first();
+    await expect(libelle).toHaveText("Tonique de F, la tonalité jouée");
+    await pop(page).locator('[data-note="A"]').click();
+    await expect(libelle).toHaveText("Autre note");
+    await pop(page).locator('[data-note="F"]').click();
+    await expect(libelle).toHaveText("Tonique de F, la tonalité jouée");
+    await page.keyboard.press("Escape");
+    // « À la croix » n'a pas de tempo dans son fichier.
+    await page.goto(`/musiciens/setlists/${ID}?chant=2`);
+    await attendreLecteur(page);
+    await expect(page.locator("[data-ilot-titre]")).toContainText("À la croix");
+    await ouvrirMetronome(page);
+    await pop(page).locator('[data-onglet-metronome="metronome"]').click();
+    await expect(pop(page).locator("[data-sans-tempo]")).toHaveText("Pas de tempo noté pour ce chant");
+  });
+
+  // § 8, groupe 5 : clavier de l'iPhone ouvert, le bas du popover passait dessous (`100dvh` ne rétrécit pas).
+  test("clavier ouvert : le popover tient dans la hauteur visible", async ({ page }) => {
+    await ouvrirApp(page, MUSICIEN, docs, `/musiciens/setlists/${ID}?chant=1`);
+    await ouvrirMetronome(page);
+    await pop(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished))); // entrée finie
+    const haut = (await pop(page).boundingBox())!.y;
+    // Le clavier mange le bas de l'écran : `visualViewport` rétrécit, la fenêtre non.
+    await page.evaluate(() => { Object.defineProperty(window.visualViewport!, "height", { configurable: true, get: () => 320 }); window.visualViewport!.dispatchEvent(new Event("resize")); });
+    await expect.poll(async () => { const b = (await pop(page).boundingBox())!; return b.y + b.height; }).toBeLessThanOrEqual(320);
+    expect(Math.abs((await pop(page).boundingBox())!.y - haut)).toBeLessThan(3); // il ne bouge pas, il raccourcit
+    expect(await pop(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true); // le reste se lit en défilant
   });
 });

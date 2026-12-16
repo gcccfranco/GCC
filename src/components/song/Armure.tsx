@@ -38,7 +38,7 @@ type ProprietesArmure = {
   tonaliteEquipe?: string | null;
   tonalite: string;
   onChange?: (k: string) => void;
-  portee: "page" | "appareil";
+  portee: "page" | "appareil" | "compte";
   lectureSeule?: boolean;
   capo?: number;
   onCapo?: (n: number) => void;
@@ -115,7 +115,7 @@ export function FenetreTonalite({
   return (
     <>
       <p className="text-[15px] font-semibold">{t("armure.titre")}</p>
-      <p className="mb-3 text-xs text-muted-foreground">{t(portee === "page" ? "armure.pourMoiPage" : "armure.pourMoiAppareil")}</p>
+      <p className="mb-3 text-xs text-muted-foreground">{t(portee === "page" ? "armure.pourMoiPage" : portee === "compte" ? "armure.pourMoiCompte" : "armure.pourMoiAppareil")}</p>
       {lectureSeule ? (
         <p className="whitespace-nowrap text-sm">{t("armure.equipeJoue", { key: reference })}</p>
       ) : (

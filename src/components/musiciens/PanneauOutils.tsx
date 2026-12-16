@@ -16,6 +16,7 @@ import { Icone, type NomIcone } from "./Icones";
 import { PanneauLateral } from "./PanneauLateral";
 import { adresseGcc } from "@/lib/musiciens/retrait";
 import { useLuAuNavigateur } from "@/hooks/useMonte";
+import { useSetLanguage } from "@/lib/I18nProvider";
 
 const estIPhoneInstalle = () => /iPhone/.test(navigator.userAgent) && (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
@@ -38,6 +39,7 @@ export function PanneauOutils({ epingle, onAnnoter, onMaVersion, idees, onMetron
 }) {
   const { t, i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
+  const setLanguage = useSetLanguage();
   const { user, profile } = useProfile();
   const acces = useAccesHarmonie();
   const manifest = useJianpuManifest();
@@ -88,8 +90,8 @@ export function PanneauOutils({ epingle, onAnnoter, onMaVersion, idees, onMetron
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1">
         {(onAnnoter || onMaVersion || idees) && groupe(t("appMusiciens.outils.ceChant"), [
           onAnnoter && ligne("annoter", t("appMusiciens.ilots.annoter"), "标注", { onClick: () => { onFermer(); onAnnoter(); }, data: "annoter" }),
-          onMaVersion && ligne("maVersion", t("appMusiciens.menuChant.maVersion"), undefined, { onClick: () => { onFermer(); onMaVersion(); }, data: "maVersion" }),
-          idees && ligne("idee", t("appMusiciens.outils.idees"), undefined, {
+          onMaVersion && ligne("maVersion", t("appMusiciens.menuChant.maVersion"), "我的版本", { onClick: () => { onFermer(); onMaVersion(); }, data: "maVersion" }),
+          idees && ligne("idee", t("appMusiciens.outils.idees"), "和声建议", {
             onClick: () => idees.set(!idees.allume),
             data: "idees",
             droite: <span aria-hidden="true" className={`flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 ${idees.allume ? "justify-end bg-[#34c759]" : "justify-start bg-[#48484a]"}`}><span className="h-5 w-5 rounded-full bg-white" /></span>,
@@ -99,14 +101,22 @@ export function PanneauOutils({ epingle, onAnnoter, onMaVersion, idees, onMetron
           ligne(ICONES[e], t(`musiciens.entrees.${e}`), ZH[e], { href: `/musiciens${CHEMINS[e]}/`, data: e })))}
         {groupe(t("appMusiciens.outils.pratique"), [
           ligne("metronome", t("appMusiciens.ilots.metronome"), "节拍器", { onClick: () => { onFermer(); onMetronome(); }, data: "metronome" }),
-          ligne("diapason", t("appMusiciens.ilots.diapason"), undefined, { onClick: () => { onFermer(); onDiapason(); }, data: "diapason" }),
-          ligne("horsLigne", t("appMusiciens.outils.horsLigne"), undefined, {
+          ligne("diapason", t("appMusiciens.ilots.diapason"), "定音", { onClick: () => { onFermer(); onDiapason(); }, data: "diapason" }),
+          ligne("horsLigne", t("appMusiciens.outils.horsLigne"), "离线", {
             onClick: () => void copier(),
             data: "horsLigne",
             droite: etatCopie && <span role="status" className="shrink-0 text-[13px] text-[#98989f]">{etatCopie}</span>,
           }),
         ])}
-        {groupe(null, [ligne("reglages", t("appMusiciens.outils.reglages"), undefined, { onClick: () => { onFermer(); onReglages(); }, data: "reglages" })])}
+        {groupe(null, [
+          // § 8 n° 16 : l'app suivait la langue de l'appareil, sans réglage. Le même que celui du Profil de GCC.
+          ligne("langue", t("moi.language"), "语言", {
+            onClick: () => setLanguage(zh ? "fr" : "zh-CN"),
+            data: "langue",
+            droite: <span className="shrink-0 text-[13px] text-[#98989f]">{zh ? "中文" : t("moi.french")}</span>,
+          }),
+          ligne("reglages", t("appMusiciens.outils.reglages"), "设置", { onClick: () => { onFermer(); onReglages(); }, data: "reglages" }),
+        ])}
       </div>
       <a href={gcc} data-ouvrir-gcc className="flex shrink-0 items-center gap-3 border-t border-[#3a3a3c] px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-white"><Image src="/logo.png" alt="" width={32} height={32} className="h-8 w-8 object-contain" /></span>

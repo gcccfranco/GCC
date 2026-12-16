@@ -156,7 +156,7 @@ test("temps : fort → moyen → faible → muet ; aria-pressed et nom « Temps 
   const p = await ouvrirParLaBande(page);
   const t1 = p.getByRole("button", { name: "Temps 1, fort" });
   await expect(t1).toHaveAttribute("aria-pressed", "true");
-  await expect(p.getByText("Touchez un temps pour changer : fort, moyen, faible, muet")).toBeVisible();
+  await expect(p.getByText("Touche un temps pour changer : fort, moyen, faible, muet")).toBeVisible();
   const t2 = p.locator('[data-panneau-temps] [data-temps="2"]');
   await expect(t2).toHaveAttribute("aria-label", "Temps 2, faible");
   await t2.click();

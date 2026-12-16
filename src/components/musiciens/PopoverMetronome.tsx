@@ -65,7 +65,7 @@ function Diapason({ cle }: { cle?: string }) {
   const arreter = () => { couper.current?.(); couper.current = null; setJoue(false); };
   return (
     <div data-diapason className="px-3 pb-3 pt-2 text-center">
-      <p className="text-[13px] text-[#98989f]">{tonique >= 0 ? t("appMusiciens.diapason.tonique", { cle }) : t("appMusiciens.diapason.sansTonalite")}</p>
+      <p className="text-[13px] text-[#98989f]">{tonique < 0 ? t("appMusiciens.diapason.sansTonalite") : note === tonique ? t("appMusiciens.diapason.tonique", { cle }) : t("appMusiciens.diapason.autreNote")}</p>
       <p data-note-diapason className="my-1 text-[56px] font-bold leading-none tabular-nums">{NOTES[note]}</p>
       <button
         type="button"

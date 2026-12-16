@@ -143,6 +143,7 @@ function BlockRenderer({
   bandeau = "simple",
   couleurDe,
   feuilleRoute = false,
+  reserveTitre,
   transitionApres,
   tempoChant,
   tranche,
@@ -164,6 +165,8 @@ function BlockRenderer({
   couleurDe?: string;
   /** Vue structure : les sections se rendent en lignes de la feuille de route (FS-D). */
   feuilleRoute?: boolean;
+  /** Vue structure dans l'app Musiciens : hauteur minimale de la ligne du titre, pour que « Tonalité » paraisse sous les îlots. */
+  reserveTitre?: string;
   /** Vue structure : transition qui suit cette section, rendue dans sa ligne (le bloc transition ne rend rien). */
   transitionApres?: string;
   /** Vue structure : tempo du chant, en tête de page avec la tonalité. */
@@ -175,7 +178,7 @@ function BlockRenderer({
 }) {
   const { t } = useTranslation();
   if (block.kind === "song-header") {
-    return <SongHeader block={block} bandeau={bandeau} showTransitions={showTransitions} feuilleRoute={feuilleRoute} tempo={tempoChant} disposition={disposition} />;
+    return <SongHeader block={block} bandeau={bandeau} showTransitions={showTransitions} feuilleRoute={feuilleRoute} reserveTitre={reserveTitre} tempo={tempoChant} disposition={disposition} />;
   }
   if (block.kind === "transition-intra") {
     if (!showTransitions || feuilleRoute) return null;
@@ -239,7 +242,7 @@ function BlockRenderer({
 type Bandeau = "aucun" | "simple" | "details";
 
 
-function SongHeader({ block, bandeau, showTransitions, feuilleRoute, tempo, disposition }: { block: SongHeaderBlock; bandeau: Bandeau; showTransitions: boolean; feuilleRoute?: boolean; tempo?: number; disposition?: Disposition }) {
+function SongHeader({ block, bandeau, showTransitions, feuilleRoute, reserveTitre, tempo, disposition }: { block: SongHeaderBlock; bandeau: Bandeau; showTransitions: boolean; feuilleRoute?: boolean; reserveTitre?: string; tempo?: number; disposition?: Disposition }) {
   const { t } = useTranslation();
   // Vue structure (FS-D) : la barre du haut porte le titre ; l'en-tête montre en grand le tempo et la tonalité, toujours
   // visibles (pas de bande vide ni de filet orphelin sous la barre ouverte).
@@ -248,7 +251,7 @@ function SongHeader({ block, bandeau, showTransitions, feuilleRoute, tempo, disp
     return (
       <div data-entete-chant className="mx-auto mb-3 w-full max-w-[880px] pb-3 border-b border-border">
         {/* Titre du chant : la barre est fermée à l'ouverture, le batteur doit voir quel chant il joue. Masqué barre ouverte (qu'elle le répète), sans changer de place. */}
-        <div data-entete-titre className="mb-0.5 flex flex-wrap items-baseline gap-x-3 [[data-barre-ouverte]_&]:invisible [[data-barre-ouverte]_&]:opacity-0 transition-[opacity,visibility] duration-150">
+        <div data-entete-titre style={reserveTitre ? { minHeight: reserveTitre } : undefined} className="mb-0.5 flex flex-wrap items-baseline content-start gap-x-3 [[data-barre-ouverte]_&]:invisible [[data-barre-ouverte]_&]:opacity-0 transition-[opacity,visibility] duration-150">
           <h2 className="text-lg font-bold text-foreground leading-tight tracking-tight">{titres}</h2>
           {!block.fusionSongs?.length && block.artist ? <p className="text-xs text-muted-foreground">{block.artist}</p> : null}
         </div>
@@ -2174,7 +2177,8 @@ export function PerformanceMode({
       tonaliteEquipe={cleBase}
       tonalite={cleJouee!}
       onChange={poserCle}
-      portee="appareil"
+      // Dans l'app, les tonalités personnelles partent sur le compte (D19) : le texte le dit.
+      portee={app ? "compte" : "appareil"}
       lectureSeule={rolePreset === "choriste" || rolePreset === "presidence"}
       capo={capoActive ? currentCapo : undefined}
       onCapo={capoActive ? (n) => setCapo(entreeSlug!, Math.min(11, n)) : undefined}
@@ -2504,6 +2508,12 @@ export function PerformanceMode({
     </div>
   );
 
+  // Vue Structure dans l'app Musiciens (§ 8 n° 18) : les îlots sont plus hauts que la barre du site, la ligne « Tonalité »
+  // passait dessous. La ligne du titre (cachée tant que les îlots le répètent) s'allonge jusqu'à leur bas. Mêmes termes que
+  // le `paddingTop` de la page : 1rem, l'encoche et la bande, à l'échelle du texte.
+  const reserveTitreStructure = app && structureMode && barres.haut
+    ? `calc(${(barres.haut + 6 - bandeH) / fontScale}px - 1rem - var(--sat, 0px) / ${fontScale})`
+    : undefined;
   const variablesRacine = {
     // App Musiciens sur iPad, fenêtre étroite : les pastilles d'iPadOS comptent comme une encoche (C11, pastilles.ts).
     "--sat": app && pastilles && telephone ? `max(env(safe-area-inset-top, 0px), ${BAS_PASTILLES}px)` : "env(safe-area-inset-top, 0px)",
@@ -2575,6 +2585,7 @@ export function PerformanceMode({
                   bandeau={bandeau}
                   couleurDe={structureMode && block.kind === "section" ? dpOrigin(block.section) ?? undefined : undefined}
                   feuilleRoute={structureMode}
+                  reserveTitre={reserveTitreStructure}
                   transitionApres={structureMode ? transitionApres(i) : undefined}
                   tempoChant={structureMode ? tempoDuChant(i) : undefined}
                   marques={marquesDe(block)}
@@ -2681,6 +2692,7 @@ export function PerformanceMode({
                 bandeau={bandeau}
                 couleurDe={structureMode && block.kind === "section" ? dpOrigin(block.section) ?? undefined : undefined}
                 feuilleRoute={structureMode}
+                reserveTitre={reserveTitreStructure}
                 transitionApres={structureMode ? transitionApres(i) : undefined}
                 tempoChant={structureMode ? tempoDuChant(i) : undefined}
                 marques={marquesDe(block)}
@@ -3201,7 +3213,7 @@ export function PerformanceMode({
           paroles={{ on: !lyricsHidden, set: (v) => { clearRolePreset(); quitterStructureSeule(); toggleHideLyrics(!v); } }}
           pinyin={aPinyin ? { on: showPinyin, set: toggleShowPinyin } : undefined}
           taille={{ valeur: fontScale, plus: () => changeFontScale(0.1), moins: () => changeFontScale(-0.1), min: fontScale <= MIN_FONT_SCALE || annotateMode, max: fontScale >= MAX_FONT_SCALE || annotateMode }}
-          couleurAccords={rolePreset === "choriste" || rolePreset === "presidence" ? undefined : <ChoixCouleurAccords variante="panneau" theme={stageTheme} sansMention />}
+          couleurAccords={rolePreset === "choriste" || rolePreset === "presidence" ? undefined : <ChoixCouleurAccords variante="panneau" theme={stageTheme} sansMention surSombre />}
           couleurBoutons={paletteIcones}
           // Sur la surface sombre des Options : la couleur des icônes, noire sur un thème clair, y était illisible (§ 8 n° 9).
           disposition={<ChoixDisposition variante="panneau" souple langue={currentEntry?.block.language === "zh" ? "zh" : "fr"} couleur={garderContraste(couleurChoix, SURFACE_MENU_SOMBRE)} disposition={disposition} changeDisposition={changeDisposition} />}
@@ -3234,7 +3246,8 @@ export function PerformanceMode({
               tonaliteEquipe={cleBase}
               tonalite={cleJouee!}
               onChange={poserCle}
-              portee="appareil"
+              // Menu du chant de l'app : la tonalité personnelle part sur le compte (D19).
+              portee="compte"
               capo={capoActive ? currentCapo : undefined}
               onCapo={capoActive ? (n) => setCapo(entreeSlug!, Math.min(11, n)) : undefined}
               onChangerEquipe={onChangerEquipe ? (k) => onChangerEquipe(entreeSlug!, k) : undefined}
@@ -3283,6 +3296,7 @@ export function PerformanceMode({
         aJianpu={hasJianpuSheets && !structureMode}
         uid={uid}
         mode="louange"
+        surCompte={!!app}
         retourFocus={RETOUR_AFFICHAGE}
         reglages={{
           accords: chordsShown,

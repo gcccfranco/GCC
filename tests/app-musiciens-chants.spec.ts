@@ -117,4 +117,34 @@ test.describe("app Musiciens : panneau Chants", () => {
       await expect(panneau).toHaveCount(0);
     }
   });
+  // § 8, groupe 5 et famille 10 : sur un iPhone couché les repères de l'index s'écrasaient ; glisser dessus ne faisait rien.
+  test("index des chants : couché, les repères ne se chevauchent pas ; on le balaye du doigt", async ({ page }, info) => {
+    test.skip(info.project.name !== "telephone", "propre au téléphone");
+    const v = page.viewportSize()!;
+    await page.setViewportSize({ width: v.height, height: v.width });
+    await ouvrir(page);
+    await page.locator('[data-ilot-bouton="chants"]').click();
+    const panneau = page.locator('[data-panneau-musiciens="panneau-chants"]');
+    const reperes = panneau.locator("[data-index-chants] button");
+    await expect(reperes.first()).toBeVisible();
+    const boites = await reperes.evaluateAll((bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return { haut: r.top, bas: r.bottom, texte: b.textContent }; }));
+    expect(boites.length).toBeGreaterThanOrEqual(8);
+    expect(boites.length).toBeLessThan(34);
+    for (let i = 1; i < boites.length; i++) expect(boites[i].haut, `« ${boites[i].texte} » sous « ${boites[i - 1].texte} »`).toBeGreaterThanOrEqual(boites[i - 1].bas - 0.5);
+    for (const b of boites) expect(b.bas - b.haut).toBeGreaterThanOrEqual(13);
+    expect(boites[0].texte).toBe("A");
+    // Balayer : le doigt posé sur un repère puis glissé vers le bas fait défiler la liste.
+    // L'élément qui défile : le premier ancêtre des groupes de lettres plus haut que sa fenêtre.
+    const liste = panneau.locator("[data-liste-chants]");
+    // La liste entière est montée après l'animation d'entrée du panneau.
+    await expect.poll(() => panneau.locator("[data-groupe-lettre]").count()).toBeGreaterThan(20);
+    const milieu = Math.floor(boites.length / 2);
+    const x = (await reperes.first().boundingBox())!.x + 6;
+    await page.mouse.move(x, boites[1].haut + 3);
+    await page.mouse.down();
+    const depart = await liste.evaluate((l) => l.scrollTop);
+    await page.mouse.move(x, boites[milieu].haut + 3, { steps: 6 });
+    await page.mouse.up();
+    expect(await liste.evaluate((l) => l.scrollTop)).toBeGreaterThan(depart + 200);
+  });
 });

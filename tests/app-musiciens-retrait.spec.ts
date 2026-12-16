@@ -108,7 +108,7 @@ test.describe("app Musiciens : retrait du site principal", () => {
     const db = await ouvrir(page, "/planning");
     await jouer(page).click();
     const feuille = page.locator("[data-feuille-app-installee]");
-    await expect(feuille.getByText("Ouvrez GCC Louange depuis votre écran d'accueil")).toBeVisible();
+    await expect(feuille.getByText("Ouvre GCC Louange depuis ton écran d'accueil")).toBeVisible();
     await expect(feuille.getByText("L'app s'ouvrira sur cette setlist.")).toBeVisible();
     expect(new URL(page.url()).pathname, "on reste dans GCC").toMatch(/^\/planning\/?$/);
     await expect.poll(() => {

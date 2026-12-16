@@ -670,6 +670,7 @@
     "titre": "Tonalité",
     "pourMoiPage": "Pour moi, le temps de la page",
     "pourMoiAppareil": "Pour moi, sur cet appareil",
+    "pourMoiCompte": "Pour moi, sur mon compte",
     "equipe": "équipe",
     "moi": "moi",
     "changerEquipe": "Changer pour toute l'équipe",
@@ -688,6 +689,7 @@
     "agrandir": "Agrandir la fenêtre",
     "reduire": "Réduire la fenêtre",
     "retenu": "Retenu sur cet appareil",
+    "retenuCompte": "Retenu sur ton compte",
     "jeJoue": "Je joue",
     "jeLis": "Ce que je lis",
     "laPage": "La page",
@@ -700,6 +702,7 @@
   },
   "panneauMetronome": {
     "titre": "Métronome",
+    "sansTempo": "Pas de tempo noté pour ce chant",
     "fermer": "Fermer le métronome",
     "tempo": "Tempo",
     "saisir": "Tempo {{tempo}}, toucher pour saisir",
@@ -718,7 +721,7 @@
     "temps": "Temps",
     "tempsNom": "Temps {{n}}, {{niveau}}",
     "niveau": { "fort": "fort", "moyen": "moyen", "faible": "faible", "muet": "muet" },
-    "legende": "Touchez un temps pour changer : {{fort}}, {{moyen}}, {{faible}}, {{muet}}",
+    "legende": "Touche un temps pour changer : {{fort}}, {{moyen}}, {{faible}}, {{muet}}",
     "subdivision": "Subdivision",
     "binaire": "Binaire",
     "ternaire": "Ternaire",
@@ -742,7 +745,7 @@
     "bois": "Bois",
     "cloche": "Cloche",
     "volume": "Volume",
-    "sonIos": "Rien n'est entendu ? Vérifiez le bouton silencieux de l'appareil.",
+    "sonIos": "Rien n'est entendu ? Vérifie le bouton silencieux de l'appareil.",
     "sonAllume": "son allumé",
     "sonCoupe": "Son coupé",
     "metronomeLigne": "Métronome",
@@ -3259,6 +3262,7 @@
       }
     },
     "ok": "OK",
+    "annuler": "Annuler",
     "setlists": {
       "dossiers": {
         "aVenir": "À venir",
@@ -3282,14 +3286,15 @@
       "ajouterCe": "Ajouter « {{titre}} »",
       "dejaDedans": "dans la setlist",
       "chercher": "Chercher un chant",
-      "echecEcriture": "L’enregistrement a échoué. Réessayez.",
+      "echecEcriture": "L’enregistrement a échoué. Réessaie.",
       "tousDossiers": "Tous les dossiers",
+      "passeesMax": "Les {{count}} plus récentes.",
       "volets": {
         "setlist": "Setlist",
         "chants": "Chants"
       }
     },
-    "accueil": "Choisissez une setlist pour la jouer.",
+    "accueil": "Choisis une setlist pour la jouer.",
     "options": {
       "mode": "Mode d’affichage",
       "pages": "Pages",
@@ -3359,13 +3364,13 @@
       "reglages": "Réglages",
       "ouvrirGcc": "Ouvrir GCC",
       "ouvrirGccSous": "planning, mes services",
-      "safari": "s'ouvre dans Safari",
+      "safari": "s'ouvre dans une fenêtre, par-dessus l'app",
       "retourLecteur": "Lecteur"
     },
     "jouer": {
       "bouton": "Jouer dans l'app Musiciens",
       "court": "Jouer",
-      "feuilleTitre": "Ouvrez GCC Louange depuis votre écran d'accueil",
+      "feuilleTitre": "Ouvre GCC Louange depuis ton écran d'accueil",
       "feuilleTexte": "L'app s'ouvrira sur cette setlist."
     }
   },

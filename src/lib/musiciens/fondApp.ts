@@ -3,7 +3,7 @@
 // changer le fond en cours de route est sans effet). Ce fond suivait le thème du site, donc le réglage de l'iPhone, et
 // non le thème du lecteur : bandeau blanc au-dessus d'un lecteur sombre, noir au-dessus d'un lecteur clair. Sous
 // /musiciens, le fond de `html` et de `body` est celui du thème du lecteur, posé avant le premier dessin (script en
-// ligne de la mise en page) ; rien d'autre n'en dépend, la garde couvre tout l'écran. Règles : globals.css.
+// ligne de la mise en page racine) ; rien d'autre n'en dépend, la garde couvre tout l'écran. Règles : globals.css.
 
 export type FondApp = "clair" | "sombre" | "sepia";
 const ATTRIBUT = "data-fond-app";
@@ -25,5 +25,8 @@ export function retirerFondApp() {
   document.documentElement.removeAttribute(ATTRIBUT);
 }
 
-/** La même lecture que `fondRetenu`, avant le premier dessin (les deux se changent ensemble). */
-export const SCRIPT_FOND_APP = `(function(){try{var d=document.documentElement,t=localStorage.getItem('perf-theme');d.setAttribute('${ATTRIBUT}',t==='dark'||(t!=='light'&&d.classList.contains('dark'))?'sombre':localStorage.getItem('perf-sepia')==='1'?'sepia':'clair')}catch(e){}})()`;
+/** La même lecture que `fondRetenu`, avant le premier dessin, dans le `<head>` de la mise en page racine (un script
+ *  rendu dans une mise en page fille ne s'exécute pas à l'arrivée sans rechargement, et React le signale). Il ne fait
+ *  rien hors de l'app : `/musiciens…`, ou l'accueil de `musiciens.<domaine>`. À cet instant `next-themes` n'a pas encore
+ *  posé la classe `dark` : sans thème du lecteur retenu, on lit son réglage (`theme`) et celui de l'appareil. */
+export const SCRIPT_FOND_APP = `(function(){try{var l=location;if(!(l.pathname.indexOf('/musiciens')===0||(l.hostname.indexOf('musiciens.')===0&&l.pathname==='/')))return;var t=localStorage.getItem('perf-theme'),s=localStorage.getItem('theme'),n=s==='dark'||((!s||s==='system')&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('${ATTRIBUT}',t==='dark'||(t!=='light'&&n)?'sombre':localStorage.getItem('perf-sepia')==='1'?'sepia':'clair')}catch(e){}})()`;

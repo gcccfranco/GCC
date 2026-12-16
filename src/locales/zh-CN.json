@@ -666,6 +666,7 @@
     "titre": "调",
     "pourMoiPage": "仅本页有效",
     "pourMoiAppareil": "仅本设备",
+    "pourMoiCompte": "仅我的账号",
     "equipe": "本队",
     "moi": "我",
     "changerEquipe": "为整个团队更改",
@@ -684,6 +685,7 @@
     "agrandir": "放大窗口",
     "reduire": "缩小窗口",
     "retenu": "保存在本设备",
+    "retenuCompte": "保存在你的账号",
     "jeJoue": "我演奏",
     "jeLis": "阅读内容",
     "laPage": "页面",
@@ -696,6 +698,7 @@
   },
   "panneauMetronome": {
     "titre": "节拍器",
+    "sansTempo": "这首歌没有标注速度",
     "fermer": "关闭节拍器",
     "tempo": "速度",
     "saisir": "速度 {{tempo}}，点按输入",
@@ -3218,6 +3221,7 @@
       }
     },
     "ok": "好",
+    "annuler": "取消",
     "setlists": {
       "dossiers": {
         "aVenir": "即将到来",
@@ -3243,6 +3247,7 @@
       "chercher": "搜索诗歌",
       "echecEcriture": "保存失败，请重试。",
       "tousDossiers": "所有文件夹",
+      "passeesMax": "仅显示最近的 {{count}} 个。",
       "volets": {
         "setlist": "歌单",
         "chants": "诗歌"
@@ -3318,7 +3323,7 @@
       "reglages": "设置",
       "ouvrirGcc": "打开 GCC",
       "ouvrirGccSous": "排班、我的服事",
-      "safari": "将在 Safari 中打开",
+      "safari": "在应用内的窗口中打开",
       "retourLecteur": "阅读器"
     },
     "jouer": {

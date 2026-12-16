@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SOMBRE } from "./PanneauLateral";
 import { useMaPhase } from "./Presence";
 
@@ -59,6 +59,10 @@ export function PopoverIlot({ id, ancre, largeur, label, onFermer, children }: {
     };
   }, [ancre, sort]);
 
+  // Clavier de l'iPhone ouvert (Rechercher) : `100dvh` ne rétrécit pas, le bas de la liste passait dessous (§ 8, groupe 5).
+  // La hauteur vraiment visible vient de `visualViewport` ; 0 = pas de clavier, la règle CSS suffit.
+  const sousClavier = useSyncExternalStore(suivreHauteurVisible, hauteurSousClavier, () => 0);
+
   return (
     <>
       <div data-voile-popover aria-hidden="true" inert={sort} onClick={onFermer} onPointerDown={arreter} onPointerUp={arreter} className="fixed inset-0 z-[10002]" />
@@ -72,12 +76,23 @@ export function PopoverIlot({ id, ancre, largeur, label, onFermer, children }: {
         onPointerDown={arreter}
         onPointerUp={arreter}
         className={`${sort ? "popover-sort" : "popover-entre"} fixed z-[10003] max-h-[calc(100dvh-80px)] overflow-y-auto overscroll-contain rounded-[14px] p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.35)] ${SOMBRE}`}
-        style={{ left: pos?.left ?? -9999, top: pos?.top ?? 0, width: `min(${largeur}px, calc(100vw - 16px))`, transformOrigin: pos ? `${pos.fleche}px 0` : undefined }}
+        style={{ left: pos?.left ?? -9999, top: pos?.top ?? 0, width: `min(${largeur}px, calc(100vw - 16px))`, transformOrigin: pos ? `${pos.fleche}px 0` : undefined, maxHeight: sousClavier && pos ? Math.max(160, sousClavier - pos.top - 8) : undefined }}
       >
         {children}
       </div>
     </>
   );
+}
+
+function suivreHauteurVisible(maj: () => void) {
+  const vv = window.visualViewport;
+  vv?.addEventListener("resize", maj);
+  return () => vv?.removeEventListener("resize", maj);
+}
+/** Hauteur visible quand un clavier en mange plus de 100 px, sinon 0. */
+function hauteurSousClavier(): number {
+  const vv = window.visualViewport;
+  return vv && vv.height < window.innerHeight - 100 ? Math.round(vv.height) : 0;
 }
 
 /** Ligne d'un menu sombre : libellé à gauche, valeur grisée à droite. */

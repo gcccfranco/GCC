@@ -230,6 +230,8 @@ export function PanneauMetronome({
                 <span className="flex items-center gap-1 text-[13px] text-muted-foreground" data-panneau-unite>
                   <IconeNote note={noteTempo} hauteur={16} /> {t("panneauMetronome.parMin")}
                 </span>
+                {/* Le chant n'a pas de tempo et rien n'a été réglé : le chiffre affiché est celui de départ, on le dit (§ 8, groupe 5). */}
+                {tempoFichier === undefined && tempoAppareil === null && <span data-sans-tempo className="text-xs text-muted-foreground">{t("panneauMetronome.sansTempo")}</span>}
               </div>
               <BoutonPas delta={1} label={t("performance.tempoUp")} desactive={tempo >= TEMPO_MAX} onPas={pas}><Plus className="h-5 w-5" aria-hidden="true" /></BoutonPas>
             </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { useProfile } from "@/lib/firebase/users";
 import { createSetlist, getMySetlists, getSetlist, getSetlists, getSetlistsFrom, updateSetlist } from "@/lib/firebase/setlists";
@@ -8,6 +8,7 @@ import { canEditSetlist, canSeeSetlist, creatableCategories } from "@/lib/access
 import { datesServies, loadPlanningData } from "@/lib/planning/names";
 import { aujourdhuiLocal } from "@/lib/setlist/liste";
 import { itemDeChant } from "@/lib/musiciens/ajoutSetlist";
+import { rangJoue, suivreDernier } from "@/lib/musiciens/memoire";
 import { formatDate, langueCourte } from "@/lib/utils/formatDate";
 import { titreAffiche } from "@/lib/fetes/droits";
 import { useSongsIndex } from "@/hooks/useSongsIndex";
@@ -54,6 +55,10 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
   const [mode, setMode] = useState<"lire" | "ordre" | "renommer">("lire");
   const [ajout, setAjout] = useState(false);
   const [ecriture, setEcriture] = useState<"" | "enCours" | "echec">("");
+  // Nouvelle setlist : son nom se saisit dans le panneau (avant : `window.prompt`, une fenêtre du navigateur).
+  const [creation, setCreation] = useState(false);
+  // Le chant que joue le lecteur, surligné dans sa setlist ; il suit les tours de page (panneau épinglé).
+  const joue = useSyncExternalStore(suivreDernier, () => (setlistCourante ? rangJoue(setlistCourante) : 0), () => 0);
 
   // Lecture des trois dossiers (une fois par ouverture du panneau).
   useEffect(() => {
@@ -130,10 +135,9 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
     ? ecrire(ouverte, (frais) => (frais.items.some((it) => it.songSlug === slug) ? null : { items: [...frais.items, itemDeChant(slug, cle, frais.items)] }))
     : Promise.resolve(false));
   const ajouter = (chant: SongIndexEntry) => ajouterSlug(chant.slug, chant.recommendedKey);
-  const creer = async () => {
-    if (!user) return;
-    const titre = window.prompt(t("appMusiciens.setlists.nomNouvelle"))?.trim();
-    if (!titre) return;
+  const creer = async (titre: string) => {
+    if (!user || !titre) return;
+    setCreation(false);
     setEcriture("enCours");
     try {
       const data: Omit<FSSetlist, "id" | "createdAt"> = {
@@ -154,7 +158,12 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
   const langue = langueCourte(i18n.language);
   const retour = () => {
     if (ajout) { setAjout(false); return; }
-    if (ouverte) { setOuverte(null); setMode("lire"); return; }
+    if (ouverte) {
+      // Setlist ouverte d'emblée (celle du lecteur) : le retour mène à son dossier, pas à la racine.
+      if (dossier === null && listes) setDossier(DOSSIERS.find((d) => listes[d].some((x) => x.id === ouverte.id)) ?? null);
+      setOuverte(null); setIdDemande(null); setMode("lire");
+      return;
+    }
     setDossier(null);
   };
   const auRacine = !ouverte && dossier === null;
@@ -189,7 +198,7 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
         {chants.length === 0 && <p className="px-3 py-2 text-sm text-[#98989f]">{t("appMusiciens.setlists.vide")}</p>}
         <ol>
           {chants.map((it, i) => (
-            <li key={`${it.songSlug}-${it.position}`} data-chant-setlist={it.songSlug} className="flex items-center gap-1">
+            <li key={`${it.songSlug}-${it.position}`} data-chant-setlist={it.songSlug} aria-current={ouverte.id === setlistCourante && rangLecteur(ouverte.items, it) === joue ? "true" : undefined} className="flex items-center gap-1 rounded-[10px] aria-[current=true]:bg-[#3a3a3c] aria-[current=true]:font-bold">
               <button type="button" disabled={mode === "ordre"} onClick={() => onAllerChant(ouverte.id, rangLecteur(ouverte.items, it))} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-[10px] px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-[#2c2c2e]">
                 <span className="w-5 shrink-0 text-right text-[13px] tabular-nums text-[#98989f]">{i + 1}</span>
                 <TitreChant slug={it.songSlug!} cle={it.keyOverride} />
@@ -241,6 +250,16 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
       ))}
     </ul>
   ) : <p className="px-4 py-3 text-sm text-[#98989f]">{t("appMusiciens.setlists.aucune")}</p>;
+  const noteDossier = !ouverte && dossier === "passees" && listes && listes.passees.length >= PASSEES_MAX
+    ? <p data-note-passees className="px-5 pb-6 text-[13px] text-[#98989f]">{t("appMusiciens.setlists.passeesMax", { count: PASSEES_MAX })}</p>
+    : null;
+  const formulaireCreation = creation && (
+    <form data-creer-setlist className="mx-4 mb-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); void creer(new FormData(e.currentTarget).get("titre")?.toString().trim() ?? ""); }}>
+      <input name="titre" autoFocus required aria-label={t("appMusiciens.setlists.nomNouvelle")} placeholder={t("appMusiciens.setlists.nomNouvelle")} className="min-w-0 flex-1 basis-40 rounded-lg bg-[#2c2c2e] px-3 py-2 text-[15px] outline-none placeholder:text-[#98989f] focus-visible:ring-2 focus-visible:ring-white/70" />
+      <button type="submit" className="min-h-11 rounded-full bg-white px-4 text-[14px] font-semibold text-[#1c1c1e]">{t("appMusiciens.ok")}</button>
+      <button type="button" onClick={() => setCreation(false)} className="min-h-11 rounded-full bg-[#2c2c2e] px-4 text-[14px] font-semibold">{t("appMusiciens.annuler")}</button>
+    </form>
+  );
 
   return (
     <PanneauLateral
@@ -252,19 +271,20 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
       titre={
         <>
           {!auRacine && !(plein && dossier === "aVenir" && !ouverte) && (
-            <button type="button" data-retour onClick={retour} aria-label={t("appMusiciens.retour")} title={t("appMusiciens.retour")} className={`-ml-1 shrink-0 ${bouton}`}><Icone nom="retour" /></button>
+            <button type="button" data-retour onClick={retour} aria-label={t("appMusiciens.retour")} title={t("appMusiciens.retour")} className={`shrink-0 ${bouton}`}><Icone nom="retour" /></button>
           )}
           <span className="truncate">{titre}</span>
         </>
       }
       actions={auRacine || (dossier === "miennes" && !ouverte) || (plein && dossier === "aVenir" && !ouverte) ? (
-        <button type="button" data-action="creer" onClick={() => void creer()} aria-label={t("appMusiciens.setlists.creer")} title={t("appMusiciens.setlists.creer")} className={bouton}><Icone nom="plus" taille={18} /></button>
+        <button type="button" data-action="creer" onClick={() => setCreation(true)} aria-label={t("appMusiciens.setlists.creer")} title={t("appMusiciens.setlists.creer")} className={bouton}><Icone nom="plus" taille={18} /></button>
       ) : undefined}
     >
       {plein && dossier === "aVenir" && !ouverte && (
         <button type="button" data-dossier-racine onClick={() => setDossier(null)} className="mx-4 mb-1 self-start text-[13px] font-semibold text-[#98989f] underline-offset-2 hover:underline">{t("appMusiciens.setlists.tousDossiers")}</button>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{corps}</div>
+      {formulaireCreation}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{corps}{noteDossier}</div>
       {ajout && ouverte && <FeuilleAjout setlist={ouverte} chants={chants} onAjouter={ajouter} onFermer={() => setAjout(false)} />}
     </PanneauLateral>
   );
