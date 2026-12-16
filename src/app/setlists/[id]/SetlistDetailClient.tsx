@@ -680,6 +680,15 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   }, [setlist, loadContents]);
 
   useEntreeLouange({ setlist, loadContents, entrerEnLouange, ouvrirSurChant: setChantInitial, app: !!app });
+  // C7 : le retour du navigateur ferme le mode louange du site (`ouvrirLouange`, `fermerLouange`, plus bas).
+  const fermerLouangeRef = useRef(fermerLouange);
+  useEffect(() => { fermerLouangeRef.current = fermerLouange; });
+  useEffect(() => {
+    if (app || !performanceMode) return;
+    const retour = () => { if (!window.history.state?.louange) fermerLouangeRef.current(true); };
+    window.addEventListener("popstate", retour);
+    return () => window.removeEventListener("popstate", retour);
+  }, [app, performanceMode]);
   // T9 (spec-app-musiciens, § 4.5) : « Mode louange » devient « Jouer dans l'app Musiciens » une fois le retrait en place.
   const jouerApp = useJouerDansApp(id);
 
@@ -1937,8 +1946,25 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     }
     setChantsManquants(null);
     compter("cmd.louange.ouvrir");
-    setPerformanceMode(true);
+    ouvrirLouange();
     return true;
+  }
+  /** C7 (docs/spec-corrections-app-installee.md, B4) : le mode louange du site a son entrée d'historique. Le geste de
+   *  retour (bord gauche d'iOS, bouton du navigateur) le ferme et laisse sur la setlist, au lieu de quitter la page et
+   *  la setlist d'un coup. L'app Musiciens a ses adresses à elle : rien de plus pour elle. */
+  function ouvrirLouange() {
+    if (!app && !window.history.state?.louange) window.history.pushState({ louange: true }, "", window.location.href);
+    setPerformanceMode(true);
+  }
+  /** `parRetour` : le retour du navigateur a déjà retiré l'entrée ; sinon (bouton Quitter) on la retire. */
+  function fermerLouange(parRetour = false) {
+    envoyerTraits();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    setPerformanceMode(false);
+    setAjoutsLocaux([]);
+    setChantInitial(undefined);
+    if (app) router.push("/musiciens?liste=1");
+    else if (!parRetour && window.history.state?.louange) window.history.back();
   }
   /** « Réessayer » du bandeau D4 : le plein écran se demande tout de suite, dans le clic (comme
    *  ouvrirModeLouange), puis l'essai ; un essai qui échoue encore le dit dans le bandeau. */
@@ -1967,7 +1993,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     } catch { /* non supporté */ }
     setChantsManquants(null);
     compter("cmd.louange.ouvrir");
-    setPerformanceMode(true);
+    ouvrirLouange();
   }
   // Qui peut modifier — rend visible la logique de access.ts.
   const droitsDeModifier = (
@@ -2765,14 +2791,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
           } : undefined}
           onMaVersion={app && user && !horsLigne ? (slug) => ouvrirOrdre(slug) : undefined}
           onOuvrirSetlist={(autre) => router.push(app ? `/musiciens/setlists/${autre}` : `/setlists/${autre}?louange=1`)}
-          onClose={() => {
-            envoyerTraits();
-            if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-            setPerformanceMode(false);
-            setAjoutsLocaux([]);
-            setChantInitial(undefined);
-            if (app) router.push("/musiciens?liste=1");
-          }}
+          onClose={() => fermerLouange()}
         />
       )}
     </div>
