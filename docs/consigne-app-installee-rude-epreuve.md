@@ -35,6 +35,12 @@ choisit ensuite.
   mesure, ni build : tout se fait au doigt dans le simulateur iOS. Le seul processus à lancer est `npm run dev`.
 - Captures **hors dépôt** (dossier temporaire), sauf celles jointes au rapport. Seul le rapport final entre dans
   `docs/`. Ne pas réactiver les Previews Vercel, ne rien pousser sur `main`.
+- **Ménage au fil de l'eau** (Timothée, 16/12/2026 : « il fait puis il supprime, parce que ça prend du stockage pour
+  rien »). Dès qu'un écran ou un appareil est jugé, supprimer les captures et fichiers temporaires créés par la
+  session qui ne servent pas de preuve au rapport. À la fin : arrêter `npm run dev`, supprimer le dossier temporaire
+  et le cache `.next` de la session, dire la place libérée. **Ne supprimer que ce que la session a créé elle-même** ;
+  pour tout le reste (anciennes sessions Claude, copies de travail, données du simulateur, caches de Xcode), donner
+  la liste avec les tailles et attendre l'accord de Timothée.
 
 ## 3. Mise en place
 
