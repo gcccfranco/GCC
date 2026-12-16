@@ -1107,6 +1107,19 @@
   }
 }
 
+/* C1 (docs/spec-corrections-app-installee.md, B1) : iOS agrandit toute la page quand on touche un champ dont le texte
+   fait moins de 16 px, et la laisse agrandie (`text-base` vaut 15 px, `md:text-sm` 13 px). Sur écran tactile, tout
+   champ de saisie fait donc 16 px au moins ; à la souris rien ne change. Hors des couches et en `!important` : la
+   règle passe devant les classes utilitaires de taille. `1em` = la taille du parent : un champ placé dans un texte
+   plus grand la garde. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="file"], [type="color"], [type="image"], [type="hidden"]),
+  textarea,
+  select {
+    font-size: max(16px, 1em) !important;
+  }
+}
+
 /* Champs de date et d'heure du site (`Input`, classes `champ-date` / `champ-heure` ; retouche iPhone du 08/11/2026,
    Nouvelle réunion) : sur iOS, Safari donne aux sélecteurs natifs une largeur minimale à lui ; dans une rangée à deux
    colonnes, le champ d'heure débordait de la carte. Hors des couches (`@layer`), pour passer devant les classes

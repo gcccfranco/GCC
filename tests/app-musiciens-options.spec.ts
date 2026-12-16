@@ -80,6 +80,23 @@ test.describe("app Musiciens : Options d'affichage", () => {
     expect(await page.evaluate(() => Object.entries(localStorage).find(([k]) => k.startsWith("perf-couleur-icones"))?.[1])).toBeTruthy();
   });
 
+  // B1 (docs/spec-corrections-app-installee.md) : le zoom d'iOS, gardé dans le lecteur, avalait les touchers rapides.
+  test("zoom figé dans le lecteur, libre sur une page Outils ; A+ touché trois fois vite compte trois fois", async ({ page }) => {
+    await ouvrirApp(page, MUSICIEN, docs, adresse);
+    const viewport = () => page.locator('meta[name="viewport"]').getAttribute("content");
+    await expect.poll(viewport).toContain("user-scalable=no");
+    await ouvrirOptions(page);
+    const o = options(page);
+    await expect(o.locator("[data-taille]")).toHaveText("100 %");
+    const plus = o.locator('[data-option="plus"]');
+    await plus.click(); await plus.click(); await plus.click();
+    await expect(o.locator("[data-taille]")).toHaveText("130 %");
+    await expect(plus).toHaveCSS("touch-action", "manipulation");
+    await page.goto("/musiciens/accords/");
+    await expect(page.locator("[data-retour-lecteur]")).toBeVisible({ timeout: 30_000 });
+    await expect.poll(viewport).not.toContain("user-scalable=no");
+  });
+
   test("Sépia : fond #f7f1e3 ; contraste des couleurs de section mesuré (zone gelée, rien n'est changé)", async ({ page }) => {
     await ouvrirApp(page, MUSICIEN, docs, adresse);
     await ouvrirOptions(page);

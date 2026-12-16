@@ -128,9 +128,9 @@ export function OptionsAffichage(props: {
           {tuile("style", "pages", t("appMusiciens.options.style"), false, () => setSous("style"), false, "button")}
         </div>
         <div className="mt-1 flex h-11 items-center justify-between rounded-[14px] bg-[#2c2c2e] px-2 text-[#f2f2f7]">
-          <button type="button" data-option="moins" onClick={props.taille.moins} disabled={props.taille.min} aria-label={t("performance.textSmaller")} className="h-9 w-12 rounded-full text-[13px] font-bold disabled:opacity-35">A−</button>
+          <button type="button" data-option="moins" onClick={props.taille.moins} disabled={props.taille.min} aria-label={t("performance.textSmaller")} className="h-9 w-12 touch-manipulation rounded-full text-[13px] font-bold disabled:opacity-35">A−</button>
           <b data-taille className="text-[14px] tabular-nums">{Math.round(props.taille.valeur * 100)} %</b>
-          <button type="button" data-option="plus" onClick={props.taille.plus} disabled={props.taille.max} aria-label={t("performance.textLarger")} className="h-9 w-12 rounded-full text-[15px] font-bold disabled:opacity-35">A+</button>
+          <button type="button" data-option="plus" onClick={props.taille.plus} disabled={props.taille.max} aria-label={t("performance.textLarger")} className="h-9 w-12 touch-manipulation rounded-full text-[15px] font-bold disabled:opacity-35">A+</button>
         </div>
       </>
     );
