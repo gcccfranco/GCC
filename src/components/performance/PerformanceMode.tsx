@@ -820,6 +820,18 @@ export function PerformanceMode({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // App Musiciens : la vue du musicien change après l'ouverture quand le planning arrive derrière (le compte reconnu
+  // entre sans l'attendre, docs/spec-corrections-app-installee.md, A2) : elle est appliquée de nouveau. Un choix fait à
+  // la main dans « Je joue » ne la change pas, il reste.
+  const vueApp = app?.vue;
+  const vueAppliquee = useRef(vueApp);
+  useEffect(() => {
+    if (!vueApp || vueAppliquee.current === vueApp) return;
+    vueAppliquee.current = vueApp;
+    applyRolePreset(vueApp);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `applyRolePreset` est recréée à chaque rendu ; seule la vue compte
+  }, [vueApp]);
+
   const capoActive = rolePreset === "guitariste";
   const jianpuPrefVu = prefPourRole(jianpuPref, rolePreset);
 

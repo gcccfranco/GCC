@@ -22,7 +22,11 @@ export function GardeMusiciens({ children }: { children: React.ReactNode }) {
   const acces = useAccesHarmonie();
   const { chargement } = acces;
   const horsLigne = echec || (typeof navigator !== "undefined" && !navigator.onLine);
-  const musicien = acces.musicien || (!!user && horsLigne && lireReconnu() === user.uid);
+  // Lancement (docs/spec-corrections-app-installee.md, A2) : le compte reconnu entre sans attendre le planning (un
+  // Google Sheet, plusieurs secondes) ; la vérification se fait derrière, et il ressort s'il n'est plus musicien.
+  // Une première visite sur l'appareil attend comme avant.
+  const reconnu = !!user && lireReconnu() === user.uid;
+  const musicien = acces.musicien || (reconnu && (chargement || horsLigne));
   useEffect(() => {
     if (!user || loading || chargement) return;
     try {
@@ -31,6 +35,7 @@ export function GardeMusiciens({ children }: { children: React.ReactNode }) {
     } catch { /* stockage refusé */ }
   }, [user, loading, chargement, acces.musicien, horsLigne]);
   // D19 : les réglages du compte sont posés dans le cache de l'appareil avant que le lecteur les lise (4 s au plus).
+  // Compte reconnu : ils se lisent en même temps que le profil, pas après.
   // Prêts pour quel compte : une connexion par-dessus une autre (autre uid) attend de nouveau la lecture du compte.
   const [pretsPour, setPretsPour] = useState<string | null>(null);
   const uid = user && musicien ? user.uid : null;
@@ -52,7 +57,7 @@ export function GardeMusiciens({ children }: { children: React.ReactNode }) {
     </div>
   );
 
-  if (loading || (user && chargement) || (uid && !reglagesPrets)) return ecran(<div className="flex min-h-full items-center justify-center"><p className="attente-lente text-sm text-muted-foreground">{t("common.loading")}</p></div>);
+  if (loading || (user && chargement && !reconnu) || (uid && !reglagesPrets)) return ecran(<div className="flex min-h-full items-center justify-center"><p className="attente-lente text-sm text-muted-foreground">{t("common.loading")}</p></div>);
   // Non connecté : la connexion habituelle (lien vers /login, comme les autres pages protégées).
   // `from` : la page demandée (une setlist, un chant, `/` sur l'hôte de l'app), pas toujours l'accueil de l'app.
   if (!user) return ecran(message(t("setlists.detail.loginRequired"), { href: `/login?from=${encodeURIComponent(window.location.pathname + window.location.search)}`, label: t("common.header.login") }));

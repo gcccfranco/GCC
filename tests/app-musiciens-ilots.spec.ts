@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { SetlistItem } from "../src/types/setList";
 import { musicien, signInAs, type FakeProfile } from "./helpers/fakeSession";
-import { attendreMiseEnPage } from "./helpers/louange";
+import { attendreLecteur } from "./helpers/musiciens";
 
 // App Musiciens, T2 (docs/spec-app-musiciens.md, D1, D15) : les trois îlots et la barre de points remplacent les barres
 // du mode louange ; toucher au centre les montre et les cache. Spec d'agencement (cinq projets). Noms fictifs.
@@ -22,8 +22,8 @@ async function ouvrir(page: import("@playwright/test").Page) {
   // Barre déjà vue (elle s'ouvre masquée) et rôle déjà demandé (sinon « Je joue » s'ouvre seul à la première ouverture).
   await page.addInitScript(() => { localStorage.setItem("perf-barre-vue", "1"); localStorage.setItem("perf-role-asked-uid-ilots", "1"); });
   await signInAs(page, MUSICIEN, docs, `/musiciens/setlists/${SETLIST_ID}?chant=1`);
-  await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 30_000 });
-  await attendreMiseEnPage(page);
+  // Le lecteur se prépare dans une couche cachée (§ 8, groupe 1) : un toucher fait avant qu'elle prenne l'écran est perdu.
+  await attendreLecteur(page);
 }
 
 async function montrerBarres(page: import("@playwright/test").Page) {

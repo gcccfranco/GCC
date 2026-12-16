@@ -75,6 +75,58 @@ test.describe("app Musiciens : la porte", () => {
     await expect(page.getByText("Réservé aux musiciens")).toBeVisible({ timeout: 30_000 });
   });
 
+  // Lancement (docs/spec-corrections-app-installee.md, A2) : la garde attendait le Google Sheet du planning à chaque
+  // ouverture. Le Sheet est retenu ici jusqu'à `lacher()`, puis répond vide (jamais le vrai).
+  const retenirPlanning = async (page: import("@playwright/test").Page) => {
+    let lacher = () => {};
+    const porte = new Promise<void>((r) => { lacher = r; });
+    let demandes = 0;
+    await page.route(/docs\.google\.com\/spreadsheets/, async (route) => {
+      demandes++;
+      await porte;
+      await route.fulfill({ status: 200, contentType: "text/csv", body: "" });
+    });
+    return { lacher, demandes: () => demandes };
+  };
+  const panneauSetlists = (page: import("@playwright/test").Page) => page.locator('[data-panneau-musiciens="panneau-setlists"]').getByRole("heading", { name: "À venir" });
+
+  test("lancement : le compte reconnu sur l'appareil entre sans attendre le planning", async ({ page }) => {
+    await signInAs(page, MUSICIEN, docs, "/musiciens");
+    await expect(panneauSetlists(page)).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("musiciens-reconnu"))).toBe(MUSICIEN.uid);
+    const planning = await retenirPlanning(page);
+    await page.reload();
+    await expect(panneauSetlists(page)).toBeVisible({ timeout: 30_000 });
+    // Le planning n'a pas répondu : l'app est pourtant ouverte.
+    expect(planning.demandes()).toBeGreaterThan(0);
+    planning.lacher();
+    await expect(panneauSetlists(page)).toBeVisible();
+    await expect(page.getByText("Réservé aux musiciens")).toHaveCount(0);
+  });
+
+  test("lancement : une première visite sur l'appareil attend le planning", async ({ page }) => {
+    const planning = await retenirPlanning(page);
+    await signInAs(page, MUSICIEN, docs, "/musiciens");
+    await expect.poll(planning.demandes, { timeout: 30_000 }).toBeGreaterThan(0);
+    await expect(page.locator("[data-garde-musiciens]").getByText("Chargement…")).toBeVisible();
+    await expect(panneauSetlists(page)).toHaveCount(0);
+    planning.lacher();
+    await expect(panneauSetlists(page)).toBeVisible({ timeout: 30_000 });
+  });
+
+  test("lancement : un compte reconnu qui n'est plus musicien entre, puis ressort une fois le planning lu", async ({ page }) => {
+    await signInAs(page, NON_MUSICIEN, docs, "/musiciens");
+    await expect(page.getByText("Réservé aux musiciens")).toBeVisible({ timeout: 30_000 });
+    await page.evaluate((uid) => localStorage.setItem("musiciens-reconnu", uid), NON_MUSICIEN.uid);
+    const planning = await retenirPlanning(page);
+    await page.reload();
+    await expect(panneauSetlists(page)).toBeVisible({ timeout: 30_000 });
+    planning.lacher();
+    await expect(page.getByText("Réservé aux musiciens")).toBeVisible();
+    await expect(panneauSetlists(page)).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("musiciens-reconnu"))).toBeNull();
+  });
+
   // Relecture du 12/12 : le dernier chant visait une setlist ou un chant disparu, et chaque lancement y revenait.
   for (const [quoi, dernier, message, lien] of [
     ["une setlist disparue", { setlistId: "setlist-disparue", chant: 1 }, "Setlist introuvable.", "← Retour"],
