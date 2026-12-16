@@ -93,6 +93,7 @@ lecteur, bouton « ‹ » rogné, Options couchées, index de GCC Louange qui ne
 | Famille 12 — Salles, Grille : s'ouvre à 8 h à 18 h passées | `salles/GrilleSalles.tsx:72` : se placer sur l'heure qu'il est. | à faire |
 | Famille 12 — Inscription : « GCC Louange » sous « Grace Church » | `auth/EcranMarque.tsx:110` : le site s'appelle « GCC ». | à faire |
 | Famille 12 — Théorie musicale : armure « 1 # », notes « Fa♯ » | Texte du cours : « 1 ♯ ». | à faire |
+| Famille 12 — chants chinois rangés par caractère après Y dans GCC Louange (Timothée, 16/12 : « ordre alphabétique ») | `musiciens/PanneauChants.tsx` (`grouper`, `IndexChants`) : ranger par pinyin sous A à Z, comme `songs/SongListClient.tsx`. | à faire |
 | Famille 12 — quitter le mode louange sur le chant 2 ramène au chant 1 | `SetlistDetailClient` (`fermerLouange`) : rester sur le chant qu'on jouait. | à faire |
 
 ### D3. Dépend d'iOS : à regarder sur le Mac, rien à coder ici
@@ -169,8 +170,7 @@ l'installation, il faudra retirer puis remettre l'app. Le dessin est une décisi
   dans un ordre différent entre Accords et Harmonie.
 - **Planning sur iPad** : noms coupés à sept ou huit lettres. **Louange sur iPad couché** : 190 pt vides, cartes
   décalées de 24 pt. **Page de la fête** : contenu serré à gauche.
-- **Chants chinois** : rangés par pinyin dans GCC, par caractère après Y dans GCC Louange (index de huit caractères) :
-  une seule règle à choisir.
+- **Chants chinois** : tranché le 16/12 (« ordre alphabétique »), passé en D2.
 - **Guide sur iPhone** : captures d'ordinateur, « onglet Chants » qui n'existe pas au téléphone.
 - **Logique à vérifier avec Timothée** : « 8 plannings attendent des noms » pour une page qui n'en montre qu'un ;
   prochaine présidence du 24/12 absente de Mes dates ; « Je joue… » redemandé à chaque entrée du mode louange de GCC
@@ -213,6 +213,27 @@ l'installation, il faudra retirer puis remettre l'app. Le dessin est une décisi
 9. **Données de la base** (fin de E) : les corriges-tu toi-même (« Groupe Fidelité », les deux « Noël 2026 · Gp Bonté »,
    l'adresse YouTube en note) ?
 10. **Chants chinois** (E4) : une seule règle de rangement pour GCC et GCC Louange, laquelle ?
+
+### Réponses de Timothée (16/12/2026, au soir)
+
+- **Question 4, D13** : « Je préfère ça, ça ouvre le dernier chant a été joué, mais du coup pas de page avec les
+  services et tout ». Lecture retenue (la mienne, à corriger si elle est fausse) : l'app rouvre toujours le dernier
+  chant joué, sans règle des trois heures, et il n'y a **pas de page d'accueil avec les services**. La piste 1 de la
+  planche n'est donc pas à coder ; les questions 3 et 5 tombent. Le panneau des setlists reste l'écran de celui qui
+  n'a pas encore de dernier chant (premier lancement, chant disparu).
+- **Question 6, icônes** : « j'aime pas les icones que tu as proposé ». Les trois pistes a, b, c sont écartées. À
+  refaire : de nouvelles pistes, après avoir demandé à Timothée ce qu'il attend de l'icône (question posée le 16/12).
+- **Question 10, chants chinois** : « ordre alphabétique ». Lecture retenue (la mienne) : dans GCC Louange comme dans
+  GCC, les chants chinois se rangent par leur pinyin, mêlés aux autres sous les lettres A à Z ; plus de bloc de
+  caractères après Y, et l'index n'a que des lettres. À coder en D2 (`musiciens/PanneauChants.tsx`, `grouper` et
+  `IndexChants`).
+- **Sur quoi vérifier** : Timothée demande s'il vaut mieux ne vérifier que sur iPhone et iPad, sans les cinq
+  dispositions. Recommandation faite le 16/12, **à confirmer par lui** : regarder à l'œil seulement sur iPhone et
+  iPad, dans le simulateur ; tests automatiques pendant le travail sur téléphone et tablette seulement, pour les specs
+  touchées ; une seule passe sur les cinq dispositions à la fin du lot, avant la relecture (le même code sert
+  l'ordinateur). La règle du `CLAUDE.md` (« sur les trois appareils ») n'est pas changée tant qu'il ne l'a pas dit.
+
+Questions encore ouvertes : 1, 2, 7, 8, 9.
 
 ### Pour reprendre (session suivante)
 
