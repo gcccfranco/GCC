@@ -16,7 +16,6 @@ import { PanneauOutils } from "@/components/musiciens/PanneauOutils";
 import { basculerPageMarquee, pagesMarquees } from "@/lib/musiciens/pagesMarquees";
 import { ajouterChantASetlist } from "@/lib/musiciens/ajoutSetlist";
 import { OptionsAffichage, type ThemeLecteur } from "@/components/musiciens/OptionsAffichage";
-import { useRouter } from "next/navigation";
 import { lireDerniereSetlist, noterRecent } from "@/lib/musiciens/memoire";
 import { BarreAnnotation } from "./BarreAnnotation";
 import { MenuLouange, type MenuId } from "./MenuLouange";
@@ -521,7 +520,6 @@ export function PerformanceMode({
 }: PerformanceModeProps) {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const router = useRouter();
   const [storedRole] = useState<RolePreset | null>(() => getRole(uid));
   // Rôle contredit par les accords choisis juste avant sur la page setlist :
   // désélectionné, et l'affichage reprend celui de la page (paroles comprises).

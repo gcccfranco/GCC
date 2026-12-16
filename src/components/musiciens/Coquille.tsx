@@ -159,6 +159,7 @@ function Accueil() {
   useEffect(() => {
     const d = new URLSearchParams(window.location.search).get("liste") !== "1" ? lireDernier() : null;
     if (d) router.replace(adresseDernier(d));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lu après le montage : pendant le rendu, l'adresse du navigateur est encore l'ancienne
     else setReste(true);
   }, [router]);
   if (!reste) return null;
