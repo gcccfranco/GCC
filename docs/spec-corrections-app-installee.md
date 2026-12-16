@@ -30,7 +30,8 @@ jour (un constat faux ou déjà réglé s'écrit ici au lieu d'être corrigé).
 | B5 — C9, Planning au mauvais dimanche | **Vu en partie.** `PlanningGrille.tsx:272-300` ne se place que sur `?case=` ; `AccueilNav2.tsx:237` et `MesDates.tsx:146` ne donnent pas la date ; `:252` : « Seulement mes dates » retire la date demandée de la page. | Sans date demandée : la page se place sur le prochain dimanche. `?date=AAAA-MM-JJ` : la page se place dessus, et si le filtre la cachait, il est levé pour cette visite (sans changer le réglage retenu). « Voir dans le planning » passe la date. Même chose au Back-Office. | `planning-accueil` ou nouvelle spec `planning-date` : ligne du prochain dimanche à l'écran ; `?date=` avec « mes dates » allumé : la ligne est là et visible ; Back-Office |
 | B6 — C8, scan 简谱 couché | **Vu.** `PerformanceMode.tsx` (`fitPage`) : depuis CL-1 une page de scan tient entière en hauteur ; sur un téléphone couché (412 px de haut) elle n'occupait qu'un cinquième de la largeur. | Téléphone couché (hauteur ≤ 500 px, plus large que haut) : `PageScan` reçoit `defile` (rapport hauteur/largeur de la page) et porte le scan dans une zone qui défile vers le bas, à la largeur de l'écran ; retour en haut à chaque page. Ni image ni calque touchés (mêmes positions en % de l'image). Les tracés d'annotation, calés sur la page entière, ne se montrent pas dans cette vue ; annoter repasse en page entière. Tablette et debout : inchangés. | Nouvelle spec `louange-scan-couche` : image ≥ 90 % de la largeur, zone qui défile jusqu'au bas du scan, boîtes du calque aux mêmes positions relatives que debout, chant en texte sans zone de défilement |
 | B7 — C10, index A–Z | **Vu, reproduit ici.** `globals.css:775`, `:832` : la bande de l'index commence à `--nav-h` (un volet) ou `--nav-h + 104px` (deux volets), valeurs de l'ancienne barre du haut. Avec la nouvelle navigation, l'en-tête (avatar, Setlists \| Chants) fait 152 à 158 px : au téléphone l'index (y = 65) passait dessus ; en deux volets il commençait au-dessus de la carte (y = 122 pour une carte à 158), où Safari le coupe. | Sous `data-nav2` seulement : le haut de la bande est le bas de l'en-tête, mesuré une fois par `SongListClient` (`--index-entete`). L'index garde la même boîte au défilement (décision du 16/11/2026 respectée) ; il est un peu plus serré (22 px par lettre au lieu de 24 sur un téléphone de 839 px). Navigation éteinte : rien ne change (le constat ne s'y produit pas : pas d'avatar ni de sélecteur dans l'en-tête). | `navigation-2-louange` (cinq dispositions) : index sous l'en-tête, aucun recouvrement avec le sélecteur ni l'avatar, « A » dans la carte, même boîte après défilement ; iPad mini couché (1 133 × 744) : de A à Z dans la carte. Éteint : `agencement-v18-chants` (« même boîte »). **La coupe par Safari : à vérifier sur le Mac** |
-| B8 — C6, bande de l'heure | **Le code montre une cause plausible.** Tout ce que dit le rapport (« la couleur semble prise au chargement », noire après un rechargement iPhone en sombre, « GCC suit bien son propre thème ») et le tableau du § 8 (changer le fond en cours de route : sans effet) s'explique si iOS prend la couleur du bandeau au fond de la page à son premier affichage. Or sous `/musiciens` ce fond est celui du thème du site (`next-themes`, réglage de l'iPhone : `layout.tsx:75`), et le thème du lecteur ne le change qu'après coup (`useThemeScene.ts:26`). | `src/lib/musiciens/fondApp.ts` : un script en ligne de `musiciens/layout.tsx` pose `data-fond-app` avant le premier dessin, d'après le thème du lecteur retenu (`perf-theme`, `perf-sepia`) ; `globals.css` donne à `html` et `body` le fond de ce thème. C'est l'essai « fond sombre dès le premier affichage », noté « pas essayé » au § 8 ; aucun essai du tableau n'est refait, pas de `black-translucent`. Le panneau des listes, toujours sombre, garde un bandeau clair si le thème du lecteur est clair : une seule couleur par lancement. Le flou de l'iPad n'est pas traité (aucune cause dans le code). | `app-musiciens-options` : thème Sombre retenu, appareil en clair, fond noir dès la première image après rechargement ; le fond suit Sépia puis Clair ; hors de l'app, attribut retiré. **Codé, à vérifier sur le Mac** : un changement de thème ne se verra sur le bandeau qu'au lancement suivant |
+| B8 — C6, bande de l'heure | **Le code montre une cause plausible.** Tout ce que dit le rapport (« la couleur semble prise au chargement », noire après un rechargement iPhone en sombre, « GCC suit bien son propre thème ») et le tableau du § 8 (changer le fond en cours de route : sans effet) s'explique si iOS prend la couleur du bandeau au fond de la page à son premier affichage. Or sous `/musiciens` ce fond est celui du thème du site (`next-themes`, réglage de l'iPhone : `layout.tsx:75`), et le thème du lecteur ne le change qu'après coup (`useThemeScene.ts:26`). | `src/lib/musiciens/fondApp.ts` : un script en ligne de `musiciens/layout.tsx` pose `data-fond-app` avant le premier dessin, d'après le thème du lecteur retenu (`perf-theme`, `perf-sepia`) ; `globals.css` donne à `html` et `body` le fond de ce thème. C'est l'essai « fond sombre dès le premier affichage », noté « pas essayé » au § 8 ; aucun essai du tableau n'est refait, pas de `black-translucent`. Le panneau des listes, toujours sombre, garde un bandeau clair si le thème du lecteur est clair : une seule couleur par lancement. Le flou de l'iPad n'est pas traité ici : voir la ligne suivante. | `app-musiciens-options` : thème Sombre retenu, appareil en clair, fond noir dès la première image après rechargement ; le fond suit Sépia puis Clair ; hors de l'app, attribut retiré. **Codé, à vérifier sur le Mac** : un changement de thème ne se verra sur le bandeau qu'au lancement suivant |
+| B8 — C6, flou en haut (iPad surtout ; Timothée, 16/12 : « il y a toujours le flou en haut qui cache des choses ») | **Effet d'iOS 26, pas de notre code.** Cherché le 16/12 : rien chez Apple ; des rapports d'autres projets et des tickets WebKit (indices, pas certitudes) décrivent un voile dégradé posé par le système sous l'heure dans les apps de l'écran d'accueil, qu'aucun réglage n'éteint. Trois indices utiles : (1) il se voit quand la page a défilé ou reste décalée vers le haut, ce que le rapport décrit aussi (25 pt après la connexion, 21 pt au Planning, 62 pt depuis le Profil) : ces décalages viennent de notre code, voir D ; (2) WebKit 305546 (Safari 26.2) : un élément fixe en haut dont le fond diffère de celui de la page donne sa couleur au bandeau, puis une ombre après un changement de page sans rechargement, soit « net au lancement, halo après Théorie musicale » ; (3) plusieurs projets disent qu'une bande fixe, pleine largeur, unie, collée en haut fait remplacer le flou par une couleur plate, d'autres que non. | Rien de codé pour le flou lui-même. Codé ailleurs : les décalages de page (D) et le fond de page égal à celui du lecteur (C6, ligne du dessus). La bande fixe unie ressemble à l'essai n° 4 du tableau du § 8 (à ne pas refaire) : question posée à Timothée avant tout essai. | **À vérifier sur le Mac** (liste en fin de spec) |
 | B8 — C5, marge du bas perdue | **Le code ne montre pas la cause.** Toutes les marges du bas lisent `env(safe-area-inset-bottom)` (`--sab`, `globals.css`) ; rien ne la retient ni ne la remet à zéro. Hypothèse : au retour de la fenêtre Safari ouverte par « Ouvrir GCC » (lien hors de la portée du manifeste), iOS rend 0 pour cette valeur jusqu'à la fermeture de l'app. | Rien de codé. À voir sur le Mac, dans l'inspecteur : `getComputedStyle(document.documentElement).getPropertyValue('--sab')` avant et après. Si c'est bien 0, deux choix : retenir la plus grande valeur vue par orientation, ou ouvrir GCC autrement (question en E). | — |
 | B8 — C2, page rétrécie après rotation | **Le code ne montre pas la cause ; non reproduit ici.** Essai du 16/12 dans le navigateur de test (mode louange couché 874 × 402, ♩ ouvert, redressé à 402 × 874) : aucun élément ne dépasse la largeur, `scrollWidth` = 402. Au redressement le menu passe du popover (≥ 768 px, `MenuLouange.tsx:14`) à la feuille du bas. Hypothèse : pendant cet échange, un contenu plus large que l'écran debout fait rétrécir la page par iOS, et le zoom figé (`ViewportLecture`) l'empêche de revenir. | Rien de codé. À voir sur le Mac : `document.documentElement.scrollWidth` et `visualViewport.scale` juste après avoir redressé. Parade possible si l'hypothèse tient : fermer le menu ouvert au changement d'orientation (question en E). | — |
 
@@ -38,31 +39,96 @@ jour (un constat faux ou déjà réglé s'écrit ici au lieu d'être corrigé).
 
 | Réf. | Cause | Correction | Test |
 |---|---|---|---|
-| n° 7 — panneau sous la Dynamic Island | À confirmer : `PanneauLateral.tsx:71` sans zones sûres gauche et droite. | `padding` avec `env(safe-area-inset-left/right)`. | `app-musiciens-chants` (variables simulées). **À vérifier sur le Mac** |
-| n° 8 — Options coupées en paysage (famille 9, en gras) | À confirmer : `OptionsAffichage.tsx:142`, `items-center` avec `overflow-y-auto`. | Centrage qui ne coupe pas le haut (`margin: auto`). | `app-musiciens-options` : téléphone couché, premier et dernier réglage atteignables |
-| n° 9 — nom du style noir sur noir | À confirmer : `PerformanceMode.tsx` (`couleur="var(--couleur-icones)"`). | Couleur lisible sur la surface sombre. | `app-musiciens-options` : contraste mesuré |
-| n° 13 — écran déconnecté (famille 4) | **Vu.** `GardeMusiciens.tsx:58` reprend `setlists.detail.loginRequired`, lien `text-sm`. | Texte propre à l'app (FR et 中文), bouton de 44 px vers `/musiciens/connexion`. Fait avec B2. | `app-musiciens-porte` |
-| n° 14 — reprise à la page 1 (famille 3) | **Vu.** `memoire.ts:10` : `Dernier` ne retient pas la page. | La page dans le chant est retenue et rouverte. | `app-musiciens-porte` : quitter page 2, rouvrir : page 2 |
-| n° 15 — zones touchables sous 44 px | **Vu.** `Ilots.tsx:62` (h-8 × 36/42), `:90` (34 × 28). | Zone touchable étendue (pseudo-élément), dessin inchangé. | `app-musiciens-ilots` : zone ≥ 44 px mesurée |
-| n° 16 — langue | À confirmer : `PanneauOutils.tsx`, aucun réglage. | Ligne « Langue » dans Outils. | `app-musiciens-outils` |
-| n° 17 — Réglages (famille 12) | À confirmer : `PanneauOutils.tsx:109`, feuille « Affichage » claire, « Retenu sur cet appareil ». | Texte juste (« sur ton compte ») ; le reste (feuille d'un autre style, sans Sépia) → E si cela demande de redessiner. | `app-musiciens-outils` |
-| n° 18 — Structure, ligne Tonalité sous les îlots | À confirmer. | La vue réserve la hauteur des îlots. | `app-musiciens-options` |
-| Groupe 5 | À confirmer un par un : chant joué non surligné, retour qui saute « À venir », `window.prompt` (`PanneauSetlists.tsx:135`), « 40 dernières », retour rogné ; textes (« sur cet appareil », « s'ouvre dans Safari », tu et vous, sous-titres chinois) ; pastille d'accord noire, « Tonique de F » (`PopoverMetronome.tsx:68`), index chinois en paysage, recherche sous le clavier, métronome à 72 sans le dire. | Correction minimale de chacun ; ce qui demande un écran neuf → E. | Un test par correction testable |
+| n° 7 — panneau sous la Dynamic Island | **Vu.** `PanneauLateral.tsx:76` : zones sûres du haut et du bas seulement. | Le panneau s'élargit de la zone sûre de son bord (`--sal` à gauche, `--sar` à droite, ajoutées à `globals.css`) et la laisse libre ; plein écran : les deux. Les Options aussi. | `app-musiciens-chants` : téléphone couché, zone sûre de 59 px posée sur le panneau, largeur + 59, titre et Fermer hors de la zone. **Codé, à vérifier sur le Mac** |
+| n° 8 — Options coupées en paysage (famille 9, en gras) | **Vu.** `OptionsAffichage.tsx:147` : `items-center` dans une zone qui défile rejette le haut hors d'atteinte. | La colonne se centre par ses marges (`m-auto`). | `app-musiciens-options` : téléphone couché, premier réglage atteint en haut, dernier en bas |
+| n° 9 — nom du style noir sur noir | **Vu.** `PerformanceMode.tsx` : `couleur="var(--couleur-icones)"`, noire en thème clair, sur la surface sombre des Options. | `garderContraste(couleurChoix, SURFACE_MENU_SOMBRE)`, comme le popover du métronome. | `app-musiciens-options` : clarté du nom > 0,5 (0,11 avant, vérifié en remettant l'ancien code) |
+| n° 13 — écran déconnecté (famille 4) | **Vu.** `GardeMusiciens.tsx:58` reprenait `setlists.detail.loginRequired`, lien `text-sm`. | Fait avec B2 : texte propre à l'app (FR et 中文), bouton de 44 px vers `/musiciens/connexion`. | `app-musiciens-porte` |
+| n° 14 — reprise à la page 1 (famille 3) | **Vu.** `memoire.ts` : `Dernier` ne retient pas la page. | `musiciens-page` (`{ cle, page }`, sur l'appareil) écrit à chaque tour de page ; à l'ouverture, le lecteur va à cette page si la clé est celle du chant ouvert, sans dépasser sa dernière page. Décision déléguée, 16/12 : la page reste sur l'appareil (le nombre de pages dépend de l'écran), le chant suit le compte comme avant. | `app-musiciens-porte` : quitté page 2, rouvert page 2 ; une page retenue pour un autre chant ne déplace rien |
+| n° 15 — zones touchables sous 44 px | **Vu.** `Ilots.tsx` (32 × 36 et 34 × 28), interrupteurs (22 × 38), Fermer (36). | Zone étendue par pseudo-élément, dessin inchangé : boutons des îlots 44 de haut (36 de large au téléphone, ils se touchent : la barre d'un iPhone étroit n'a pas plus), ronds Options et menu du chant 44 × 44, interrupteurs 44 × 38 (la rangée fait 38), Fermer 44 × 44. | `app-musiciens-ilots` : étendue touchable mesurée pas à pas |
+| n° 16 — langue | **Vu.** `PanneauOutils.tsx` : aucun réglage. | Ligne « Langue » (Français / 中文), le réglage du Profil de GCC (`useSetLanguage`). | `app-musiciens-outils` |
+| n° 17 — Réglages (famille 12) | **Vu.** `MargeAffichage.tsx:116` : « Retenu sur cet appareil », alors que dans l'app ces réglages partent sur le compte (D19). | Dans l'app : « Retenu sur ton compte ». **Le reste va en E4** : deux panneaux pour les mêmes réglages, feuille claire sans Sépia, qui allume le bouton Options. | `app-musiciens-outils` |
+| n° 18 — Structure, ligne Tonalité sous les îlots | **Vu, reproduit** : la ligne à 39 px, les îlots jusqu'à 56. La vue Structure ne réserve rien sous la barre (`barre = structureMode ? 0`), la barre du site étant plus basse. | Dans l'app, la ligne du titre (cachée tant que les îlots le répètent) s'allonge jusqu'au bas des îlots. | `app-musiciens-options` : Tonalité à 4 px au moins sous l'îlot |
+| Groupe 5, Setlists | **Vu** (`PanneauSetlists.tsx`). | Chant joué surligné, qui suit le lecteur ; « retour » depuis la setlist du lecteur mène à son dossier ; le nom d'une nouvelle setlist se saisit dans le panneau (plus de `window.prompt`) ; « Les 40 plus récentes. » sous une liste Passées pleine ; bouton retour entier (marge négative retirée). | `app-musiciens-setlists` : trois tests (création, setlist du lecteur, Passées) |
+| Groupe 5, textes | **Vu.** | Tonalité personnelle : « Pour moi, sur mon compte » dans l'app ; « s'ouvre dans une fenêtre, par-dessus l'app » ; tutoiement (`appMusiciens.accueil`, `jouer.feuilleTitre`, `setlists.echecEcriture`, `panneauMetronome.legende` et `.sonIos`) ; sous-titre chinois sur chaque ligne d'Outils, sauf RD-2000 (nom d'un appareil). | `app-musiciens-sections`, `app-musiciens-outils` |
+| Groupe 5, affichage | **Vu.** | Couleur des accords dans les Options : pastilles cernées de clair, lien lisible. Diapason : le libellé dit « Autre note » quand ce n'est plus la tonique. Métronome : « Pas de tempo noté pour ce chant » quand le 72 est celui de départ. Index du panneau Chants : seulement les repères qui tiennent à 14 px, et on le balaye du doigt (famille 10). Popover sous le clavier : hauteur prise à `visualViewport`. | `app-musiciens-options`, `-metronome`, `-chants`. **Le clavier réel : à vérifier sur le Mac** |
+| Groupe 5, non traité | Lancement noir puis blanc : écran de lancement d'iOS, rien dans le code de la page ne le commande. | Rien de codé ; à regarder sur un vrai iPhone (liste Mac, A2). | — |
 
 ## D. Autres constats du rapport (familles 1 à 12)
 
-Les lignes sont écrites au moment de traiter le groupe D : d'abord les constats en gras, puis les autres. Pistes déjà
-relevées : Profil > « GCC Louange » (`navigation2/Profil.tsx:111`), retour de Mes dates (`MesDates.tsx:67`),
-« equipe:decoration », dates « 4/10 » en 中文, libellés non traduits (`admin/libelles.ts:41`), note interne des fiches
-d'Harmonie, « Touchez un temps » (`fr.json:721`), Salles à 8 h (`GrilleSalles.tsx:72`), bloc sans nom en deux colonnes.
+**Rien n'est encore codé dans ce groupe** (état au 16/12 au soir). Tri fait à la lecture du rapport et du code : une
+session suivante part de ce tableau, vérifie chaque cause avant de corriger et écrit le résultat à la place de « à faire ».
+Déjà réglés en B ou C, donc absents d'ici : écran déconnecté, « s'ouvre dans Safari », reprise à la page, zoom du
+lecteur, bouton « ‹ » rogné, Options couchées, index de GCC Louange qui ne se balayait pas, sous-titres chinois d'Outils,
+« Touchez un temps ».
+
+### D1. En gras dans le rapport, à faire d'abord
+
+| Constat | Piste lue dans le code | Correction prévue | État |
+|---|---|---|---|
+| Famille 1 — Profil › « GCC Louange » est un cul-de-sac | `navigation2/Profil.tsx:109-111` ouvre `/musiciens/` dans GCC ; l'app n'a de lien vers GCC qu'au bas d'Outils (`PanneauOutils.tsx`, `data-ouvrir-gcc`), invisible depuis le panneau des setlists au téléphone. | Arrivé depuis GCC (marque en `sessionStorage`, posée par le lien du Profil) : un lien « ‹ GCC » en tête du panneau d'accueil de l'app. Rien dans l'app lancée par son icône. | à faire |
+| Famille 7 — Planning ouvert depuis le bas du Profil décalé de 62 pt ; iPad, de la fenêtre étroite au plein écran, Planning 21 pt trop haut | Hypothèse à prouver : 62 et 21 pt sont la zone sûre du haut ; la page du Planning serait plus haute que l'écran de cette hauteur (double compte de `--sat` ?), donc défilable d'autant. Next ne remonte pas en haut quand le début du nouveau contenu est déjà à l'écran (`layout-router`, `topOfElementInViewport`) : venu d'une page défilée, on reste décalé. | Essai à faire : serveur NAV2, `--sat: 62px` posé sur `html`, comparer `scrollHeight` et `innerHeight` sur `/planning/culte`, puis Profil (défilé en bas) → Planning et lire `scrollY`. Si la page défile de `--sat` : retirer le double compte, et remonter en haut à chaque changement de page. C'est aussi ce qui met des titres sous le flou d'iOS (B8). | à faire |
+| Famille 9 — GCC, page d'un chant 简谱 couchée (Pro Max) : presque pas de musique | L'en-tête de la page et la barre d'onglets prennent la hauteur. | Demande de redessiner la page couchée : **E4**. | sorti en E |
+| Famille 11 — 中文 : « 4/10 » pour le 4 octobre (Planning, Statistiques, Profil) | `src/lib/planning/utils.ts:29` `fdShort(dateStr)` sans langue (cartes `GrilleCarte.tsx:54`, `GrilleCelluleDate`, `PlanningGrille`, `PlanningTable`). `formatJourMois(iso, langue)` existe déjà (`src/lib/utils/formatDate.ts`). | Passer la langue à ces affichages : « 10月4日 » en 中文, inchangé en français. Chercher les mêmes « j/m » dans Statistiques et Profil. Vérifier la largeur de la colonne des dates en 中文. | à faire |
+| Famille 12 — Cloche : « equipe:decoration » | `layout/Cloche.tsx:86` : `t("categories." + n.category)` ne connaît pas les audiences `equipe:<id>` et `louange:<sous-équipe>`. | `libelleAudience(t, zh, n.category)` (`components/admin/libelles.ts:23`) pour ces deux préfixes. | à faire |
+| Famille 12 — Setlist de GCC en deux colonnes (iPad Pro, vue Accords) : le bloc du haut de la colonne de droite perd son nom | `song/SongView.tsx:1593` : deux colonnes CSS, `break-inside: avoid` par bloc. Le nom manque sur un bloc entier, pas sur une coupure : cause non trouvée à la lecture. | Essayer de reproduire dans le navigateur de test à 1 366 × 1 024 avec `avec-nous` ; si rien : hypothèse (rendu de Safari) pour le Mac. | à faire |
+
+### D2. Les autres, qui se règlent par un texte, un lien, une taille ou un alignement
+
+| Constat | Piste | État |
+|---|---|---|
+| Famille 1 — Mes tâches, Mes équipes sans retour ; Mes dates écrit « ‹ Accueil » en venant du Profil | `navigation2/MesDates.tsx:67` ; pages `/taches`, `/equipes`. Un retour qui dit d'où l'on vient (ou « Retour »). | à faire |
+| Famille 4 — adresse inconnue sans session : Connexion, sans dire que la page n'existe pas | À lire : la garde de connexion passe avant `not-found.tsx`. | à faire |
+| Famille 8 — recherche de `/setlists` : la touche bleue ne fait rien ; « Aucun résultat » ne dit pas que « Mes services » filtre | Entrée ferme le clavier (`blur`) ; texte du vide quand le filtre est allumé (`src/app/setlists/page.tsx`). | à faire |
+| Famille 8 — métronome de GCC : raccourcis « T » et « Espace » affichés au téléphone, liseré et anneau bleus | `PanneauMetronome.tsx` (`clavier`), anneaux de focus après un toucher. | à faire |
+| Famille 10 — index A–Z de GCC : lâché en mouvement, il file à Z | `songs/SongListClient.tsx` (`releasePointer`). | à faire |
+| Famille 10 — GCC Louange : de Métronome à Outils, deux touchers | `PopoverIlot.tsx` : le voile couvre les îlots. Le laisser sous la barre des îlots. | à faire |
+| Famille 10 — GCC Louange : toucher le nom du chant ne fait rien | `Ilots.tsx` (`data-ilot-titre`) : le titre ouvre le menu du chant, comme le chevron. | à faire |
+| Famille 11 — 中文, Accueil : « Culte Franco », « Prépa. Table » en français dans la carte 待填写 | `libelleServicePlanning` (`admin/libelles.ts:38`) non appelé dans cette carte. | à faire |
+| Famille 11 — sombre : l'étiquette 圣餐 du Planning garde un fond clair | Badge de `dateBadge` (`PlanningGrille`) sans variante sombre. | à faire |
+| Famille 12 — « 384 » puis « 383 » chants | `public/songs-index.json` versionné a 383 chants, `songs/layout.tsx:14` compte 384 fichiers. En ligne le build refait l'index. Relancer `npm run build:index`, regarder ce qui change, commiter. Fait passer `agencement-v18-chants.spec.ts:75`, rouge avant ce lot. | à faire |
+| Famille 12 — « 3 inscrits » puis « Voir les inscrits (2) » | `evenements/Inscriptions.tsx:420`, `:495` : personnes contre inscriptions, à dire pareil. | à faire |
+| Famille 12 — fiche d'Harmonie : dernier paragraphe, note interne (« Portée : … sûreté : sûre ») | `harmonie/FicheHarmonie.tsx` : ne pas l'afficher. | à faire |
+| Famille 12 — « Groupes » violet à l'Accueil, rouge au Planning | Deux constantes de couleur ; le CSS fait foi. | à faire |
+| Famille 12 — « Hors-ligne » répond « 9 copiées », sans dire quoi | `appMusiciens.outils.copiees` : dire « setlists ». | à faire |
+| Famille 12 — Salles, Grille : s'ouvre à 8 h à 18 h passées | `salles/GrilleSalles.tsx:72` : se placer sur l'heure qu'il est. | à faire |
+| Famille 12 — Inscription : « GCC Louange » sous « Grace Church » | `auth/EcranMarque.tsx:110` : le site s'appelle « GCC ». | à faire |
+| Famille 12 — Théorie musicale : armure « 1 # », notes « Fa♯ » | Texte du cours : « 1 ♯ ». | à faire |
+| Famille 12 — quitter le mode louange sur le chant 2 ramène au chant 1 | `SetlistDetailClient` (`fermerLouange`) : rester sur le chant qu'on jouait. | à faire |
+
+### D3. Dépend d'iOS : à regarder sur le Mac, rien à coder ici
+
+PDF fermé, page défilée de 54 pt ; clavier fermé, page décalée de 10 ou 19 pt ; sortie du mode louange après rotation
+et clavier, setlist décalée de 65 pt ; lancement noir puis blanc ; voile d'une feuille qui s'arrête sous l'heure ; le
+flou qui mord les titres au repos (accent d'« Église »). Les décalages relèvent sans doute de la même cause que D1,
+ligne « Planning décalé » : à revoir une fois celle-ci prouvée.
+
+### D4. Voulu, pas un défaut
+
+Accueil pincé à 2,6 fois, barre d'onglets hors de l'écran : le zoom reste permis hors du lecteur (consigne du 16/12 :
+« N'interdis pas le zoom sur les autres pages »).
 
 ## E. Préparé sans coder
 
 ### E1. Première page de GCC Louange
 
-Planche à faire par `/planche` (trois pistes aux trois tailles, dont la piste du rapport : le prochain service en grand
-avec « Jouer », « Reprendre » le dernier chant, puis les autres setlists, Chants et Outils). À revoir avec D13 (l'app
-rouvre le dernier chant). État : voir § Avancement.
+**Planche faite le 16/12** (`/planche` : directeur artistique, maquettiste, critique) : `docs/planches/planche-accueil-gcc-louange.html`
+(à ouvrir dans un navigateur ; aussi créée en page privée pour Timothée). Trois pistes aux trois tailles, noms inventés :
+
+1. **Feuille de service** (piste du rapport, recommandée) : le prochain service en grand, ses chants et leurs tonalités,
+   « Jouer », « Reprendre », puis les autres setlists, Chants et Outils. Sombre comme l'app. Les deux cas vides sont
+   dessinés (« Tu n'es pas de service d'ici dimanche », « La setlist n'est pas encore prête »).
+2. **Retour de scène** : le titre du prochain chant en très grand sur noir, le reste dans un tiroir qu'on tire du bas.
+3. **Signets du recueil** : une page claire à signets ; rouvre l'allure « document » et rompt avec le sombre de l'app.
+
+Bande du bas : trois pistes d'icône pour GCC Louange (a : pastille sombre à note sur l'icône de GCC ; b, recommandée :
+le logo en pastille blanche sur fond sombre ; c : une icône sans logo).
+
+Verdict de la critique : **à retoucher avant de trancher**, la reprise n'a pas été faite. Ses points : l'icône b ne
+montre pas la pastille blanche qu'elle annonce (le disque est caché sous le logo, ligne 248 du fichier) ; la piste 1
+tient son caractère d'un liseré de couleur à peine visible, et l'emprunt recommandé (la tonalité du premier chant en
+grand) n'est pas dessiné ; au téléphone, « Jouer » est au milieu de l'écran, Chants et Outils sous le bas de l'écran ;
+les pistes 2 et 3 n'ont pas leurs cas vides ; aucune maquette à 1 024 px ; les icônes ne sont pas montrées sur un écran
+d'accueil. Coût estimé de la piste 1 : un lot en deux tranches (accueil ; icône).
 
 ### E2. Une seule connexion pour les deux apps
 
@@ -86,9 +152,29 @@ Aujourd'hui les deux manifestes donnent les mêmes fichiers (`src/app/musiciens/
 manifeste et `appleWebApp` de `musiciens/layout.tsx`. Une heure de code une fois l'image choisie ; iOS prend l'icône à
 l'installation, il faudra retirer puis remettre l'app. Le dessin est une décision de design : pistes dans la planche E1.
 
-### E4. Sorti de D (demande un écran redessiné ou une décision)
+### E4. Sorti de C et de D (demande un écran redessiné ou une décision)
 
-Rempli au fil du groupe D.
+- **Réglages de GCC Louange** (§ 8 n° 17, famille 12) : deux panneaux pour les mêmes réglages (Options, et « Réglages »
+  qui ouvre la feuille « Affichage » du site : claire, sans Sépia, qui allume le bouton Options). Piste : « Réglages »
+  ouvre les Options de l'app, une fois vérifié que rien ne manque dans les Options.
+- **Page d'un chant 简谱 couchée** (famille 9, en gras) et vidéo couchée sous la barre d'onglets.
+- **Téléphone couché au mode louange de GCC** : texte qui rapetisse, deux tiers de la largeur vides, feuille
+  « Affichage » sans choix ; bulle du métronome qui dépasse du bas ; titre écrit deux fois ; titre coupé (17e).
+- **Menu du chant couché** (17e) : coupé, « Annuler » caché, sans indice qu'il défile.
+- **iPad debout dans GCC Louange** : une colonne, moitié droite vide ; crayon et signet seulement couché.
+- **Feuilles** : titre à gauche ou centré, × ou non, poignée ou non ; Options et métronome de GCC Louange sans bouton
+  de fermeture. **Hauts d'écran** : trois façons selon la page.
+- **Une feuille ouverte bloque le geste de retour** (famille 1) : une feuille n'entre pas dans l'historique.
+- **Setlist de GCC** : deux boutons de lecture, deux crayons sans libellé. « Choisi » noir ou blanc, Guitare | Piano
+  dans un ordre différent entre Accords et Harmonie.
+- **Planning sur iPad** : noms coupés à sept ou huit lettres. **Louange sur iPad couché** : 190 pt vides, cartes
+  décalées de 24 pt. **Page de la fête** : contenu serré à gauche.
+- **Chants chinois** : rangés par pinyin dans GCC, par caractère après Y dans GCC Louange (index de huit caractères) :
+  une seule règle à choisir.
+- **Guide sur iPhone** : captures d'ordinateur, « onglet Chants » qui n'existe pas au téléphone.
+- **Logique à vérifier avec Timothée** : « 8 plannings attendent des noms » pour une page qui n'en montre qu'un ;
+  prochaine présidence du 24/12 absente de Mes dates ; « Je joue… » redemandé à chaque entrée du mode louange de GCC
+  alors que GCC Louange a le rôle.
 
 ### Données de la base (non touchées, à corriger par Timothée)
 
@@ -103,6 +189,40 @@ Rempli au fil du groupe D.
 | 16/12/2026 | Spec | (ce commit) | — | Écrite après lecture du rapport et du § 8. A1 déjà rejoué sur 460c7204 (20/20) et sur la tête (3 échecs). |
 | 16/12/2026 | A — fin du groupe 1 | (ce commit) | `tsc` et lint propres ; `app-musiciens-*` 259/259 sur cinq dispositions (11 min 36) ; `app-musiciens-porte` seule, trois appareils : 39/39 (58 s) ; voisine `louange-je-joue` sur trois appareils : 80/80 (3 min 54) | A1 : cause dans la spec de test (attente du lecteur prêt), pas dans l'app. A2 : compte reconnu à l'écran en 1,3 à 1,9 s au lieu de 4,7 à 5,3 s (build de production, Sheet à 2,5 s). A3 : déjà en place, prouvé par les deux tests existants. Outil de mesure gardé : `scripts/rude-epreuve/lancement.spec.ts`. |
 | 16/12/2026 | B — problèmes majeurs | cc36aee (B1), 88b7bf8 (B2), 2851346 (B3), cfb5b74 (B4), 56f7eb7 (B5), 3982ada (B6), cc852d3 (B7), c460bcb (B8) | `tsc` et lint propres ; `app-musiciens-*` sur cinq dispositions : 288/288 (14 min 24) ; `navigation-2-*` interrupteur allumé, cinq dispositions : 336/346 puis, les deux assertions de lien adaptées à B5 (« Voir dans le planning » porte la date), 75/75 sur ces deux specs ; voisines interrupteur éteint, trois appareils (`champs-tactiles`, `connexion`, `look-planning*`, `louange-jianpu-tranches`, `louange-retour`, `louange-scan-couche`, `planning-accueil`, `-date`, `-grille`, `-groupes-grille`, `-table`, `-gestes`, `harmonie-catalogue`, `songs-index`) : 581 réussis, 30 ignorés par disposition (12 min 12) | B1 à B7 codés et testés ; B8 : C6 codé (à vérifier sur le Mac), C5 et C2 laissés en hypothèse. Polices chinoises relancées : inchangées. **Échec antérieur, hors de ce lot** : `agencement-v18-chants.spec.ts:75` (cinq dispositions) attend « 383 chants » alors que l'en-tête dit 384 : `public/songs-index.json` versionné a 383 chants pour 384 fichiers `.cho` comptés par `songs/layout.tsx:14` ; même échec sans ce lot (vérifié en retirant B7). Constat « 384 puis 383 » de la famille 12 : voir D. |
+| 16/12/2026 | C — reste du § 8 | 145bf79 (n° 7, 8, 9, 14, 15), c273f9f (n° 16 à 18, groupe 5) | `tsc` et lint complets propres ; `app-musiciens-*` sur cinq dispositions, avec `louange-je-joue`, `armure` et `louange-metronome*` sur trois appareils : 450 réussis, 12 ignorés par disposition, 3 échecs (21 min 36) qui sont une seule assertion de texte passée au tutoiement, adaptée puis rejouée : `app-musiciens-retrait` et `metronome-panneau`, 105/105 (3 min 48) | Tout le § 8 restant est codé, sauf ce qui va en E4 (Réglages à fondre dans les Options) et le lancement noir puis blanc (iOS). Le test du nom du style a été vérifié rouge sur l'ancien code. La machine de la session a redémarré pendant une pause : rien de perdu. Polices chinoises : tous les caractères ajoutés existaient déjà, à relancer quand même avant la mise en ligne (`python3 scripts/build-fonts.py`, demande `pip install fonttools brotli`). |
+| 16/12/2026 | D — autres constats | — | — | **Pas commencé.** Le tri est fait (tableaux D1 à D4) ; rien n'est codé. |
+| 16/12/2026 | E — préparé | (ce commit) | — | Planche de l'accueil et des icônes faite, critique « à retoucher » (E1) ; comparaison des deux voies de connexion (E2) ; icônes (E3) ; liste de ce qui sort de C et de D (E4) ; données de la base listées. Questions à Timothée : ci-dessous. La relecture unique par le relecteur n'est pas faite : elle attend la fin de D. |
+
+### Questions à Timothée (en une liste)
+
+1. **Flou d'iOS en haut** (B8) : veux-tu que la session du Mac essaie la bande fixe unie collée en haut, bien que cela
+   ressemble à l'essai n° 4 de ton tableau du § 8 ?
+2. **Une seule connexion** (E2) : GCC Louange reste-t-elle à `/musiciens` du même domaine (alors voie 1, une seule app
+   installée), ou part-elle sur `musiciens.<domaine>` (alors les sessions sont séparées quoi qu'on fasse, sauf code à
+   usage unique) ?
+3. **Première page de GCC Louange** (E1) : la piste 1, « Feuille de service », te convient-elle, une fois retouchée ?
+4. **D13** : l'app rouvre-t-elle toujours le dernier chant, ou seulement s'il date de moins de trois heures, l'accueil
+   sinon ?
+5. **« Ton prochain service »** : tiré du planning (là où tu es inscrit), avec le prochain culte en gris si tu n'es
+   pas de service ?
+6. **Icône de GCC Louange** (E3) : la piste b (logo en pastille blanche sur fond sombre) ? À vérifier d'abord dans le
+   simulateur : `apple-icon.png` a des coins transparents, qu'iOS remplit de noir.
+7. **Réglages de GCC Louange** (E4) : « Réglages » peut-il ouvrir les Options de l'app, pour n'avoir qu'un panneau ?
+8. **C5 et C2** (B8) : si l'inspecteur confirme les hypothèses, retenir la marge du bas par orientation, et fermer le
+   menu ouvert quand on tourne l'appareil ?
+9. **Données de la base** (fin de E) : les corriges-tu toi-même (« Groupe Fidelité », les deux « Noël 2026 · Gp Bonté »,
+   l'adresse YouTube en note) ?
+10. **Chants chinois** (E4) : une seule règle de rangement pour GCC et GCC Louange, laquelle ?
+
+### Pour reprendre (session suivante)
+
+Branche `sous-domaines`, tout est poussé. Reste, dans l'ordre : le groupe D (tableau D1 d'abord, puis D2 ; vérifier
+chaque cause avant de corriger, un test par correction, remplacer « à faire » par le résultat) ; la retouche de la
+planche (E1) ; la relecture unique par le relecteur sur tout le diff depuis f4a36fb1 ; les captures à l'œil ; la liste
+« À vérifier sur le Mac » ci-dessous, qui se fait sur le Mac de Timothée (rien de ce qui dépend d'iOS n'a été vu).
+Pièges rencontrés : une seule suite Playwright à la fois, et ne pas modifier `src/` pendant qu'elle tourne ; la base
+simulée ignore les filtres `where` des setlists ; un serveur de développement relancé à froid met plus de trois minutes
+à répondre (le lancer avant les tests) ; `louange-*` en entier, c'est 6 800 tests : choisir les specs voisines.
 
 ## À vérifier sur le Mac
 
@@ -141,6 +261,12 @@ Une ligne par point : appareil · app · étapes · ce qu'on doit voir.
   rouvrir · la bande de l'heure est noire au-dessus du lecteur sombre (elle ne change qu'au lancement suivant). Même
   essai en Sépia, puis en Clair avec l'iPhone en mode sombre. Dire aussi si le flou de l'iPad est toujours là : il
   n'est pas traité. Si la bande ne suit pas, l'hypothèse est fausse : le dire, la correction se retire en un commit.
+- **B8 (C6), flou en haut.** iPad surtout · GCC et GCC Louange · rien n'est codé contre le flou lui-même. À relever, dans
+  l'inspecteur de Safari branché sur le simulateur : `scrollY` quand le flou cache la barre (page décalée ou non) ; le
+  fond de `body` et celui des éléments fixes qui touchent le haut (barre de la setlist, garde de l'app) ; si le flou
+  vient après un changement de page sans rechargement et part après un rechargement (ticket WebKit 305546). Essai
+  possible si Timothée le veut (voisin du n° 4 de son tableau) : une bande `position: fixed`, pleine largeur, unie, de
+  la couleur de la page, collée en haut.
 - **B8 (C5), marge du bas.** iPhone · GCC Louange, Outils, « Ouvrir GCC », ×, puis Outils, Annoter · rien n'est codé.
   Relever dans l'inspecteur la valeur de `--sab` avant et après (hypothèse : iOS rend 0 après la fenêtre Safari).
 - **B8 (C2), page rétrécie.** iPhone · GCC, une setlist, ▷ Louange, couché, ♩, redresser · rien n'est codé. Relever
