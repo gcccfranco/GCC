@@ -20,7 +20,7 @@ import { normalizeName, splitNames } from "@/lib/planning/names"
 import { canRetirerDate, colonnesModifiables } from "@/lib/access"
 import { ExportModele, type ExportPlanning } from "./ExportModele"
 import { ChoisirNom, useOrdinateur } from "./ChoisirNom"
-import { DansLEnTete, type FiltreNom } from "./BarreDeGrille"
+import { DansLEnTete, useDateDemandee, type FiltreNom } from "./BarreDeGrille"
 import { useGestionPlanning } from "@/lib/planning/gestion"
 import { NAVIGATION_2 } from "@/lib/navigation2"
 import { Switch } from "@/components/ui/switch"
@@ -249,7 +249,14 @@ export function PlanningGrille({
   // Navigation 2.0 (E2) : « Seulement mes dates » s'éteint seul quand la période n'a aucune de mes dates.
   const nav2 = NAVIGATION_2 && app
   const mesLignes = aUnNom ? lignes.filter((l) => definition.colonnes.some((c) => estMoi(valeur(l.row[0], c, l.row)))) : []
-  const filtreActif = mesDates && aUnNom && (!nav2 || mesLignes.length > 0)
+  // C9 (docs/spec-corrections-app-installee.md, B5) : « Voir dans le planning » demande une date (`?date=`). Si
+  // « Seulement mes dates » la retirait de la page, le filtre est levé pour cette visite, sans changer le réglage
+  // retenu ; la personne le rallume d'un toucher.
+  const dateDemandee = useDateDemandee()
+  const [filtreRepris, setFiltreRepris] = useState(false)
+  const demandeeCachee = !filtreRepris && !!dateDemandee
+    && lignes.some((l) => l.row[0] === dateDemandee) && !mesLignes.some((l) => l.row[0] === dateDemandee)
+  const filtreActif = mesDates && aUnNom && (!nav2 || mesLignes.length > 0) && !demandeeCachee
   const auTrimestre = /^T\d/.test(periode ?? "")
   const affichees = filtreActif ? mesLignes : lignes
   /** Navigation 2.0 (E2) : une case à remplir d'un dimanche à venir (ni optionnelle, ni remplie ailleurs) se dit en rouge. */
@@ -298,6 +305,47 @@ export function PlanningGrille({
       cible.style.outlineOffset = ""
     }, 2500)
   }, [definition.key, lignes.length, sansLigne])
+
+  // C9 : la page s'ouvre sur la date demandée (`?date=`), sinon sur le prochain dimanche, au lieu du début du
+  // trimestre. Une fois par planning, période et date ; `?case=` (ci-dessus) garde la main. La ligne vient au milieu
+  // de l'écran, sans glisser : c'est l'ouverture de la page, pas un déplacement.
+  const placeeSur = useRef("")
+  useEffect(() => {
+    if (sansLigne || new URLSearchParams(window.location.search).has("case")) return
+    const cle = `${definition.key}|${periode ?? ""}|${dateDemandee ?? ""}`
+    if (placeeSur.current === cle) return
+    const date = dateDemandee
+      ? affichees.find((l) => l.row[0] === dateDemandee)?.row[0]
+      : affichees.find((l) => l.row[0] >= sun)?.row[0]
+    // La date demandée n'est pas (encore) dans la page : les lignes ou le bon trimestre arrivent après.
+    if (dateDemandee && !date) return
+    placeeSur.current = cle
+    // Déjà en tête de page : rien à déplacer.
+    if (!date || date === affichees[0].row[0]) return
+    const vu = (el: Element) => el.getClientRects().length > 0
+    const cible = [...(racine.current?.querySelectorAll<HTMLElement>(`[data-ligne-date="${date}"], [data-date-carte="${date}"]`) ?? [])].find(vu)
+    if (!cible) { placeeSur.current = ""; return }
+    const placer = () => cible.scrollIntoView({ block: "center", inline: "nearest", behavior: "auto" })
+    placer()
+    cible.setAttribute("data-placee", "")
+    // Les lignes prennent leur hauteur après coup (cases à remplir du Back-Office, comptes, absences) : la ligne est
+    // replacée tant que la grille change de taille, pendant 3 s au plus et jusqu'au premier geste de la personne.
+    const grille = racine.current
+    const suivi = grille ? new ResizeObserver(placer) : null
+    const GESTES = ["wheel", "touchstart", "pointerdown", "keydown"] as const
+    const finir = () => {
+      suivi?.disconnect()
+      GESTES.forEach((g) => window.removeEventListener(g, finir))
+    }
+    if (grille) suivi?.observe(grille)
+    GESTES.forEach((g) => window.addEventListener(g, finir, { passive: true }))
+    window.setTimeout(finir, 3000)
+    if (!dateDemandee) return
+    cible.style.outline = "2px solid hsl(var(--ring))"
+    cible.style.outlineOffset = "-2px"
+    window.setTimeout(() => { cible.style.outline = ""; cible.style.outlineOffset = "" }, 2500)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `affichees` est recalculée à chaque rendu : sa longueur et le filtre suffisent
+  }, [definition.key, periode, dateDemandee, affichees.length, sansLigne, filtreActif, sun])
 
   // plannings-1 : l'enveloppe qui défile s'estompe à droite seulement (la colonne Date est collante à gauche) ;
   // les ronds « ‹ » « › » (pointeur fin) et le filet de la colonne Date se lisent dans `defile`.
@@ -921,7 +969,11 @@ export function PlanningGrille({
             aria-labelledby={`${idAide}-mes-dates`}
             checked={filtreActif}
             disabled={!mesLignes.length}
-            onCheckedChange={filtre.basculerMesDates}
+            onCheckedChange={() => {
+              // Filtre levé pour la date demandée : le toucher le reprend, le réglage retenu (allumé) ne change pas.
+              if (demandeeCachee) setFiltreRepris(true)
+              else filtre.basculerMesDates()
+            }}
           />
         </div>
       )}
@@ -965,7 +1017,7 @@ export function PlanningGrille({
                       </td>
                     </tr>
                   )}
-                  <tr className="group/ligne border-t border-border" style={{ background: fond }}>
+                  <tr data-ligne-date={date} className="group/ligne border-t border-border" style={{ background: fond }}>
                     <GrilleCelluleDate
                       date={date}
                       app={app}

@@ -3,13 +3,13 @@
 import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { OngletsRail } from "@/components/layout/Onglets"
-import { BarreDeGrille, FiltreDeNom, compterCasesVides, ongletsDePeriode, useFiltreNom, useTrimestreEnLettres } from "@/components/planning/BarreDeGrille"
+import { BarreDeGrille, FiltreDeNom, compterCasesVides, ongletsDePeriode, useFiltreNom, useTrimestreEnLettres, useDateDemandee } from "@/components/planning/BarreDeGrille"
 import { PlanningGrille } from "@/components/planning/PlanningGrille"
 import { CasePetitDej, usePetitDejGrille } from "@/components/planning/PetitDejCase"
 import { PetitDejCarte, TonPetitDej, usePetitDej } from "@/components/planning/PetitDejCarte"
 import { Tile } from "@/components/ui/tile"
 import { StaleBanner } from "@/components/planning/StaleBanner"
-import { currentSundayStr, filterByTri, getCurrentTri, getTri } from "@/lib/planning/utils"
+import { currentSundayStr, filterByTri, getCurrentTri, getTri, getAnnee } from "@/lib/planning/utils"
 import { useDisposition } from "@/hooks/useDisposition"
 import { AnneeSelecteur } from "@/components/planning/AnneeSelecteur"
 import { BandeauAnnee } from "@/components/planning/BandeauAnnee"
@@ -64,6 +64,14 @@ function TablePage() {
   // Lot U2 : l'année suivante s'ouvre à qui remplit, et à tous dès une case remplie.
   const anneeCourante = new Date().getFullYear()
   const [annee, setAnnee] = useState(anneeCourante)
+  // C9 : « Voir dans le planning » demande une date (`?date=`) : la page s'ouvre sur son trimestre.
+  const dateDemandee = useDateDemandee()
+  const [dateSuivie, setDateSuivie] = useState<string | null>(null)
+  if (dateDemandee && dateDemandee !== dateSuivie) {
+    setDateSuivie(dateDemandee)
+    setAnnee(getAnnee(dateDemandee))
+    setTri(getTri(dateDemandee))
+  }
   const annees = anneesDuPlanning(anneeCourante, peutModifier || anneeRemplie(rows, anneeCourante + 1))
   const effAnnee = annees.includes(annee) ? annee : anneeCourante
   const suivante = effAnnee > anneeCourante && peutModifier

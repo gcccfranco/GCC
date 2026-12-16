@@ -7,7 +7,7 @@ import { StaleBanner } from "@/components/planning/StaleBanner"
 import { AnneeSelecteur } from "@/components/planning/AnneeSelecteur"
 import { BandeauAnnee } from "@/components/planning/BandeauAnnee"
 import { BoutonPublication } from "@/components/planning/BoutonPublication"
-import { getCurrentTri, isFirstSundayOfMonth } from "@/lib/planning/utils"
+import { getCurrentTri, isFirstSundayOfMonth, getAnnee, getTri } from "@/lib/planning/utils"
 import { useSheet } from "@/lib/planning/useSheet"
 import { fetchCulte } from "@/lib/planning/sheets"
 import { GRILLE_CULTE, dimanchesDe, vueTrimestrielle } from "@/lib/planning/grilles"
@@ -22,7 +22,7 @@ import {
   triVisibilitiesAnnee,
 } from "@/lib/planning/releases"
 import { OngletsRail } from "@/components/layout/Onglets"
-import { BarreDeGrille, FiltreDeNom, compterCasesVides, ongletsDePeriode, useFiltreNom, useTrimestreEnLettres } from "@/components/planning/BarreDeGrille"
+import { BarreDeGrille, FiltreDeNom, compterCasesVides, ongletsDePeriode, useFiltreNom, useTrimestreEnLettres, useDateDemandee } from "@/components/planning/BarreDeGrille"
 import { BACK_OFFICE } from "@/lib/backOffice"
 import { useGestionPlanning } from "@/lib/planning/gestion"
 import { AncienTableau } from "./AncienTableau"
@@ -49,6 +49,14 @@ function CultePage() {
   const [tri, setTri] = useState(getCurrentTri())
   const anneeCourante = new Date().getFullYear()
   const [annee, setAnnee] = useState(anneeCourante)
+  // C9 : « Voir dans le planning » demande une date (`?date=`) : la page s'ouvre sur son trimestre.
+  const dateDemandee = useDateDemandee()
+  const [dateSuivie, setDateSuivie] = useState<string | null>(null)
+  if (dateDemandee && dateDemandee !== dateSuivie) {
+    setDateSuivie(dateDemandee)
+    setAnnee(getAnnee(dateDemandee))
+    setTri(getTri(dateDemandee))
+  }
   const [published, setPublished] = useState<Record<number, string[]>>({})
 
   const gestion = useGestionPlanning()

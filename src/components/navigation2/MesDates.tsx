@@ -6,6 +6,7 @@
 // setlist, « Voir dans le planning ». Plus de page de service (`DetailService`).
 
 import { useState } from "react"
+import { versDate } from "@/components/planning/BarreDeGrille"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useTranslation } from "react-i18next"
@@ -142,7 +143,7 @@ function FeuilleDate({ s, aujourdhui, planning, monNom, setlist, onFermer }: {
                 {t("nav2.ouvrirSetlist")}
               </Link>
             ) : (
-              <Link href={pageDuPlanning(s.service)} className="inline-flex h-11 items-center justify-center rounded-full bg-secondary px-4 text-sm font-semibold">
+              <Link href={versDate(pageDuPlanning(s.service), s.date)} className="inline-flex h-11 items-center justify-center rounded-full bg-secondary px-4 text-sm font-semibold">
                 {t("nav2.voirPlanning")}
               </Link>
             )}

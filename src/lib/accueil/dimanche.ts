@@ -19,7 +19,7 @@ export type LigneDimanche = {
   /** Clé de l'heure (`HORAIRES`) : Intergroupe et Interfranco ont celle des groupes. */
   horaire: CleHoraire
   couleur: string
-  /** Page du planning (« Voir dans le planning »). */
+  /** Page du planning, placée sur ce dimanche (« Voir dans le planning », `?date=`). */
   href: string
   /** Mes rôles dans ce planning ce jour-là (« Piano », « Présidence »…), vide si je n'y sers pas. */
   mesRoles: string[]
@@ -59,7 +59,7 @@ export function lignesDuDimanche(data: PlanningData, date: string, mesServices: 
       cle: "table",
       horaire: "table",
       couleur: PLANNING_COLORS.table,
-      href: "/planning/table",
+      href: `/planning/table?date=${date}`,
       mesRoles: roles("table"),
       equipes: [{
         titre: "planning.tabs.table",
@@ -73,7 +73,7 @@ export function lignesDuDimanche(data: PlanningData, date: string, mesServices: 
       cle: "culte",
       horaire: "culte",
       couleur: PLANNING_COLORS.culte,
-      href: "/planning/culte",
+      href: `/planning/culte?date=${date}`,
       mesRoles: roles("culte"),
       equipes: [{ titre: "planning.tabs.culte", roles: equipeDuService(data, { category: "Culte Francophone", date }) }],
     },
@@ -82,7 +82,7 @@ export function lignesDuDimanche(data: PlanningData, date: string, mesServices: 
           cle: inter,
           horaire: "groupes",
           couleur: PLANNING_COLORS[inter],
-          href: `/planning/${inter}`,
+          href: `/planning/${inter}?date=${date}`,
           mesRoles: roles(inter),
           equipes: [{
             titre: `planning.tabs.${inter}`,
@@ -93,7 +93,7 @@ export function lignesDuDimanche(data: PlanningData, date: string, mesServices: 
           cle: "groupes",
           horaire: "groupes",
           couleur: PLANNING_COLORS.paix,
-          href: "/planning/groupes",
+          href: `/planning/groupes?date=${date}`,
           mesRoles: roles("groupes"),
           equipes: (["paix", "fidelite", "bonte"] as const).map((g) => ({
             titre: `planning.groupes.${g}`,
@@ -104,7 +104,7 @@ export function lignesDuDimanche(data: PlanningData, date: string, mesServices: 
       cle: "edd",
       horaire: "edd",
       couleur: PLANNING_COLORS.edd,
-      href: "/planning/edd",
+      href: `/planning/edd?date=${date}`,
       mesRoles: roles("edd"),
       equipes: ["中班", "大班", "高班"].map((classe) => ({ titre: classe, roles: equipeDuService(data, { category: classe, date }) })),
     },

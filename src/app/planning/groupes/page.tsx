@@ -4,10 +4,10 @@ import { Suspense, useEffect, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useTranslation } from "react-i18next"
 import { OngletsRail } from "@/components/layout/Onglets"
-import { BarreDeGrille, FiltreDeNom, compterCasesVides, ongletsDePeriode, useFiltreNom, useTrimestreEnLettres } from "@/components/planning/BarreDeGrille"
+import { BarreDeGrille, FiltreDeNom, compterCasesVides, ongletsDePeriode, useFiltreNom, useTrimestreEnLettres, useDateDemandee } from "@/components/planning/BarreDeGrille"
 import { PlanningGrille } from "@/components/planning/PlanningGrille"
 import { StaleBanner } from "@/components/planning/StaleBanner"
-import { getCurrentTri } from "@/lib/planning/utils"
+import { getCurrentTri, getAnnee, getTri } from "@/lib/planning/utils"
 import { PAIX_FALLBACK, FIDELITE_FALLBACK, FIDELITE_MUSIC_FALLBACK, BONTE_FALLBACK } from "@/lib/planning/data"
 import { fetchPaix, fetchFidelite, fetchBonte, fetchInterfranco, fetchIntergroupe, copiesServiesSheet } from "@/lib/planning/sheets"
 import { GRILLE_BONTE, GRILLE_FIDELITE, GRILLE_PAIX, completerMusiciensFidelite, dimanchesDe, dimanchesSpeciaux, vueTrimestrielle } from "@/lib/planning/grilles"
@@ -66,6 +66,14 @@ function GroupesPage() {
   // Lot U2 : l'année choisie ; publication lue pour l'année en cours et la suivante.
   const anneeCourante = new Date().getFullYear()
   const [annee, setAnnee] = useState(anneeCourante)
+  // C9 : « Voir dans le planning » demande une date (`?date=`) : la page s'ouvre sur son trimestre.
+  const dateDemandee = useDateDemandee()
+  const [dateSuivie, setDateSuivie] = useState<string | null>(null)
+  if (dateDemandee && dateDemandee !== dateSuivie) {
+    setDateSuivie(dateDemandee)
+    setAnnee(getAnnee(dateDemandee))
+    setTri(getTri(dateDemandee))
+  }
   const [pubByGrp, setPubByGrp] = useState<Record<string, string[]>>({})
 
   useEffect(() => {

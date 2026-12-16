@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { BASE_URL_NAV2 } from "../playwright.config";
-import { signInAs, type FakeProfile } from "./helpers/fakeSession";
+import { remplit, signInAs, type FakeProfile } from "./helpers/fakeSession";
 
 // Lot AY, E2 (docs/spec-navigation-2.md § 8 E2) : le Planning. Pastilles à point de couleur, « Seulement mes dates »
 // (n sur m, retenu par planning, éteint seul sans date), « À remplir » en rouge, menu « … » (période, Signaler une
@@ -89,4 +89,67 @@ test("menu … : la période, Signaler une absence en feuille, Comment ça march
   const feuille = page.getByTestId("feuille-absence");
   await expect(feuille.getByRole("heading", { name: "Signaler une absence" })).toBeVisible();
   await expect(feuille.getByRole("heading", { name: "Mes absences" })).toBeVisible();
+});
+
+// C9 (docs/spec-corrections-app-installee.md, B5) : le Planning s'ouvrait au début du trimestre (le 4 octobre un
+// 16 décembre), même depuis « Voir dans le planning » d'un dimanche précis.
+const DIMANCHES_T4 = ["4/10", "11/10", "18/10", "25/10", "1/11", "8/11", "15/11", "22/11", "29/11", "6/12", "13/12", "20/12", "27/12"];
+const equipe = (presidence: string) => [presidence, "Basile N.", "", "Ilian M.", "Ilian M.", "Ysé D.", "Corentin H.", "Maëlys C.", "Ambroise L.", ""];
+/** Un trimestre entier ; Léandre préside le 11/10 et le 22/11 seulement. */
+const TRIMESTRE = csv(DIMANCHES_T4.map((d) => [d, ...equipe(d === "11/10" || d === "22/11" ? "Léandre V." : "Odile T.")]));
+/** La ligne (grille) ou la carte (téléphone) d'une date, celle qu'on voit. */
+const ligne = (page: Page, iso: string) => page.locator(`[data-grille="culte"] [data-ligne-date="${iso}"], [data-grille="culte"] [data-date-carte="${iso}"]`).filter({ visible: true });
+/** La ligne est à l'écran en hauteur (en largeur, la grille défile de côté sur un écran étroit : ce n'est pas le sujet). */
+async function aLEcran(page: Page, iso: string) {
+  await expect.poll(async () => {
+    const b = await ligne(page, iso).boundingBox();
+    const h = page.viewportSize()!.height;
+    return !!b && b.y >= 0 && b.y + b.height <= h;
+  }, { timeout: 30_000 }).toBe(true);
+}
+async function ouvrirTrimestre(page: Page, chemin: string, profil: FakeProfile = SERVITEUR) {
+  await page.context().route(/docs\.google\.com\/spreadsheets/, (route) =>
+    route.fulfill({ status: 200, contentType: "text/csv", body: new URL(route.request().url()).searchParams.get("sheet") === "Franco_Louange" ? TRIMESTRE : "" }));
+  await page.clock.setFixedTime(new Date("2026-12-16T10:00:00"));
+  await signInAs(page, profil, {}, chemin);
+}
+
+test("C9 : le Planning s'ouvre sur le prochain dimanche, pas sur le début du trimestre", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("gcc-nav2-mes-dates:/planning/culte", "0"));
+  await ouvrirTrimestre(page, "/planning/culte");
+  await expect(ligne(page, "2026-12-20")).toHaveAttribute("data-placee", "", { timeout: 30_000 });
+  await aLEcran(page, "2026-12-20");
+  // Sur un petit écran, la page a défilé : elle ne commence plus au 4 octobre.
+  if (page.viewportSize()!.height < 800) expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+});
+
+test("C9 : « Voir dans le planning » d'un dimanche où je ne sers pas : la date est à l'écran, « Seulement mes dates » levé pour cette visite", async ({ page }) => {
+  await ouvrirTrimestre(page, "/planning/culte?date=2026-12-20");
+  const interrupteur = page.getByTestId("seulement-mes-dates").getByRole("switch");
+  await expect(ligne(page, "2026-12-20")).toHaveAttribute("data-placee", "", { timeout: 30_000 });
+  await aLEcran(page, "2026-12-20");
+  // Le filtre est levé, le réglage retenu (allumé par défaut) n'a pas changé.
+  await expect(interrupteur).not.toBeChecked();
+  await expect(ligne(page, "2026-10-04")).toHaveCount(1);
+  expect(await page.evaluate(() => localStorage.getItem("gcc-nav2-mes-dates:/planning/culte"))).toBeNull();
+  // Un toucher le reprend : mes deux dates seules.
+  await interrupteur.click();
+  await expect(interrupteur).toBeChecked();
+  await expect(ligne(page, "2026-12-20")).toHaveCount(0);
+  await expect(ligne(page, "2026-11-22")).toHaveCount(1);
+  expect(await page.evaluate(() => localStorage.getItem("gcc-nav2-mes-dates:/planning/culte"))).toBeNull();
+});
+
+test("C9 : « Voir dans le planning » d'un dimanche où je sers : le filtre reste, la date est à l'écran", async ({ page }) => {
+  await ouvrirTrimestre(page, "/planning/culte?date=2026-11-22");
+  await aLEcran(page, "2026-11-22");
+  await expect(page.getByTestId("seulement-mes-dates").getByRole("switch")).toBeChecked();
+  await expect(ligne(page, "2026-12-20")).toHaveCount(0);
+});
+
+test("C9 : au Back-Office, le planning s'ouvre sur le prochain dimanche et « Mes dates » est éteint au départ", async ({ page }) => {
+  await ouvrirTrimestre(page, "/back-office/planning/culte", { ...SERVITEUR, ...remplit("culte") });
+  await expect(ligne(page, "2026-12-20")).toHaveAttribute("data-placee", "", { timeout: 30_000 });
+  await aLEcran(page, "2026-12-20");
+  await expect(ligne(page, "2026-10-04")).toHaveCount(1);
 });

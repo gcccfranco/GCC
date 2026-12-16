@@ -13,6 +13,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { usePathname } from "next/navigation"
+import { useLuAuNavigateur } from "@/hooks/useMonte"
 import { Lock, User, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { TOUCHER_44 } from "@/lib/toucher44"
@@ -55,6 +56,18 @@ export type FiltreNom = {
   estMoi: (cell: string) => boolean
 }
 
+const lireDateDemandee = () => {
+  const d = new URLSearchParams(window.location.search).get("date")
+  return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null
+}
+/** La date à montrer, donnée par l'adresse (`?date=AAAA-MM-JJ`, « Voir dans le planning » : C9,
+ *  docs/spec-corrections-app-installee.md, B5) ; `null` sans elle. Lue au navigateur, après le montage. */
+export function useDateDemandee(): string | null {
+  return useLuAuNavigateur(lireDateDemandee, null)
+}
+/** L'adresse d'une page du planning, placée sur `date`. */
+export const versDate = (href: string, date: string) => `${href}${href.includes("?") ? "&" : "?"}date=${date}`
+
 /** Le prénom mémorisé sur l'appareil, prérempli depuis le profil, et « Mes dates ». Tenu par la page :
  *  la rangée l'affiche, la grille (ou les deux de Campus) le suit ; l'ancien tableau (`PlanningTable`)
  *  s'en sert aussi. */
@@ -69,9 +82,10 @@ export function useFiltreNom(): FiltreNom {
   const cleMesDates = `gcc-nav2-mes-dates:${chemin.replace(/\/$/, "")}`
   useEffect(() => {
     if (!NAVIGATION_2) return
+    // Au Back-Office, l'écran sert à remplir les cases des autres : éteint au départ (C9).
     // eslint-disable-next-line react-hooks/set-state-in-effect -- lu du stockage après le montage (pas d'écart d'hydratation), puis réglé par la personne
-    try { setMesDates(localStorage.getItem(cleMesDates) !== "0") } catch { /* stockage indisponible */ }
-  }, [cleMesDates])
+    try { const v = localStorage.getItem(cleMesDates); setMesDates(chemin.startsWith("/back-office") ? v === "1" : v !== "0") } catch { /* stockage indisponible */ }
+  }, [cleMesDates, chemin])
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- le nom suit le profil ou le stockage, puis la personne le change
     if (NAVIGATION_2) { setNom(profile?.planningName ?? ""); return }
