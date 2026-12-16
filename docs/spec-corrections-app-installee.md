@@ -250,13 +250,20 @@ l'installation, il faudra retirer puis remettre l'app. Le dessin est une décisi
 - **Question 9, données** : Timothée demande de quoi il s'agit ; expliqué le 16/12 (trois saisies faites dans le site,
   pas du code). Réponse attendue.
 
-Questions encore ouvertes : 9, et ce que Timothée attend de l'icône.
+- **Icône, suite** : « je veux un truc qui se différencie beaucoup avec celui de GCC ». Les nouvelles pistes ne
+  partent donc pas du logo de l'église : autre forme, autre couleur, reconnaissable d'un coup d'œil à 60 px à côté de
+  l'icône de GCC. À montrer sur un écran d'accueil (fond clair et fond sombre, avec d'autres icônes), ce que la
+  première planche ne faisait pas.
+- **Question 9, données** : « je fais moi même ». Timothée corrige lui-même « Groupe Fidelité », les deux
+  « Noël 2026 · Gp Bonté » et l'adresse YouTube en note. Aucune session n'y touche.
+
+Plus aucune question ouverte au 16/12 au soir.
 
 ### Pour reprendre (session suivante)
 
 Branche `sous-domaines`, tout est poussé. Reste, dans l'ordre : le groupe D (tableau D1 d'abord, puis D2 ; vérifier
 chaque cause avant de corriger, un test par correction, remplacer « à faire » par le résultat) ; la retouche de la
-planche (E1) ; la relecture unique par le relecteur sur tout le diff depuis f4a36fb1 ; les captures à l'œil ; la liste
+planche (E1 : plus de page d'accueil à dessiner, seulement de nouvelles pistes d'icône, voir les réponses ci-dessus) ; la relecture unique par le relecteur sur tout le diff depuis f4a36fb1 ; les captures à l'œil ; la liste
 « À vérifier sur le Mac » ci-dessous, qui se fait sur le Mac de Timothée (rien de ce qui dépend d'iOS n'a été vu).
 Pièges rencontrés : une seule suite Playwright à la fois, et ne pas modifier `src/` pendant qu'elle tourne ; la base
 simulée ignore les filtres `where` des setlists ; un serveur de développement relancé à froid met plus de trois minutes
