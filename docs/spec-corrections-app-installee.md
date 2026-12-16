@@ -233,7 +233,24 @@ l'installation, il faudra retirer puis remettre l'app. Le dessin est une décisi
   touchées ; une seule passe sur les cinq dispositions à la fin du lot, avant la relecture (le même code sert
   l'ordinateur). La règle du `CLAUDE.md` (« sur les trois appareils ») n'est pas changée tant qu'il ne l'a pas dit.
 
-Questions encore ouvertes : 1, 2, 7, 8, 9.
+- **Question 2, domaine** : « ce sera dans un sous domaine ». Conséquence : la session de GCC et celle de GCC Louange
+  sont séparées (une par adresse), et sur iOS chaque icône de l'écran d'accueil a en plus son propre rangement. La
+  voie 1 de E2 (une seule app installée) ne donne donc plus une connexion unique. Recommandation faite le 16/12 : ne
+  pas écrire le code à usage unique (voie 2) ; on se connecte une fois dans chaque app, puis la session dure, et le
+  trousseau remplit le formulaire, qui s'ouvre désormais dans l'app (B2). À reprendre seulement si Timothée y tient.
+- **Question 1, flou** : « si c'est la seule solution d'accord ». Ordre retenu pour le Mac : d'abord ce qui ne coûte
+  rien (corriger les décalages de page de D, relever la couleur des éléments fixes et l'effet d'un changement de page),
+  puis la bande fixe unie seulement si le flou cache encore quelque chose.
+- **Question 7, Réglages** : Timothée demande si un seul panneau est le mieux pour l'usage. Réponse donnée : oui.
+  À faire en D, sauf avis contraire : « Réglages » ouvre les Options de l'app, après avoir vérifié qu'aucun réglage de
+  la feuille « Affichage » ne manque dans les Options (sinon l'y ajouter d'abord).
+- **Question 8, C5 et C2** : « fait ce qui améliore l'expérience utilisateur ». Délégué : si le Mac confirme, retenir
+  la marge du bas ; pour la page rétrécie, corriger la cause si on la trouve, sinon fermer le menu ouvert quand on
+  tourne l'appareil.
+- **Question 9, données** : Timothée demande de quoi il s'agit ; expliqué le 16/12 (trois saisies faites dans le site,
+  pas du code). Réponse attendue.
+
+Questions encore ouvertes : 9, et ce que Timothée attend de l'icône.
 
 ### Pour reprendre (session suivante)
 
