@@ -76,6 +76,7 @@ Une seule suite Playwright à la fois (ports 3100 à 3103). Commandes de test ra
 - **Questions** : trancher soi-même ce qui se défait facilement, en l'écrivant dans la spec (« décision déléguée,
   JJ/MM », avec la raison) ; demander à Timothée ce qui est difficile à défaire ou sort de ses décisions.
 - **« Église » / « église »** (Timothée, 12/12/2026) : « Église » seulement comme nom d'écran (onglet, titre, renvoi à la page) ; « l'église » en minuscule dans toute phrase.
+- **Ménage** (Timothée, 16/12/2026 : « ça va utiliser tout mon stockage sur mon mac ») : une session supprime ce qu'elle a créé dès qu'elle n'en a plus besoin (`test-results/`, `.next-coupe/`, `.next-retrait/`, `.next-nav2/`, builds de mesure, copies du dépôt, captures et films d'essai) et arrête ses serveurs ; jamais ce qu'elle n'a pas créé ; à la fin, elle dit la place libérée.
 - Une nouvelle consigne durable de Timothée s'écrit ici, en une ligne, pas seulement en mémoire.
 
 ## Travailler économe (Timothée : « be limit usage aware »)
