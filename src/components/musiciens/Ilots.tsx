@@ -3,6 +3,7 @@
 import type { ReactNode, RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Icone, type NomIcone } from "./Icones";
+import { usePlacePastilles } from "./pastilles";
 
 /** Ce qu'ouvre chaque bouton des îlots (docs/spec-app-musiciens.md, D1). */
 export type BoutonIlot = "chants" | "sections" | "setlists" | "options" | "menuChant" | "annoter" | "rechercher" | "metronome" | "outils";
@@ -46,6 +47,8 @@ export function Ilots({
   onBouton: (b: BoutonIlot) => void;
 }) {
   const { t } = useTranslation();
+  // iPad, app en fenêtre : les pastilles d'iPadOS couvraient le bouton Chants, et un second toucher fermait l'app (C11).
+  const pastilles = usePlacePastilles();
   const bouton = (b: BoutonIlot, icone: NomIcone, label: string, popup: "dialog" | "menu" = "dialog") => (
     <button
       key={b}
@@ -100,7 +103,14 @@ export function Ilots({
       data-barre-haut
       data-ilots
       className={`absolute left-0 right-0 top-0 ${visible ? "pointer-events-auto" : "pointer-events-none"} ${telephone ? "flex items-center gap-1.5 px-2" : "grid grid-cols-[1fr_minmax(0,400px)_1fr] items-center gap-3 px-3.5"} pb-2`}
-      style={{ paddingTop: "calc(0.5rem + var(--sat, 0px))", paddingLeft: telephone ? undefined : "calc(0.875rem + var(--sal, 0px))", paddingRight: telephone ? undefined : "calc(0.875rem + var(--sar, 0px))" }}
+      data-place-pastilles={pastilles ? (telephone ? "dessous" : "gauche") : undefined}
+      style={{
+        // Fenêtre étroite : tout le lecteur passe sous les pastilles (`--sat`, PerformanceMode) ; plus large : la barre
+        // leur laisse la gauche.
+        paddingTop: "calc(0.5rem + var(--sat, 0px))",
+        paddingLeft: telephone ? undefined : `calc(0.875rem + max(var(--sal, 0px), ${pastilles}px))`,
+        paddingRight: telephone ? undefined : "calc(0.875rem + var(--sar, 0px))",
+      }}
       onPointerDown={(e) => e.stopPropagation()}
       onPointerUp={(e) => e.stopPropagation()}
     >

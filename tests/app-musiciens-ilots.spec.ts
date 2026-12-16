@@ -84,6 +84,51 @@ test.describe("app Musiciens : les îlots", () => {
     }
   });
 
+  // C11 (docs/spec-corrections-app-installee.md, B3) : sur iPad, l'app en fenêtre a les pastilles d'iPadOS en haut à
+  // gauche, sur le bouton Chants. La fenêtre est simulée : app installée, écran plus large que la fenêtre.
+  test("iPad, app en fenêtre plus étroite que l'écran : la place des pastilles reste libre à gauche des îlots", async ({ page }) => {
+    await ouvrir(page);
+    await montrerBarres(page);
+    const gauche = async () => (await page.locator('[data-ilot="gauche"]').boundingBox())!.x;
+    const pleinEcran = await gauche();
+    expect(pleinEcran).toBeLessThan(40);
+    await page.screenshot({ path: test.info().outputPath("plein-ecran.png") });
+    await expect(page.locator("[data-ilots]")).not.toHaveAttribute("data-place-pastilles");
+    const v = page.viewportSize()!;
+    await page.addInitScript((ecran) => {
+      Object.defineProperty(navigator, "standalone", { get: () => true });
+      Object.defineProperty(window.screen, "width", { get: () => ecran.petit });
+      Object.defineProperty(window.screen, "height", { get: () => ecran.grand });
+    }, { petit: Math.max(v.width, v.height) + 300, grand: Math.max(v.width, v.height) + 600 });
+    await page.reload();
+    await attendreLecteur(page);
+    await montrerBarres(page);
+    const ilot = (await page.locator('[data-ilot="gauche"]').boundingBox())!;
+    const titre = (await page.locator("[data-ilot-titre]").boundingBox())!;
+    const droite = (await page.locator('[data-ilot="droite"]').boundingBox())!;
+    if (v.width < 768) {
+      // Fenêtre étroite : tout le lecteur passe sous les pastilles (60 px, puis la marge de la barre), le titre garde sa largeur.
+      await expect(page.locator("[data-ilots]")).toHaveAttribute("data-place-pastilles", "dessous");
+      expect(ilot.y).toBeGreaterThanOrEqual(68);
+      expect(titre.width).toBeGreaterThan(90);
+    } else {
+      // Plus large : 72 px libres à gauche.
+      await expect(page.locator("[data-ilots]")).toHaveAttribute("data-place-pastilles", "gauche");
+      expect(ilot.x).toBeGreaterThanOrEqual(72);
+      expect(titre.width).toBeGreaterThan(150);
+    }
+    expect(droite.x + droite.width).toBeLessThanOrEqual(v.width);
+    if (v.width < 768) {
+      // La tête de page et la frise descendent avec la barre : la frise visible reste sous elle.
+      const basBarre = async () => { const b = (await page.locator("[data-ilots]").boundingBox())!; return b.y + b.height; };
+      // (La copie de mesure du lecteur, cachée, porte les mêmes pastilles : on l'écarte.)
+      const hautFrise = () => page.evaluate(() => Math.min(...[...document.querySelectorAll("[data-performance-mode] [data-repere-pastille]")]
+        .filter((p) => !p.closest('[aria-hidden="true"]')).map((p) => p.getBoundingClientRect().top)));
+      await expect.poll(async () => (await hautFrise()) - (await basBarre())).toBeGreaterThanOrEqual(-1);
+    }
+    await page.screenshot({ path: test.info().outputPath("pastilles.png") });
+  });
+
   test("pas d'animation de page : rien ne s'anime au tour de page (D16)", async ({ page }) => {
     await ouvrir(page);
     // Les fondus de l'ouverture des îlots (barres, en-tête) sont finis : seul le tour de page compte.

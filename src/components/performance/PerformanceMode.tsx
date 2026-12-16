@@ -7,6 +7,7 @@ import { BarreBas } from "./BarreBas";
 import { Ilots, type BoutonIlot } from "@/components/musiciens/Ilots";
 import { BarrePoints } from "@/components/musiciens/BarrePoints";
 import { LARGEUR_PANNEAU, useCoquille, useCouche } from "@/components/musiciens/contexteCoquille";
+import { BAS_PASTILLES, usePlacePastilles } from "@/components/musiciens/pastilles";
 import { FournisseurPhase, Presence, SORTIE_PANNEAU } from "@/components/musiciens/Presence";
 import { PanneauSections } from "@/components/musiciens/PanneauSections";
 import { MenuChant, type AjoutSetlist } from "@/components/musiciens/MenuChant";
@@ -603,6 +604,7 @@ export function PerformanceMode({
   // App Musiciens : la coquille s'en charge (deux lecteurs sont montés le temps d'un changement de chant).
   const coquille = useCoquille();
   const couche = useCouche();
+  const pastilles = usePlacePastilles();
   const dansCoquille = !!coquille;
   useEffect(() => {
     if (dansCoquille) return;
@@ -2471,7 +2473,8 @@ export function PerformanceMode({
   );
 
   const variablesRacine = {
-    "--sat": "env(safe-area-inset-top, 0px)",
+    // App Musiciens sur iPad, fenêtre étroite : les pastilles d'iPadOS comptent comme une encoche (C11, pastilles.ts).
+    "--sat": app && pastilles && telephone ? `max(env(safe-area-inset-top, 0px), ${BAS_PASTILLES}px)` : "env(safe-area-inset-top, 0px)",
     "--sab": "env(safe-area-inset-bottom, 0px)",
     "--sal": "env(safe-area-inset-left, 0px)",
     "--sar": "env(safe-area-inset-right, 0px)",
