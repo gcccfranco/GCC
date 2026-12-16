@@ -62,7 +62,9 @@ export function Ilots({
       aria-expanded={b === "annoter" ? undefined : ouvert === b}
       aria-pressed={b === "annoter" ? ouvert === b : undefined}
       onClick={() => onBouton(b)}
-      className={`grid h-8 place-items-center rounded-full ${telephone ? "w-9" : "w-[42px]"} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+      // Zone touchable de 44 px de haut (§ 8 n° 15) : le dessin garde ses 32 px, le pseudo-élément déborde de 6 px en
+      // haut et en bas. En largeur les boutons se touchent : 36 px au téléphone, la barre d'un iPhone étroit n'a pas plus.
+      className={`relative grid h-8 place-items-center rounded-full before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] ${telephone ? "w-9" : "w-[42px]"} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         ouvert === b ? "bg-foreground text-background" : "text-[color:var(--couleur-icones)] hover:bg-foreground/10 active:bg-foreground/15"
       }`}
     >
@@ -80,7 +82,9 @@ export function Ilots({
     bouton("metronome", iconeMetronome, t(iconeMetronome === "diapason" ? "appMusiciens.ilots.diapason" : "appMusiciens.ilots.metronome")),
     bouton("outils", "outils", t("appMusiciens.ilots.outils")),
   ];
-  const rond = (b: BoutonIlot, icone: NomIcone, label: string, popup: "dialog" | "menu") => (
+  // Ronds des deux bouts de l'îlot du centre : zone touchable de 44 × 44 px, qui déborde sur le titre (inerte) du côté
+  // intérieur et jusqu'au bord de l'îlot de l'autre.
+  const rond = (b: BoutonIlot, icone: NomIcone, label: string, popup: "dialog" | "menu", bout: "debut" | "fin") => (
     <button
       type="button"
       data-ilot-bouton={b}
@@ -90,7 +94,7 @@ export function Ilots({
       aria-haspopup={popup}
       aria-expanded={ouvert === b}
       onClick={() => onBouton(b)}
-      className={`grid h-[34px] shrink-0 place-items-center rounded-full ${telephone ? "w-7" : "w-[34px]"} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+      className={`relative grid h-[34px] shrink-0 place-items-center rounded-full before:absolute before:-inset-y-[5px] before:content-[''] ${bout === "debut" ? "before:-left-[3px]" : "before:-right-[3px]"} ${telephone ? (bout === "debut" ? "before:-right-[13px]" : "before:-left-[13px]") : (bout === "debut" ? "before:-right-[7px]" : "before:-left-[7px]")} ${telephone ? "w-7" : "w-[34px]"} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         ouvert === b ? "bg-foreground text-background" : "text-[color:var(--couleur-icones)] hover:bg-foreground/10 active:bg-foreground/15"
       }`}
     >
@@ -116,12 +120,12 @@ export function Ilots({
     >
       <div data-ilot="gauche" className={`flex h-10 shrink-0 items-center justify-self-start rounded-full px-1 ${VERRE_ILOT}`}>{gauche}</div>
       <div data-ilot="centre" className={`flex h-10 min-w-0 items-center gap-0.5 rounded-full px-[3px] ${VERRE_ILOT} ${telephone ? "flex-1" : "w-full"}`}>
-        {rond("options", "options", t("appMusiciens.ilots.options"), "dialog")}
+        {rond("options", "options", t("appMusiciens.ilots.options"), "dialog", "debut")}
         <div className="min-w-0 flex-1 px-0.5 text-center leading-[1.15]">
           <p data-ilot-titre className="truncate text-[15px] font-semibold tracking-[-0.01em]">{ligne1}</p>
           {ligne2 && <p data-ilot-ligne2 className="flex items-center justify-center gap-1 truncate text-xs text-muted-foreground">{ligne2}</p>}
         </div>
-        {rond("menuChant", "chevron", t("appMusiciens.ilots.menuChant"), "menu")}
+        {rond("menuChant", "chevron", t("appMusiciens.ilots.menuChant"), "menu", "fin")}
       </div>
       <div data-ilot="droite" className={`flex h-10 shrink-0 items-center justify-self-end rounded-full px-1 ${VERRE_ILOT}`}>{droite}</div>
     </div>

@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import type { SetlistItem } from "../src/types/setList";
 import { musicien, signInAs, type FakeProfile } from "./helpers/fakeSession";
-import { attendreMiseEnPage } from "./helpers/louange";
+import { attendreCompteur, attendreMiseEnPage, lireCompteur } from "./helpers/louange";
+import { attendreLecteur } from "./helpers/musiciens";
 
 // App Musiciens, T1 « La porte » (docs/spec-app-musiciens.md, § 4.1, § 4.2) : garde d'accès, reprise du dernier chant,
 // manifeste de la porte, proxy sur l'hôte `musiciens.*`. Firestore simulé, noms fictifs.
@@ -223,5 +224,36 @@ test.describe("app Musiciens : la porte", () => {
     expect(planning.headers()["location"]).toMatch(new RegExp(`^(http://localhost:${port})?/planning/$`));
     // Hôte principal : rien ne change.
     expect((await request.get("/musiciens/", { maxRedirects: 0 })).status()).toBe(200);
+  });
+  // § 8 n° 14 (D13 : l'app rouvre le dernier chant « à sa page ») : elle le rouvrait à sa page 1.
+  test("reprise : l'app quittée à la page 2 d'un chant se rouvre à cette page, pas à la première", async ({ page }) => {
+    // Texte agrandi : le premier chant tient sur plusieurs pages à toutes les tailles.
+    await page.addInitScript((id) => {
+      localStorage.setItem("perf-font-scale", "1.8");
+      if (!localStorage.getItem("musiciens-dernier")) localStorage.setItem("musiciens-dernier", JSON.stringify({ setlistId: id, chant: 1 }));
+    }, SETLIST_ID);
+    await signInAs(page, MUSICIEN, docs, "/musiciens");
+    await attendreLecteur(page);
+    await attendreCompteur(page, /^1 \/ \d+$/);
+    const retenue = () => page.evaluate(() => JSON.parse(localStorage.getItem("musiciens-page") ?? "null"));
+    await expect.poll(retenue).toEqual({ cle: `${SETLIST_ID}|1`, page: 0 });
+    await page.keyboard.press("ArrowRight");
+    await attendreCompteur(page, /^2 \/ \d+$/);
+    // Toujours dans le premier chant (sinon le test ne prouverait rien).
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("musiciens-dernier")!).chant)).toBe(1);
+    await expect.poll(retenue).toEqual({ cle: `${SETLIST_ID}|1`, page: 1 });
+    // L'app tuée puis rouverte par son icône.
+    await page.goto("/musiciens/");
+    await attendreLecteur(page);
+    await attendreCompteur(page, /^2 \/ \d+$/);
+    // Une page retenue pour un autre chant ne déplace rien : le chant 2 s'ouvre à sa première page.
+    const total = Number((await lireCompteur(page)).split(" / ")[1]);
+    await page.evaluate((id) => { localStorage.setItem("musiciens-dernier", JSON.stringify({ setlistId: id, chant: 2 })); }, SETLIST_ID);
+    await page.goto("/musiciens/");
+    await attendreLecteur(page);
+    const page2 = Number((await lireCompteur(page)).split(" / ")[0]);
+    expect(page2).toBeGreaterThan(2);
+    expect(page2).toBeLessThanOrEqual(total);
+    await expect.poll(retenue).toEqual({ cle: `${SETLIST_ID}|2`, page: 0 });
   });
 });

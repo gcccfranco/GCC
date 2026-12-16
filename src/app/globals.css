@@ -208,6 +208,9 @@
        l'heure, et sans cette réserve le logo et les boutons se retrouvent derrière elle.
        Défense, pas décor — elle ne coûte rien aux autres. */
     --sat: env(safe-area-inset-top, 0px);
+    /* Zones sûres de gauche et de droite (encoche d'un iPhone couché), lues par les panneaux de l'app Musiciens. */
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
     /* Hauteur de la navbar — source unique pour tous les offsets fixed/sticky. */
     --nav-h: calc(58px + var(--sat));
     /* Zone sûre du bas (indicateur d'accueil de l'iPhone), lue par la barre d'onglets. */

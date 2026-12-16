@@ -18,7 +18,7 @@ import { PanneauOutils } from "@/components/musiciens/PanneauOutils";
 import { basculerPageMarquee, pagesMarquees } from "@/lib/musiciens/pagesMarquees";
 import { ajouterChantASetlist } from "@/lib/musiciens/ajoutSetlist";
 import { OptionsAffichage, type ThemeLecteur } from "@/components/musiciens/OptionsAffichage";
-import { lireDerniereSetlist, noterRecent } from "@/lib/musiciens/memoire";
+import { ecrirePageDernier, lireDerniereSetlist, lirePageDernier, noterRecent } from "@/lib/musiciens/memoire";
 import { BarreAnnotation } from "./BarreAnnotation";
 import { MenuLouange, type MenuId } from "./MenuLouange";
 import { LigneFeuilleDeRoute } from "./FeuilleDeRoute";
@@ -1329,15 +1329,27 @@ export function PerformanceMode({
     [blocks],
   );
   // Ouverture sur un chant (« Mon prochain service ») : une fois, dès que la mise en page répond aux blocs en cours.
+  // App Musiciens (D13, § 8 n° 14) : rouvert sur le chant où l'on s'était arrêté, le lecteur reprend aussi à sa page. Lue
+  // une fois, avant que ce lecteur n'écrive la sienne.
+  const [pageRetenue] = useState(() => (app ? lirePageDernier() : null));
   const chantInitialFait = useRef(false);
   useEffect(() => {
-    if (chantInitialFait.current || chantInitial == null || !pages.length || layoutBlocksRef.current !== blocks) return;
+    const seul = !!app?.chantSeul && !!pageRetenue;
+    if (chantInitialFait.current || (chantInitial == null && !seul) || !pages.length || layoutBlocksRef.current !== blocks) return;
     chantInitialFait.current = true;
-    const entree = songEntries.find((e) => e.block.position === chantInitial);
-    const page = entree ? pages.findIndex((p) => p.includes(entree.index)) : -1;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- ouverture sur un chant : une fois, quand la mise en page répond aux blocs
+    const rang = chantInitial == null ? 0 : songEntries.findIndex((e) => e.block.position === chantInitial);
+    const entree = songEntries[rang];
+    let page = entree ? pages.findIndex((p) => p.includes(entree.index)) : -1;
+    if (entree && page >= 0 && pageRetenue?.cle === `${setlistId}|${entree.block.position}`) {
+      // Pas plus loin que la dernière page de ce chant (la mise en page a pu changer depuis).
+      const suivant = songEntries[rang + 1];
+      const debutSuivant = suivant ? pages.findIndex((p) => p.includes(suivant.index)) : -1;
+      const derniere = Math.max(page, debutSuivant < 0 ? pages.length - 1 : debutSuivant - 1);
+      page = Math.min(page + pageRetenue.page, derniere);
+    }
+    // Ouverture sur un chant : une fois, quand la mise en page répond aux blocs.
     if (page > 0) setCurrentPage(page);
-  }, [pages, blocks, songEntries, chantInitial]);
+  }, [pages, blocks, songEntries, chantInitial, app, pageRetenue, setlistId]);
   const firstBlockIdx = currentPageIndices[0] ?? 0;
   const currentSongEntryIdx = songEntries.reduce(
     (acc, e, i) => (e.index <= firstBlockIdx ? i : acc),
@@ -1351,6 +1363,13 @@ export function PerformanceMode({
     if (app && currentEntry?.block.songSlug) noterRecent(currentEntry.block.songSlug);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seulement au changement de chant
   }, [positionLue]);
+  // App Musiciens : la page où l'on est dans ce chant, pour la reprise (ci-dessus). Écrite une fois le placement
+  // d'ouverture fait : avant lui, la page 1 effacerait celle qu'on vient de lire.
+  const pageDuChant = currentEntry ? pages.findIndex((p) => p.includes(currentEntry.index)) : -1;
+  useEffect(() => {
+    if (!app || positionLue == null || pageDuChant < 0 || currentPage < pageDuChant || !chantInitialFait.current && (chantInitial != null || (app.chantSeul && pageRetenue))) return;
+    ecrirePageDernier({ cle: `${setlistId}|${positionLue}`, page: currentPage - pageDuChant });
+  }, [app, positionLue, pageDuChant, currentPage, setlistId, chantInitial, pageRetenue]);
   // App Musiciens : la couche de ce chant prend l'écran quand sa page d'ouverture est prête : mise en page faite pour les
   // blocs en cours, scans lus s'il y en a, images de la page chargées. Au plus 2,5 s après la première pagination.
   const onPret = couche && !couche.active ? couche.onPret : undefined;
@@ -3184,7 +3203,8 @@ export function PerformanceMode({
           taille={{ valeur: fontScale, plus: () => changeFontScale(0.1), moins: () => changeFontScale(-0.1), min: fontScale <= MIN_FONT_SCALE || annotateMode, max: fontScale >= MAX_FONT_SCALE || annotateMode }}
           couleurAccords={rolePreset === "choriste" || rolePreset === "presidence" ? undefined : <ChoixCouleurAccords variante="panneau" theme={stageTheme} sansMention />}
           couleurBoutons={paletteIcones}
-          disposition={<ChoixDisposition variante="panneau" souple langue={currentEntry?.block.language === "zh" ? "zh" : "fr"} couleur="var(--couleur-icones)" disposition={disposition} changeDisposition={changeDisposition} />}
+          // Sur la surface sombre des Options : la couleur des icônes, noire sur un thème clair, y était illisible (§ 8 n° 9).
+          disposition={<ChoixDisposition variante="panneau" souple langue={currentEntry?.block.language === "zh" ? "zh" : "fr"} couleur={garderContraste(couleurChoix, SURFACE_MENU_SOMBRE)} disposition={disposition} changeDisposition={changeDisposition} />}
         />
       )}</Presence>
       {coquille?.rendu === "sections" && (

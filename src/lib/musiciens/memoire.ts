@@ -22,6 +22,21 @@ export function ecrireDernier(d: Dernier) {
   try { localStorage.setItem(DERNIER, JSON.stringify(d)); } catch { /* stockage refusé */ }
 }
 
+/** Page où l'on s'est arrêté dans le dernier chant (D13 : l'app rouvre le chant « à sa page », § 8 n° 14). `cle` dit de
+ *  quel chant il s'agit (setlist ou chant seul, et sa position) ; `page` compte depuis la première page de ce chant.
+ *  Sur l'appareil seulement : la mise en page, donc le nombre de pages, dépend de l'écran. */
+const PAGE = "musiciens-page";
+export type PageRetenue = { cle: string; page: number };
+export function lirePageDernier(): PageRetenue | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(PAGE) ?? "null");
+    return d && typeof d.cle === "string" && Number.isInteger(d.page) && d.page >= 0 ? { cle: d.cle, page: d.page } : null;
+  } catch { return null; }
+}
+export function ecrirePageDernier(p: PageRetenue) {
+  try { localStorage.setItem(PAGE, JSON.stringify(p)); } catch { /* stockage refusé */ }
+}
+
 /** Oublie le dernier chant s'il vise cette setlist ou ce chant (disparu, accès retiré) : l'app se rouvrira sur le
  *  panneau Setlists au lieu de revenir buter dessus. On écrit « null » au lieu d'effacer la clé : elle est suivie sur
  *  le compte (reglagesCompte.ts), et une clé absente y garderait l'ancienne adresse. */

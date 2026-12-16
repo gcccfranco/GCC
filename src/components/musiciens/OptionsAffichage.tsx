@@ -69,7 +69,7 @@ export function OptionsAffichage(props: {
   const ligne = (id: string, label: string, i: Interrupteur) => (
     <div key={id} className="flex h-[38px] items-center justify-between text-[13px]">
       <span>{label}</span>
-      <button type="button" role="switch" data-option={id} aria-checked={i.on} aria-label={label} onClick={() => i.set(!i.on)} className={`relative h-[22px] w-[38px] rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] ${i.on ? "bg-[#30d158]" : "bg-[#48484a]"}`}>
+      <button type="button" role="switch" data-option={id} aria-checked={i.on} aria-label={label} onClick={() => i.set(!i.on)} className={`relative h-[22px] w-[38px] rounded-full before:absolute before:-inset-x-[3px] before:-inset-y-2 before:content-[''] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] ${i.on ? "bg-[#30d158]" : "bg-[#48484a]"}`}>
         <span className={`absolute top-[2px] h-[18px] w-[18px] rounded-full bg-white shadow transition-[left] ${i.on ? "left-[18px]" : "left-[2px]"}`} />
       </button>
     </div>
@@ -143,13 +143,15 @@ export function OptionsAffichage(props: {
       role="dialog"
       aria-modal="true"
       aria-label={t("appMusiciens.ilots.options")}
-      className={`fixed inset-0 z-[10001] flex items-center justify-center overflow-y-auto backdrop-blur-[30px] ${sort ? "voile-sort" : "voile-entre"} ${sombre ? "bg-black/55" : "bg-white/55"}`}
-      style={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+      // Pas de `items-center` : sur un écran moins haut que la colonne (iPhone couché), le centrage rejetait le haut hors
+      // de la zone qui défile, « Mode d'affichage » était inatteignable (§ 8 n° 8). La colonne se centre par ses marges.
+      className={`fixed inset-0 z-[10001] flex overflow-y-auto overscroll-contain backdrop-blur-[30px] ${sort ? "voile-sort" : "voile-entre"} ${sombre ? "bg-black/55" : "bg-white/55"}`}
+      style={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)", paddingLeft: "var(--sal, 0px)", paddingRight: "var(--sar, 0px)" }}
       onClick={(e) => { if (e.target === e.currentTarget) onFermer(); }}
       onPointerDown={(e) => e.stopPropagation()}
       onPointerUp={(e) => e.stopPropagation()}
     >
-      <div ref={colonne} data-options-colonne className={`${sort ? "" : "popover-entre"} my-6 flex ${sous ? "w-[min(300px,calc(100vw-32px))]" : "w-[246px]"} flex-col gap-2 text-[11px] text-[#f2f2f7]`}>
+      <div ref={colonne} data-options-colonne className={`${sort ? "" : "popover-entre"} m-auto py-6 flex ${sous ? "w-[min(300px,calc(100vw-32px))]" : "w-[246px]"} flex-col gap-2 text-[11px] text-[#f2f2f7]`}>
         {contenu}
       </div>
     </div>

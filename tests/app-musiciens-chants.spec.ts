@@ -92,4 +92,29 @@ test.describe("app Musiciens : panneau Chants", () => {
     // L'app rouvre ensuite sur ce chant (D13).
     expect(await page.evaluate(() => localStorage.getItem("musiciens-dernier"))).toContain("a-la-croix");
   });
+  // § 8 n° 7 : sur un iPhone couché, le panneau passait sous l'encoche. Il s'élargit de la zone sûre de son bord et la
+  // laisse libre. La zone sûre n'existe pas dans le navigateur de test : elle est posée sur le panneau (`--sal`, `--sar`).
+  test("téléphone couché : les panneaux de gauche et de droite laissent libre la zone sûre de leur bord", async ({ page }, info) => {
+    test.skip(info.project.name !== "telephone", "propre au téléphone");
+    const v = page.viewportSize()!;
+    await page.setViewportSize({ width: v.height, height: v.width });
+    await ouvrir(page);
+    for (const [bouton, id, variable, cote, largeur] of [["chants", "panneau-chants", "--sal", "gauche", 323], ["outils", "panneau-outils", "--sar", "droite", 280]] as const) {
+      await montrerIlots(page);
+      await page.locator(`[data-ilot-bouton="${bouton}"]`).click();
+      const panneau = page.locator(`[data-panneau-musiciens="${id}"]`);
+      await expect(panneau).toBeVisible();
+      const avant = (await panneau.boundingBox())!;
+      expect(Math.round(avant.width)).toBe(largeur);
+      await panneau.evaluate((el, nom) => (el as HTMLElement).style.setProperty(nom, "59px"), variable);
+      const apres = (await panneau.boundingBox())!;
+      expect(Math.round(apres.width)).toBe(largeur + 59);
+      const titre = (await panneau.locator("h2").boundingBox())!;
+      const fermer = (await panneau.getByRole("button", { name: "Fermer" }).first().boundingBox())!;
+      if (cote === "gauche") expect(titre.x).toBeGreaterThanOrEqual(apres.x + 59 + 12);
+      else expect(fermer.x + fermer.width).toBeLessThanOrEqual(apres.x + apres.width - 59 - 8);
+      await page.keyboard.press("Escape");
+      await expect(panneau).toHaveCount(0);
+    }
+  });
 });

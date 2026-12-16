@@ -72,13 +72,22 @@ export function PanneauLateral({
         onPointerDown={arreter}
         onPointerUp={arreter}
         className={`panneau-musiciens fixed bottom-0 top-0 z-[10001] flex flex-col ${SOMBRE} ${cote === "gauche" ? "left-0" : "right-0"} ${phase === "pose" ? "" : `panneau-${phase}-${cote}`} ${epingle ? "" : "shadow-[0_0_40px_rgba(0,0,0,0.4)]"} ${plein ? "w-screen md:w-[var(--largeur-panneau)]" : ""}`}
-        style={{ width: plein ? undefined : `min(${largeur}px, calc(100vw - 48px))`, "--largeur-panneau": `${largeur}px`, paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" } as React.CSSProperties}
+        // iPhone couché (§ 8 n° 7) : le panneau s'élargit de la zone sûre de son bord et la laisse libre, sinon son titre et ses
+        // lignes passaient sous l'encoche. `--sal`, `--sar` : globals.css.
+        style={{
+          width: plein ? undefined : `min(calc(${largeur}px + var(${cote === "gauche" ? "--sal" : "--sar"}, 0px)), calc(100vw - 48px))`,
+          "--largeur-panneau": `${largeur}px`,
+          paddingTop: "env(safe-area-inset-top, 0px)",
+          paddingBottom: "env(safe-area-inset-bottom, 0px)",
+          paddingLeft: cote === "gauche" || plein ? "var(--sal, 0px)" : undefined,
+          paddingRight: cote === "droite" || plein ? "var(--sar, 0px)" : undefined,
+        } as React.CSSProperties}
       >
         <div className="flex min-h-[52px] shrink-0 items-center justify-between gap-2 pl-4 pr-3">
           <h2 id={`${id}-titre`} className="flex min-w-0 items-center gap-2 truncate text-[17px] font-bold tracking-[-0.01em]">{titre}</h2>
           <div className="flex shrink-0 items-center gap-1">
             {actions}
-            {onFermer && !plein && <button type="button" onClick={onFermer} aria-label={labelFermer} title={labelFermer} className="grid h-9 w-9 place-items-center rounded-full bg-[#2c2c2e] text-[#f2f2f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+            {onFermer && !plein && <button type="button" onClick={onFermer} aria-label={labelFermer} title={labelFermer} className="relative grid h-9 w-9 place-items-center rounded-full bg-[#2c2c2e] text-[#f2f2f7] before:absolute before:-inset-1 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
               <Icone nom="fermer" taille={18} />
             </button>}
           </div>

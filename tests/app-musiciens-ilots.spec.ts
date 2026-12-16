@@ -139,4 +139,24 @@ test.describe("app Musiciens : les îlots", () => {
       .filter((el): el is Element => !!el && !!el.closest("[data-performance-mode]") && !el.closest("[data-ilots], [data-barre-bas]")).length);
     expect(animees).toBe(0);
   });
+  // § 8 n° 15 : les boutons des îlots faisaient 32 × 36 et 34 × 28 px au téléphone. Le dessin ne change pas, la zone
+  // touchable passe à 44 px de haut (et 44 de large pour les deux ronds du centre).
+  test("zones touchables : 44 px de haut pour chaque bouton, 44 × 44 pour Options et le menu du chant", async ({ page }) => {
+    await ouvrir(page);
+    await montrerBarres(page);
+    const zones = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-ilots] [data-ilot-bouton]")].map((b) => {
+      const r = b.getBoundingClientRect();
+      const touche = (x: number, y: number) => document.elementFromPoint(x, y) === b || b.contains(document.elementFromPoint(x, y));
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      // Jusqu'où le bouton répond, pas à pas, dans les quatre sens.
+      const etendue = (dx: number, dy: number) => { let n = 0; while (n < 40 && touche(cx + dx * (n + 1), cy + dy * (n + 1))) n++; return n; };
+      return { bouton: b.dataset.ilotBouton!, dessin: [Math.round(r.width), Math.round(r.height)], haut: etendue(0, -1) + etendue(0, 1) + 1, large: etendue(-1, 0) + etendue(1, 0) + 1 };
+    }));
+    expect(zones.length).toBeGreaterThanOrEqual(7);
+    for (const z of zones) {
+      expect(z.haut, `hauteur touchable de « ${z.bouton} »`).toBeGreaterThanOrEqual(44);
+      expect(z.large, `largeur touchable de « ${z.bouton} »`).toBeGreaterThanOrEqual(["options", "menuChant"].includes(z.bouton) ? 44 : 36);
+      expect(z.dessin[1], "le dessin garde sa hauteur").toBeLessThanOrEqual(34);
+    }
+  });
 });

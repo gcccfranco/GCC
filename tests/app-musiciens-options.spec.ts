@@ -205,4 +205,37 @@ test.describe("app Musiciens : Options d'affichage", () => {
     await page.goto("/songs");
     await expect(page.locator("html")).not.toHaveAttribute("data-fond-app");
   });
+  // § 8 n° 8 : sur un iPhone couché, « Mode d'affichage » et le haut des Options étaient hors de l'écran, inatteignables
+  // même en défilant (colonne centrée dans une zone qui défile).
+  test("téléphone couché : le premier et le dernier réglage des Options s'atteignent en défilant", async ({ page }, info) => {
+    test.skip(info.project.name !== "telephone", "propre au téléphone");
+    const v = page.viewportSize()!;
+    await page.setViewportSize({ width: v.height, height: v.width });
+    await ouvrirApp(page, MUSICIEN, docs, adresse);
+    await ouvrirOptions(page);
+    const colonne = page.locator("[data-options-colonne]");
+    const bornes = () => colonne.evaluate((c) => { const premier = c.querySelector("[data-option]")!.getBoundingClientRect(), dernier = [...c.querySelectorAll("[data-option]")].at(-1)!.getBoundingClientRect(); return { haut: Math.round(premier.top), bas: Math.round(dernier.bottom), vue: innerHeight }; });
+    expect((await colonne.evaluate((c) => c.scrollHeight))).toBeGreaterThan(v.width); // la colonne est bien plus haute que l'écran couché
+    await options(page).evaluate((o) => o.scrollTo(0, 0));
+    expect((await bornes()).haut).toBeGreaterThanOrEqual(0);
+    await page.screenshot({ path: test.info().outputPath("options-couche.png") });
+    await options(page).evaluate((o) => o.scrollTo(0, o.scrollHeight));
+    const fin = await bornes();
+    expect(fin.bas).toBeLessThanOrEqual(fin.vue);
+  });
+
+  // § 8 n° 9 : le nom du style choisi prenait la couleur des icônes, noire sur un thème clair, sur la surface sombre des Options.
+  test("Options, Style : le nom du style choisi se lit sur la surface sombre", async ({ page }) => {
+    await ouvrirApp(page, MUSICIEN, docs, adresse);
+    await ouvrirOptions(page);
+    await options(page).locator('[data-option="style"]').click();
+    const choisi = options(page).locator('[role="radio"][aria-checked="true"], [aria-pressed="true"], [aria-current="true"]').first();
+    await expect(choisi).toBeVisible();
+    const clarte = await choisi.evaluate((el) => {
+      const nom = [...el.querySelectorAll("span")].filter((s) => s.children.length === 0 && s.textContent?.trim()).at(-1) ?? el;
+      const [r, g, b] = getComputedStyle(nom).color.match(/\d+/g)!.map(Number);
+      return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    });
+    expect(clarte).toBeGreaterThan(0.5);
+  });
 });
