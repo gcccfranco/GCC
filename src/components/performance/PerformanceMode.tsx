@@ -476,6 +476,12 @@ interface PerformanceModeProps {
   onClose: () => void;
 }
 
+/** Hauteur / largeur de la page de scan d'un bloc 简谱 (C8, scan couché au téléphone). */
+function rapportPage(b: PerformanceBlock | undefined): number | undefined {
+  const p = b?.kind === "jianpu-sheet" ? b.entry.pages[b.pageIndex] : undefined;
+  return p && p.w > 0 ? p.h / p.w : undefined;
+}
+
 /** Hors de l'app Musiciens, pas de panneau de gauche. */
 const RIEN = () => {};
 
@@ -2317,6 +2323,10 @@ export function PerformanceMode({
   // dépendrait de la page affichée et les hauteurs mesurées bougeraient à
   // chaque passage sur une partition.
   const fitPage = layout[currentPage]?.fit ?? false;
+  // C8 (docs/spec-corrections-app-installee.md, B6) : téléphone couché, une page de scan entière ne prend qu'un cinquième
+  // de la largeur. Elle prend la largeur de l'écran et se lit en défilant vers le bas (`PageScan`, `defile`). Pas en
+  // annotation ni en demi-page : les traits et la coupe sont posés sur la page entière.
+  const scanDefile = fitPage && !annotateMode && !demiActif && ecran.hauteur <= 500 && ecran.largeur > ecran.hauteur;
   // Sections uniques : sur les pages 2 et suivantes d'un chant, rappel de sa
   // structure collé en haut de la page (pas dans la barre : il ne s'escamote
   // pas) ; chaque passage d'une section imprimée sur la page est plein (D11, RS-B).
@@ -2680,6 +2690,7 @@ export function PerformanceMode({
                 // La pastille flottante (44 px, à 8 px au-dessus de la barre du bas) ne recouvre plus le scan : sa place est gardée dessous.
                 reserveBas={dernierDuChant && nextEntry && !colonneScan ? 56 / fontScale : 0}
                 tete={scanCertifie(blocks[sheetIdx]) ? teteFeuille(blocks[sheetIdx], { premiere: 0, derniere: lignesDePage(blocks[sheetIdx]) - 1 }) : undefined}
+                defile={scanDefile ? rapportPage(blocks[sheetIdx]) : undefined}
                 pastilleTourne={!!jianpuSystemes && !jianpuSystemes[(blocks[sheetIdx] as Extract<typeof blocks[number], { kind: "jianpu-sheet" }>).songSlug] && ecran.largeur < 768 && ecran.hauteur > ecran.largeur}
               >
                 {renderBlock(sheetIdx, true, pg.tranche)}
@@ -2927,11 +2938,11 @@ export function PerformanceMode({
       )}
 
       {/* ── Anciennes annotations par page (lecture seule, jusqu'à MP-6) ── */}
-      {showAnnotations && !demiActif && (!annotateMode || annotZoom === 1) && annotations && annotations.strokes.length > 0 && (
+      {showAnnotations && !scanDefile && !demiActif && (!annotateMode || annotZoom === 1) && annotations && annotations.strokes.length > 0 && (
         <StrokesLayer data={annotations} fond={fondTrait} />
       )}
       {/* ── Traits accrochés au texte : lecture (les miens, et ceux de la partition partagée que je lis) ── */}
-      {showAnnotations && !annotateMode && !demiActif && projection.strokes.length > 0 && (
+      {showAnnotations && !scanDefile && !annotateMode && !demiActif && projection.strokes.length > 0 && (
         <StrokesLayer data={donneesTout} fond={fondTrait} />
       )}
       {/* Demi-page : les anciennes annotations en lecture seule, la page suivante dans la zone haute, la page en cours dans la zone basse (rognés et décalés comme leur texte) ; les traits accrochés suivent le texte de chaque zone (rognés à la zone). */}

@@ -34,6 +34,7 @@ export function PageScan({
   reserveBas = 0,
   tete,
   pastilleTourne = false,
+  defile,
   children,
 }: {
   sheet: PerformanceBlock | undefined;
@@ -48,6 +49,10 @@ export function PageScan({
   tete?: { hauteur: string; encoche: string; allumes: ReadonlySet<string> };
   /** Téléphone en portrait, scan sans données de lignes : pastille inerte sous le scan (lot JP-C). */
   pastilleTourne?: boolean;
+  /** Téléphone couché (C8, docs/spec-corrections-app-installee.md, B6) : hauteur / largeur de la page du scan. La page
+   *  entière n'y tiendrait que sur un cinquième de la largeur : elle prend la largeur de l'écran et se lit en défilant
+   *  vers le bas. Le scan garde son rendu `fit` (image et calque inchangés) : c'est sa zone qui s'allonge. */
+  defile?: number;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -72,6 +77,15 @@ export function PageScan({
     if (fenetre) ro.observe(fenetre);
     return () => ro.disconnect();
   });
+  // Une autre page de scan : on repart du haut.
+  const defilant = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { defilant.current?.scrollTo(0, 0); }, [sheet]);
+  const cadre = (page: ReactNode) => defile ? (
+    <div ref={defilant} data-scan-defile className="h-full overflow-y-auto overflow-x-hidden overscroll-contain [container-type:inline-size]">
+      {/* La hauteur qu'il faut au scan à pleine largeur, plus celle de l'en-tête et de la frise. */}
+      <div style={{ height: `max(100%, calc(100cqw * ${defile} + 7rem))` }}>{page}</div>
+    </div>
+  ) : page;
   const enTete: JianpuSheetBlock | null = sheet?.kind === "jianpu-sheet" ? sheet : null;
   const rond = enTete && (
     <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center shrink-0">
@@ -108,7 +122,7 @@ export function PageScan({
     />
   );
   if (tete && enTete) {
-    return (
+    return cadre(
       <div className="flex h-full flex-col">
         <TeteFeuille
           titre={enTete.songTitle}
@@ -123,7 +137,7 @@ export function PageScan({
           largeur={largeurFeuille}
         />
         <div ref={scanRef} className="min-h-0 flex-1" style={reserveBas ? { paddingBottom: reserveBas } : undefined}>{children}</div>
-      </div>
+      </div>,
     );
   }
   // Paysage sur grand écran : l'en-tête et le bandeau passent dans une
@@ -173,7 +187,7 @@ export function PageScan({
       </div>
     );
   }
-  return (
+  return cadre(
     <div className="flex h-full flex-col">
       {enTete && (
         // Retrait des autres pages (px-6) : la page de scan n'a que 0,25rem de marge.
@@ -196,6 +210,6 @@ export function PageScan({
           {t("performance.tourneTelephone")}
         </div>
       )}
-    </div>
+    </div>,
   );
 }
