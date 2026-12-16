@@ -62,7 +62,7 @@ test("un lien /mes-services/2026-10-11 ouvre la feuille du 11 ; sans setlist, «
   await ouvrir(page, "/mes-services/2026-10-11?service=Groupe%20Paix");
   await expect(feuille(page)).toBeVisible();
   await expect(feuille(page)).toContainText("Clara B.");
-  await expect(feuille(page).getByRole("link", { name: "Voir dans le planning" })).toHaveAttribute("href", /^\/planning\/groupes\/?\?groupe=paix$/);
+  await expect(feuille(page).getByRole("link", { name: "Voir dans le planning" })).toHaveAttribute("href", /^\/planning\/groupes\/?\?groupe=paix&date=2026-10-11$/); // la date demandée (C9)
   // La liste est derrière, pas une page de service.
   await expect(page.locator("h1", { hasText: "Mes dates" })).toBeAttached();
   // L'adresse avec sa barre finale, telle que l'envoient les notifications.

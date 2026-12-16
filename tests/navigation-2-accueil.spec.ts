@@ -86,7 +86,7 @@ test("Ce dimanche : une ligne par planning, mon rôle à droite, l'équipe en fe
   await expect(feuille.getByText("10:30 – 12:00 · Grande salle")).toBeVisible();
   await expect(feuille.getByText("Odile T.")).toBeVisible();
   await expect(feuille.getByTestId("moi")).toHaveText("Léandre V.");
-  await expect(feuille.getByRole("link", { name: "Voir dans le planning" })).toHaveAttribute("href", /^\/planning\/culte\/?$/);
+  await expect(feuille.getByRole("link", { name: "Voir dans le planning" })).toHaveAttribute("href", /^\/planning\/culte\/?\?date=2026-12-13$/); // la date demandée (C9)
 });
 
 test("中文 : la salle du culte dans la feuille de Ce dimanche se lit 大厅", async ({ page }) => {
