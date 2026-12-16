@@ -30,9 +30,11 @@ choisit ensuite.
 - Un refus d'écriture rencontré en chemin est un constat comme un autre : le site le dit-il clairement, la saisie
   est-elle perdue ?
 - Appareils **simulés** seulement ; demander l'accord de Timothée à la première prise en main d'un appareil.
-- Scripts et captures **hors dépôt** (dossier temporaire). Seul le rapport final entre dans `docs/`.
-- Une seule suite Playwright à la fois (ports 3100 à 3103). Ne pas réactiver les Previews Vercel, ne rien pousser
-  sur `main`.
+- **Simulateur seulement, aucun test Playwright** (Timothée, 16/12/2026 : « il faut juste qu'il fasse les tests sur
+  iPad et iPhone avec Xcode, pas besoin de faire les tests Playwright »). Ne lancer ni `npm test`, ni script de
+  mesure, ni build : tout se fait au doigt dans le simulateur iOS. Le seul processus à lancer est `npm run dev`.
+- Captures **hors dépôt** (dossier temporaire), sauf celles jointes au rapport. Seul le rapport final entre dans
+  `docs/`. Ne pas réactiver les Previews Vercel, ne rien pousser sur `main`.
 
 ## 3. Mise en place
 
@@ -42,7 +44,7 @@ choisit ensuite.
   (une app installée ne partage pas la session de Safari).
 - Appareils : l'iPhone le plus étroit installé (SE ou mini), un iPhone récent, le plus large ; un iPad mini et un
   iPad 11 ou 13 pouces, debout et couché, plein écran puis en fenêtre étroite.
-- Chaque défaut trouvé se refait dans Safari (onglet normal) : est-il propre à l'app installée ?
+- Chaque défaut trouvé se refait dans Safari du simulateur (onglet normal) : est-il propre à l'app installée ?
 
 ## 4. Les familles de défauts à chasser
 
@@ -104,8 +106,8 @@ un chant français et un chant 中文), dans les deux apps ; puis le reste.
   avant et après, pour un comportement). Ce qui n'a pas pu être essayé se dit, avec la raison.
 - Rapport au format de `docs/parcours-oeil-2026-11-14.md` : méthode, « les dix choses à corriger en premier », puis
   les constats par famille ; captures utiles dans `docs/app-installee-<date>/`, les autres hors dépôt.
-- Chaque constat passe par `/verifier-constats` avant d'entrer dans la feuille de route ; un gros lot de captures se
-  trie d'abord avec l'agent `regard`.
+- Pas d'agent ni de workflow dans cette session : le tri des constats (`/verifier-constats`) se fera après, à part,
+  avant qu'ils entrent dans la feuille de route.
 - Les corrections feront un lot à part, sur le go de Timothée. Une seconde passe **avec écritures** (setlist privée,
   partition, réglages du compte de Timothée) ne se fait que sur son autorisation explicite.
 
@@ -135,6 +137,4 @@ un chant français et un chant 中文), dans les deux apps ; puis le reste.
    tests du dépôt, eux, ne mesurent qu'à 412, 810 et 1 080 px. Non mesuré : feuille, menu ou panneau ouvert, le mode
    louange, et tout ce qui est propre à Safari. Si une page glisse sur l'appareil, chercher donc d'abord de ce côté
    (et du côté du point 3), pas dans la mise en page au repos.
-5. Pour mesurer feuille ouverte : `document.documentElement.scrollWidth - window.innerWidth` et l'élément le plus à
-   droite, avec la session simulée (`tests/helpers/fakeSession.ts`, `tests/helpers/mesuresUsage.ts`,
-   `scripts/rude-epreuve/crawl.spec.ts`). La mesure désigne, le simulateur tranche.
+5. Feuille, menu ou panneau ouvert, et le mode louange : pas mesurés ici, à essayer au doigt (familles 6 et 7).
