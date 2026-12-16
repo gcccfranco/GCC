@@ -3207,6 +3207,7 @@
     "seule": "{{key}} seul"
   },
   "appMusiciens": {
+    "deconnecte": "Connecte-toi pour ouvrir GCC Louange.",
     "reserve": "Réservé aux musiciens",
     "ouvrirGcc": "Ouvrir GCC",
     "erreur": "Impossible de lire les setlists.",

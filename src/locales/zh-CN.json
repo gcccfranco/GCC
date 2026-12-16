@@ -3166,6 +3166,7 @@
     "seule": "仅 {{key}}"
   },
   "appMusiciens": {
+    "deconnecte": "请先登录，再使用 GCC Louange。",
     "reserve": "仅限乐手",
     "ouvrirGcc": "打开 GCC",
     "erreur": "无法读取歌单。",

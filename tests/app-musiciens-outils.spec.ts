@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { SetlistItem } from "../src/types/setList";
 import { musicien, type FakeProfile } from "./helpers/fakeSession";
-import { montrerIlots, ouvrirApp } from "./helpers/musiciens";
+import { attendreLecteur, entrerApp, montrerIlots, ouvrirApp } from "./helpers/musiciens";
 
 // App Musiciens, T8 (docs/spec-app-musiciens.md, D4, D17) : tiroir Outils, pages Accords et Harmonie dans l'app,
 // raccourcis clavier. Spec d'agencement (cinq projets). Noms fictifs.
@@ -72,7 +72,21 @@ test.describe("app Musiciens : Outils", () => {
     expect(await page.locator("[data-garde-musiciens]").locator('a[href^="/accords"]').count()).toBe(0);
   });
 
-  test("raccourcis : C Chants, S Sections, L Setlists, O Outils, / Rechercher ; rien dans un champ ni avec ⌘ ou Ctrl", async ({ page }) => {
+  // B2 (docs/spec-corrections-app-installee.md, C4) : un chant cité par une fiche sortait de l'app (page du site).
+  test("fiche d'Harmonie : un chant cité s'ouvre dans le lecteur de l'app", async ({ page }) => {
+    await entrerApp(page, PIANISTE, docs, "/musiciens/harmonie/substitutions/2m7-pour-4");
+    const app = page.locator("[data-garde-musiciens]");
+    const chant = app.locator('a[href^="/musiciens/chants/"]').filter({ visible: true }).first();
+    await expect(chant).toBeVisible({ timeout: 30_000 });
+    expect(await app.locator('a[href^="/songs/"]').count()).toBe(0);
+    const slug = decodeURIComponent((await chant.getAttribute("href"))!.split("/")[3]);
+    await chant.click();
+    await expect(page).toHaveURL(new RegExp(`/musiciens/chants/${encodeURIComponent(slug)}`));
+    await attendreLecteur(page);
+    await expect(page.locator("[data-garde-musiciens] [data-performance-mode]")).toBeVisible();
+  });
+
+    test("raccourcis : C Chants, S Sections, L Setlists, O Outils, / Rechercher ; rien dans un champ ni avec ⌘ ou Ctrl", async ({ page }) => {
     await ouvrirApp(page, PIANISTE, docs, `/musiciens/setlists/${ID}?chant=1`);
     const panneau = (id: string) => page.locator(`[data-panneau-musiciens="${id}"]`);
     const fermer = async () => { await page.keyboard.press("Escape"); };

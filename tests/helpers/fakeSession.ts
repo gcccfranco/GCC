@@ -429,6 +429,8 @@ export async function signInAs(
   docs: Record<string, Record<string, unknown>>,
   to: string,
   partage?: FakeDb,
+  /** La page de connexion à passer : `/login`, ou celle de l'app Musiciens (`/musiciens/connexion`). */
+  via = "/login",
 ): Promise<FakeDb> {
   const token = idToken(profile);
   // Lot 3 (PG37) : la grille d'un trimestre publié envoie son état annoncé à la route serveur ; jamais la
@@ -512,7 +514,16 @@ export async function signInAs(
     ...traduits,
   }, partage);
 
-  await page.goto(`/login?from=${encodeURIComponent(to)}`);
+  // Une seconde connexion sur la même page : la session d'avant s'efface d'abord, car une personne connectée ne reste
+  // plus sur la page Connexion (elle repart vers `from`). La base de Firebase Auth, tenue ouverte par la page, s'efface
+  // quand celle-ci se ferme, donc à la navigation qui suit.
+  if (/^https?:/.test(page.url())) {
+    await page.evaluate(() => new Promise<void>((fini) => {
+      const r = indexedDB.deleteDatabase("firebaseLocalStorageDb");
+      r.onsuccess = r.onerror = r.onblocked = () => fini();
+    }));
+  }
+  await page.goto(`${via}?from=${encodeURIComponent(to)}`);
   // Attendre que React ait hydraté le formulaire : sur un navigateur lent,
   // des champs remplis avant l'hydratation sont remis à vide (champs
   // contrôlés) et le clic part dans le vide.

@@ -157,10 +157,14 @@ function Accueil() {
   const router = useRouter();
   const [reste, setReste] = useState(false);
   useEffect(() => {
-    const d = new URLSearchParams(window.location.search).get("liste") !== "1" ? lireDernier() : null;
-    if (d) router.replace(adresseDernier(d));
+    const liste = new URLSearchParams(window.location.search).get("liste") === "1";
+    const d = liste ? null : lireDernier();
+    if (d) { router.replace(adresseDernier(d)); return; }
+    // L'accueil reste : son adresse le dit (`?liste=1`). Sans cela, le retour du navigateur depuis une setlist ouverte
+    // ici relançait le dernier chant au lieu de rendre le panneau (docs/spec-corrections-app-installee.md, B2, C3).
+    if (!liste) window.history.replaceState(window.history.state, "", `${window.location.pathname}?liste=1`);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- lu après le montage : pendant le rendu, l'adresse du navigateur est encore l'ancienne
-    else setReste(true);
+    setReste(true);
   }, [router]);
   if (!reste) return null;
   return (

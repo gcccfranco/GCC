@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSelectedLayoutSegments } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { useProfile } from "@/lib/firebase/users";
 import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie";
@@ -18,6 +19,8 @@ const lireReconnu = () => { try { return localStorage.getItem(RECONNU); } catch 
  *  musicien à sa dernière visite en ligne entre quand même. La garde n'ouvre aucune donnée : elle affiche l'app. */
 export function GardeMusiciens({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
+  // La page Connexion de l'app (`/musiciens/connexion`) s'affiche sans session ni contrôle d'accès.
+  const surConnexion = useSelectedLayoutSegments()[0] === "connexion";
   const { user, loading, echec } = useProfile();
   const acces = useAccesHarmonie();
   const { chargement } = acces;
@@ -57,10 +60,16 @@ export function GardeMusiciens({ children }: { children: React.ReactNode }) {
     </div>
   );
 
+  if (surConnexion) return ecran(children);
   if (loading || (user && chargement && !reconnu) || (uid && !reglagesPrets)) return ecran(<div className="flex min-h-full items-center justify-center"><p className="attente-lente text-sm text-muted-foreground">{t("common.loading")}</p></div>);
-  // Non connecté : la connexion habituelle (lien vers /login, comme les autres pages protégées).
+  // Non connecté : un écran à lui, et la connexion dans l'app (`/musiciens/connexion`, dans la portée du manifeste).
   // `from` : la page demandée (une setlist, un chant, `/` sur l'hôte de l'app), pas toujours l'accueil de l'app.
-  if (!user) return ecran(message(t("setlists.detail.loginRequired"), { href: `/login?from=${encodeURIComponent(window.location.pathname + window.location.search)}`, label: t("common.header.login") }));
+  if (!user) return ecran(
+    <div data-ecran-deconnecte className="flex min-h-full flex-col items-center justify-center gap-4 px-4 text-center">
+      <p className="text-base text-foreground">{t("appMusiciens.deconnecte")}</p>
+      <Link href={`/musiciens/connexion?from=${encodeURIComponent(window.location.pathname + window.location.search)}`} className="inline-flex min-h-11 items-center rounded-full bg-foreground px-6 text-[15px] font-semibold text-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">{t("common.header.login")}</Link>
+    </div>,
+  );
   if (!musicien) return ecran(message(t("appMusiciens.reserve"), { href: adresseGcc(), label: t("appMusiciens.ouvrirGcc") }));
   return ecran(children);
 }

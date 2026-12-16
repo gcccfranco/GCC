@@ -115,8 +115,11 @@ export function FicheHarmonie({ id }: { id: string }) {
   const colonnesRepertoire = deuxVolets ? "grid-cols-2 gap-x-8 min-[1440px]:grid-cols-3" : "md:grid-cols-2 md:gap-x-8";
   const phrase = fiche.repertoire ? decouperRepertoire(fiche.repertoire) : null;
   // Le premier passage d'`ecoutes` du chant, s'il y en a un : la page chant y défile (`useAllerAuPassage`).
-  const lienChant = (slug: string) => {
-    const e = fiche.ecoutes.find((x) => x.slug === slug);
+  // Dans l'app Musiciens, le chant s'ouvre dans son lecteur (docs/spec-corrections-app-installee.md, B2, C4 : la page
+  // du site sortait de l'app, dans une fenêtre de navigateur) ; le lecteur ne connaît pas `passage`.
+  const lienChant = (slug: string, passage = true) => {
+    if (prefixe) return `${prefixe}/chants/${encodeURIComponent(slug)}`;
+    const e = passage ? fiche.ecoutes.find((x) => x.slug === slug) : undefined;
     return `/songs/${slug}${e ? `?passage=${encodeURIComponent(JSON.stringify(e.section))}` : ""}`;
   };
   // Précédente / suivante : la liste filtrée ; une fiche qui n'y est pas suit l'ordre complet.
@@ -344,7 +347,7 @@ export function FicheHarmonie({ id }: { id: string }) {
                 {(tousLesExemples ? exemples : exemples.slice(0, 6)).map(({ slug, chant, fois }) => (
                   <GroupRow
                     key={slug}
-                    href={`/songs/${slug}`}
+                    href={lienChant(slug, false)}
                     chevron
                     trailing={fois > 0 ? <span className="text-sm leading-[18px]" aria-label={t("harmonie.foisEnSetlist", { count: fois })}>{fois}×</span> : undefined}
                     className="mx-0 min-h-11 w-full rounded-none border-t border-border px-0 py-0 before:hidden"

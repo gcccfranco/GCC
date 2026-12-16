@@ -75,7 +75,56 @@ test.describe("app Musiciens : la porte", () => {
     await expect(page.getByText("Réservé aux musiciens")).toBeVisible({ timeout: 30_000 });
   });
 
-  // Lancement (docs/spec-corrections-app-installee.md, A2) : la garde attendait le Google Sheet du planning à chaque
+  // B2 (docs/spec-corrections-app-installee.md ; C3, § 8 n° 12 et 13) : la connexion se fait dans l'app.
+  test("sans session : l'écran de l'app, un bouton de 44 px vers la connexion de l'app, qui ramène à la page demandée", async ({ page }) => {
+    await page.route(/docs\.google\.com\/spreadsheets/, (r) => r.fulfill({ status: 200, contentType: "text/csv", body: "" }));
+    await page.route(/firestore\.googleapis\.com/, (r) => r.fulfill({ status: 404, contentType: "application/json", body: "{}" }));
+    await page.goto(`/musiciens/setlists/${SETLIST_ID}/?chant=2`);
+    const ecran = page.locator("[data-ecran-deconnecte]");
+    await expect(ecran.getByText("Connecte-toi pour ouvrir GCC Louange.")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Connecte-toi pour voir cette setlist")).toHaveCount(0);
+    const bouton = ecran.getByRole("link", { name: "Connexion" });
+    expect((await bouton.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(bouton).toHaveAttribute("href", `/musiciens/connexion/?from=${encodeURIComponent(`/musiciens/setlists/${SETLIST_ID}/?chant=2`)}`);
+    await bouton.click();
+    await expect(page).toHaveURL(/\/musiciens\/connexion\//);
+    await expect(page.getByTestId("formulaire-connexion")).toBeVisible();
+    // Dans l'app : pas de retour vers les chants du site.
+    await expect(page.getByTestId("formulaire-connexion").locator('a[href^="/setlists"], a[href^="/songs"]')).toHaveCount(0);
+    // La connexion, faite sur cette page, ramène à la setlist demandée.
+    await signInAs(page, MUSICIEN, docs, `/musiciens/setlists/${SETLIST_ID}?chant=2`, undefined, "/musiciens/connexion");
+    await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 30_000 });
+    await attendreMiseEnPage(page);
+  });
+
+  test("une personne connectée ne reste pas sur la page Connexion, ni dans l'app ni sur /login", async ({ page }) => {
+    await signInAs(page, MUSICIEN, docs, "/musiciens");
+    const panneau = page.locator('[data-panneau-musiciens="panneau-setlists"]').getByRole("heading", { name: "À venir" });
+    await expect(panneau).toBeVisible({ timeout: 30_000 });
+    await page.goto("/musiciens/connexion/");
+    await expect(page).toHaveURL(/\/musiciens\/(\?liste=1)?$/, { timeout: 30_000 });
+    await expect(panneau).toBeVisible({ timeout: 30_000 });
+    await page.goto("/login/?from=%2Fmusiciens%2F");
+    await expect(page).toHaveURL(/\/musiciens\/(\?liste=1)?$/, { timeout: 30_000 });
+    await expect(panneau).toBeVisible({ timeout: 30_000 });
+  });
+
+  test("le retour du navigateur depuis une setlist ouverte au panneau rend le panneau Setlists, pas la page Connexion", async ({ page }) => {
+    await signInAs(page, MUSICIEN, docs, "/musiciens");
+    const panneau = page.locator('[data-panneau-musiciens="panneau-setlists"]');
+    await expect(panneau.getByRole("heading", { name: "À venir" })).toBeVisible({ timeout: 30_000 });
+    await panneau.locator(`[data-setlist="${SETLIST_ID}"]`).click();
+    await panneau.locator('[data-chant-setlist="一切歌颂赞美"] button').first().click();
+    await expect(page.locator("[data-couche][data-prete] [data-performance-mode]")).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("musiciens-dernier"))).toContain(SETLIST_ID);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/musiciens\/\?liste=1$/);
+    await expect(page.locator("[data-performance-mode]")).toHaveCount(0);
+    await expect(panneau.getByRole("heading")).toBeVisible();
+    await expect(page.getByTestId("formulaire-connexion")).toHaveCount(0);
+  });
+
+    // Lancement (docs/spec-corrections-app-installee.md, A2) : la garde attendait le Google Sheet du planning à chaque
   // ouverture. Le Sheet est retenu ici jusqu'à `lacher()`, puis répond vide (jamais le vrai).
   const retenirPlanning = async (page: import("@playwright/test").Page) => {
     let lacher = () => {};
@@ -144,7 +193,8 @@ test.describe("app Musiciens : la porte", () => {
       // Nouveau lancement : le panneau, pas l'écran d'impasse.
       await page.goto("/musiciens/");
       await expect(panneau.getByRole("heading", { name: "À venir" })).toBeVisible({ timeout: 30_000 });
-      await expect(page).toHaveURL(/\/musiciens\/$/);
+      // L'accueil reste (son adresse le dit depuis B2 : `?liste=1`), l'app ne repart pas vers le chant disparu.
+      await expect(page).toHaveURL(/\/musiciens\/(\?liste=1)?$/);
     });
   }
 
