@@ -5,7 +5,8 @@ Demande de Timothée : éprouver au doigt, dans le simulateur iOS, les deux apps
 (`/verifier-constats`) se fait après, à part, puis un lot sur go.
 
 > **État : les cinq appareils sont passés** (iPhone 17e, 18 Pro et 18 Pro Max ; iPad mini et iPad Pro 13). Le 18 Pro a
-> eu le parcours complet, les autres les défauts majeurs et ce qui change avec la taille. Reste Safari **connecté**.
+> eu le parcours complet, les autres les défauts majeurs et ce qui change avec la taille. Les défauts majeurs ont été refaits dans Safari,
+> connecté, sur le Pro Max.
 
 **Méthode.**
 1. iPhone 17e, 18 Pro et 18 Pro Max, iPad mini (A20 Pro) et iPad Pro 13 pouces (M5) simulés, iOS 27.2. Les deux apps
@@ -18,7 +19,7 @@ Demande de Timothée : éprouver au doigt, dans le simulateur iOS, les deux apps
    build. Les points (pt) sont lus sur les captures (1 pt = 1,79 px de
    capture sur iPhone 18 Pro, 1,86 sur 17e, 1,64 sur Pro Max, 1,2 sur iPad mini, 0,93 sur iPad Pro).
 5. « Attendu » n'est écrit que s'il ne va pas de soi. Sauf mention : iPhone 18 Pro, app installée.
-6. 45 captures jointes dans `docs/app-installee-2026-12-16/`, recadrées quand elles montraient des noms.
+6. 48 captures jointes dans `docs/app-installee-2026-12-16/`, recadrées quand elles montraient des noms.
 
 ## Les dix choses à corriger en premier
 
@@ -171,6 +172,26 @@ Demande de Timothée : éprouver au doigt, dans le simulateur iOS, les deux apps
   [2e toucher](app-installee-2026-12-16/31-ipad-pro-2e-toucher.png)
 - iPad mini : [pastilles](app-installee-2026-12-16/19-ipad-pastilles.png) ·
   [après un toucher](app-installee-2026-12-16/19-ipad-pastille-rouge.png)
+
+## Propre à l'app installée, ou aussi dans Safari ?
+
+Refait dans Safari, connecté, iPhone 18 Pro Max.
+
+| Défaut | Dans Safari |
+|---|---|
+| C1 zoom à la connexion | **Pareil** : agrandi une fois connecté, onglets coupés. [capture](app-installee-2026-12-16/35-safari-onglets-coupes.png) |
+| C2 page rétrécie | Non reproduit |
+| C3 retour vers Connexion | Même cause : la setlist ouverte, la flèche de retour de Safari reste grise |
+| C4, C5 fenêtre interne, marge du bas | Non rejoués : cette fenêtre n'existe que dans l'app installée |
+| C6 bande blanche | **Pareil**, en haut et en bas du noir. Aucun halo sur les écrans passés |
+| C7 éjection du mode louange | **Pareil**, mais la flèche « › » permet de revenir |
+| C8 scan couché | **Pire** : 14 % de la largeur. [capture](app-installee-2026-12-16/33-safari-scan-couche.png) |
+| C9 Planning au 11/10 | **Pareil** |
+| C10 index A–Z | **Pareil**, l'avatar est à moitié couvert. [capture](app-installee-2026-12-16/34-safari-index-avatar.png) |
+| C11 pastilles | Non essayé (iPad) |
+
+À retenir : C1, C6 (la bande), C7, C8, C9 et C10 sont des défauts du site ; les corriger sert aux deux. Dans Safari, une
+seule connexion vaut pour GCC et GCC Louange.
 
 ## Les autres constats, par famille
 
@@ -329,7 +350,7 @@ peut-être être retirée puis remise : à vérifier au moment du lot.
 - **iPad** : C7 non rejoué ; pas d'essai du sombre, du 中文, du Profil, des salles ni du Back-Office ; pas deux apps côte
   à côte.
 - **Réseau coupé ou lent, hors ligne** : en local, `sw.js` ne garde rien ; le simulateur partage le réseau du Mac.
-- **Comparaison avec Safari** : écrans sans session seulement. Les autres demandent une connexion dans Safari aussi.
+- **Comparaison avec Safari** : iPhone seulement, et les défauts majeurs seulement.
 - **Navigation 2.0 éteinte** (l'état par défaut) : écrans différents non rejoués.
 - Dessin au crayon (la barre s'ouvre et se ferme bien ; un trait s'enregistrerait), `/annonces`, `/profil`, page 404
   connecté, déconnexion, session expirée, mailto, partage, navigation privée.
