@@ -4,38 +4,40 @@ Demande de Timothée : éprouver au doigt, dans le simulateur iOS, les deux apps
 « GCC Louange »). Consigne : `docs/consigne-app-installee-rude-epreuve.md`. **Aucune correction ici** : le tri
 (`/verifier-constats`) se fait après, à part, puis un lot sur go.
 
-> **État : iPhone 18 Pro fait. iPad mini, iPad Pro 13, iPhone 17e et iPhone 18 Pro Max pas encore essayés.** Voir « Ce
-> qui n'a pas été essayé ».
+> **État : iPhone 18 Pro, iPad mini et iPad Pro 13 faits. iPhone 17e et iPhone 18 Pro Max pas encore essayés.** Voir
+> « Ce qui n'a pas été essayé ».
 
 **Méthode.**
-1. iPhone 18 Pro simulé, iOS 27.2. Les deux apps ajoutées à l'écran d'accueil depuis Safari, ouvertes par leur icône.
+1. iPhone 18 Pro, iPad mini (A20 Pro) et iPad Pro 13 pouces (M5) simulés, iOS 27.2. Les deux apps
+   ajoutées à l'écran d'accueil depuis Safari et ouvertes par leur icône (sur l'iPad Pro, GCC Louange y était déjà).
 2. `npm run dev` local, branche `sous-domaines` à 585a4d71. Navigation 2.0 **allumée** (`NEXT_PUBLIC_NAVIGATION_2=1`,
    pour avoir `/accueil`) : elle est éteinte par défaut. Les constats marqués **[NAV2]** en dépendent.
 3. Compte principal de Timothée, sur son accord, en lecture seule. Seule exception, qu'il a permise : les réglages de
    lecture de GCC Louange (thème, taille), essayés puis remis (Clair, 100 %, Pages, Ordre joué).
 4. Tout au doigt : touchers, glissements, pincements, clavier de l'écran, rotation. Aucun test, aucune mesure, aucun
-   build. Les points (pt) sont lus sur les captures (1 pt = 1,79 px de capture).
+   build. Les points (pt) sont lus sur les captures (1 pt = 1,79 px de capture
+   sur iPhone, 1,2 sur iPad mini, 0,93 sur iPad Pro).
 5. « Attendu » n'est écrit que s'il ne va pas de soi. Sauf mention : iPhone 18 Pro, app installée.
-6. 22 captures jointes dans `docs/app-installee-2026-12-16/`, recadrées quand elles montraient des noms.
+6. 32 captures jointes dans `docs/app-installee-2026-12-16/`, recadrées quand elles montraient des noms.
 
 ## Les dix choses à corriger en premier
 
-1. **La page s'agrandit quand on touche un champ, et reste agrandie** (l'exemple de Timothée). Connexion : toucher
-   Email ou Mot de passe agrandit la page (marges de 16 à 3 pt). Dans GCC Louange, après « Se connecter », l'app s'ouvre
-   **encore agrandie** : titre « À venir » et « + » hors champ, la page glisse de côté, et il faut la pincer. → C1
-2. **Page rétrécie à environ 85 %** : mode louange de GCC, téléphone couché, métronome ouvert, on redresse. → C2
-3. **GCC Louange : le geste de retour mène à Connexion alors qu'on est connecté.** → C3
-4. **GCC Louange : un chant touché dans une fiche d'Harmonie fait sortir de l'app**, dans une fenêtre de navigateur où
+1. **iPhone : la page s'agrandit quand on touche un champ, et reste agrandie** (l'exemple de Timothée). Dans GCC
+   Louange, après « Se connecter », l'app s'ouvre encore agrandie et glisse de côté. → C1
+2. **iPad, GCC Louange en fenêtre étroite : les pastilles d'iPadOS recouvrent le bouton ♫.** Le toucher
+   fait venir la rouge, qui ferme l'app, juste à sa place. → C11
+3. **La bande de l'heure ne va pas avec la page** (« je le trouve moche », Timothée) : halo clair et titres floutés sur
+   iPad, bande blanche au-dessus du noir, ou noire au-dessus du blanc. → C6
+4. **GCC Louange : le geste de retour mène à Connexion alors qu'on est connecté.** → C3
+5. **GCC Louange : un chant touché dans une fiche d'Harmonie fait sortir de l'app**, dans une fenêtre de navigateur où
    deux barres se superposent. → C4
-5. **GCC Louange : après une telle fenêtre, la marge du bas (34 pt) est perdue partout**, jusqu'à ce qu'on tue l'app.
-   → C5
-6. **GCC Louange : la bande de l'heure ne suit pas le thème** : blanche au-dessus du noir, ou noire au-dessus du blanc.
-   → C6
+6. **GCC Louange, iPhone : après une telle fenêtre, la marge du bas (34 pt) est perdue partout**, jusqu'à ce qu'on tue
+   l'app. → C5
 7. **GCC, mode louange : glisser depuis le bord gauche éjecte du mode louange et de la setlist**, en plein service.
    → C7
-8. **Un scan 简谱 couché devient illisible** : environ 22 % de la largeur, plus petit que debout (les deux apps). → C8
+8. **iPhone : un scan 简谱 couché devient illisible**, environ 22 % de la largeur (les deux apps). → C8
 9. **Le Planning s'ouvre sur le 11 octobre** un 16 décembre, même depuis « Voir dans le planning » du 20 décembre. → C9
-10. **Liste des chants : l'index A–Z recouvre l'avatar et coupe le bouton « Chants ».** → C10
+10. **iPhone : page rétrécie à environ 85 %** : mode louange de GCC, couché, métronome ouvert, on redresse. → C2
 
 ## Les dix, en détail
 
@@ -43,7 +45,8 @@ Demande de Timothée : éprouver au doigt, dans le simulateur iOS, les deux apps
 - Étapes : GCC ou GCC Louange, `/login`, toucher Email. Puis Mot de passe, puis Se connecter.
 - Attendu : la page ne change pas de taille. Obtenu : agrandie d'environ 7 %, d'un champ à l'autre ; dans GCC Louange,
   encore agrandie une fois connecté, et décalée.
-- Safari : **pareil**, donc pas propre à l'app installée ; mais l'app n'a ni barre ni bouton pour s'en sortir.
+- **iPad : ne se produit pas** (champ Email, GCC, iPad mini).
+- Safari d'iPhone : **pareil**, donc pas propre à l'app installée ; mais l'app n'a ni barre ni bouton pour s'en sortir.
 - Contre-exemple : les recherches à 16 px (`/setlists`, `/songs`, Accords) n'agrandissent rien. Va dans le sens de la
   piste 3 de la consigne (champ du site à 15 px).
 - [app](app-installee-2026-12-16/01-login-zoom.png) ·
@@ -53,6 +56,7 @@ Demande de Timothée : éprouver au doigt, dans le simulateur iOS, les deux apps
 **C2. Page rétrécie après rotation** (familles 6 et 9)
 - Étapes : GCC, une setlist, ▷ Louange, tourner couché, ouvrir ♩, redresser.
 - Obtenu : toute la page à environ 85 %. Fermer le métronome la ramène à 100 %. Ouvert directement debout : 100 %.
+- **iPad mini : ne se produit pas.**
 - [rétrécie](app-installee-2026-12-16/02-retrecie-apres-rotation.png) ·
   [normale](app-installee-2026-12-16/02-normal.png)
 
@@ -83,7 +87,18 @@ Demande de Timothée : éprouver au doigt, dans le simulateur iOS, les deux apps
 - Obtenu : bande blanche de 62 pt au-dessus du noir, même iPhone en mode sombre. La couleur semble prise au chargement :
   rechargée pendant que l'iPhone était en sombre, elle est restée noire au-dessus d'une page claire ou sépia. La liste
   des setlists, toujours noire, a la même bande blanche.
-- GCC suit bien son propre thème.
+- GCC suit bien son propre thème. Mais une fiche ou une feuille ouverte (voile gris) a la même bande claire au-dessus.
+- **iPad : un flou dégradé s'ajoute.** Au lancement, GCC Louange est nette. Outils, Théorie musicale, « ‹ Lecteur » : le
+  même chant et le même tiroir ont maintenant un halo clair, le titre et les icônes sont brouillés, jusqu'à ce qu'on
+  ferme l'app. Pareil juste après la connexion. Le déclencheur observé : être passé par une page qui défile.
+- Juste après la connexion (iPad mini), la page est en plus remontée d'environ 25 pt : « À venir », « + », le nom de la
+  setlist et « ‹ » sont illisibles, et une bande blanche de 25 pt paraît en bas.
+- GCC sur iPad est touchée aussi : titre du chant au mode louange, et **toute la barre** de la setlist en vue Accords.
+- C'est le cas 3 du diagnostic du 06/12 : **reproduit sur iPad**, pas sur iPhone.
+- iPad : [au lancement](app-installee-2026-12-16/17-ipad-barre-nette.png) ·
+  [après Théorie](app-installee-2026-12-16/17-ipad-barre-halo.png) ·
+  [après connexion](app-installee-2026-12-16/18-ipad-decalee-apres-connexion.png) ·
+  [barre de la setlist](app-installee-2026-12-16/21-ipad-setlist-floutee.png)
 - [blanche sur noir](app-installee-2026-12-16/06-bande-blanche.png) ·
   [noire sur clair](app-installee-2026-12-16/06-bande-noire.png)
 
@@ -97,12 +112,14 @@ Demande de Timothée : éprouver au doigt, dans le simulateur iOS, les deux apps
 **C8. Scan couché** (famille 9)
 - Étapes : 恒久恒久以前 (GCC, mode louange) ou 这里有荣耀 (GCC Louange), tourner couché.
 - Obtenu : la page entière tient en hauteur, sur environ 22 % de la largeur. La frise ne montre plus qu'une section.
+- **iPad : lisible** couché, sur les deux tailles.
 - [debout](app-installee-2026-12-16/09-scan-debout.png) · [couché](app-installee-2026-12-16/09-scan-couche.png)
 
 **C9. Planning au mauvais dimanche** (famille 12) **[NAV2 pour l'Accueil]**
 - Étapes : Accueil, « Culte Franco » du 20 décembre, « Voir dans le planning ».
 - Attendu : le 20 décembre. Obtenu : 11/10 en tête et « Seulement mes dates » allumé, donc le 20/12 n'est **pas** dans la
   page. Filtre éteint, elle commence au 4/10 : dix dimanches passés à faire défiler.
+- iPad, les deux tailles : pareil, la page n'a que 11/10, 18/10, 22/11 et 29/11.
 - Même chose au Back-Office, Planning : 11/10 et « Mes dates » allumé, sur l'écran fait pour remplir les cases des
   autres.
 - Piste : `PlanningGrille.tsx` sait se placer sur une date (`?case=…`), mais `AccueilNav2.tsx` ne la lui donne pas.
@@ -113,7 +130,23 @@ Demande de Timothée : éprouver au doigt, dans le simulateur iOS, les deux apps
 - Étapes : GCC, Louange, Chants, page en haut.
 - Obtenu : la colonne A–Z passe sur l'avatar et sur le bord du sélecteur Setlists | Chants. Quand l'index disparaît
   (recherche sans résultat), les deux sont entiers.
-- [capture](app-installee-2026-12-16/10-index-az.png)
+- iPad debout : rien de recouvert. iPad en fenêtre étroite : pareil que sur iPhone. iPad mini couché : l'index est coupé
+  en haut, A absent et B à moitié.
+- [iPhone](app-installee-2026-12-16/10-index-az.png) ·
+  [iPad, fenêtre étroite](app-installee-2026-12-16/22-ipad-index-avatar.png) ·
+  [iPad couché](app-installee-2026-12-16/23-ipad-index-coupe.png)
+
+**C11. Pastilles de fenêtre sur les boutons** (familles 7 et 9)
+- Étapes : iPad mini couché, GCC Louange, tirer le coin en bas à droite vers la gauche jusqu'à une fenêtre étroite qui
+  touche encore le haut de l'écran. Faire venir la barre, toucher ♫.
+- Attendu : le panneau des chants. Obtenu : les pastilles couvrent ♫ et mordent le bouton voisin ; le toucher les
+  agrandit, et la rouge vient à la place de ♫ (second toucher non fait ; la rouge, essayée ailleurs, ferme l'app). Barre masquée, elles couvrent le titre du scan.
+- La fenêtre qui flotte sans toucher le haut n'a pas le défaut : la barre descend sous les pastilles.
+- GCC : mode louange, Accueil et Planning laissent leur place aux pastilles (fenêtre flottante) ; dans une fenêtre qui
+  touche le haut, elles mordent le titre « Louange ».
+- C'est le cas 2 du diagnostic du 06/12 : **reproduit**.
+- [pastilles](app-installee-2026-12-16/19-ipad-pastilles.png) ·
+  [après un toucher](app-installee-2026-12-16/19-ipad-pastille-rouge.png)
 
 ## Les autres constats, par famille
 
@@ -156,7 +189,11 @@ Demande de Timothée : éprouver au doigt, dans le simulateur iOS, les deux apps
   grise (Back-Office).
 - Feuille ouverte sur un chant ou au mode louange : le voile sombre s'arrête sous l'heure, qui reste blanche.
 - Setlist de GCC Louange : le bouton « ‹ » est rogné à gauche.
-- Les trois cas du diagnostic du 06/12 : les cas 1 (barre d'onglets) et 3 (bande floue) **non reproduits** sur iPhone.
+- **iPad : de la fenêtre étroite au plein écran, le Planning reste 21 pt trop haut**, titre et avatar floutés, jusqu'à ce
+  qu'on change d'onglet. [obtenu](app-installee-2026-12-16/20-ipad-planning-apres-fenetre.png) ·
+  [normal](app-installee-2026-12-16/20-ipad-planning-normal.png)
+- Les trois cas du diagnostic du 06/12 : cas 1 (barre d'onglets) **non reproduit** ; cas 2 (pastilles) **reproduit** sur
+  iPad, C11 ; cas 3 (bande floue) **reproduit** sur iPad, C6, pas sur iPhone.
 
 ### 8. Clavier
 - Recherche de `/setlists` : la touche bleue ne fait rien ; « Aucun résultat » ne dit pas que « Mes services » filtre ;
@@ -170,10 +207,14 @@ Demande de Timothée : éprouver au doigt, dans le simulateur iOS, les deux apps
 - Mode louange couché : la bulle du métronome dépasse du bas ; le titre du chant est écrit deux fois.
 - Sortie du mode louange après rotation et clavier : setlist décalée de 65 pt, retour hors champ. Sans rotation ni
   clavier : d'aplomb.
+- iPad mini couché, GCC : la bulle du métronome dépasse du bas.
+- iPad, GCC Louange : debout, le chant tient sur une colonne et laisse la moitié droite vide ; crayon et signet
+  n'apparaissent dans la barre que couché.
 
 ### 10. Gestes maladroits
 - Index A–Z : dans GCC Louange, glisser ne fait rien. Dans GCC, glisser marche, mais lâché en mouvement il file à Z.
-- GCC Louange : passer de Métronome à Outils demande deux touchers, le premier ferme seulement.
+- GCC Louange : passer de Métronome à Outils demande deux touchers, le premier ferme seulement (iPhone et iPad).
+- Bien : demi-page au mode louange de GCC (iPad Pro, couché).
 - Bien : rafale de touchers au mode louange ; toucher l'heure remonte la liste.
 
 ### 11. Contenus extrêmes, 中文, sombre
@@ -210,23 +251,51 @@ Demande de Timothée : éprouver au doigt, dans le simulateur iOS, les deux apps
 - Salles, Grille : s'ouvre à 8 h à 18 h passées.
 - Guide sur iPhone : captures d'ordinateur, et un « onglet Chants » qui n'existe pas au téléphone.
 - « Touchez un temps » (vous) alors que l'app tutoie. Inscription : « GCC Louange » sous « Grace Church ».
+- **Setlist de GCC en deux colonnes (iPad Pro, vue Accords) : le bloc en haut de la colonne de droite perd son nom**, un
+  tiret seul au lieu de « Refrain ». [capture](app-installee-2026-12-16/21-ipad-setlist-floutee.png)
+- Quitter le mode louange sur le chant 2 ramène au chant 1 de la setlist.
+- Planning sur iPad : les noms sont coupés à sept ou huit lettres, le sien compris, même sur 13 pouces debout.
+- Chants chinois : rangés par pinyin avec les autres dans GCC ; après Y et par caractère dans GCC Louange, où l'index ne
+  donne que huit caractères.
+- Mode louange de GCC, même panneau : « ton compte s'en souviendra », puis « Retenu sur cet appareil ».
+- Setlist du 20/12, Roi des Rois : une adresse YouTube brute sert de note de section, deux fois.
+- iPad couché, Louange : environ 190 pt vides au-dessus du détail ; sur iPad Pro, les deux cartes de droite sont 24 pt plus bas
+  que celle des chants. Page de la fête : contenu serré à gauche, et des noms tantôt abrégés, tantôt complets.
+- Théorie musicale : l'armure s'écrit « 1 # », les notes « Fa♯ ».
+- Dans le Dock d'iPad, les deux apps (même icône, sans nom) ne se distinguent pas.
 - Donnée de la base : « Groupe Fidelité », sans accent.
 
-## Demande de Timothée, hors constats
+## Demandes de Timothée, hors constats
 
-« La première page quand on se connecte sur l'app des musiciens, c'est pas mieux de la changer ? » Avis : oui. Elle montre
+**1. Première page de GCC Louange.** « La première page quand on se connecte sur l'app des musiciens, c'est pas mieux de la changer ? » Avis : oui. Elle montre
 neuf setlists de toute l'église, sans distinguer les siennes ni donner accès aux chants, aux outils ou au compte. Piste :
 le prochain service en grand avec « Jouer », « Reprendre » le dernier chant, puis les autres setlists, Chants et Outils.
 À revoir avec D13. C'est une demande de design : planche, puis go.
 
+**2. Ne se connecter qu'une fois pour les deux apps.** Aujourd'hui, deux connexions : la session est rangée dans l'app où
+elle est faite, et iOS sépare les apps de l'écran d'accueil. Deux voies :
+- **Une seule app installée** (recommandé) : GCC ouvre déjà GCC Louange depuis le Profil, connectée. Il y manque un
+  retour vers GCC (cul-de-sac, famille 1) et un accès plus direct. Ne vaut que sur le même domaine : sur
+  `musiciens.<domaine>`, la session est séparée aussi (`porte.ts`), et la spec exclut la session commune (ligne 68).
+- **Deux icônes** : GCC donne un code à usage unique que GCC Louange échange contre une session. Serveur et sécurité à
+  écrire ; une étape reste à faire à la main.
+
+**3. Faire disparaître la barre de Safari en haut** (iPhone : C3 et C4 ; iPad : à la connexion). Elle vient de la portée
+du manifeste, `/musiciens`, alors que Connexion est à `/login`. GCC avait le même défaut, réglé par `scope: "/"`
+(`manifest.ts`, 13/11). Deux voies : la même portée « / », en prévoyant alors un retour depuis les pages de GCC ; ou une
+page Connexion sous `/musiciens/` et des liens de chant qui restent dans le lecteur. Une app déjà installée devra
+peut-être être retirée puis remise : à vérifier au moment du lot.
+
 ## Ce qui n'a pas été essayé, et pourquoi
 
-- **iPad mini, iPad Pro 13, iPhone 17e, iPhone 18 Pro Max** : l'accès du simulateur à l'iPad mini n'a pas été accordé
-  pendant la session ; les autres n'ont pas été demandés. Donc rien sur la fenêtre étroite ni sur le cas 2 du diagnostic.
+- **iPhone 17e, iPhone 18 Pro Max** : l'accès du simulateur à l'iPhone 17e, demandé le 16/12, est resté sans réponse ;
+  l'autre n'a pas été demandé.
+- **iPad** : C3, C4, C5 et C7 non rejoués ; pas d'essai du sombre, du 中文, du Profil, des salles ni du Back-Office ; pas deux apps côte à côte ; sur
+  iPad Pro, pas de fenêtre étroite.
 - **Réseau coupé ou lent, hors ligne** : en local, `sw.js` ne garde rien ; le simulateur partage le réseau du Mac.
 - **Comparaison avec Safari** : écrans sans session seulement. Les autres demandent une connexion dans Safari aussi.
 - **Navigation 2.0 éteinte** (l'état par défaut) : écrans différents non rejoués.
-- Demi-page, dessin au crayon, cours d'Harmonie, RD-2000, `/annonces`, `/profil`, page 404 connecté, déconnexion,
+- Dessin au crayon, `/annonces`, `/profil`, page 404 connecté, déconnexion,
   session expirée, YouTube, mailto, partage, navigation privée.
 - Notifications : interrupteur vu, non touché (il écrirait dans la base). Rien n'est demandé d'office.
 - Vitesse et son : non jugeables en mode développement et au simulateur.
