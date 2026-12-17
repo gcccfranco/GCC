@@ -453,7 +453,11 @@ export default function SetlistsPage() {
     setASupprimerDefinitivement(null);
   }
 
-  const emptyMessage = query
+  // « Mes services » allumé filtre aussi la recherche : le dire, et pouvoir l'ôter d'ici (D2, 17/12/2026).
+  const rechercheFiltree = !!query && tab !== "mine" && onlyMine && !!profile?.planningName;
+  const emptyMessage = rechercheFiltree
+    ? t("setlists.list.emptySearchMine")
+    : query
     ? t("setlists.list.emptySearch")
     : tab === "mine"
     ? t("setlists.list.emptyPrivate")
@@ -683,6 +687,10 @@ export default function SetlistsPage() {
               /* Qui peut créer a « + Nouvelle setlist » dans l'en-tête : pas de seconde action ici (R7). */
               tab === "upcoming" && !query && !canCreate ? (
                 <p className="text-sm text-muted-foreground">{t("setlists.list.emptyUpcomingHint")}</p>
+              ) : rechercheFiltree ? (
+                <button type="button" onClick={() => setOnlyMine(() => false)} className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground">
+                  {t("setlists.list.searchAll")}
+                </button>
               ) : undefined
             }
           >

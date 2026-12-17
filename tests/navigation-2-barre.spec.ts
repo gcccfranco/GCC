@@ -24,6 +24,14 @@ test("sans session, une page de l'app ouvre la connexion, puis y revient", async
   await expect(page.locator("header.barre-haut")).toBeHidden();
 });
 
+// D2 (docs/spec-corrections-app-installee.md) : une adresse inconnue demandait la connexion, sans dire qu'elle n'existe pas.
+test("sans session, une adresse inconnue le dit", async ({ page }) => {
+  await page.goto("/adresse-inconnue");
+  await expect(page.getByText("Page introuvable")).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1500);
+  await expect(page).toHaveURL(/\/adresse-inconnue\/?$/);
+});
+
 test("les chants et les évènements ne s'ouvrent plus sans session", async ({ page }) => {
   for (const adresse of ["/songs", "/evenements", "/"]) {
     await page.goto(adresse);

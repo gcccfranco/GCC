@@ -23,7 +23,7 @@ test("un serviteur : carte, Mon église, Réglages, Aide ; ni Mes applis ni droi
   await expect(page.getByRole("heading", { level: 1, name: "Profil" })).toBeVisible();
   await expect(page.getByTestId("outils-compte")).toBeVisible();
   const eglise = page.getByRole("region", { name: "Mon église" });
-  await expect(eglise.getByRole("link", { name: /Mes dates/ })).toHaveAttribute("href", /^\/mes-services\/?$/);
+  await expect(eglise.getByRole("link", { name: /Mes dates/ })).toHaveAttribute("href", /^\/mes-services\/?\?depuis=moi$/);
   await expect(eglise.getByRole("link", { name: "Mes absences" })).toHaveAttribute("href", /^\/profil\/?#absences$/);
   await expect(eglise.getByRole("link", { name: "Mes équipes" })).toBeVisible();
   await expect(page.getByTestId("mes-applis")).toHaveCount(0);
@@ -83,6 +83,12 @@ test("les pages empilées ramènent au Profil", async ({ page }) => {
   await sheetsVides(page);
   await signInAs(page, SERVITEUR, {}, "/profil");
   await expect(page.getByRole("link", { name: "Profil" }).first()).toHaveAttribute("href", /^\/moi\/?$/);
+  // D2 (docs/spec-corrections-app-installee.md) : Mes tâches, et Mes équipes sur un groupe, n'avaient pas de retour.
+  for (const [chemin, titre] of [["/taches", "Tâches"], ["/equipes?groupe=paix", "Équipes"]]) {
+    await page.goto(chemin);
+    await expect(page.getByRole("heading", { level: 1, name: titre })).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("main").getByRole("link", { name: "Profil", exact: true }).filter({ visible: true }).first()).toHaveAttribute("href", /^\/moi\/?$/);
+  }
 });
 
 test.describe("planningsARemplir (module pur)", () => {

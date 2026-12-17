@@ -25,6 +25,29 @@ async function ouvrirMetronome(page: Page) {
 }
 
 test.describe("app Musiciens : Métronome et Diapason", () => {
+  // D2 (docs/spec-corrections-app-installee.md) : le premier toucher fermait seulement le métronome.
+  test("du Métronome à Outils ou à Rechercher en un seul toucher ; son propre bouton le ferme", async ({ page }) => {
+    await ouvrirApp(page, MUSICIEN, docs, `/musiciens/setlists/${ID}?chant=1`);
+    const toucher = async (b: string) => {
+      const r = (await page.locator(`[data-ilot-bouton="${b}"]`).boundingBox())!;
+      await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+    };
+    await ouvrirMetronome(page);
+    await toucher("rechercher");
+    await expect(page.locator('[data-popover-ilot="rechercher"]')).toBeVisible();
+    await expect(pop(page)).toHaveCount(0);
+    await toucher("metronome");
+    await expect(pop(page)).toBeVisible();
+    await toucher("outils");
+    await expect(page.locator('[data-panneau-musiciens="panneau-outils"]')).toBeVisible();
+    await expect(pop(page)).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.locator('[data-panneau-musiciens="panneau-outils"]')).toHaveCount(0);
+    await ouvrirMetronome(page);
+    await toucher("metronome");
+    await expect(pop(page)).toHaveCount(0);
+  });
+
   test("le popover naît sous son bouton ; le métronome part du tempo du chant (♩ 92, pas 72)", async ({ page }, info) => {
     await ouvrirApp(page, MUSICIEN, docs, `/musiciens/setlists/${ID}?chant=1`);
     await ouvrirMetronome(page);

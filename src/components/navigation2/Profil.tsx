@@ -90,7 +90,7 @@ export function ProfilNav2() {
     <section aria-label={t("nav2.monEglise")} className={SECTION}>
       <Group title={t("nav2.monEglise")}>
         <GroupRow
-          href="/mes-services"
+          href="/mes-services?depuis=moi"
           leading={<CalendarCheck />}
           trailing={servicesEnCours || servicesEnErreur ? undefined : t("mesServices.upcomingCount", { count: aVenir.length })}
           chevron

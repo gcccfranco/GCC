@@ -413,3 +413,22 @@ test("libellés en chinois : le bloc 练习, ses phrases et ses champs", async (
   await expect(ligne(page, /^10 分钟后停止$/)).toBeVisible();
   await expect(champ(page, "jusqua")).toHaveAccessibleName("目标速度");
 });
+
+// D2 (docs/spec-corrections-app-installee.md) : après un tempo saisi au clavier de l'écran, « T » et « Espace » s'affichaient
+// au téléphone, et un anneau bleu restait sur la feuille puis sur le bouton.
+test("tempo saisi dans le champ : ni raccourcis de clavier au toucher, ni anneau sur le bouton après la fermeture", async ({ page }) => {
+  await ouvrir(page, ["avec-nous"]);
+  await ouvrirPanneau(page);
+  await panneau(page).locator("[data-tempo-valeur]").click();
+  await page.keyboard.type("100");
+  await page.keyboard.press("Enter");
+  await expect(panneau(page).locator("[data-tempo-valeur]")).toHaveText("100");
+  if (!(await page.evaluate(() => matchMedia("(pointer: fine)").matches))) await expect(panneau(page).locator("kbd")).toHaveCount(0);
+  // La feuille du téléphone a sa croix ; le popover se ferme en touchant à côté.
+  const croix = panneau(page).getByRole("button", { name: "Fermer" });
+  if (await croix.count()) await croix.click();
+  else await page.mouse.click(4, page.viewportSize()!.height / 2);
+  await expect(panneau(page)).toHaveCount(0);
+  const anneau = await page.evaluate(() => { const a = document.activeElement as HTMLElement; return a === document.body ? "" : getComputedStyle(a).boxShadow + getComputedStyle(a).outlineStyle; });
+  expect(anneau).not.toMatch(/0px 0px 0px 2px|solid|auto/);
+});

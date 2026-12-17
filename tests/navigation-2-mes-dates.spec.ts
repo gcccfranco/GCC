@@ -45,6 +45,21 @@ test("une liste : toutes mes dates, retour vers l'Accueil, aucune feuille ouvert
   await expect(page.locator('[data-volet="detail"]')).toHaveCount(0);
 });
 
+// D2 (docs/spec-corrections-app-installee.md) : venue du Profil, la page disait « ‹ Accueil ».
+test("venue du Profil, Mes dates y ramène, même après avoir ouvert une date", async ({ page }) => {
+  await ouvrir(page, "/moi");
+  await page.getByRole("region", { name: "Mon église" }).getByRole("link", { name: /Mes dates/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Mes dates" })).toBeVisible();
+  const retour = page.getByRole("link", { name: "Profil", exact: true }).filter({ visible: true }).first();
+  await expect(retour).toHaveAttribute("href", /^\/moi\/?$/);
+  await page.getByRole("link", { name: /4 oct/i }).filter({ visible: true }).first().click();
+  await expect(feuille(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(feuille(page)).toHaveCount(0);
+  await retour.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Profil" })).toBeVisible();
+});
+
 test("une ligne ouvre la feuille : l'équipe puis « Ouvrir la setlist » ; fermer revient à la liste", async ({ page }) => {
   await ouvrir(page, "/mes-services");
   await page.getByRole("link", { name: /4 oct/i }).filter({ visible: true }).first().click();

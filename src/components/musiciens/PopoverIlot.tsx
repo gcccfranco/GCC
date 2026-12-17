@@ -65,7 +65,20 @@ export function PopoverIlot({ id, ancre, largeur, label, onFermer, children }: {
 
   return (
     <>
-      <div data-voile-popover aria-hidden="true" inert={sort} onClick={onFermer} onPointerDown={arreter} onPointerUp={arreter} className="fixed inset-0 z-[10002]" />
+      <div
+        data-voile-popover
+        aria-hidden="true"
+        inert={sort}
+        // Le voile couvre aussi la barre : toucher un autre bouton d'îlot ne faisait que fermer, il fallait deux touchers
+        // (D2, 17/12/2026). Le toucher passe au bouton qu'il visait ; le bouton de ce popover, lui, ferme.
+        onClick={(e) => {
+          const vise = document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest<HTMLElement>("[data-ilot-bouton]")).find(Boolean);
+          onFermer();
+          if (vise && vise.dataset.ilotBouton !== ancre) vise.click();
+        }}
+        onPointerDown={arreter} onPointerUp={arreter}
+        className="fixed inset-0 z-[10002]"
+      />
       <div
         ref={racine}
         id={id}

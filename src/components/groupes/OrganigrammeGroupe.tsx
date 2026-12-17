@@ -12,6 +12,7 @@ import { ChevronRight, Link2, Lock } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 import { libellePoste, postesDeCompte } from "@/lib/groupes/personnes";
 import { EnTetePage } from "@/components/layout/EnTetePage";
+import { NAVIGATION_2 } from "@/lib/navigation2";
 import { BoutonNouveau } from "@/components/layout/BoutonNouveau";
 import { Button } from "@/components/ui/button";
 import { TOUCHER_44 } from "@/lib/toucher44";
@@ -272,6 +273,7 @@ export function OrganigrammeGroupe({
   const page = (
     <>
       <EnTetePage
+        retour={app ? { href: "/moi", label: t(NAVIGATION_2 ? "nav2.profil" : "moi.title") } : undefined}
         titre={app ? t("equipes.title") : t("backOffice.entrees.equipes")}
         sousTitre={app ? t("groupes.app.sousTitre") : t("groupes.sousTitre", { groupe: nomGroupe, count: personnes })}
         action={peutTenir ? <BoutonNouveau label={t("groupes.role.nouveau")} onClick={() => { setErreurForm(""); setForm({ role: null }); }} /> : undefined}

@@ -294,3 +294,22 @@ test.describe("Mes services (A11)", () => {
     await expect(enTete(page).getByText("Ruth K. 出现在排班表中的日期 · 2 个即将到来", { exact: true })).toBeVisible();
   });
 });
+
+// D2 (docs/spec-corrections-app-installee.md) : la touche bleue du clavier ne faisait rien, et « Aucun résultat » ne disait
+// pas que « Mes services » filtrait.
+test("recherche : « Mes services » qui cache le résultat se dit et s'ôte ; Entrée ferme le clavier au toucher", async ({ page }) => {
+  await ouvrir(page, "/setlists", { ...DOCS, "setlists/sl-3": setlist("Culte du 11 octobre", "2026-10-11", "Noé T.") });
+  const champ = page.getByRole("searchbox").first();
+  await expect(ligneSetlist(page, "Culte du 4 octobre")).toBeVisible();
+  await champ.fill("11 octobre");
+  await expect(page.getByText("Aucun résultat parmi tes services.")).toBeVisible();
+  await champ.press("Enter");
+  const tactile = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+  if (tactile) await expect(champ).not.toBeFocused();
+  else await expect(champ).toBeFocused();
+  await page.getByRole("button", { name: "Chercher dans tous les services" }).click();
+  await expect(ligneSetlist(page, "Culte du 11 octobre")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mes services" })).toHaveAttribute("aria-pressed", "false");
+  await champ.fill("introuvable");
+  await expect(page.getByText("Aucun résultat pour cette recherche.")).toBeVisible();
+});

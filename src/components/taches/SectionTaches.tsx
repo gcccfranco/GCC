@@ -14,6 +14,7 @@ import { ListChecks } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { DeuxVolets } from "@/components/layout/DeuxVolets";
 import { EnTetePage } from "@/components/layout/EnTetePage";
+import { NAVIGATION_2 } from "@/lib/navigation2";
 import { Group, GroupRow } from "@/components/ui/group";
 import { TacheLigne } from "@/components/taches/TacheLigne";
 import { FicheTache } from "@/components/taches/FicheTache";
@@ -119,7 +120,7 @@ export function SectionTaches({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative">
       <FournirTaches value={valeur}>
-        {(disposition === "grand" || surLaListe) && <EnTetePage titre={t("taches.title")} />}
+        {(disposition === "grand" || surLaListe) && <EnTetePage retour={NAVIGATION_2 ? { href: "/moi", label: t("nav2.profil") } : undefined} titre={t("taches.title")} />}
         <DeuxVolets
           racine="/taches"
           largeurListe={400}

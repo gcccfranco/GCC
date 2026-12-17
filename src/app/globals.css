@@ -975,6 +975,8 @@
 [data-panneau-temps] [data-accent="fort"] > span { border-width: 3px; font-weight: 700; color: hsl(var(--foreground)); border-color: hsl(var(--foreground)); }
 [data-panneau-temps] [data-accent="moyen"] > span { border-width: 2px; font-weight: 600; }
 [data-panneau-temps] [data-accent="muet"] > span { border-style: dashed; }
+/* Mode louange, dernier geste au doigt (`focusAuPointeur`, PerformanceMode) : pas d'anneau de clavier. Les champs gardent le leur. */
+:root[data-focus-pointeur] :is(button, [role="dialog"]):focus-visible { --tw-ring-shadow: 0 0 #0000 !important; --tw-ring-offset-shadow: 0 0 #0000 !important; outline: none !important; }
 [data-panneau-temps] button:focus-visible > span { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
 @keyframes volet-fondu { from { opacity: 0; } }
 @keyframes volet-fondu-sortie { to { opacity: 0; } }

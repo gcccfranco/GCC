@@ -220,6 +220,8 @@
       "upcoming": "À venir",
       "archived": "Archives",
       "emptySearch": "Aucun résultat pour cette recherche.",
+      "emptySearchMine": "Aucun résultat parmi tes services.",
+      "searchAll": "Chercher dans tous les services",
       "emptyUpcoming": "Aucun culte à venir.",
       "emptyArchived": "Aucune archive.",
       "searchPlaceholder": "Rechercher par titre, leader, date…",

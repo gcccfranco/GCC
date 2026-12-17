@@ -220,6 +220,8 @@
       "upcoming": "即将到来",
       "archived": "历史",
       "emptySearch": "没有找到相关结果。",
+      "emptySearchMine": "在你的服事中没有找到相关结果。",
+      "searchAll": "在所有服事中查找",
       "emptyUpcoming": "暂无即将到来的崇拜。",
       "emptyArchived": "暂无历史记录。",
       "searchPlaceholder": "按标题、带领人或日期搜索…",

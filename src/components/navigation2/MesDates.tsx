@@ -52,6 +52,8 @@ export function MesDatesNav2({ services, aujourdhui, planning, monNom, setlistDe
   const router = useRouter()
   const chemin = usePathname() ?? "/mes-services"
   const requete = useSearchParams()
+  // Le retour dit d'où l'on vient (`?depuis=moi`, posé par le Profil) ; lu une fois : ouvrir une date change l'adresse.
+  const [depuisProfil] = useState(() => requete.get("depuis") === "moi")
   const disposition = useDisposition()
   const [onglet, setOnglet] = useState<Onglet>("upcoming")
   const affiches = onglet === "upcoming"
@@ -65,7 +67,7 @@ export function MesDatesNav2({ services, aujourdhui, planning, monNom, setlistDe
     <div className="relative">
       <EnTetePage
         titre={t("nav2.mesDates")}
-        retour={{ href: "/accueil", label: t("nav2.accueil") }}
+        retour={depuisProfil ? { href: "/moi", label: t("nav2.profil") } : { href: "/accueil", label: t("nav2.accueil") }}
         sousTitre={aVenir > 0 ? t("mesServices.upcomingCount", { count: aVenir }) : undefined}
       />
       <div className={disposition === "grand" ? "max-w-[calc(var(--colonne-liste,720px)+2*var(--marge-page))] px-[var(--marge-page)]" : undefined}>

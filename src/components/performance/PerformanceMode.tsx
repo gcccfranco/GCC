@@ -648,6 +648,8 @@ export function PerformanceMode({
   useEffect(() => {
     // Une touche de navigation ou un caractère : ni Échap, ni une touche de modification seule.
     const vu = (e: KeyboardEvent) => {
+      // Un champ : c'est sans doute le clavier de l'écran (tempo saisi au téléphone), qui n'a pas de raccourcis (D2).
+      if (e.target instanceof HTMLInputElement && e.target.type !== "range") return;
       const navigation = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(e.key);
       if (!navigation && e.key.length !== 1) return;
       setClavierVu(true);
@@ -1878,13 +1880,17 @@ export function PerformanceMode({
   // :focus-visible dès qu'une touche est pressée, Espace compris : la pédale ne peut pas s'y fier.
   const focusAuPointeur = useRef(false);
   useEffect(() => {
-    const auPointeur = () => { focusAuPointeur.current = true; };
-    const auClavier = (e: KeyboardEvent) => { if (e.key === "Tab" || e.key === "Escape") focusAuPointeur.current = false; };
+    // `data-focus-pointeur` (globals.css) : après une saisie au clavier de l'écran, le navigateur croit à un clavier et cernait
+    // de bleu la feuille puis le bouton qui reprend le focus ; tant qu'on touche, pas d'anneau (D2, 17/12/2026).
+    const racine = document.documentElement;
+    const auPointeur = () => { focusAuPointeur.current = true; racine.setAttribute("data-focus-pointeur", ""); };
+    const auClavier = (e: KeyboardEvent) => { if (e.key === "Tab" || e.key === "Escape") { focusAuPointeur.current = false; racine.removeAttribute("data-focus-pointeur"); } };
     window.addEventListener("pointerdown", auPointeur, true);
     window.addEventListener("keydown", auClavier, true);
     return () => {
       window.removeEventListener("pointerdown", auPointeur, true);
       window.removeEventListener("keydown", auClavier, true);
+      racine.removeAttribute("data-focus-pointeur");
     };
   }, []);
 

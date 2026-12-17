@@ -39,6 +39,16 @@ async function ouvrirSections(page: Page) {
 }
 
 test.describe("app Musiciens : menu du chant, Sections, Rechercher", () => {
+  // D2 (docs/spec-corrections-app-installee.md) : seul le petit chevron ouvrait le menu.
+  test("toucher le nom du chant ouvre son menu", async ({ page }) => {
+    await ouvrir(page);
+    await montrerIlots(page);
+    await page.locator("[data-ilot-titre]").click();
+    await expect(menu(page)).toBeVisible();
+    await page.locator("[data-ilot-titre]").click({ force: true });
+    await expect(menu(page)).toHaveCount(0);
+  });
+
   test("Sections : structure en couleurs, un toucher saute à la section ; onglet Setlist, le sommaire", async ({ page }, info) => {
     await ouvrir(page);
     await ouvrirSections(page);

@@ -209,3 +209,15 @@ test("setlist : « Idées d'harmonie » éteint dans Affichage retire la puce Ha
   await reglage.click();
   await expect(puces.first()).toBeVisible();
 });
+
+// D1 (docs/spec-corrections-app-installee.md) : sur l'iPad Pro couché, le bloc en tête de la colonne de droite perdait son
+// nom. Safari ne peint pas un plan à part (`z-index`) qui ouvre une colonne CSS ; Chromium si : on lit donc le plan.
+test("setlist en deux colonnes : le nom de section n'a pas de plan à lui", async ({ page }) => {
+  const plans = () => page.locator("[data-section-nom-bouton]").evaluateAll((l) => [...new Set(l.filter((e) => e.getClientRects().length).map((e) => getComputedStyle(e).zIndex))]);
+  await openPartitions(page);
+  await expect(page.locator("[data-section-nom-bouton]").first()).toBeVisible();
+  // Une colonne (téléphone, tablette debout) : au-dessus de ses voisines.
+  if (page.viewportSize()!.width < 1000) await expect.poll(plans).toEqual(["1"]);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await expect.poll(plans).toEqual(["auto"]);
+});

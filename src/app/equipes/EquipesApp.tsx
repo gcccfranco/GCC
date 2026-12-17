@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { useProfile } from "@/lib/firebase/users";
 import { EquipesClient } from "./EquipesClient";
 import { EnTetePage } from "@/components/layout/EnTetePage";
+import { NAVIGATION_2 } from "@/lib/navigation2";
 import { OrganigrammeGroupe, useOrganigrammes } from "@/components/groupes/OrganigrammeGroupe";
 import { SelecteurGroupes } from "@/components/groupes/SelecteurGroupes";
 import { groupeDe } from "@/lib/groupes/organigramme";
@@ -63,6 +64,7 @@ function Attente({ selecteur, erreur = false, relire }: { selecteur: ReactNode; 
     <div className="relative" aria-busy={!erreur}>
       <div className="relative">
         <EnTetePage
+          retour={{ href: "/moi", label: t(NAVIGATION_2 ? "nav2.profil" : "moi.title") }}
           titre={t("equipes.title")}
           sousTitre={t("groupes.app.sousTitre")}
           apres={
