@@ -30,10 +30,10 @@ jour (un constat faux ou déjà réglé s'écrit ici au lieu d'être corrigé).
 | B5 — C9, Planning au mauvais dimanche | **Vu en partie.** `PlanningGrille.tsx:272-300` ne se place que sur `?case=` ; `AccueilNav2.tsx:237` et `MesDates.tsx:146` ne donnent pas la date ; `:252` : « Seulement mes dates » retire la date demandée de la page. | Sans date demandée : la page se place sur le prochain dimanche. `?date=AAAA-MM-JJ` : la page se place dessus, et si le filtre la cachait, il est levé pour cette visite (sans changer le réglage retenu). « Voir dans le planning » passe la date. Même chose au Back-Office. | `planning-accueil` ou nouvelle spec `planning-date` : ligne du prochain dimanche à l'écran ; `?date=` avec « mes dates » allumé : la ligne est là et visible ; Back-Office |
 | B6 — C8, scan 简谱 couché | **Vu.** `PerformanceMode.tsx` (`fitPage`) : depuis CL-1 une page de scan tient entière en hauteur ; sur un téléphone couché (412 px de haut) elle n'occupait qu'un cinquième de la largeur. | Téléphone couché (hauteur ≤ 500 px, plus large que haut) : `PageScan` reçoit `defile` (rapport hauteur/largeur de la page) et porte le scan dans une zone qui défile vers le bas, à la largeur de l'écran ; retour en haut à chaque page. Ni image ni calque touchés (mêmes positions en % de l'image). Les tracés d'annotation, calés sur la page entière, ne se montrent pas dans cette vue ; annoter repasse en page entière. Tablette et debout : inchangés. | Nouvelle spec `louange-scan-couche` : image ≥ 90 % de la largeur, zone qui défile jusqu'au bas du scan, boîtes du calque aux mêmes positions relatives que debout, chant en texte sans zone de défilement |
 | B7 — C10, index A–Z | **Vu, reproduit ici.** `globals.css:775`, `:832` : la bande de l'index commence à `--nav-h` (un volet) ou `--nav-h + 104px` (deux volets), valeurs de l'ancienne barre du haut. Avec la nouvelle navigation, l'en-tête (avatar, Setlists \| Chants) fait 152 à 158 px : au téléphone l'index (y = 65) passait dessus ; en deux volets il commençait au-dessus de la carte (y = 122 pour une carte à 158), où Safari le coupe. | Sous `data-nav2` seulement : le haut de la bande est le bas de l'en-tête, mesuré une fois par `SongListClient` (`--index-entete`). L'index garde la même boîte au défilement (décision du 16/11/2026 respectée) ; il est un peu plus serré (22 px par lettre au lieu de 24 sur un téléphone de 839 px). Navigation éteinte : rien ne change (le constat ne s'y produit pas : pas d'avatar ni de sélecteur dans l'en-tête). | `navigation-2-louange` (cinq dispositions) : index sous l'en-tête, aucun recouvrement avec le sélecteur ni l'avatar, « A » dans la carte, même boîte après défilement ; iPad mini couché (1 133 × 744) : de A à Z dans la carte. Éteint : `agencement-v18-chants` (« même boîte »). **La coupe par Safari : à vérifier sur le Mac** |
-| B8 — C6, bande de l'heure | **Le code montre une cause plausible.** Tout ce que dit le rapport (« la couleur semble prise au chargement », noire après un rechargement iPhone en sombre, « GCC suit bien son propre thème ») et le tableau du § 8 (changer le fond en cours de route : sans effet) s'explique si iOS prend la couleur du bandeau au fond de la page à son premier affichage. Or sous `/musiciens` ce fond est celui du thème du site (`next-themes`, réglage de l'iPhone : `layout.tsx:75`), et le thème du lecteur ne le change qu'après coup (`useThemeScene.ts:26`). | `src/lib/musiciens/fondApp.ts` : un script en ligne de `musiciens/layout.tsx` pose `data-fond-app` avant le premier dessin, d'après le thème du lecteur retenu (`perf-theme`, `perf-sepia`) ; `globals.css` donne à `html` et `body` le fond de ce thème. C'est l'essai « fond sombre dès le premier affichage », noté « pas essayé » au § 8 ; aucun essai du tableau n'est refait, pas de `black-translucent`. Le panneau des listes, toujours sombre, garde un bandeau clair si le thème du lecteur est clair : une seule couleur par lancement. Le flou de l'iPad n'est pas traité ici : voir la ligne suivante. | `app-musiciens-options` : thème Sombre retenu, appareil en clair, fond noir dès la première image après rechargement ; le fond suit Sépia puis Clair ; hors de l'app, attribut retiré. **Codé, à vérifier sur le Mac** : un changement de thème ne se verra sur le bandeau qu'au lancement suivant |
-| B8 — C6, flou en haut (iPad surtout ; Timothée, 16/12 : « il y a toujours le flou en haut qui cache des choses ») | **Effet d'iOS 26, pas de notre code.** Cherché le 16/12 : rien chez Apple ; des rapports d'autres projets et des tickets WebKit (indices, pas certitudes) décrivent un voile dégradé posé par le système sous l'heure dans les apps de l'écran d'accueil, qu'aucun réglage n'éteint. Trois indices utiles : (1) il se voit quand la page a défilé ou reste décalée vers le haut, ce que le rapport décrit aussi (25 pt après la connexion, 21 pt au Planning, 62 pt depuis le Profil) : ces décalages viennent de notre code, voir D ; (2) WebKit 305546 (Safari 26.2) : un élément fixe en haut dont le fond diffère de celui de la page donne sa couleur au bandeau, puis une ombre après un changement de page sans rechargement, soit « net au lancement, halo après Théorie musicale » ; (3) plusieurs projets disent qu'une bande fixe, pleine largeur, unie, collée en haut fait remplacer le flou par une couleur plate, d'autres que non. | Rien de codé pour le flou lui-même. Codé ailleurs : les décalages de page (D) et le fond de page égal à celui du lecteur (C6, ligne du dessus). La bande fixe unie ressemble à l'essai n° 4 du tableau du § 8 (à ne pas refaire) : question posée à Timothée avant tout essai. | **À vérifier sur le Mac** (liste en fin de spec) |
-| B8 — C5, marge du bas perdue | **Le code ne montre pas la cause.** Toutes les marges du bas lisent `env(safe-area-inset-bottom)` (`--sab`, `globals.css`) ; rien ne la retient ni ne la remet à zéro. Hypothèse : au retour de la fenêtre Safari ouverte par « Ouvrir GCC » (lien hors de la portée du manifeste), iOS rend 0 pour cette valeur jusqu'à la fermeture de l'app. | Rien de codé. À voir sur le Mac, dans l'inspecteur : `getComputedStyle(document.documentElement).getPropertyValue('--sab')` avant et après. Si c'est bien 0, deux choix : retenir la plus grande valeur vue par orientation, ou ouvrir GCC autrement (question en E). | — |
-| B8 — C2, page rétrécie après rotation | **Le code ne montre pas la cause ; non reproduit ici.** Essai du 16/12 dans le navigateur de test (mode louange couché 874 × 402, ♩ ouvert, redressé à 402 × 874) : aucun élément ne dépasse la largeur, `scrollWidth` = 402. Au redressement le menu passe du popover (≥ 768 px, `MenuLouange.tsx:14`) à la feuille du bas. Hypothèse : pendant cet échange, un contenu plus large que l'écran debout fait rétrécir la page par iOS, et le zoom figé (`ViewportLecture`) l'empêche de revenir. | Rien de codé. À voir sur le Mac : `document.documentElement.scrollWidth` et `visualViewport.scale` juste après avoir redressé. Parade possible si l'hypothèse tient : fermer le menu ouvert au changement d'orientation (question en E). | — |
+| B8 — C6, bande de l'heure | **Le code montre une cause plausible.** Tout ce que dit le rapport (« la couleur semble prise au chargement », noire après un rechargement iPhone en sombre, « GCC suit bien son propre thème ») et le tableau du § 8 (changer le fond en cours de route : sans effet) s'explique si iOS prend la couleur du bandeau au fond de la page à son premier affichage. Or sous `/musiciens` ce fond est celui du thème du site (`next-themes`, réglage de l'iPhone : `layout.tsx:75`), et le thème du lecteur ne le change qu'après coup (`useThemeScene.ts:26`). | `src/lib/musiciens/fondApp.ts` : un script en ligne de `musiciens/layout.tsx` pose `data-fond-app` avant le premier dessin, d'après le thème du lecteur retenu (`perf-theme`, `perf-sepia`) ; `globals.css` donne à `html` et `body` le fond de ce thème. C'est l'essai « fond sombre dès le premier affichage », noté « pas essayé » au § 8 ; aucun essai du tableau n'est refait, pas de `black-translucent`. Le panneau des listes, toujours sombre, garde un bandeau clair si le thème du lecteur est clair : une seule couleur par lancement. Le flou de l'iPad n'est pas traité ici : voir la ligne suivante. | `app-musiciens-options` : thème Sombre retenu, appareil en clair, fond noir dès la première image après rechargement ; le fond suit Sépia puis Clair ; hors de l'app, attribut retiré. **Codé, à vérifier sur le Mac** : un changement de thème ne se verra sur le bandeau qu'au lancement suivant **Hypothèse fausse, refait le 17/12** : « Ce que le simulateur a appris », en fin de spec. |
+| B8 — C6, flou en haut (iPad surtout ; Timothée, 16/12 : « il y a toujours le flou en haut qui cache des choses ») | **Effet d'iOS 26, pas de notre code.** Cherché le 16/12 : rien chez Apple ; des rapports d'autres projets et des tickets WebKit (indices, pas certitudes) décrivent un voile dégradé posé par le système sous l'heure dans les apps de l'écran d'accueil, qu'aucun réglage n'éteint. Trois indices utiles : (1) il se voit quand la page a défilé ou reste décalée vers le haut, ce que le rapport décrit aussi (25 pt après la connexion, 21 pt au Planning, 62 pt depuis le Profil) : ces décalages viennent de notre code, voir D ; (2) WebKit 305546 (Safari 26.2) : un élément fixe en haut dont le fond diffère de celui de la page donne sa couleur au bandeau, puis une ombre après un changement de page sans rechargement, soit « net au lancement, halo après Théorie musicale » ; (3) plusieurs projets disent qu'une bande fixe, pleine largeur, unie, collée en haut fait remplacer le flou par une couleur plate, d'autres que non. | Rien de codé pour le flou lui-même. Codé ailleurs : les décalages de page (D) et le fond de page égal à celui du lecteur (C6, ligne du dessus). La bande fixe unie ressemble à l'essai n° 4 du tableau du § 8 (à ne pas refaire) : question posée à Timothée avant tout essai. | **À vérifier sur le Mac** (liste en fin de spec) **Réglé le 17/12** : « Ce que le simulateur a appris », en fin de spec. |
+| B8 — C5, marge du bas perdue | **Le code ne montre pas la cause.** Toutes les marges du bas lisent `env(safe-area-inset-bottom)` (`--sab`, `globals.css`) ; rien ne la retient ni ne la remet à zéro. Hypothèse : au retour de la fenêtre Safari ouverte par « Ouvrir GCC » (lien hors de la portée du manifeste), iOS rend 0 pour cette valeur jusqu'à la fermeture de l'app. | Rien de codé. À voir sur le Mac, dans l'inspecteur : `getComputedStyle(document.documentElement).getPropertyValue('--sab')` avant et après. Si c'est bien 0, deux choix : retenir la plus grande valeur vue par orientation, ou ouvrir GCC autrement (question en E). | — **Confirmé et corrigé le 17/12** : « Ce que le simulateur a appris », en fin de spec. |
+| B8 — C2, page rétrécie après rotation | **Le code ne montre pas la cause ; non reproduit ici.** Essai du 16/12 dans le navigateur de test (mode louange couché 874 × 402, ♩ ouvert, redressé à 402 × 874) : aucun élément ne dépasse la largeur, `scrollWidth` = 402. Au redressement le menu passe du popover (≥ 768 px, `MenuLouange.tsx:14`) à la feuille du bas. Hypothèse : pendant cet échange, un contenu plus large que l'écran debout fait rétrécir la page par iOS, et le zoom figé (`ViewportLecture`) l'empêche de revenir. | Rien de codé. À voir sur le Mac : `document.documentElement.scrollWidth` et `visualViewport.scale` juste après avoir redressé. Parade possible si l'hypothèse tient : fermer le menu ouvert au changement d'orientation (question en E). | — **Cause trouvée et corrigée le 17/12** : « Ce que le simulateur a appris », en fin de spec. |
 
 ## C. Reste du § 8 (groupes 2 à 5)
 
@@ -55,11 +55,7 @@ jour (un constat faux ou déjà réglé s'écrit ici au lieu d'être corrigé).
 
 ## D. Autres constats du rapport (familles 1 à 12)
 
-**Rien n'est encore codé dans ce groupe** (état au 16/12 au soir). Tri fait à la lecture du rapport et du code : une
-session suivante part de ce tableau, vérifie chaque cause avant de corriger et écrit le résultat à la place de « à faire ».
-Déjà réglés en B ou C, donc absents d'ici : écran déconnecté, « s'ouvre dans Safari », reprise à la page, zoom du
-lecteur, bouton « ‹ » rogné, Options couchées, index de GCC Louange qui ne se balayait pas, sous-titres chinois d'Outils,
-« Touchez un temps ».
+**Fait le 17/12/2026** : chaque ligne dit son résultat (corrigé, faux, ou déjà réglé).
 
 ### D1. En gras dans le rapport, à faire d'abord
 
@@ -189,7 +185,9 @@ l'installation, il faudra retirer puis remettre l'app. Le dessin est une décisi
 | 16/12/2026 | A — fin du groupe 1 | (ce commit) | `tsc` et lint propres ; `app-musiciens-*` 259/259 sur cinq dispositions (11 min 36) ; `app-musiciens-porte` seule, trois appareils : 39/39 (58 s) ; voisine `louange-je-joue` sur trois appareils : 80/80 (3 min 54) | A1 : cause dans la spec de test (attente du lecteur prêt), pas dans l'app. A2 : compte reconnu à l'écran en 1,3 à 1,9 s au lieu de 4,7 à 5,3 s (build de production, Sheet à 2,5 s). A3 : déjà en place, prouvé par les deux tests existants. Outil de mesure gardé : `scripts/rude-epreuve/lancement.spec.ts`. |
 | 16/12/2026 | B — problèmes majeurs | cc36aee (B1), 88b7bf8 (B2), 2851346 (B3), cfb5b74 (B4), 56f7eb7 (B5), 3982ada (B6), cc852d3 (B7), c460bcb (B8) | `tsc` et lint propres ; `app-musiciens-*` sur cinq dispositions : 288/288 (14 min 24) ; `navigation-2-*` interrupteur allumé, cinq dispositions : 336/346 puis, les deux assertions de lien adaptées à B5 (« Voir dans le planning » porte la date), 75/75 sur ces deux specs ; voisines interrupteur éteint, trois appareils (`champs-tactiles`, `connexion`, `look-planning*`, `louange-jianpu-tranches`, `louange-retour`, `louange-scan-couche`, `planning-accueil`, `-date`, `-grille`, `-groupes-grille`, `-table`, `-gestes`, `harmonie-catalogue`, `songs-index`) : 581 réussis, 30 ignorés par disposition (12 min 12) | B1 à B7 codés et testés ; B8 : C6 codé (à vérifier sur le Mac), C5 et C2 laissés en hypothèse. Polices chinoises relancées : inchangées. **Échec antérieur, hors de ce lot** : `agencement-v18-chants.spec.ts:75` (cinq dispositions) attend « 383 chants » alors que l'en-tête dit 384 : `public/songs-index.json` versionné a 383 chants pour 384 fichiers `.cho` comptés par `songs/layout.tsx:14` ; même échec sans ce lot (vérifié en retirant B7). Constat « 384 puis 383 » de la famille 12 : voir D. |
 | 16/12/2026 | C — reste du § 8 | 145bf79 (n° 7, 8, 9, 14, 15), c273f9f (n° 16 à 18, groupe 5) | `tsc` et lint complets propres ; `app-musiciens-*` sur cinq dispositions, avec `louange-je-joue`, `armure` et `louange-metronome*` sur trois appareils : 450 réussis, 12 ignorés par disposition, 3 échecs (21 min 36) qui sont une seule assertion de texte passée au tutoiement, adaptée puis rejouée : `app-musiciens-retrait` et `metronome-panneau`, 105/105 (3 min 48) | Tout le § 8 restant est codé, sauf ce qui va en E4 (Réglages à fondre dans les Options) et le lancement noir puis blanc (iOS). Le test du nom du style a été vérifié rouge sur l'ancien code. La machine de la session a redémarré pendant une pause : rien de perdu. Polices chinoises : tous les caractères ajoutés existaient déjà, à relancer quand même avant la mise en ligne (`python3 scripts/build-fonts.py`, demande `pip install fonttools brotli`). |
-| 16/12/2026 | D — autres constats | — | — | **Pas commencé.** Le tri est fait (tableaux D1 à D4) ; rien n'est codé. |
+| 17/12/2026 | D — autres constats | cc5a7853, ff8a2adc, 3569a663, ee5a6b2f (D1 et D2) ; 0ff7348e, a334fb58, 64523a40 (D2) | `tsc`, lint et `validate` (384 chants) propres ; specs touchées sur téléphone et tablette, vertes | Ligne par ligne dans les tableaux D1 et D2. Caractères chinois : aucun nouveau depuis la dernière fabrication des polices (vérifié), polices inchangées. |
+| 17/12/2026 | B8 et C11, au simulateur | 3c9db4ba, 1379cab5, 566856a2 | `app-installee-cadre` (nouvelle), `app-musiciens-ilots`, `look-zone-sure`, `haut-de-page`, téléphone et tablette : 42 réussis | C6 refaite, C5 et C2 corrigées, flou parti, pastilles ; détail dans « À vérifier sur le Mac ». |
+| 17/12/2026 | Passe finale | 566856a2 | **lancée, résultat pas encore lu** : specs du lot et voisines sur cinq dispositions | À relire ou à relancer, puis la relecture unique (diff depuis f4a36fb1). |
 | 16/12/2026 | E — préparé | (ce commit) | — | Planche de l'accueil et des icônes faite, critique « à retoucher » (E1) ; comparaison des deux voies de connexion (E2) ; icônes (E3) ; liste de ce qui sort de C et de D (E4) ; données de la base listées. Questions à Timothée : ci-dessous. La relecture unique par le relecteur n'est pas faite : elle attend la fin de D. |
 
 ### Questions à Timothée (en une liste)
@@ -260,58 +258,52 @@ Plus aucune question ouverte au 16/12 au soir.
 
 ### Pour reprendre (session suivante)
 
-Branche `sous-domaines`, tout est poussé. Reste, dans l'ordre : le groupe D (tableau D1 d'abord, puis D2 ; vérifier
-chaque cause avant de corriger, un test par correction, remplacer « à faire » par le résultat) ; la retouche de la
-planche (E1 : plus de page d'accueil à dessiner, seulement de nouvelles pistes d'icône, voir les réponses ci-dessus) ; la relecture unique par le relecteur sur tout le diff depuis f4a36fb1 ; les captures à l'œil ; la liste
-« À vérifier sur le Mac » ci-dessous, qui se fait sur le Mac de Timothée (rien de ce qui dépend d'iOS n'a été vu).
-Pièges rencontrés : une seule suite Playwright à la fois, et ne pas modifier `src/` pendant qu'elle tourne ; la base
-simulée ignore les filtres `where` des setlists ; un serveur de développement relancé à froid met plus de trois minutes
-à répondre (le lancer avant les tests) ; `louange-*` en entier, c'est 6 800 tests : choisir les specs voisines.
+Branche `sous-domaines`, tout est poussé. Reste : lire ou relancer la passe finale sur cinq dispositions ; la planche de l’icône de GCC Louange (pas encore faite) ; la relecture unique depuis f4a36fb1 ; le choix de l'icône de GCC Louange par Timothée (planche du 17/12), puis
+son code ; ce qui est en E4 ; le formulaire de connexion dans l'app, à voir déconnecté ; l'index A–Z sur iPhone 17e et iPad
+mini. Pièges : une seule suite Playwright à la fois, et ne pas modifier `src/` pendant qu'elle tourne ; la base simulée
+ignore les filtres `where` des setlists ; un serveur de développement relancé à froid met plus de trois minutes à répondre
+(le lancer avant les tests) ; `louange-*` en entier, c'est 6 800 tests : choisir les specs voisines. Au simulateur, un clic
+par script ne vaut pas un toucher (historique, iPad) : vérifier avec de vrais touchers.
 
-## À vérifier sur le Mac
+## À vérifier sur le Mac : fait le 17/12/2026
 
-Une ligne par point : appareil · app · étapes · ce qu'on doit voir.
+Simulateur, iOS 26 : iPhone 18 Pro et iPad Pro 13 pouces. Les deux apps installées, sur un serveur de développement derrière
+un relais local qui refuse toute écriture (Firestore et `/api/`) : rien n'est parti dans la base. Les deux apps étaient déjà
+connectées.
 
-- **A2, lancement.** iPhone et iPad · GCC Louange installée, déjà ouverte une fois connecté · tuer l'app, la rouvrir
-  par son icône · le dernier chant paraît en deux secondes environ, sans « Chargement… » qui dure ; noter si le noir
-  puis le blanc d'avant la page restent (écran de lancement d'iOS, non traité ici).
-- **A2, compte qui n'est plus musicien.** Non essayable sans changer la base : couvert par le test simulé seulement.
-- **B1 (C1), zoom au toucher d'un champ.** iPhone et iPad · GCC et GCC Louange · toucher le champ E-mail de la
-  connexion, la recherche des chants, un champ du profil, un champ du Back-Office · la page ne s'agrandit plus ; après
-  la connexion, l'app n'est pas restée agrandie. Puis GCC Louange, Options, A+ touché trois fois vite · la taille
-  monte de trois crans. Dans le lecteur de GCC Louange, pincer ne zoome pas ; sur une page Outils (Accords), pincer
-  zoome.
-- **B2 (C3, C4), connexion dans l'app.** iPhone et iPad · GCC Louange, déconnecté · « Se connecter » · le formulaire
-  s'ouvre dans l'app, sans barre d'adresse de Safari ; après connexion, le geste de retour ne ramène pas au
-  formulaire. Si l'icône date d'avant le 16/12, la réinstaller d'abord. Puis : panneau Setlists, ouvrir une setlist,
-  geste de retour · on revient au panneau Setlists. Outils, Harmonie, une fiche, un chant cité · il s'ouvre dans le
-  lecteur de l'app, pas dans Safari.
-- **B3 (C11), pastilles d'iPadOS.** iPad · GCC Louange en fenêtre (pas plein écran) · fenêtre large : les trois
-  pastilles sont à gauche du bouton Chants, sans le couvrir ; fenêtre étroite : les îlots sont sous les pastilles.
-  Toucher Chants deux fois · le panneau s'ouvre puis se ferme, l'app ne se ferme pas. Dire si 72 px (large) et 60 px
-  (étroite) sont justes.
-- **B4 (C7), geste du bord.** iPhone · GCC, une setlist, ▷ Louange · glisser depuis le bord gauche · le mode louange
-  se ferme et on reste sur la setlist (avant : on quittait la setlist). Un second geste revient à la liste.
-- **B5 (C9), Planning.** iPhone et iPad · GCC, Planning, chacun des plannings · la page s'ouvre sur le prochain
-  dimanche. Accueil, « Voir dans le planning » d'une date lointaine, avec « Seulement mes dates » allumé · la ligne
-  de cette date est à l'écran, entourée. Même chose au Back-Office.
-- **B6 (C8), scan 简谱 couché.** iPhone · GCC et GCC Louange, un chant en scan (恒久恒久以前), téléphone couché · le
-  scan prend toute la largeur, se lit en défilant vers le bas, les accords transposés restent sur leurs notes ;
-  glisser de côté tourne toujours la page. Redressé : la page entière, comme avant.
-- **B7 (C10), index A–Z.** iPhone (17e surtout), iPad en fenêtre étroite, iPad mini couché · GCC, Louange, Chants,
-  page en haut · l'index commence sous le sélecteur Setlists | Chants, l'avatar est entier ; sur l'iPad mini couché,
-  l'index va de A à Z sans être coupé.
-- **B8 (C6), bande de l'heure.** iPhone et iPad · GCC Louange · Options, Thème : Sombre, puis tuer l'app et la
-  rouvrir · la bande de l'heure est noire au-dessus du lecteur sombre (elle ne change qu'au lancement suivant). Même
-  essai en Sépia, puis en Clair avec l'iPhone en mode sombre. Dire aussi si le flou de l'iPad est toujours là : il
-  n'est pas traité. Si la bande ne suit pas, l'hypothèse est fausse : le dire, la correction se retire en un commit.
-- **B8 (C6), flou en haut.** iPad surtout · GCC et GCC Louange · rien n'est codé contre le flou lui-même. À relever, dans
-  l'inspecteur de Safari branché sur le simulateur : `scrollY` quand le flou cache la barre (page décalée ou non) ; le
-  fond de `body` et celui des éléments fixes qui touchent le haut (barre de la setlist, garde de l'app) ; si le flou
-  vient après un changement de page sans rechargement et part après un rechargement (ticket WebKit 305546). Essai
-  possible si Timothée le veut (voisin du n° 4 de son tableau) : une bande `position: fixed`, pleine largeur, unie, de
-  la couleur de la page, collée en haut.
-- **B8 (C5), marge du bas.** iPhone · GCC Louange, Outils, « Ouvrir GCC », ×, puis Outils, Annoter · rien n'est codé.
-  Relever dans l'inspecteur la valeur de `--sab` avant et après (hypothèse : iOS rend 0 après la fenêtre Safari).
-- **B8 (C2), page rétrécie.** iPhone · GCC, une setlist, ▷ Louange, couché, ♩, redresser · rien n'est codé. Relever
-  `document.documentElement.scrollWidth` et `visualViewport.scale` quand la page est rétrécie.
+| Point | iPhone | iPad |
+|---|---|---|
+| A2, lancement | vu, bon : plus de « Chargement… », dernier chant 4 s après le toucher (serveur de développement). Le noir d'iOS (1,6 s) puis le blanc restent | vu, bon |
+| B1, zoom | vu, bon : recherche des chants (échelle 1, clavier ouvert), A+ trois fois vite = 130 %, pincer ne zoome pas le lecteur et zoome Accords (×1,9). Champs de la connexion, du Profil et du Back-Office : pas touchés un à un, la règle CSS (16 px) relevée sur les trois sortes de champ | non refait |
+| B2, connexion | formulaire **pas vu** (il faudrait se déconnecter). Retour : depuis l'accueil de l'app, le geste rend le panneau Setlists ; depuis un chant, il rend ce chant. Chant cité dans Harmonie : s'ouvre dans l'app. Vu, bon | non refait |
+| B3 (C11), pastilles | — | îlots : vu, bon, 72 et 60 px justes. Vu à la place ailleurs, **corrigé** : les pastilles mordaient le titre du chant, le titre des panneaux de gauche, « ‹ Lecteur » et, dans GCC, le titre des pages |
+| B4 (C7), geste du bord | vu, bon : premier geste, la setlist ; second, la liste | — |
+| B5 (C9), Planning | vu, bon : Culte, Groupes, EDD, Prépa. Table et Back-Office sur le 20/12 ; Campus, Intergroupe, Interfranco n'ont plus de date à venir. « Voir dans le planning » avec « Seulement mes dates » : la date est à l'écran (entourée 2,5 s) | page vue, bonne |
+| B6 (C8), scan couché | vu, bon dans GCC : pleine largeur, défile, accords sur leurs notes, glisser de côté tourne la page, redressé = page entière | — |
+| B7 (C10), index A–Z | vu, bon ; index lâché en mouvement : reste sur la lettre. iPhone 17e : pas vu (app non installée) | vu, bon, plein écran et fenêtre étroite. iPad mini : pas vu (app non installée) |
+| B8 (C6), bande de l'heure | **la correction d'origine ne marchait pas**, refaite (ci-dessous). Sombre, Sépia, Clair, iPhone en clair ou en sombre, panneaux, pages Outils : vu, bon, en direct | vu, bon au lancement ; un thème changé en cours de route ne se voit dans la bande qu'au lancement suivant |
+| B8, flou en haut | parti, page défilée ou non | parti, setlist défilée comprise |
+| B8 (C5), marge du bas | hypothèse confirmée (34 → 0 px), **corrigée** : 34 px au retour | — |
+| B8 (C2), page rétrécie | cause trouvée, **corrigée** (ci-dessous) | — |
+| § 8 n° 7, panneau couché | vu, bon : rien sous la Dynamic Island | — |
+| Popover et clavier | vu, bon : la liste s'arrête au-dessus du clavier, la page ne bouge pas quand il se ferme | — |
+| D3, sortie du mode louange après rotation | **corrigé** (la page restait décalée de 62 px) ; vu, bon | — |
+| D3, voile des feuilles | s'arrête sous l'heure : limite d'iOS, laissée | — |
+
+### Ce que le simulateur a appris
+
+- **Bande de l'heure et flou (C6).** iOS ne lit pas le fond de `html` ni de `body` : l'hypothèse de B8 était fausse. Il lit
+  un élément fixe, uni, collé en haut, d'au moins 8 px (1, 2 et 4 px ne suffisent pas) : la bande prend alors sa couleur et le
+  flou disparaît. L'essai n° 4 du § 8 avait une bande haute de `--sat`, qui vaut 0. Codé : `BandeHeure.tsx` et
+  `data-bande-heure` (`globals.css`), dans les deux apps, seulement installées. Le fond par thème (`data-fond-app`) reste : la
+  bande en hérite.
+- **iOS lit la couleur quand l'élément paraît, puis plus jamais** : l'élément est remplacé à chaque changement de couleur.
+  **iPad : après le premier toucher, toute relecture échoue** et le flou revient jusqu'au prochain lancement ; une bande
+  inchangée tient. Sa couleur s'y fige donc au premier toucher (elle se relit si l'iPad passe en sombre).
+- **Page rétrécie (C2).** Une feuille ouverte (react-remove-scroll) pose une marge « fenêtre − page » ; en pleine rotation,
+  la fenêtre a encore l'ancienne largeur : 874 − 402 = 472 px de marge. Au toucher, cette marge est remise à 0. Le
+  métronome reste ouvert quand on tourne l'appareil.
+- **Page décalée de 62 px (D3)** : la page couchée commence en haut de l'écran, debout sous l'heure ; iOS garde l'écart.
+  Une page qui était en haut y revient (`RotationEnHaut.tsx`).
+- **Marge du bas (C5)** : `MargeBasRetenue.tsx` garde la plus grande valeur vue pour cette taille de fenêtre ; toutes les
+  marges du bas lisent `--sab`.
