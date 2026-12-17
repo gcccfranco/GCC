@@ -1049,7 +1049,7 @@
   },
   "signup": {
     "title": "创建账号",
-    "subtitle": "GCC 敬拜——仅限教会成员",
+    "subtitle": "GCC——仅限教会成员",
     "steps": {
       "account": "账号",
       "identity": "身份",
@@ -3320,8 +3320,8 @@
       "musiciens": "乐手",
       "pratique": "练习",
       "horsLigne": "离线",
-      "copiees_one": "已保存 {{count}} 个",
-      "copiees_other": "已保存 {{count}} 个",
+      "copiees_one": "已保存 {{count}} 个歌单",
+      "copiees_other": "已保存 {{count}} 个歌单",
       "reglages": "设置",
       "ouvrirGcc": "打开 GCC",
       "ouvrirGccSous": "排班、我的服事",

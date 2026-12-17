@@ -317,7 +317,7 @@ test("BA3 : un autre membre voit le nombre d'invités, jamais leurs noms, et ne 
   page.on("request", (r) => { if (/\/invites(\/|:)|collectionId.{0,4}invites/.test(decodeURIComponent(r.url()) + (r.postData() ?? ""))) demandes.push(r.url()); });
   await signInAs(page, SOPHIE, AVEC_INVITES, "/evenements/repas");
   await expect(page.getByTestId("fiche-carte").getByText("Inscrit", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Voir les inscrits (3)" }).click();
+  await page.getByRole("button", { name: "Voir les inscrits (6)" }).click();
   const liste = page.getByRole("list", { name: "Inscrits" });
   await expect(liste).toContainText("Camille Bernard · 2 invités");
   await expect(liste).toContainText("Hugo Lambert · 1 invité");
@@ -334,7 +334,7 @@ test("BA3 : sur la fiche, l'organisateur voit les invités de chacun et en retir
     return route.fulfill({ json: { ok: true, inscrits: 5, invites: [] } });
   });
   const panneau = page.getByRole("region", { name: "Inscriptions", exact: true });
-  await panneau.getByRole("button", { name: "Voir les inscrits (3)" }).click();
+  await panneau.getByRole("button", { name: "Voir les inscrits (6)" }).click();
   await expect(panneau.getByRole("listitem").filter({ hasText: "Camille Bernard" }).first()).toContainText("Léa Martin");
   await expect(panneau.getByRole("listitem").filter({ hasText: "Camille Bernard" }).first()).toContainText("Tancrède Durand");
   const hugo = panneau.getByRole("listitem").filter({ hasText: "Hugo Lambert" });

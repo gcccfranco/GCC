@@ -1054,7 +1054,7 @@
   },
   "signup": {
     "title": "Créer un compte",
-    "subtitle": "GCC Louange — réservé aux membres de l'église",
+    "subtitle": "GCC — réservé aux membres de l'église",
     "steps": {
       "account": "Compte",
       "identity": "Identité",
@@ -3361,8 +3361,8 @@
       "musiciens": "Musiciens",
       "pratique": "Pratique",
       "horsLigne": "Hors-ligne",
-      "copiees_one": "{{count}} copiée",
-      "copiees_other": "{{count}} copiées",
+      "copiees_one": "{{count}} setlist copiée",
+      "copiees_other": "{{count}} setlists copiées",
       "reglages": "Réglages",
       "ouvrirGcc": "Ouvrir GCC",
       "ouvrirGccSous": "planning, mes services",

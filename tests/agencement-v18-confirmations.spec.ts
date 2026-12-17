@@ -68,7 +68,7 @@ test("supprimer un évènement : la fenêtre du site ; Annuler ne fait rien ; Su
 
   await supprimer();
   await repondreDansLeSite(page, "Supprimer");
-  await expect(page).toHaveURL(/\/back-office\/evenements\/?$/);
+  await expect(page).toHaveURL(/\/back-office\/calendrier\/?\?vue=agenda&filtre=evenements$/);
   expect(ecritures(db, "DELETE", "evenements/").map((w) => w.path)).toEqual(["evenements/foot"]);
 });
 
@@ -297,4 +297,14 @@ test("tableau de bord : plus de « Personnaliser » ni de « Disposition par dé
   await expect(page.getByRole("button", { name: "Disposition par défaut" })).toHaveCount(0);
   expect(db.writes.filter((w) => w.path === "backOffice/uid-alice")).toEqual([]);
   expect(db.doc("backOffice/uid-alice")!.tableauDeBord).toBeDefined();
+});
+
+// D2 (docs/spec-corrections-app-installee.md, famille 12) : « 3 inscrits » puis « Voir les inscrits (2) », les invités oubliés.
+test("le bouton de la liste compte les invités, comme « 3 inscrits »", async ({ page }) => {
+  await ouvrir(page, STEPH, "/evenements/foot", {
+    "evenements/foot": { ...FOOT, inscrits: 3 },
+    "evenements/foot/inscriptions/uid-jo": { uid: "uid-jo", nom: "Jo L.", invites: 1, createdAt: "2026-09-21T10:00:00Z" },
+    "evenements/foot/inscriptions/x1": { uid: null, nom: "Marie", invites: 0, createdAt: "2026-09-22T10:00:00Z" },
+  });
+  await expect(page.getByRole("button", { name: "Voir les inscrits (3)" })).toBeVisible();
 });

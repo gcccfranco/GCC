@@ -14,7 +14,7 @@
 // toucher n'est pas capté : le défilement horizontal du téléphone (SA3) et le toucher d'un bloc (SA4) restent.
 // T7 (AS13, RS8) : l'en-tête de colonne prend la couleur de la salle (fond à 13 %, filet de 2 px) avec sa pastille.
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { ChevronRight, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -64,6 +64,9 @@ export function GrilleSalles({ occupations, heure, ouvrir, langue, dateLongue }:
   const repere = minutes(heure) >= DEBUT && minutes(heure) <= FIN ? place(heure) : null
   const hauteur = (FIN - DEBUT) / 60 * H
   const grille = useRef<HTMLElement>(null)
+  // La grille s'ouvre sur l'heure qu'il est : le soir, elle montrait 8 h et le repère était sous l'écran. On défile du
+  // strict nécessaire (deux heures visibles sous le repère), pour garder les noms des salles tant qu'il y a la place.
+  useEffect(() => { grille.current?.querySelector("[data-repere]")?.scrollIntoView({ block: "nearest" }) }, [])
   // Le glisser en cours (souris, trackpad, stylet) et la plage qu'il dessine.
   const geste = useRef<{ salle: SalleId; haut: number; y0: number; glisse: boolean } | null>(null)
   const finDuGlisser = useRef(0)
@@ -93,7 +96,7 @@ export function GrilleSalles({ occupations, heure, ouvrir, langue, dateLongue }:
                   <span key={h} data-heure className="absolute right-1.5 -translate-y-1/2 text-[11px] tabular-nums text-muted-foreground" style={{ top: i * H }}>{h}</span>
                 ))}
                 {repere !== null && (
-                  <span data-repere className="absolute right-0.5 z-10 -translate-y-1/2 rounded-full bg-foreground px-1 text-[11px] font-semibold tabular-nums text-background" style={{ top: pct(repere) }}>
+                  <span data-repere className="scroll-mb-[calc(var(--tabbar-bottom)_+_152px)] absolute right-0.5 z-10 -translate-y-1/2 rounded-full bg-foreground px-1 text-[11px] font-semibold tabular-nums text-background" style={{ top: pct(repere) }}>
                     {heure}
                   </span>
                 )}

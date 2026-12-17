@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { BASE_URL_NAV2 } from "../playwright.config";
 import { abonneAuxNotifications, signInAs, type FakeProfile } from "./helpers/fakeSession";
+import { PLANNING_COLORS } from "../src/lib/serviceColors";
 import { dimancheAffiche, lignesDuDimanche, salutation } from "../src/lib/accueil/dimanche";
 import type { PlanningData } from "../src/lib/planning/names";
 
@@ -119,6 +120,34 @@ test("un responsable : le bandeau « À remplir » mène au Back-Office", async 
   await expect(bandeau).toHaveAttribute("href", /^\/back-office\/?$/);
 });
 
+// D2 (docs/spec-corrections-app-installee.md, famille 11) : la carte 待填写 gardait le nom français du planning.
+test("À remplir en 中文 : les plannings sont nommés en chinois", async ({ page }) => {
+  await feuilles(page);
+  await page.addInitScript(() => localStorage.setItem("i18nextLng", "zh-CN"));
+  await page.clock.setFixedTime(new Date("2026-12-28T10:00:00"));
+  await signInAs(page, RESPONSABLE, {}, "/accueil");
+  const bandeau = page.getByTestId("bandeau-a-remplir");
+  await expect(bandeau).toContainText("待填写");
+  await expect(bandeau).not.toContainText(/Culte|Franco|Table|Groupe/);
+});
+
+// D2, famille 11 : en sombre, l'étiquette gardait son fond clair.
+test("Sainte Cène en sombre : l'étiquette a un fond sombre", async ({ page }) => {
+  await feuilles(page);
+  await page.addInitScript(() => localStorage.setItem("theme", "dark"));
+  await page.clock.setFixedTime(new Date("2027-01-02T10:00:00"));
+  await signInAs(page, SERVITEUR, {}, "/accueil");
+  const badge = page.getByTestId("ligne-dimanche").getByText("Sainte Cène");
+  await expect(badge).toBeVisible();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  const clarte = await badge.evaluate((el) => {
+    const c = document.createElement("canvas").getContext("2d")!;
+    c.fillStyle = "#000"; c.fillRect(0, 0, 1, 1); c.fillStyle = getComputedStyle(el).backgroundColor; c.fillRect(0, 0, 1, 1);
+    return Math.max(...c.getImageData(0, 0, 1, 1).data.slice(0, 3));
+  });
+  expect(clarte).toBeLessThan(80);
+});
+
 test("Active les notifications : présente tant qu'on n'est pas abonné, « Plus tard » la cache", async ({ page }) => {
   await feuilles(page);
   // Notifications possibles (sur iPad, l'app installée), pas encore demandées, aucun abonnement.
@@ -162,6 +191,11 @@ test("pur : salutation, dimanche montré et lignes d'un dimanche d'Interfranco",
   expect(lignes.map((l) => l.cle)).toEqual(["table", "culte", "interfranco", "edd"]);
   expect(lignes[2].mesRoles).toEqual(["Piano"]);
   expect(lignes[2].equipes[0].roles[0]).toEqual(["planning.roles.presidence", "Ysé D."]);
+  // D2, famille 12 : la ligne Groupes a la couleur de mon groupe, comme l'onglet Groupes du Planning.
+  const sansInter = { ...vide, interfranco: [] };
+  const couleur = (g?: "fidelite") => lignesDuDimanche(sansInter, "2026-12-13", [], g).find((l) => l.cle === "groupes")!.couleur;
+  expect(couleur("fidelite")).toBe(PLANNING_COLORS.fidelite);
+  expect(couleur()).toBe(PLANNING_COLORS.paix);
 });
 
 // Relecture du 12/12 : « Bientôt dans l'église » montrait le lieu brut ; une salle de l'église restait en français en 中文.

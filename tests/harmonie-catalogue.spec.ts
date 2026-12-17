@@ -245,3 +245,11 @@ test("(CI-5) tablette paysage, deux volets au toucher : les puces passent à la 
     }
   }
 });
+
+// D2 (docs/spec-corrections-app-installee.md, famille 12) : la règle des suggestions (« Portée : … sûreté : très sûre »)
+// est une note de travail ; elle finissait la fiche.
+test("une fiche ne montre pas la note interne de sa règle", async ({ page }) => {
+  await ouvrir(page, JO, "/harmonie/substitutions/2m7-pour-4");
+  await expect(page.locator("[data-fiche-nav]")).toBeVisible();
+  await expect(page.locator("[data-fiche]")).not.toContainText(/Portée|sûreté/);
+});

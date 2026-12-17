@@ -91,7 +91,7 @@ function CarteService({ titre, href, heure, badge, couleur, roles, colonnes, mon
           <span className="svc-ink text-base font-bold" style={svc(couleur)}>{titre}</span>
           {heure && <span className="text-sm text-muted-foreground tabular-nums">{heure}</span>}
           {badge && (
-            <span data-testid="badge-sainte-cene" className="inline-block text-xs font-bold px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200">
+            <span data-testid="badge-sainte-cene" className="inline-block text-xs font-bold px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 dark:border-red-400/30 dark:bg-red-950/40 dark:text-red-400">
               {badge}
             </span>
           )}

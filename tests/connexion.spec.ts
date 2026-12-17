@@ -114,11 +114,11 @@ test.describe("eglise-16 : 「GCC 敬拜」 partout", () => {
     await expect(nom.locator("span.text-brand")).toHaveText("敬拜");
   });
 
-  test("/signup en 中文 : le sous-titre dit 「GCC 敬拜——仅限教会成员」", async ({ page }) => {
+  test("/signup en 中文 : le sous-titre dit 「GCC——仅限教会成员」, le nom du site (D2, docs/spec-corrections-app-installee.md)", async ({ page }) => {
     await sansReseau(page);
     await enChinois(page);
     await page.goto("/signup");
-    await expect(page.getByText("GCC 敬拜——仅限教会成员")).toBeVisible();
+    await expect(page.getByText("GCC——仅限教会成员", { exact: true })).toBeVisible();
   });
 });
 

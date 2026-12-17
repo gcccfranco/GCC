@@ -371,11 +371,7 @@ export function FicheHarmonie({ id }: { id: string }) {
         </Group>
       )}
 
-      {fiche.regle && (
-        <p className="text-sm leading-relaxed text-muted-foreground" lang="fr">
-          <TexteFiche texte={fiche.regle.replace(/\s*\n\s*/g, " ")} demiTons={0} tonalite={TON_DES_FICHES} />
-        </p>
-      )}
+      {/* `fiche.regle` (portée, motif, sûreté) est une note de travail des suggestions : elle ne s'affiche pas. */}
       <nav className="flex items-center justify-between gap-4 border-t border-border pt-3" data-fiche-nav>
         {precedente ? (
           <Link href={`${prefixe}/harmonie/${precedente.id}`} aria-label={t("harmonie.fichePrecedente")} className={cn("min-w-0 text-sm font-medium underline-offset-4 hover:underline", TOUCHER_44)}>

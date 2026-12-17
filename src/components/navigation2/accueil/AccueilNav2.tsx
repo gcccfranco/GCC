@@ -41,7 +41,7 @@ import { HORAIRES, libelleSalle } from "@/lib/accueil/horaires"
 import {
   creneauxDuDimanche, dimancheAffiche, enModeDimanche, lignesDuDimanche, momentDuDimanche, salutation, tempsDeGroupeDe, type LigneDimanche,
 } from "@/lib/accueil/dimanche"
-import { groupeDe } from "@/lib/groupes/organigramme"
+import { groupeDe, groupePlanning } from "@/lib/groupes/organigramme"
 import { ModeDimanche } from "./ModeDimanche"
 import type { FSSetlist } from "@/types/setList"
 import type { Evenement } from "@/types/evenement"
@@ -89,7 +89,7 @@ function BandeauARemplir() {
           {t("nav2.aRemplir.titre")} · {t("nav2.aRemplir.texte", { count: liste.length })}
         </span>
         <span className="block truncate text-sm text-muted-foreground">
-          {liste.map((p) => t("nav2.aRemplir.detail", { libelle: p.libelle, count: p.dimanches })).join(" · ")}
+          {liste.map((p) => t("nav2.aRemplir.detail", { libelle: libelleDuService(p.libelle, t), count: p.dimanches })).join(" · ")}
         </span>
       </span>
       <span className="grid h-6 min-w-6 place-items-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white tabular-nums">{liste.length}</span>
@@ -171,7 +171,7 @@ function CeDimanche({ date, lignes, onOuvrir, titre: titreDonne }: { date: strin
               <span className="min-w-0 flex-1 truncate text-base font-semibold">
                 {t(`planning.tabs.${l.cle}`)}
                 {l.cle === "culte" && isFirstSundayOfMonth(date) && (
-                  <span className="ml-2 inline-block rounded border border-red-200 bg-red-50 px-1.5 py-0.5 align-middle text-xs font-bold text-red-700">{t("planning.sainteCene")}</span>
+                  <span className="ml-2 inline-block rounded border border-red-200 bg-red-50 px-1.5 py-0.5 align-middle text-xs font-bold text-red-700 dark:border-red-400/30 dark:bg-red-950/40 dark:text-red-400">{t("planning.sainteCene")}</span>
                 )}
               </span>
               {l.mesRoles.length > 0 && (
@@ -348,7 +348,7 @@ export function AccueilNav2() {
 
   // Le prochain jour où je sers : tous ses services ensemble, jamais un puis trois (BUG-01).
   const prochain = aVenir.length ? aVenir.filter((s) => s.date === aVenir[0].date) : []
-  const lignes = data ? lignesDuDimanche(data, dimanche, tous) : null
+  const lignes = data ? lignesDuDimanche(data, dimanche, tous, groupePlanning(null, profile)) : null
 
   // Le mode dimanche (D1) : de 8:00 à 17:00 ; « Ce dimanche » est alors aujourd'hui.
   const modeDimanche = enModeDimanche(maintenantLu)

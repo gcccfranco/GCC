@@ -25,18 +25,18 @@ Formule : **T – T – ½ – T – T – T – ½** (T = ton, ½ = demi-ton). 
 | Tonalité | Armure | Notes | Relatif mineur |
 | --- | --- | --- | --- |
 | Do (C) | Aucune | Do Ré Mi Fa Sol La Si | La mineur (Am) |
-| Sol (G) | 1 # | Sol La Si Do Ré Mi Fa♯ | Mi mineur (Em) |
-| Ré (D) | 2 # | Ré Mi Fa♯ Sol La Si Do♯ | Si mineur (Bm) |
-| La (A) | 3 # | La Si Do♯ Ré Mi Fa♯ Sol♯ | Fa♯ mineur (F#m) |
-| Mi (E) | 4 # | Mi Fa♯ Sol♯ La Si Do♯ Ré♯ | Do♯ mineur (C#m) |
-| Si (B) | 5 # | Si Do♯ Ré♯ Mi Fa♯ Sol♯ La♯ | Sol♯ mineur (G#m) |
-| Fa♯ (F#) | 6 # | Fa♯ Sol♯ La♯ Si Do♯ Ré♯ Mi♯ | Ré♯ mineur (D#m) |
-| Sol♭ (Gb) | 6 b | Sol♭ La♭ Si♭ Do♭ Ré♭ Mi♭ Fa | Mi♭ mineur (Ebm) |
-| Ré♭ (Db) | 5 b | Ré♭ Mi♭ Fa Sol♭ La♭ Si♭ Do | Si♭ mineur (Bbm) |
-| La♭ (Ab) | 4 b | La♭ Si♭ Do Ré♭ Mi♭ Fa Sol | Fa mineur (Fm) |
-| Mi♭ (Eb) | 3 b | Mi♭ Fa Sol La♭ Si♭ Do Ré | Do mineur (Cm) |
-| Si♭ (Bb) | 2 b | Si♭ Do Ré Mi♭ Fa Sol La | Sol mineur (Gm) |
-| Fa (F) | 1 b | Fa Sol La Si♭ Do Ré Mi | Ré mineur (Dm) |
+| Sol (G) | 1 ♯ | Sol La Si Do Ré Mi Fa♯ | Mi mineur (Em) |
+| Ré (D) | 2 ♯ | Ré Mi Fa♯ Sol La Si Do♯ | Si mineur (Bm) |
+| La (A) | 3 ♯ | La Si Do♯ Ré Mi Fa♯ Sol♯ | Fa♯ mineur (F#m) |
+| Mi (E) | 4 ♯ | Mi Fa♯ Sol♯ La Si Do♯ Ré♯ | Do♯ mineur (C#m) |
+| Si (B) | 5 ♯ | Si Do♯ Ré♯ Mi Fa♯ Sol♯ La♯ | Sol♯ mineur (G#m) |
+| Fa♯ (F#) | 6 ♯ | Fa♯ Sol♯ La♯ Si Do♯ Ré♯ Mi♯ | Ré♯ mineur (D#m) |
+| Sol♭ (Gb) | 6 ♭ | Sol♭ La♭ Si♭ Do♭ Ré♭ Mi♭ Fa | Mi♭ mineur (Ebm) |
+| Ré♭ (Db) | 5 ♭ | Ré♭ Mi♭ Fa Sol♭ La♭ Si♭ Do | Si♭ mineur (Bbm) |
+| La♭ (Ab) | 4 ♭ | La♭ Si♭ Do Ré♭ Mi♭ Fa Sol | Fa mineur (Fm) |
+| Mi♭ (Eb) | 3 ♭ | Mi♭ Fa Sol La♭ Si♭ Do Ré | Do mineur (Cm) |
+| Si♭ (Bb) | 2 ♭ | Si♭ Do Ré Mi♭ Fa Sol La | Sol mineur (Gm) |
+| Fa (F) | 1 ♭ | Fa Sol La Si♭ Do Ré Mi | Ré mineur (Dm) |
 
 Fa♯ majeur et Sol♭ majeur sonnent pareil : c'est la même tonalité écrite de deux façons.
 

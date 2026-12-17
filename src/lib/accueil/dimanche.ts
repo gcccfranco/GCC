@@ -41,8 +41,9 @@ function ligneDuService(service: string): CleLigne | null {
   return null
 }
 
-/** Les lignes du dimanche `date`. `mesServices` : mes services réunis (`reunirServices`), toutes dates. */
-export function lignesDuDimanche(data: PlanningData, date: string, mesServices: ServiceDuJour[]): LigneDimanche[] {
+/** Les lignes du dimanche `date`. `mesServices` : mes services réunis (`reunirServices`), toutes dates ; `groupe` : celui
+ *  dont la ligne Groupes prend la couleur, le même que l'onglet Groupes du Planning (`groupePlanning`). */
+export function lignesDuDimanche(data: PlanningData, date: string, mesServices: ServiceDuJour[], groupe: "paix" | "fidelite" | "bonte" = "paix"): LigneDimanche[] {
   const roles = (cle: CleLigne) => [
     ...new Set(mesServices.filter((s) => s.date === date && ligneDuService(s.service) === cle).flatMap((s) => s.roles)),
   ]
@@ -92,7 +93,7 @@ export function lignesDuDimanche(data: PlanningData, date: string, mesServices: 
       : {
           cle: "groupes",
           horaire: "groupes",
-          couleur: PLANNING_COLORS.paix,
+          couleur: PLANNING_COLORS[groupe],
           href: `/planning/groupes?date=${date}`,
           mesRoles: roles("groupes"),
           equipes: (["paix", "fidelite", "bonte"] as const).map((g) => ({

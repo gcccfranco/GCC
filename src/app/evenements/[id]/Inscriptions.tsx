@@ -38,6 +38,9 @@ const INVITES = [0, 1, 2, 3, 4, 5]
 const pleinDe = (pour: string): React.CSSProperties | undefined =>
   pour === "eglise" ? undefined : { backgroundColor: serviceButtonFill(categoryColor(pour)), color: "#ffffff" }
 
+/** Combien de personnes dans la liste, invités compris : le même nombre que « 3 inscrits » (`evenement.inscrits`). */
+const personnes = (liste: Inscription[]) => liste.reduce((n, i) => n + 1 + i.invites, 0)
+
 /** Qui est inscrit : nom, invités, « sans compte » ; « Retirer » pour qui gère. Lot BA : avec `invites` (qui gère,
  *  `canSeeNomsInvites`), les invités nommés d'un membre sont sous lui, dans l'accolade, chacun avec « invité par »
  *  et son « Retirer » ; sans (pour un autre membre, ou tant que les noms ne sont pas lus), le nombre seul
@@ -427,7 +430,7 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
           {voitInscrits && liste && liste.length > 0 && (
             <>
               <Button size="sm" variant="ghost" onClick={() => setShowListe((v) => !v)}>
-                {showListe ? t("evenements.masquerInscrits") : t("evenements.voirInscrits", { count: liste.length })}
+                {showListe ? t("evenements.masquerInscrits") : t("evenements.voirInscrits", { count: personnes(liste) })}
               </Button>
               {showListe && <ListeInscrits liste={liste} />}
             </>
@@ -501,7 +504,7 @@ export function PanneauInscriptions({ evenement: e, relire, onInscrits, onMode, 
       )}
       {liste && liste.length > 0 && (
         <Button size="sm" variant="ghost" onClick={() => setShowListe((v) => !v)}>
-          {showListe ? t("evenements.masquerInscrits") : t("evenements.voirInscrits", { count: liste.length })}
+          {showListe ? t("evenements.masquerInscrits") : t("evenements.voirInscrits", { count: personnes(liste) })}
         </Button>
       )}
       {showListe && liste && liste.length > 0 && (

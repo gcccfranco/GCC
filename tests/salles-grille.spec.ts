@@ -23,9 +23,9 @@ const MEMBRE: FakeProfile = { uid: "uid-leandre", email: "leandre@example.com", 
 /** Dimanche 15 novembre 2026 (dimanche ordinaire : planning vide), à 14:00 de Paris. */
 const DIMANCHE_14H = "2026-11-15T14:00:00+01:00";
 
-async function ouvrir(page: Page, { vue, zh = false }: { vue?: "liste" | "grille"; zh?: boolean } = {}) {
+async function ouvrir(page: Page, { vue, zh = false, heure = DIMANCHE_14H }: { vue?: "liste" | "grille"; zh?: boolean; heure?: string } = {}) {
   interdireDialoguesNatifs(page);
-  await page.clock.setFixedTime(new Date(DIMANCHE_14H));
+  await page.clock.setFixedTime(new Date(heure));
   await page.route(/docs\.google\.com\/spreadsheets/, (route) => route.fulfill({ status: 200, contentType: "text/csv", body: "" }));
   await page.addInitScript(({ v, z }) => {
     try {
@@ -100,6 +100,15 @@ test.describe("AR, T2c : Salles en Grille", () => {
     await page.reload();
     await expect(selecteur(page).getByRole("tab", { name: autre })).toHaveAttribute("aria-selected", "true");
     await expect(autre === "Grille" ? grille(page) : liste(page)).toBeVisible();
+  });
+
+  // D2 (docs/spec-corrections-app-installee.md, famille 12) : à 18 h passées, la grille s'ouvrait à 8 h, le repère sous l'écran.
+  test("la grille s'ouvre sur l'heure qu'il est : le soir, le repère est à l'écran, au-dessus de la barre d'onglets", async ({ page }) => {
+    await ouvrir(page, { vue: "grille", heure: "2026-11-15T20:15:00+01:00" });
+    const repere = grille(page).locator("[data-repere]");
+    await expect(repere).toHaveText("20:15");
+    const bas = page.viewportSize()!.height;
+    await expect.poll(async () => { const b = (await repere.boundingBox())!; return b.y > 0 && b.y + b.height <= bas - 80; }).toBe(true);
   });
 
   test("la bande de jours et le repère d'heure servent aussi à la Grille", async ({ page }) => {

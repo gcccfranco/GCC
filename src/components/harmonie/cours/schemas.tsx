@@ -11,9 +11,9 @@ const GRILLE = "hsl(var(--border))";
 
 /** 12 tonalités majeures (anneau extérieur), relatifs mineurs (intérieur), armures. */
 const CLES: [majeur: string, mineur: string, armure: string][] = [
-  ["Do (C)", "Am", "aucune"], ["Sol (G)", "Em", "1 #"], ["Ré (D)", "Bm", "2 #"], ["La (A)", "F#m", "3 #"],
-  ["Mi (E)", "C#m", "4 #"], ["Si (B)", "G#m", "5 #"], ["Fa#/Solb", "D#m/Ebm", "6 # ou 6 b"], ["Réb (Db)", "Bbm", "5 b"],
-  ["Lab (Ab)", "Fm", "4 b"], ["Mib (Eb)", "Cm", "3 b"], ["Sib (Bb)", "Gm", "2 b"], ["Fa (F)", "Dm", "1 b"],
+  ["Do (C)", "Am", "aucune"], ["Sol (G)", "Em", "1 ♯"], ["Ré (D)", "Bm", "2 ♯"], ["La (A)", "F#m", "3 ♯"],
+  ["Mi (E)", "C#m", "4 ♯"], ["Si (B)", "G#m", "5 ♯"], ["Fa♯/Sol♭", "D#m/Ebm", "6 ♯ ou 6 ♭"], ["Ré♭ (Db)", "Bbm", "5 ♭"],
+  ["La♭ (Ab)", "Fm", "4 ♭"], ["Mi♭ (Eb)", "Cm", "3 ♭"], ["Si♭ (Bb)", "Gm", "2 ♭"], ["Fa (F)", "Dm", "1 ♭"],
 ];
 
 function CercleDesQuintes() {
