@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { useSongsIndex } from "@/hooks/useSongsIndex";
 import { lireRecents } from "@/lib/musiciens/memoire";
+import { comparerChants, lettreDeTri } from "@/lib/song/tri";
 import type { SongIndexEntry, Theme } from "@/types/song";
 import themesJson from "../../../content/themes.json";
 import { Icone, type NomIcone } from "./Icones";
@@ -22,21 +23,11 @@ const FILTRES: { id: FiltreChants; icone: NomIcone }[] = [
 ];
 
 const sansAccents = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const estChinois = (s: string) => /[一-鿿]/.test(s);
-/** Tri : un chant chinois par son pinyin, comme la page Chants. */
-const cleDeTri = (s: SongIndexEntry) => sansAccents(s.language === "zh" && s.titlePinyin ? s.titlePinyin : s.title);
-/** Lettre du groupe : la première lettre d'un titre latin, le premier caractère d'un titre chinois (planche, bande 2). */
-const lettre = (s: SongIndexEntry) => {
-  const c = s.title.trim()[0] ?? "#";
-  if (estChinois(c)) return c;
-  const l = sansAccents(c).toUpperCase();
-  return /[A-Z]/.test(l) ? l : "#";
-};
 /** Rangées montées pendant l'entrée du panneau : de quoi remplir le plus grand écran. */
 const RANGEES_ENTREE = 30;
 const cleJouee = (s: SongIndexEntry) => s.recommendedKey ?? s.originalKey ?? "";
 
-/** Panneau Chants (D2, D12, T3) : six filtres, liste groupée avec un index qui mêle lettres et caractères chinois, (i)
+/** Panneau Chants (D2, D12, T3) : six filtres, liste groupée sous A à Z (un chant chinois par son pinyin, comme la page Chants ; Timothée, 16/12/2026), (i)
  *  des métadonnées. Toucher un chant le joue seul ; le tiroir se referme, épinglé il reste ouvert. */
 export function PanneauChants({ epingle, slugCourant, onFermer, onJouer }: {
   epingle: boolean;
@@ -60,9 +51,7 @@ export function PanneauChants({ epingle, slugCourant, onFermer, onJouer }: {
     montre.current = true;
     liste.current?.querySelector(`[data-chant="${CSS.escape(slugCourant)}"]`)?.scrollIntoView({ block: "center" });
   }, [songs, slugCourant]);
-  const tries = useMemo(() => (songs ? [...songs].sort((a, b) => cleDeTri(a).localeCompare(cleDeTri(b)) || (a.language === "zh" ? 1 : 0) - (b.language === "zh" ? 1 : 0)) : []), [songs]);
-  // Latins d'abord, puis chinois (par pinyin).
-  const ordonnes = useMemo(() => [...tries.filter((s) => !estChinois(s.title)), ...tries.filter((s) => estChinois(s.title))], [tries]);
+  const ordonnes = useMemo(() => (songs ? [...songs].sort(comparerChants) : []), [songs]);
 
   // Pendant l'entrée du panneau, seulement les rangées à l'écran, autour du chant lu ; la liste entière une fois posé
   // (monter 377 chants d'un bloc retardait l'animation). La rangée du haut ne bouge pas d'un pixel.
@@ -193,11 +182,11 @@ export function PanneauChants({ epingle, slugCourant, onFermer, onJouer }: {
   );
 }
 
-/** Groupes de la liste « Tous » : par lettre (latins puis caractères chinois). */
+/** Groupes de la liste « Tous » : par lettre. */
 function grouper(chants: SongIndexEntry[]) {
   const groupes: { l: string; chants: SongIndexEntry[] }[] = [];
   for (const s of chants) {
-    const l = lettre(s);
+    const l = lettreDeTri(s);
     const g = groupes.find((x) => x.l === l);
     if (g) g.chants.push(s); else groupes.push({ l, chants: [s] });
   }
@@ -217,16 +206,11 @@ function ListeGroupee({ chants, ligne }: { chants: SongIndexEntry[]; ligne: (s: 
   );
 }
 
-/** Index de la liste « Tous » : toutes les lettres et une partie des caractères chinois (planche : « A C E … 爱 赞 # »),
- *  pour tenir dans la hauteur. Système en 11 px (D : KaiTi s'effiloche à cette taille). */
+/** Index de la liste « Tous » : les lettres des groupes. */
 function IndexChants({ chants, conteneur }: { chants: SongIndexEntry[]; conteneur: React.RefObject<HTMLDivElement | null> }) {
   const { t } = useTranslation();
-  const groupes = grouper(chants).map((g) => g.l);
-  const latins = groupes.filter((l) => !estChinois(l));
-  const chinois = groupes.filter(estChinois);
-  const pas = Math.max(1, Math.ceil(chinois.length / 8));
-  const tout = [...latins, ...chinois.filter((_, i) => i % pas === 0)];
-  // iPhone couché (§ 8, groupe 5) : 34 repères dans 330 px s'écrasaient les uns sur les autres. On n'en montre que ce
+  const tout = grouper(chants).map((g) => g.l);
+  // iPhone couché (§ 8, groupe 5) : les repères dans 330 px s'écrasaient les uns sur les autres. On n'en montre que ce
   // qui tient à 14 px l'un, pris à intervalles réguliers, le premier et le dernier toujours.
   const nav = useRef<HTMLElement>(null);
   const [hauteur, setHauteur] = useState(0);

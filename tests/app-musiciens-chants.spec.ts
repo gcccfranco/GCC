@@ -68,10 +68,15 @@ test.describe("app Musiciens : panneau Chants", () => {
       await panneau.locator(`[data-filtre="${f}"]`).click();
       await expect(panneau.locator("[data-groupe]").first()).toBeVisible();
     }
-    // Tous : la lettre et le caractère chinois dans l'index ; (i) ouvre la fiche.
+    // Tous : des lettres seulement dans l'index, un chant chinois sous la lettre de son pinyin (一切歌颂赞美 : yī qiè…),
+    // parmi les titres français (Timothée, 16/12/2026) ; (i) ouvre la fiche.
     await panneau.locator('[data-filtre="tous"]').click();
     await expect(panneau.locator('[data-index-lettre="A"]')).toBeVisible();
-    await expect(panneau.locator("[data-index-lettre]").last()).toHaveText(/[一-鿿#]/);
+    await expect(panneau.locator("[data-index-lettre]").last()).toHaveText("Z");
+    expect((await panneau.locator("[data-index-lettre]").allTextContents()).filter((l) => !/^[A-Z#]$/.test(l))).toEqual([]);
+    await expect(panneau.locator('[data-groupe-lettre="Y"] [data-chant="一切歌颂赞美"]')).toHaveCount(1);
+    const groupes = await panneau.locator("[data-groupe-lettre]").evaluateAll((g) => g.map((x) => x.getAttribute("data-groupe-lettre")));
+    expect(groupes).toEqual([...groupes].sort());
     await panneau.locator('[data-chant="a-jamais-tu-es-saint"] [data-chant-info]').click();
     await expect(panneau.locator("[data-fiche-chant]")).toContainText("Chris Tomlin");
   });

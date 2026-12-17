@@ -133,6 +133,31 @@ test.describe("index A–Z : finitions (lot T0)", () => {
     await expect(encart, "l'encart disparaît au relâcher").toBeHidden();
   });
 
+  // D2 (docs/spec-corrections-app-installee.md, famille 10) : après un saut, Safari donne aux évènements pointer un
+  // `clientY` décalé de la hauteur du saut (relevé au simulateur : −16 782 pour un doigt à 367) ; l'index filait à Z ou à A.
+  test("lâché en mouvement, l'index reste à la lettre du doigt, même si le navigateur donne une place fausse aux évènements pointer", async ({ page }) => {
+    await openSongs(page);
+    await page.evaluate(() => {
+      const juste = Object.getOwnPropertyDescriptor(MouseEvent.prototype, "clientY")!;
+      Object.defineProperty(MouseEvent.prototype, "clientY", { configurable: true, get(this: MouseEvent) { return juste.get!.call(this) + (this.type === "pointermove" ? 16_000 : 0); } });
+    });
+    const letters = index(page).getByRole("button");
+    const a = (await letters.filter({ hasText: /^A$/ }).boundingBox())!;
+    const l = (await letters.filter({ hasText: /^L$/ }).boundingBox())!;
+    const cx = a.x + a.width / 2, ay = a.y + a.height / 2, ly = l.y + l.height / 2;
+    const touch = await touchTools(page);
+    await touch("touchStart", cx, ay);
+    for (let i = 1; i <= 5; i++) await touch("touchMove", cx, ay + ((ly - ay) * i) / 5);
+    await expect(page.getByTestId("index-letter")).toHaveText("L");
+    await touch("touchEnd", cx, ly);
+    await page.waitForTimeout(400);
+    const premier = await page.evaluate(() => {
+      const bas = document.querySelector("header")!.getBoundingClientRect().bottom;
+      return [...document.querySelectorAll('li[id^="song-li-"]')].find((li) => li.getBoundingClientRect().top >= bas - 1)!.id.replace("song-li-", "");
+    });
+    expect(premier.charAt(0).toUpperCase()).toBe("L");
+  });
+
   test("après un tap sur une lettre, son premier chant est visible juste sous la barre du haut", async ({ page }) => {
     await openSongs(page);
     await index(page).getByRole("button").filter({ hasText: /^J$/ }).click();

@@ -18,6 +18,7 @@ import { SongProposalDrawer } from "@/components/songs/SongProposalDrawer";
 import { BoutonStatistiques } from "@/components/songs/BoutonStatistiques";
 import { deuxVoletsMaintenant } from "@/hooks/useDeuxVolets";
 import { compter } from "@/lib/usage";
+import { comparerChants, lettreDeTri } from "@/lib/song/tri";
 
 interface SongListClientProps {
   /** Lus dans l'index (useSongsIndex) : vide tant qu'il n'est pas arrivé. */
@@ -33,24 +34,6 @@ interface SongListClientProps {
 /** Sur /songs seulement (lot U5, Q15) : en deux volets, la liste reste montée sous
  *  /songs/[slug], dont l'adresse porte les réglages du chant (`?key=`). */
 const surLaListe = () => /^\/songs\/?$/.test(window.location.pathname);
-
-const getSortKey = (song: SongIndexEntry) => {
-  const key = song.language === "zh" && song.titlePinyin ? song.titlePinyin : song.title;
-  return key
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]/g, "");
-};
-
-const compareSongTitles = (a: SongIndexEntry, b: SongIndexEntry) => {
-  const keyA = getSortKey(a);
-  const keyB = getSortKey(b);
-
-  if (keyA < keyB) return -1;
-  if (keyA > keyB) return 1;
-  return a.slug.localeCompare(b.slug);
-};
 
 export function SongListClient({ songs, themes, actif = null, erreur = false, onReessayer }: SongListClientProps) {
   const { t, i18n } = useTranslation();
@@ -155,7 +138,7 @@ export function SongListClient({ songs, themes, actif = null, erreur = false, on
       // Résultats de recherche : ordre de pertinence
       result = fuse.search(query.trim()).map((r) => r.item);
     } else {
-      result = [...songs].sort(compareSongTitles);
+      result = [...songs].sort(comparerChants);
     }
 
     if (langFilter !== "all") {
@@ -182,8 +165,7 @@ export function SongListClient({ songs, themes, actif = null, erreur = false, on
     if (query.trim()) return [];
     const seen = new Map<string, string>(); // lettre → slug du premier chant
     for (const song of filtered) {
-      const ch = getSortKey(song).charAt(0).toUpperCase();
-      const letter = ch >= "A" && ch <= "Z" ? ch : "#";
+      const letter = lettreDeTri(song);
       if (!seen.has(letter)) seen.set(letter, song.slug);
     }
     return [...seen.entries()];
@@ -209,9 +191,14 @@ export function SongListClient({ songs, themes, actif = null, erreur = false, on
   // affichée dans un encart (le doigt cache la colonne).
   const swipeLetterRef = useRef<string | null>(null);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
-  function followPointer(e: React.PointerEvent<HTMLElement>) {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const raw = Math.floor(((e.clientY - rect.top) / rect.height) * letterIndex.length);
+  // Après un saut à une lettre, Safari donne un instant aux évènements pointer un `clientY` décalé de la hauteur du saut
+  // (et à l'index une place décalée) : l'index filait à A ou à Z. `touchmove` reste juste : au doigt, on suit lui, et la
+  // place de l'index est celle du posé (il est fixe à l'écran).
+  const placeIndexRef = useRef({ top: 0, height: 1 });
+  const auDoigtRef = useRef(false);
+  function followPointer(clientY: number) {
+    const { top, height } = placeIndexRef.current;
+    const raw = Math.floor(((clientY - top) / height) * letterIndex.length);
     const i = Math.min(Math.max(raw, 0), letterIndex.length - 1);
     const [letter, slug] = letterIndex[i];
     setActiveIndex(i);
@@ -458,11 +445,15 @@ export function SongListClient({ songs, themes, actif = null, erreur = false, on
               pressingRef.current = true;
               lockNav();
               swipeLetterRef.current = null;
-              followPointer(e);
+              auDoigtRef.current = false;
+              placeIndexRef.current = e.currentTarget.getBoundingClientRect();
+              followPointer(e.clientY);
             }}
             onPointerMove={(e) => {
-              if (e.currentTarget.hasPointerCapture(e.pointerId)) followPointer(e);
+              if (!auDoigtRef.current && e.currentTarget.hasPointerCapture(e.pointerId)) followPointer(e.clientY);
             }}
+            onTouchStart={() => { auDoigtRef.current = true; }}
+            onTouchMove={(e) => { if (pressingRef.current) followPointer(e.targetTouches[0].clientY); }}
             onPointerUp={releasePointer}
             onPointerCancel={releasePointer}
             className="index-az pointer-events-auto fixed z-30 mr-0.5 flex flex-col items-center px-0.5 py-1 rounded-full backdrop-blur-sm touch-none select-none"
