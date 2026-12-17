@@ -653,7 +653,7 @@
     "sections": "段落配色",
     "reperes": "页边标记",
     "scene": "舞台",
-    "partition": "乐谱",
+    "partition": "印刷",
     "retenue": "仅在本设备上保存"
   },
   "couleurAccords": {
@@ -875,7 +875,7 @@
     "outilsReglages": "设置",
     "outilsActions": "操作",
     "crayonIndispo": "乐谱暂时无法使用",
-    "partition": "乐谱",
+    "partition": "阅读版本",
     "recopier": "将旧批注复制到我的乐谱",
     "recopierAide": "它们会放在本页第一行上，旧批注将不再显示。",
     "annotationsIndisponibles": "批注暂时无法使用",
@@ -3257,26 +3257,21 @@
     },
     "accueil": "选择一个歌单开始弹奏。",
     "options": {
-      "mode": "显示模式",
-      "pages": "分页",
       "options": "选项",
-      "theme": "主题：{{theme}}",
+      "theme": "主题",
       "themes": {
         "clair": "浅色",
         "sombre": "深色",
         "sepia": "米色"
       },
       "vue": "视图",
-      "ordreJoue": "演奏顺序",
-      "sectionsUniques": "段落不重复",
-      "structure": "结构",
       "partition": "乐谱",
       "texte": "文字",
       "contenu": "内容",
       "couleurs": "颜色",
       "couleurAccords": "和弦",
       "couleurBoutons": "按钮",
-      "style": "乐谱样式"
+      "style": "样式"
     },
     "sections": {
       "onglets": {
@@ -3319,7 +3314,7 @@
       "idees": "和声建议",
       "musiciens": "乐手",
       "pratique": "练习",
-      "horsLigne": "离线",
+      "horsLigne": "保存我的歌单供离线使用",
       "copiees_one": "已保存 {{count}} 个歌单",
       "copiees_other": "已保存 {{count}} 个歌单",
       "reglages": "设置",

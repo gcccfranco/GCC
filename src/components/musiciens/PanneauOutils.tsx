@@ -63,7 +63,8 @@ export function PanneauOutils({ epingle, onAnnoter, onMaVersion, idees, onMetron
     const corps = (
       <>
         <Icone nom={icone} taille={20} trait={1.6} className="shrink-0 text-[#98989f]" />
-        <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{libelle}{sous && !zh ? <span className="ml-1.5 text-[13px] font-normal text-[#98989f]">{sous}</span> : null}</span>
+        {/* Un libellé long (« Copier mes setlists pour le hors-ligne ») passe à la ligne plutôt que d'être coupé. */}
+        <span className="min-w-0 flex-1 py-2.5 text-[15px] font-medium leading-tight">{libelle}{sous && !zh ? <span className="ml-1.5 text-[13px] font-normal text-[#98989f]">{sous}</span> : null}</span>
         {contenu.droite}
       </>
     );
@@ -102,6 +103,7 @@ export function PanneauOutils({ epingle, onAnnoter, onMaVersion, idees, onMetron
         {groupe(t("appMusiciens.outils.pratique"), [
           ligne("metronome", t("appMusiciens.ilots.metronome"), "节拍器", { onClick: () => { onFermer(); onMetronome(); }, data: "metronome" }),
           ligne("diapason", t("appMusiciens.ilots.diapason"), "定音", { onClick: () => { onFermer(); onDiapason(); }, data: "diapason" }),
+          // Une action, pas un interrupteur : le libellé dit ce que le toucher fait (F2 n° 9, 17/12/2026).
           ligne("horsLigne", t("appMusiciens.outils.horsLigne"), "离线", {
             onClick: () => void copier(),
             data: "horsLigne",

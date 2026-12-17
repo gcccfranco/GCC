@@ -241,7 +241,7 @@ test("(g) « Partition » dans « Je joue » change la partition lue", async ({ 
   });
   await expect(lu(page, "flottait").first(), "ma partition par défaut").toBeVisible();
   const menu = await ouvrirJeJoue(page);
-  const groupe = menu.getByRole("radiogroup", { name: "Partition" });
+  const groupe = menu.getByRole("radiogroup", { name: "Version lue" }); // « Partition » jusqu'au 17/12/2026 (F2 n° 8)
   await expect(groupe.getByRole("radio", { name: "Ma partition" })).toHaveAttribute("aria-checked", "true");
   await groupe.getByRole("radio", { name: "Le chant d'origine" }).click();
   await expect.poll(() => db.doc(`partitions/${IRIS.uid}__choix`)).toMatchObject({ choices: { "abba-pere": "origine" } });

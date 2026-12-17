@@ -109,7 +109,7 @@ test.describe("P1 : une ligne d'accords mémoïsée suit chaque changement (page
     });
   });
 
-  for (const disposition of ["Scène", "Partition"]) {
+  for (const disposition of ["Scène", "Imprimée"]) { // « Imprimée » : « Partition » jusqu'au 17/12/2026 (F2 n° 8)
     test(`disposition ${disposition} : lignes comme après un rechargement`, async ({ page }) => {
       await commeRecharge(page, async () => (await marge(page)).getByRole("radio").filter({ hasText: disposition }).first().click());
     });

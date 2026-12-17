@@ -657,7 +657,7 @@
     "sections": "Couleurs par section",
     "reperes": "Marge",
     "scene": "Scène",
-    "partition": "Partition",
+    "partition": "Imprimée",
     "retenue": "Retenue sur cet appareil"
   },
   "couleurAccords": {
@@ -880,7 +880,7 @@
     "outilsReglages": "Réglages",
     "outilsActions": "Actions",
     "crayonIndispo": "Partition indisponible pour le moment",
-    "partition": "Partition",
+    "partition": "Version lue",
     "recopier": "Recopier mes anciennes annotations dans ma partition",
     "recopierAide": "Elles se posent sur la première ligne de la page ; les anciennes ne s'afficheront plus.",
     "annotationsIndisponibles": "Annotations indisponibles pour l'instant",
@@ -3298,26 +3298,21 @@
     },
     "accueil": "Choisis une setlist pour la jouer.",
     "options": {
-      "mode": "Mode d’affichage",
-      "pages": "Pages",
       "options": "Options",
-      "theme": "Thème : {{theme}}",
+      "theme": "Thème",
       "themes": {
         "clair": "Clair",
         "sombre": "Sombre",
         "sepia": "Sépia"
       },
       "vue": "Vue",
-      "ordreJoue": "Ordre joué",
-      "sectionsUniques": "Sections uniques",
-      "structure": "Structure",
       "partition": "Partition",
       "texte": "Texte",
       "contenu": "Contenu",
       "couleurs": "Couleurs",
       "couleurAccords": "Accords",
       "couleurBoutons": "Boutons",
-      "style": "Style de la partition"
+      "style": "Style"
     },
     "sections": {
       "onglets": {
@@ -3360,7 +3355,7 @@
       "idees": "Idées d'harmonie",
       "musiciens": "Musiciens",
       "pratique": "Pratique",
-      "horsLigne": "Hors-ligne",
+      "horsLigne": "Copier mes setlists pour le hors-ligne",
       "copiees_one": "{{count}} setlist copiée",
       "copiees_other": "{{count}} setlists copiées",
       "reglages": "Réglages",

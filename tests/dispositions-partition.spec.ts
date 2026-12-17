@@ -36,7 +36,7 @@ const LOUANGE_FR = ["abba-pere", "avec-nous"];
 const LOUANGE_ZH = ["谢谢你", "活着为要敬拜你"];
 /** Les cinq miniatures de disposition de la marge « Affichage » de la page chant (RU-3 : elles ne sont plus dans le menu ⋯). */
 const choixDispo = (page: Page, titre: string | RegExp = "Disposition") => marge(page).getByRole("radiogroup", { name: titre }).getByRole("radio");
-const NOMS: Record<string, string> = { classique: "Classique", sections: "Couleurs par section", reperes: "Marge", scene: "Scène", partition: "Partition" };
+const NOMS: Record<string, string> = { classique: "Classique", sections: "Couleurs par section", reperes: "Marge", scene: "Scène", partition: "Imprimée" };
 // Ordre du menu (les libellés changent avec la langue : la capture vise par rang).
 const ORDRE = ["classique", "sections", "reperes", "scene", "partition"];
 
@@ -125,7 +125,7 @@ for (const [langue, slug] of [["FR", CHANT_FR], ["ZH", CHANT_ZH]] as const) {
 
     await ouvrirMarge(page);
     await expect(marge(page).getByText("Disposition", { exact: true })).toBeVisible();
-    await expect(choixDispo(page)).toHaveText([/Classique/, /Couleurs par section/, /Marge/, /Scène/, /Partition/]);
+    await expect(choixDispo(page)).toHaveText([/Classique/, /Couleurs par section/, /Marge/, /Scène/, /Imprimée/]);
     await expect(choixDispo(page).filter({ hasText: "Classique" })).toHaveAttribute("aria-checked", "true");
     await expect(marge(page).getByText("Retenu sur cet appareil")).toHaveCount(2);
     // La marge tient dans l'écran.

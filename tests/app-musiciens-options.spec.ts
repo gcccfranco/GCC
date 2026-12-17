@@ -80,13 +80,13 @@ test.describe("app Musiciens : Options d'affichage", () => {
     await o.locator('[data-option="plus"]').click();
     await expect(o.locator("[data-taille]")).toHaveText("110 %");
     expect(await lire(page, "perf-font-scale")).toBe("1.1");
-    // Thème : Clair → Sombre → Sépia → Clair.
-    await o.locator('[data-option="theme"]').click();
+    // Thème : les trois choix visibles (F2 n° 11) ; Sombre, Sépia, puis Clair.
+    await o.locator('[data-option="theme-sombre"]').click();
     await expect(page.locator("html")).toHaveClass(/dark/);
-    await o.locator('[data-option="theme"]').click();
+    await o.locator('[data-option="theme-sepia"]').click();
     await expect(page.locator("html")).not.toHaveClass(/dark/);
     await expect(page.locator("[data-performance-mode]")).toHaveAttribute("data-sepia", "");
-    await o.locator('[data-option="theme"]').click();
+    await o.locator('[data-option="theme-clair"]').click();
     await expect(page.locator("[data-performance-mode]")).not.toHaveAttribute("data-sepia", "");
     // Couleurs : boutons, accords, style de la partition, dans la colonne.
     for (const sous of ["couleurBoutons", "couleurAccords", "style"]) {
@@ -143,8 +143,7 @@ test.describe("app Musiciens : Options d'affichage", () => {
   test("Sépia : fond #f7f1e3 ; contraste des couleurs de section mesuré (zone gelée, rien n'est changé)", async ({ page }) => {
     await ouvrirApp(page, MUSICIEN, docs, adresse);
     await ouvrirOptions(page);
-    await options(page).locator('[data-option="theme"]').click();
-    await options(page).locator('[data-option="theme"]').click();
+    await options(page).locator('[data-option="theme-sepia"]').click();
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-performance-mode]")).toHaveCSS("background-color", "rgb(247, 241, 227)");
     const mesures = await page.evaluate(() => {
@@ -239,16 +238,16 @@ test.describe("app Musiciens : Options d'affichage", () => {
     expect(await fond()).toEqual({ attribut: "sombre", html: "rgb(0, 0, 0)", body: "rgb(0, 0, 0)" });
     // Le thème change : le fond suit (il servira au prochain lancement).
     await ouvrirOptions(page);
-    await options(page).locator('[data-option="theme"]').click();
+    await options(page).locator('[data-option="theme-sepia"]').click();
     await expect.poll(async () => (await fond()).attribut).toBe("sepia");
     expect((await fond()).body).toBe("rgb(247, 241, 227)");
-    await options(page).locator('[data-option="theme"]').click();
+    await options(page).locator('[data-option="theme-clair"]').click();
     await expect.poll(fond).toEqual({ attribut: "clair", html: "rgb(255, 255, 255)", body: "rgb(255, 255, 255)" });
     // Hors de l'app, le site garde son fond à lui.
     await page.goto("/songs");
     await expect(page.locator("html")).not.toHaveAttribute("data-fond-app");
   });
-  // § 8 n° 8 : sur un iPhone couché, « Mode d'affichage » et le haut des Options étaient hors de l'écran, inatteignables
+  // § 8 n° 8 : sur un iPhone couché, le haut des Options (alors « Mode d'affichage ») était hors de l'écran, inatteignable
   // même en défilant (colonne centrée dans une zone qui défile).
   test("téléphone couché : le premier et le dernier réglage des Options s'atteignent en défilant", async ({ page }, info) => {
     test.skip(info.project.name !== "telephone", "propre au téléphone");

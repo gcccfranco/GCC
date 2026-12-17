@@ -376,7 +376,7 @@ test.describe("setlist G, téléphone et tablette portrait", () => {
     await expect(m).toHaveAttribute("data-ouvert", "true");
     await expect(m.getByRole("radiogroup", { name: "Ordre des sections" }).getByRole("radio")).toHaveText(["Tout le chant", "Une fois chacune", "Plan"]);
     await expect(m.getByRole("radiogroup", { name: "Disposition" }).getByRole("radio")).toHaveText(
-      ["Classique", "Couleurs par section", "Marge", "Scène", "Partition"].map((t) => new RegExp(t)));
+      ["Classique", "Couleurs par section", "Marge", "Scène", "Imprimée"].map((t) => new RegExp(t)));
     // « 简谱 | Paroles » est coché sur 简谱 par défaut (lot 1 简谱 par défaut) ; pas de groupe « Je joue » (retour de Timothée, RU-3).
     await expect(m.getByRole("radio", { name: "简谱", exact: true })).toHaveAttribute("aria-checked", "true");
     await expect(m.getByRole("switch", { name: "Pinyin" })).toBeVisible();

@@ -11,9 +11,9 @@ export type ThemeLecteur = "clair" | "sombre" | "sepia";
 type Interrupteur = { on: boolean; set: (v: boolean) => void };
 
 /** Options d'affichage de l'app Musiciens (D3, planche bande 4) : un dépoli plein écran (flou 30 px, voile à 55 %, blanc
- *  sur une page claire, noir sur une page sombre), une colonne de 246 px. Mode d'affichage ; Options (deux colonnes,
- *  demi-page, thème) ; Vue (ordre joué, sections uniques, structure ; texte ou 简谱) ; Contenu (accords, paroles,
- *  pinyin) ; Couleurs (accords, boutons) et style de la partition, ouverts dans la colonne ; taille du texte.
+ *  sur une page claire, noir sur une page sombre), une colonne de 246 px. Options (deux colonnes, demi-page) ; Thème
+ *  (clair, sombre, sépia) ; Vue (tout le chant, une fois chacune, plan : les mots de GCC ; texte ou 简谱) ; Contenu
+ *  (accords, paroles, pinyin) ; Couleurs (accords, boutons) et style, ouverts dans la colonne ; taille du texte.
  *  Toucher le flou ou Échap ferme. Les réglages sont ceux du mode louange, avec le même effet. */
 export function OptionsAffichage(props: {
   onFermer: () => void;
@@ -97,7 +97,6 @@ export function OptionsAffichage(props: {
   );
   const notationLue = useNotationAccords(props.uid);
   const titre = (k: string) => <h3 className={`mx-0.5 mt-1.5 text-[12px] font-semibold ${sombre ? "text-[#f2f2f7]" : "text-[#1c1c1e]"}`}>{t(k)}</h3>;
-  const themeSuivant: Record<ThemeLecteur, ThemeLecteur> = { clair: "sombre", sombre: "sepia", sepia: "clair" };
 
   let contenu: ReactNode;
   if (sous) {
@@ -119,19 +118,26 @@ export function OptionsAffichage(props: {
   } else {
     contenu = (
       <>
-        {titre("appMusiciens.options.mode")}
-        <div className="flex gap-2">{tuile("pages", "pages", t("appMusiciens.options.pages"), true, () => {}, true, "radio")}</div>
+        {/* « Mode d'affichage : Pages », un bouton seul sans effet, retiré (F2 n° 10, 17/12/2026). */}
         {titre("appMusiciens.options.options")}
         <div className="flex gap-2">
           {props.deuxColonnes && tuile("deuxColonnes", "deuxColonnes", t("performance.twoColumns"), props.deuxColonnes.on, props.deuxColonnes.basculer)}
           {tuile("demiPage", "demiPage", t("performance.halfPage"), props.demi.on, props.demi.basculer)}
-          {tuile("theme", "theme", t("appMusiciens.options.theme", { theme: t(`appMusiciens.options.themes.${props.theme}`) }), false, () => props.choisirTheme(themeSuivant[props.theme]), false, "button")}
+        </div>
+        {/* Thème : les trois choix visibles (F2 n° 11 ; un seul bouton en changeait à chaque toucher sans les montrer). */}
+        {titre("appMusiciens.options.theme")}
+        <div role="radiogroup" aria-label={t("appMusiciens.options.theme")} className="flex rounded-full bg-[#2c2c2e] p-0.5">
+          {(["clair", "sombre", "sepia"] as const).map((th) => (
+            <button key={th} type="button" role="radio" aria-checked={props.theme === th} data-option={`theme-${th}`} onClick={() => props.choisirTheme(th)} className={`h-[30px] flex-1 rounded-full text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] ${props.theme === th ? "bg-white text-[#1c1c1e]" : "text-[#f2f2f7]"}`}>
+              {t(`appMusiciens.options.themes.${th}`)}
+            </button>
+          ))}
         </div>
         {titre("appMusiciens.options.vue")}
         <div role="radiogroup" className="flex gap-2">
-          {tuile("played", "ordre", t("appMusiciens.options.ordreJoue"), props.ordre === "played", () => props.choisirOrdre("played"), false, "radio")}
-          {tuile("unique", "unique", t("appMusiciens.options.sectionsUniques"), props.ordre === "unique", () => props.choisirOrdre("unique"), false, "radio")}
-          {tuile("structure", "structure", t("appMusiciens.options.structure"), props.ordre === "structure", () => props.choisirOrdre("structure"), false, "radio")}
+          {tuile("played", "ordre", t("margeAffichage.ordreJoue"), props.ordre === "played", () => props.choisirOrdre("played"), false, "radio")}
+          {tuile("unique", "unique", t("margeAffichage.ordreUnique"), props.ordre === "unique", () => props.choisirOrdre("unique"), false, "radio")}
+          {tuile("structure", "structure", t("margeAffichage.ordreStructure"), props.ordre === "structure", () => props.choisirOrdre("structure"), false, "radio")}
         </div>
         {props.jianpu && (
           <div role="radiogroup" aria-label={t("appMusiciens.options.partition")} className="flex rounded-full bg-[#2c2c2e] p-0.5">

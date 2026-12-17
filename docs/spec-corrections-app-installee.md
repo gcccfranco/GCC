@@ -293,6 +293,31 @@ tiers droit, 6 à 24 % du centre et de la gauche.
 
 Un test par correction. Texte chinois ajouté : `python3 scripts/build-fonts.py`.
 
+**F2, fait le 17/12/2026 (après-midi).** Tests : `tests/reglages-contre-intuitifs.spec.ts`, un par numéro (n° 6 dans
+`louange-sections-uniques.spec.ts`, dont le test O7 décrivait l'ancien comportement). Ce qui a été tranché :
+- n° 1 et 2 : les interrupteurs Accords et Paroles (marge du site, Options de l'app) ne retirent plus l'instrument. « Je
+  joue » ne change que si on y touche ; le capo du guitariste suit l'instrument.
+- n° 3 : la vue d'instrument appliquée est retenue (`musiciens-vue-<uid>`, recopiée sur le compte). Elle s'applique une
+  première fois, puis seulement si l'instrument change. Le lecteur ne la reçoit qu'une fois le profil et le planning
+  connus (ou absents) : la vue tirée du seul profil, puis celle du planning, ne réinitialise plus les choix à chaque
+  lancement. Lève la règle du 11/12 (« à chaque ouverture »).
+- n° 4 : `perf-show-chords`, `perf-show-transitions`, `perf-show-annotations`, recopiés sur le compte. Sans valeur
+  retenue, les accords suivent l'instrument ; l'accord passé par la page setlist l'emporte toujours, sans être retenu.
+- n° 5 : un seul réglage (`src/lib/harmonie/reglageIdees.ts`), allumé par défaut ; la valeur du compte l'emporte, sinon
+  celle des pages ; écrire pose les deux clés. Décision déléguée (spec, 17/12) appliquée telle quelle.
+- n° 6, **décision déléguée (session F2, 17/12)** : la vue Structure se choisit seulement dans « Ordre ». Le chemin O7
+  (paroles et accords éteints = Structure) est retiré ; éteindre le dernier des deux rallume l'autre, à l'écran, et un
+  état ancien où les deux sont éteints montre les accords. Raison : une page sans paroles ni accords est vide, et la
+  seule façon de la montrer sans surprise est de ne jamais y arriver par un interrupteur.
+- n° 7 : « Tout le chant / Une fois chacune / Plan » dans GCC Louange aussi (« 完整顺序 / 每段一次 / 只看结构 »).
+- n° 8, **décision déléguée (session F2, 17/12)** : « Partition » garde le sens Texte ou 简谱 (le choix de l'app). La
+  version lue devient « Version lue » (阅读版本), la tuile du style « Style » (样式), et le style gravé « Imprimée »
+  (印刷), son nom dans les cinq styles. Raison : les trois mots se lisent alors sans contexte.
+- n° 9 : « Copier mes setlists pour le hors-ligne » (保存我的歌单供离线使用), sur deux lignes au besoin.
+- n° 10 : la tuile « Pages » et son titre sont retirés.
+- n° 11 : Thème, une bascule à trois choix visibles (Clair, Sombre, Sépia).
+- Caractères chinois ajoutés : tous déjà dans `SourceHanSansCN-Medium-sub.woff2` (vérifié) ; polices inchangées.
+
 **F3. Icône de GCC Louange : choix de Timothée (17/12) : « tu peux mettre une clé de sol […] en t'inspirant des couleurs du logo
 de GCC ».** Aucune des trois pistes de `docs/planches/planche-icone-gcc-louange.html`. Donc une clé de sol, avec le rouge et le bleu
 du sceau, sans reprendre le sceau, l'anneau, le globe ni la croix. Lecture retenue : clé de sol blanche sur un fond plein rouge
