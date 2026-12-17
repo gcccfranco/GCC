@@ -110,6 +110,7 @@ import {
   materializeSectionCopy,
 } from "@/lib/chordpro/editSource";
 import { structUidAt, revertSectionOrigins, idDeSection } from "@/lib/setlist/sectionOrigins";
+import { memePassage } from "@/lib/setlist/memePassage";
 import { pastillesDuPlan, type PastillePassage } from "@/lib/setlist/passages";
 import { TOUCHER_44 } from "@/lib/toucher44";
 import { Retour } from "@/components/layout/EnTetePage";
@@ -1693,8 +1694,25 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
         flashFeedback(t("maPartition.crayon.pasDansLeCulte"));
         return null;
       }
-      // shortcut: avec ma propre structure, l'occurrence tapée n'est pas repérable dans celle du culte (copie sautée), à reprendre si on s'en plaint.
-      return materializeIfRepeated(item, sourceDuCulte(item)!, repeatScope === "all" || myItems?.[item.songSlug]?.structure?.length ? { ...l, repeatedSectionId: undefined } : l);
+      const tout = { ...l, repeatedSectionId: undefined };
+      if (repeatScope === "all" || l.repeatedSectionId === undefined || l.structIndex === undefined) return materializeIfRepeated(item, sourceDuCulte(item)!, tout);
+      // Je lis une autre structure que celle du culte (la mienne) : le passage touché s'y retrouve par sa section et son
+      // rang parmi les répétitions (S2, docs/spec-corrections-app-installee.md).
+      const lue = structureLue(item);
+      const culte = item.structureOverride ?? null;
+      if (!lue || lue === culte) return materializeIfRepeated(item, sourceDuCulte(item)!, l);
+      const ids = contents[item.songSlug]?.ast.sections.map((s) => s.id) ?? [];
+      const passage = culte && memePassage(
+        { structure: lue, origines: { ...item.sectionOrigins, ...viewOf(item)?.sectionOrigins }, ids }, l.structIndex,
+        { structure: culte, origines: item.sectionOrigins, ids },
+      );
+      // Sans structure du culte, chaque section n'y est jouée qu'une fois : rien à copier.
+      if (!culte) return materializeIfRepeated(item, sourceDuCulte(item)!, tout);
+      if (!passage) {
+        flashFeedback(t("maPartition.crayon.passagePasDansLeCulte"));
+        return null;
+      }
+      return materializeIfRepeated(item, sourceDuCulte(item)!, passage.repete ? { ...l, repeatedSectionId: passage.sectionId, structIndex: passage.index } : tout);
     }
     const source = sourceForItem(item)!;
     const one = repeatScope === "one" ? materializeMine(item, source, ligne) : null;

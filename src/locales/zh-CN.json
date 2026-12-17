@@ -2795,7 +2795,8 @@
       "pourLeCulteAide": "所有人都会看到。",
       "enregistrer": "保存",
       "passerAuCulte": "用于聚会",
-      "pasDansLeCulte": "聚会版本中没有这一行，请只为自己保存。"
+      "pasDansLeCulte": "聚会版本中没有这一行，请只为自己保存。",
+      "passagePasDansLeCulte": "聚会版本中没有这一处，请只为自己保存，或选择“所有重复”。"
     }
   },
   "moi": {

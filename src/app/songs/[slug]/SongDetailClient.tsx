@@ -31,6 +31,7 @@ import { useDeuxVolets } from "@/hooks/useDeuxVolets";
 import { FondDeBarre } from "@/components/layout/FondDeBarre";
 import { keyLike, semitonesTo } from "@/lib/transpose";
 import { idDeSection, structUidAt } from "@/lib/setlist/sectionOrigins";
+import { avecMesCopies, memePassage } from "@/lib/setlist/memePassage";
 import { useSearchParams } from "next/navigation";
 import type { SectionItem } from "@/types/song";
 import type { SectionNuance } from "@/types/setList";
@@ -292,10 +293,28 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
       [customize.structure]
     );
 
-    const structureOverride = useMemo(
-      () => safeParseParam<string[]>(searchParams.get("structure"), defaultStructure, estListeDeTextes),
-      [searchParams, defaultStructure]
+    // Page ouverte d'une setlist (`?structure=`) : sa structure, où mes copies « Seulement ce passage » se voient à leur
+    // passage quand je lis ma partition (S2, docs/spec-corrections-app-installee.md).
+    const structureDuLien = useMemo(
+      () => safeParseParam<string[] | null>(searchParams.get("structure"), null, estListeDeTextes),
+      [searchParams]
     );
+    const maStructure = useMemo(
+      () => (lecture?.valeur === "mienne" && mienne?.structure?.length
+        ? { structure: mienne.structure, origines: mienne.sectionOrigins, ids: ast.sections.map((s) => s.id) } : null),
+      [lecture?.valeur, mienne, ast]
+    );
+    const structureAvecMesCopies = useMemo(
+      () => structureDuLien && avecMesCopies({ structure: structureDuLien, ids: ast.sections.map((s) => s.id) }, maStructure),
+      [structureDuLien, maStructure, ast]
+    );
+    const structureOverride = structureAvecMesCopies ?? defaultStructure;
+    /** Rang, dans la structure où une copie s'écrira (la mienne si j'en ai une, sinon celle affichée), du passage affiché
+     *  au rang `k` ; `null` si ma structure ne le joue pas. */
+    const rangPourMoi = (k: number): number | null =>
+      structureAvecMesCopies && maStructure
+        ? memePassage({ structure: structureAvecMesCopies, origines: maStructure.origines, ids: maStructure.ids }, k, maStructure)?.index ?? null
+        : k;
 
     const sectionsNote = useMemo(() => {
       const defaultSectionsNote = Object.fromEntries(
@@ -333,7 +352,7 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
       // Rejoué quand la version adaptée arrive de la setlist : sa Dernière
       // phrase prend alors son nom dans le panneau.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    },[ast, structureMienne]);
+    },[ast, structureMienne, structureAvecMesCopies]);
 
     // Ouverte depuis une setlist : la tonalité choisie ici est retenue pour ce
     // chant dans cette setlist, sur cet appareil (reprise en mode louange).
@@ -415,10 +434,12 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
       let structIndex: number | undefined;
       let plan: PastillePassage[] | undefined;
       const sec = sectionUid ? ast.sections.find((s) => s.lines.some((l) => l.srcLine === line.srcLine)) : undefined;
-      // shortcut: page ouverte avec ?structure= (depuis une setlist) → retouche pour toutes les répétitions, sans choix.
-      if (sec && !searchParams.get("structure") && structureOverride.filter((ov) => ov === sec.id || idDeSection(ov) === sec.id).length > 1) {
+      const passages = sec ? structureOverride.map((ov, k) => (ov === sec.id || idDeSection(ov) === sec.id ? k : -1)).filter((k) => k !== -1) : [];
+      if (sec && passages.length > 1) {
         const j = structureOverride.findIndex((ov, k) => structUidAt(ov, k) === sectionUid);
-        if (j !== -1) {
+        // shortcut: ouverte d'une setlist alors que ma propre structure ne joue pas ce passage → pas de choix, la retouche
+        // vaut pour toutes les répétitions (la copie n'aurait pas de place dans ma structure).
+        if (j !== -1 && (layout === "unique" ? passages : [j]).every((k) => rangPourMoi(k) !== null)) {
           repeatedSectionId = sec.id;
           structIndex = j;
           // « Une fois chacune » : on ne voit pas quel passage on touche, la feuille montre le plan et le demande.
@@ -451,8 +472,11 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
     async function retoucher(fabriquer: (source: string, t: NonNullable<typeof editTarget>) => string) {
       if (!compte || !editTarget) return;
       // « Seulement ce passage » : la section répétée est copiée dans ma source, cette occurrence pointe vers la copie.
-      const mat = repeatScope === "one" && editTarget.repeatedSectionId !== undefined && editTarget.structIndex !== undefined
-        ? materializeSectionCopy(sourceCrayon, editTarget.repeatedSectionId) : null;
+      // La copie se range dans ma structure si j'en ai une, au même passage ; sinon dans celle affichée, qui devient la
+      // mienne (celle de la setlist quand la page en vient : décision déléguée, 18/12).
+      const rang = repeatScope === "one" && editTarget.repeatedSectionId !== undefined && editTarget.structIndex !== undefined
+        ? rangPourMoi(editTarget.structIndex) : null;
+      const mat = rang !== null ? materializeSectionCopy(sourceCrayon, editTarget.repeatedSectionId!) : null;
       const cible = mat ? {
         ...editTarget,
         srcLine: editTarget.srcLine + mat.lineOffset,
@@ -473,7 +497,7 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
           ownerName: historyAuthor(profile)?.name ?? "",
           base: courante,
           content: prochain === courante ? null : prochain,
-          structure: mat ? structureOverride.map((ov, k) => (k === editTarget.structIndex ? `${mat.newSectionId}-${k}` : ov)) : mienne?.structure ?? null,
+          structure: mat ? (maStructure && structureAvecMesCopies ? maStructure.structure : structureOverride).map((ov, k) => (k === rang ? `${mat.newSectionId}-${k}` : ov)) : mienne?.structure ?? null,
           sectionOrigins: mat ? { ...mienne?.sectionOrigins, [mat.newSectionId]: editTarget.repeatedSectionId! } : mienne?.sectionOrigins,
           jianpuChords: mienne?.jianpuChords,
           key: mienne?.key ?? null,

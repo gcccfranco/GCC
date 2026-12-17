@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type BrowserContextOptions, type Page } from "@playwright/test";
 import { fusionner, passerAuCulte, rangDansLaCourante } from "../src/lib/partition/fusion";
+import { avecMesCopies, memePassage } from "../src/lib/setlist/memePassage";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { basculerMode, choisirDestination } from "./helpers/menuSetlist";
 import { ouvrirPartitions } from "./helpers/setlist";
@@ -284,3 +285,111 @@ test("page d'un chant (FR) : « Toutes les répétitions » change les deux refr
   await expect(page.locator("[data-copy-line]", { hasText: "Papa" })).toHaveCount(2);
   expect(db.doc(`partitions/${MUSICIEN.uid}__abba-pere`)!.structure).toEqual(STRUCT_ABBA);
 });
+
+// S2 (docs/spec-corrections-app-installee.md, 18/12/2026) : « Seulement ce passage » manquait sur la page du chant ouverte
+// depuis une setlist, et il était ignoré « Pour tout le culte » quand on a sa propre structure du chant.
+const lienDeSetlist = `/songs/abba-pere?structure=${encodeURIComponent(JSON.stringify(STRUCT_ABBA))}`;
+async function toucherSecondRefrainDepuisSetlist(page: Page, docs: Record<string, Record<string, unknown>> = {}) {
+  await sansAide(page);
+  await page.route(/docs\.google\.com\/spreadsheets/, (route) => route.fulfill({ status: 200, contentType: "text/csv", body: "" }));
+  const db = await signInAs(page, MUSICIEN, { ...DOCS, ...docs }, lienDeSetlist);
+  await page.getByRole("button", { name: "Crayon", exact: true }).filter({ visible: true }).first().click();
+  await page.getByRole("button", { name: "Paroles", exact: true }).click();
+  await refrain(page, "chorus-3-4").getByRole("button").filter({ hasText: "Abba" }).first().click();
+  return db;
+}
+
+test("S2, page du chant ouverte depuis une setlist : le choix s'affiche, « Seulement ce passage » d'avance, seul le 2e refrain change", async ({ page }) => {
+  const db = await toucherSecondRefrainDepuisSetlist(page);
+  await expect(feuille(page).getByRole("button", { name: "Seulement ce passage" })).toHaveAttribute("aria-pressed", "true");
+  await expect(feuille(page).getByRole("button", { name: "Toutes les répétitions" })).toBeVisible();
+  await remplacerPapa(page);
+  await expect(page.locator("[data-copy-line]", { hasText: "Papa" })).toHaveCount(1);
+  await expect(refrain(page, "chorus-3-2")).not.toContainText("Papa");
+  const ecrit = db.doc(MA_PARTITION)!;
+  expect(ecrit.structure).toEqual(["intro-1-0", "verse-2-1", "chorus-3-2", "verse-5-3", expect.stringMatching(/^chorus-\d+-4$/)]);
+  expect(Object.values(ecrit.sectionOrigins as Record<string, string>)).toEqual(["chorus-3"]);
+  // La page rouverte par le même lien : ma copie reste à son passage, le premier refrain est intact.
+  await page.goto(lienDeSetlist);
+  await expect(page.locator("[data-copy-line]", { hasText: "Papa" })).toHaveCount(1);
+  await expect(refrain(page, "chorus-3-2")).not.toContainText("Papa");
+});
+
+test("S2, page du chant ouverte depuis une setlist : « Toutes les répétitions » change les deux refrains, sans copie", async ({ page }) => {
+  const db = await toucherSecondRefrainDepuisSetlist(page);
+  await feuille(page).getByRole("button", { name: "Toutes les répétitions" }).click();
+  await remplacerPapa(page);
+  await expect(page.locator("[data-copy-line]", { hasText: "Papa" })).toHaveCount(2);
+  expect(db.doc(MA_PARTITION)!.structure ?? null).toBeNull();
+});
+
+test("S2, page du chant depuis une setlist, avec ma propre structure dans un autre ordre : la copie se range au même passage de MA structure", async ({ page }) => {
+  // Ma structure : refrain d'abord, puis couplet, refrain. Le 2e refrain du lien (rang 4) est le 2e des miens (rang 2).
+  const MIENNE = ["chorus-3-0", "verse-2-1", "chorus-3-2"];
+  const db = await toucherSecondRefrainDepuisSetlist(page, maPartitionRepetee("abba-pere", MIENNE));
+  await expect(feuille(page).getByRole("button", { name: "Seulement ce passage" })).toHaveAttribute("aria-pressed", "true");
+  await remplacerPapa(page);
+  await expect.poll(() => String(db.doc(MA_PARTITION)!.content ?? "")).toContain("Papa");
+  expect(db.doc(MA_PARTITION)!.structure).toEqual(["chorus-3-0", "verse-2-1", expect.stringMatching(/^chorus-\d+-2$/)]);
+  await expect(page.locator("[data-copy-line]", { hasText: "Papa" })).toHaveCount(1);
+  await expect(refrain(page, "chorus-3-2")).not.toContainText("Papa");
+});
+
+const SETLIST_REP = "setlists/crayon-rep";
+const docsRep = (maStructure: string[] | null) => ({
+  ...DOCS,
+  [SETLIST_REP]: setlist("2026-09-21", [item({ songSlug: "abba-pere", position: 1, structureOverride: STRUCT_ABBA })]),
+  ...(maStructure ? { [`partitions/${RESPONSABLE.uid}__abba-pere`]: { slug: "abba-pere", ownerUid: RESPONSABLE.uid, ownerName: "Corentin V.", base: ABBA, content: null, structure: maStructure, key: null, traits: [], sharedWith: [], sharedTraits: false, updatedAt: new Date("2026-11-02T10:00:00Z") } } : {}),
+});
+type ItemEcrit = { contentOverride?: string; structureOverride?: string[]; sectionOrigins?: Record<string, string> };
+for (const [nom, mienne, touche, attendu] of [
+  ["la même que celle du culte", STRUCT_ABBA, "chorus-3-4", 4],
+  ["dans un autre ordre", ["chorus-3-0", "verse-2-1", "chorus-3-2"], "chorus-3-2", 4],
+] as const) {
+  test(`S2, page de la setlist, « Pour tout le culte » avec ma propre structure (${nom}) : « Seulement ce passage » tient, le culte reçoit une copie`, async ({ page }) => {
+    const db = await ouvrirSetlist(page, RESPONSABLE, "crayon-rep", docsRep([...mienne]));
+    await basculerMode(page);
+    await page.getByRole("button", { name: "Paroles", exact: true }).click();
+    await refrain(page, touche).getByRole("button").filter({ hasText: "Abba" }).first().click();
+    await expect(feuille(page).getByRole("button", { name: "Seulement ce passage" })).toHaveAttribute("aria-pressed", "true");
+    await remplacerPapa(page);
+    await choisirDestination(page, "culte");
+    await expect.poll(() => (db.doc(SETLIST_REP)!.items as ItemEcrit[])[0].contentOverride ?? "").toContain("Papa");
+    const it = (db.doc(SETLIST_REP)!.items as ItemEcrit[])[0];
+    expect(it.structureOverride).toEqual(STRUCT_ABBA.map((ov, k) => (k === attendu ? expect.stringMatching(new RegExp(`^chorus-\\d+-${attendu}$`)) : ov)));
+    expect(Object.values(it.sectionOrigins ?? {})).toEqual(["chorus-3"]);
+    // Le refrain d'origine garde « Abba » : la retouche n'est que dans la copie.
+    expect(it.contentOverride!.split("Papa").length - 1).toBe(1);
+    expect(db.writes.filter((w) => w.path.startsWith("partitions/")), "ma partition n'est pas touchée").toEqual([]);
+  });
+}
+
+test("S2, page de la setlist : un passage que le culte ne joue pas, « Pour tout le culte » le dit et n'écrit rien", async ({ page }) => {
+  // Ma structure joue le refrain trois fois, celle du culte deux : le troisième n'a pas de place dans le culte.
+  const db = await ouvrirSetlist(page, RESPONSABLE, "crayon-rep", docsRep([...STRUCT_ABBA, "chorus-3-5"]));
+  await basculerMode(page);
+  await page.getByRole("button", { name: "Paroles", exact: true }).click();
+  await refrain(page, "chorus-3-5").getByRole("button").filter({ hasText: "Abba" }).first().click();
+  await remplacerPapa(page);
+  await choisirDestination(page, "culte");
+  await expect(page.getByText("Ce passage n'est pas joué dans la version du culte")).toBeVisible();
+  expect(db.writes.filter((w) => w.path === SETLIST_REP || w.path.startsWith("partitions/"))).toEqual([]);
+});
+
+test("S2, fonctions pures : le même passage d'une structure à l'autre, par section du chant et par rang", () => {
+  const ids = ["intro-1", "verse-2", "chorus-3", "verse-5", "chorus-7"];
+  const culte = { structure: STRUCT_ABBA, ids };
+  const moi = { structure: ["chorus-3-0", "verse-2-1", "chorus-7-2"], origines: { "chorus-7": "chorus-3" }, ids };
+  // Mon 2e refrain (une copie à moi) est le 2e refrain du culte, rang 4 ; mon 1er, son rang 2.
+  expect(memePassage(moi, 2, culte)).toEqual({ index: 4, sectionId: "chorus-3", repete: true });
+  expect(memePassage(moi, 0, culte)).toEqual({ index: 2, sectionId: "chorus-3", repete: true });
+  expect(memePassage(moi, 1, culte)).toEqual({ index: 1, sectionId: "verse-2", repete: false });
+  // Un passage que l'autre structure ne joue pas : rien.
+  expect(memePassage({ structure: [...STRUCT_ABBA, "chorus-3-5"], ids }, 5, culte)).toBeNull();
+  expect(memePassage(culte, 0, moi)).toBeNull();
+  // Le lien de la setlist lu avec ma partition : ma copie se voit à son passage, le reste ne bouge pas.
+  expect(avecMesCopies(culte, moi)).toEqual(["intro-1-0", "verse-2-1", "chorus-3-2", "verse-5-3", "chorus-7-4"]);
+  expect(avecMesCopies(culte, null)).toEqual(STRUCT_ABBA);
+  expect(avecMesCopies(culte, { structure: ["chorus-3-0"], ids })).toEqual(STRUCT_ABBA);
+});
+

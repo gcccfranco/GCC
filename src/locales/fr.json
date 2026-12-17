@@ -2834,7 +2834,8 @@
       "pourLeCulteAide": "Tout le monde la lit.",
       "enregistrer": "Enregistrer",
       "passerAuCulte": "Passer au culte",
-      "pasDansLeCulte": "Cette ligne n'existe pas dans la version du culte : enregistre-la pour toi."
+      "pasDansLeCulte": "Cette ligne n'existe pas dans la version du culte : enregistre-la pour toi.",
+      "passagePasDansLeCulte": "Ce passage n'est pas joué dans la version du culte : enregistre-le pour toi, ou choisis « Toutes les répétitions »."
     }
   },
   "moi": {
