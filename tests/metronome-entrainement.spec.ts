@@ -424,11 +424,7 @@ test("tempo saisi dans le champ : ni raccourcis de clavier au toucher, ni anneau
   await page.keyboard.press("Enter");
   await expect(panneau(page).locator("[data-tempo-valeur]")).toHaveText("100");
   if (!(await page.evaluate(() => matchMedia("(pointer: fine)").matches))) await expect(panneau(page).locator("kbd")).toHaveCount(0);
-  // La feuille du téléphone a sa croix ; le popover se ferme en touchant à côté.
-  const croix = panneau(page).getByRole("button", { name: "Fermer" });
-  if (await croix.count()) await croix.click();
-  else await page.mouse.click(4, page.viewportSize()!.height / 2);
-  await expect(panneau(page)).toHaveCount(0);
+  await fermerPanneau(page);
   const anneau = await page.evaluate(() => { const a = document.activeElement as HTMLElement; return a === document.body ? "" : getComputedStyle(a).boxShadow + getComputedStyle(a).outlineStyle; });
   expect(anneau).not.toMatch(/0px 0px 0px 2px|solid|auto/);
 });
