@@ -1032,7 +1032,9 @@ export function PerformanceMode({
   // Hauteur du rappel de la page affichée (px d'écran, marge comprise) : les traits
   // se replacent selon le rappel qu'il y avait à leur tracé (lot RS-C).
   const rappelRef = useRef<HTMLDivElement>(null);
-  const [rappelEcran, setRappelEcran] = useState(0);
+  // null : la page n'a pas de rappel. Une hauteur négative est possible (barre escamotée au grand écran : la bande se
+  // replie sans que le rappel grandisse) et dit quand même qu'il y a un rappel.
+  const [rappelEcran, setRappelEcran] = useState<number | null>(null);
   const [showAnnotations, setShowAnnotationsEtat] = useState(() => lireRetenu(cleCompte("perf-show-annotations"), true));
   const setShowAnnotations = useCallback((v: boolean) => { setShowAnnotationsEtat(v); ecrireRetenu(uid ? `perf-show-annotations-${uid}` : "perf-show-annotations", v); }, [uid]);
 
@@ -1577,7 +1579,7 @@ export function PerformanceMode({
     // En demi-page, le rappel de la page en cours est celui de sa moitié basse : les traits restent à leur place.
     const el = rappelRef.current ?? (demiActif && rappelPresent ? refDemiRappel.current : null);
     if (!el) {
-      setRappelEcran((prev) => (prev === 0 ? prev : 0));
+      setRappelEcran(null);
       return;
     }
     // La hauteur retenue est celle du rappel sous la barre (sens des traits enregistrés, lot RS-C). Barre escamotée
@@ -1589,7 +1591,7 @@ export function PerformanceMode({
       const avant = el.previousElementSibling;
       const bande = avant instanceof HTMLElement && avant.hasAttribute("data-reserve-barre") ? avant.offsetHeight : 0;
       const h = (bande + el.offsetHeight + (parseFloat(getComputedStyle(el).marginBottom) || 0) - bandePage) * fontScale;
-      setRappelEcran((prev) => (Math.abs(prev - h) < 0.5 ? prev : h));
+      setRappelEcran((prev) => (prev !== null && Math.abs(prev - h) < 0.5 ? prev : h));
     };
     mesurer();
     const obs = new ResizeObserver(mesurer);

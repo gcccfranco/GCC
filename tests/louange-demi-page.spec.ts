@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
-import { attendreMiseEnPage, basculerAnnoter, hauteurLibre, lireCompteur, onStage, ouvrirOptions, type Langue } from "./helpers/louange";
+import { attendreMiseEnPage, basculerAnnoter, lireCompteur, pointLibre, onStage, ouvrirOptions, type Langue } from "./helpers/louange";
 
 // Lot FS-E (docs/spec-mode-louange-forscore-2.md) : la demi-page du mode louange. Réglage retenu par appareil, un tour de page
 // avance d'une demi-page (le haut de la page suivante au-dessus du filet, la fin de la page en cours dessous), la coupe tombe
@@ -69,10 +69,10 @@ const poignee = (page: Page) => page.locator("[data-performance-mode] [data-demi
 const PREMIER_BLOC = ":is([data-entete-chant], [data-col-page] > :not(.contents), [data-col-page] > .contents > *)";
 const normaliser = (t: string | null) => (t ?? "").replace(/\s+/g, " ").trim();
 
-/** Un toucher sur la page, à la hauteur libre la plus proche de `y` : un accord (touchable par défaut depuis F1, 17/12/2026)
+/** Un toucher sur la page, au point libre le plus proche de (`x`, `y`) : un accord (touchable par défaut depuis F1, 17/12/2026)
  *  ouvrirait son panneau au lieu de tourner la page ou de basculer la barre. */
-async function toucher(page: Page, testInfo: TestInfo, x: number, yVoulu: number) {
-  const y = await hauteurLibre(page, x, yVoulu);
+async function toucher(page: Page, testInfo: TestInfo, xVoulu: number, yVoulu: number) {
+  const { x, y } = await pointLibre(page, xVoulu, yVoulu);
   if (testInfo.project.use.hasTouch) await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y);
 }

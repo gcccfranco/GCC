@@ -9,7 +9,8 @@ type Params = {
   clesAnciennes: string[];
   /** Lot CV : sur une page `v2`, les clés de composition d'avant (lecture seule, pour le seul bandeau). */
   anciennesCompositions: string[];
-  rappelEcran: number;
+  /** Hauteur du rappel de la page (px écran, retenue barre ouverte : négative possible barre escamotée) ; null sans rappel. */
+  rappelEcran: number | null;
   affichageVu: string;
   fontScale: number;
   /** Demi-page : clé de la page suivante (traits lus en lecture seule, sans repli sur les anciennes clés) et son rappel (px écran). */
@@ -34,7 +35,7 @@ export function useAnnotationsPage({
   const annotations = useMemo(
     () =>
       pageAnnotations
-        ? recaler(pageAnnotations, rappelEcran, affichageVu === "unique" && rappelEcran > 0 ? ANCIEN_RAPPEL * fontScale : 0, window.innerHeight)
+        ? recaler(pageAnnotations, rappelEcran ?? 0, affichageVu === "unique" && rappelEcran !== null ? ANCIEN_RAPPEL * fontScale : 0, window.innerHeight)
         : null,
     [pageAnnotations, rappelEcran, affichageVu, fontScale],
   );

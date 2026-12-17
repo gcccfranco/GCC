@@ -196,7 +196,8 @@ test.describe("« Toutes mes setlists » dans le menu Setlist", () => {
     mkdirSync(dossier, { recursive: true });
     for (const langue of ["fr", "zh"] as const) {
       for (const theme of ["light", "dark"] as const) {
-        await page.goto("about:blank");
+        // Pas de passage par about:blank : depuis la page du site, `signInAs` efface la session du tour d'avant ; sinon la
+        // page de connexion renvoie aussitôt le compte déjà connecté (B2) et le bouton se détache sous le clic.
         await ouvrir(page, { langue, theme });
         await attendreMiseEnPage(page);
         const dialogue = await ouvrirMenu(page, "setlist", langue);

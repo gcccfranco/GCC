@@ -75,25 +75,31 @@ export async function toucherA(page: Page, part: number) {
   await toucherLibre(page, width * part, height / 2);
 }
 
-/** La hauteur la plus proche de `cy`, sur la verticale `cx`, où un toucher ne tombe sur rien qui l'arrête (accord, poignée
- *  de la demi-page, bandeau « Ensuite », nom de section, bouton) : à 32 px au moins de chacun, car au doigt Chromium
- *  rapproche un toucher de l'élément cliquable voisin. */
-export async function hauteurLibre(page: Page, cx: number, cy: number) {
+/** Le point le plus proche de (`cx`, `cy`) où un toucher ne tombe sur rien qui l'arrête (accord, poignée de la demi-page,
+ *  bandeau « Ensuite », nom de section, bouton) : à 32 px au moins de chacun, car au doigt Chromium rapproche un toucher
+ *  de l'élément cliquable voisin. D'abord sur la verticale `cx`, puis, si une colonne d'accords la couvre, jusqu'à 48 px
+ *  à côté (assez peu pour rester dans la même zone de l'écran, même au téléphone). */
+export async function pointLibre(page: Page, cx: number, cy: number) {
   const h = page.viewportSize()!.height;
   return page.evaluate(({ cx, cy, h }) => {
     const cibles = [...document.querySelectorAll("[data-performance-mode] :is([data-accord-touchable], [data-demi-poignee], [data-suivant], [data-section-nom-bouton], [data-repere-pastille], button, a[href], [role=button])")]
+      .filter((el) => !el.closest("[aria-hidden=true]"))
       .map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
-    const libre = (y: number) => !cibles.some((r) => Math.hypot(Math.max(r.left - cx, 0, cx - r.right), Math.max(r.top - y, 0, y - r.bottom)) < 32);
-    for (let d = 0; d < h / 2; d += 8) {
-      // Dans l'écran : hors de lui, un toucher ne tombe sur rien.
-      for (const yy of [cy + d, cy - d]) if (yy > h * 0.1 && yy < h * 0.9 && libre(yy)) return yy;
+    const libre = (x: number, y: number) => !cibles.some((r) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)) < 32);
+    for (const dx of [0, -24, 24, -48, 48]) {
+      if (cx + dx < 8 || cx + dx > innerWidth - 8) continue;
+      for (let d = 0; d < h / 2; d += 8) {
+        // Dans l'écran : hors de lui, un toucher ne tombe sur rien.
+        for (const yy of [cy + d, cy - d]) if (yy > h * 0.1 && yy < h * 0.9 && libre(cx + dx, yy)) return { x: cx + dx, y: yy };
+      }
     }
-    return cy;
+    return { x: cx, y: cy };
   }, { cx, cy, h });
 }
 
 async function toucherLibre(page: Page, cx: number, cy: number) {
-  await page.mouse.click(cx, await hauteurLibre(page, cx, cy));
+  const { x, y } = await pointLibre(page, cx, cy);
+  await page.mouse.click(x, y);
 }
 
 /** Ouvre le panneau Métronome (MT-2) : par la pastille ♩ de la barre à partir de 768 px, par la ligne « Métronome » d'Outils
