@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
-import { attendreCompteur, basculerAnnoter, attendreMiseEnPage, lireCompteur, onStage, ouvrirMenu, ouvrirOutils, ouvrirReglages, toucherCentre } from "./helpers/louange";
+import { attendreCompteur, basculerAnnoter, attendreMiseEnPage, lireCompteur, onStage, ouvrirMenu, ouvrirOutils, ouvrirReglages, toucherA, toucherCentre } from "./helpers/louange";
 
 // Mode louange « façon forScore » (docs/spec-mode-louange-forscore.md), seul mode depuis le 27/10/2026.
 // Setlist et compte simulés : aucun accès au Firestore réel.
@@ -153,10 +153,8 @@ async function ouvrirMasquee(page: Page) {
   return { ecran, y: ecran.height / 2 };
 }
 
-async function cliquerA(page: Page, part: number) {
-  const ecran = page.viewportSize()!;
-  await page.mouse.click(ecran.width * part, ecran.height / 2);
-}
+// À mi-hauteur, mais jamais sur un accord (touchable par défaut depuis F1, 17/12/2026 : il ouvrirait son panneau).
+const cliquerA = toucherA;
 
 async function glisser(page: Page, dx: number, dy: number) {
   const ecran = page.viewportSize()!;
@@ -1273,7 +1271,7 @@ test("forScore, Repères : toucher la pastille d'une section ouvre sa bulle, san
   const ecran = page.viewportSize()!;
   // Une page plus loin : un toucher dans la zone de gauche tournerait en arrière.
   const premiere = await lireCompteur(page);
-  await page.mouse.click(ecran.width - 20, ecran.height / 2);
+  await toucherA(page, (ecran.width - 20) / ecran.width);
   await expect.poll(() => lireCompteur(page)).not.toBe(premiere);
   const avant = await lireCompteur(page);
   const pastille = onStage(page, "[data-repere-pastille]").last();

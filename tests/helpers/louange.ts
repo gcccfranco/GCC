@@ -64,7 +64,18 @@ export async function ouvrirMenu(page: Page, menu: Menu, langue: Langue = "fr") 
  *  on touche au centre en largeur, à la première hauteur proche du milieu qui n'est pas sur un accord. */
 export async function toucherCentre(page: Page, zone?: { x: number; y: number; width: number; height: number }) {
   const { x, y, width, height } = zone ?? { x: 0, y: 0, ...page.viewportSize()! };
-  const [cx, cy] = [x + width / 2, y + height / 2];
+  await toucherLibre(page, x + width / 2, y + height / 2, height);
+}
+
+/** Un toucher à `part` de la largeur de l'écran (0,15 : zone de gauche, 0,85 : zone de droite), près de mi-hauteur, sur
+ *  une hauteur sans accord : depuis F1 (17/12/2026), les accords sont touchables par défaut et un accord touché ouvre
+ *  son panneau au lieu de tourner la page. */
+export async function toucherA(page: Page, part: number) {
+  const { width, height } = page.viewportSize()!;
+  await toucherLibre(page, width * part, height / 2, height);
+}
+
+async function toucherLibre(page: Page, cx: number, cy: number, height: number) {
   const libre = await page.evaluate(({ cx, cy, h }) => {
     for (let d = 0; d < h / 3; d += 8) {
       for (const yy of [cy + d, cy - d]) {
