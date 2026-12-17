@@ -14,13 +14,15 @@ export const CLES_REGLAGES = [
   "annot-doigt-libre", "annot-barre-position", "perf-pages-marquees",
   // Dernier chant ouvert de l'app Musiciens (memoire.ts) : GCC le pose avant d'envoyer vers l'app installée (T9).
   "musiciens-dernier",
+  // F2 n° 3 et 4 (17/12/2026) : la vue d'instrument déjà appliquée ; Accords, Transitions et Annotations retenus.
+  "musiciens-vue", "perf-show-chords", "perf-show-transitions", "perf-show-annotations",
 ] as const;
 
 export type Reglages = Record<string, string>;
 
 /** Clés que leur module ne lit que suffixées du compte (`<clé>-<uid>`) : sur un appareil neuf (l'app Musiciens sur son
  *  sous-domaine), `appliquer` doit les poser suffixées, sinon le lecteur ne les voit pas. */
-const PAR_COMPTE = new Set(["accords-couleurs", "accords-notation", "perf-idees-harmonie", "perf-accords-toucher", "partition-layout", "perf-couleur-icones", "perf-role-preset", "perf-role-asked"]);
+const PAR_COMPTE = new Set(["accords-couleurs", "accords-notation", "perf-idees-harmonie", "perf-accords-toucher", "partition-layout", "perf-couleur-icones", "perf-role-preset", "perf-role-asked", "musiciens-vue"]);
 
 /** Les valeurs de l'appareil pour ce compte : la clé suffixée `-<uid>` l'emporte sur la clé de l'appareil. */
 export function instantane(uid: string): Reglages {

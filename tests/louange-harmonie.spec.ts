@@ -42,7 +42,7 @@ async function ouvrirMode(page: Page, profil: FakeProfile, c: (typeof CHANTS)[nu
     localStorage.setItem("jianpu-sheet-pref", "never");
     if (zh) localStorage.setItem("i18nextLng", "zh-CN");
     if (sombre) localStorage.setItem("theme", "dark");
-    if (on) localStorage.setItem(`perf-idees-harmonie-${u}`, "1");
+    localStorage.setItem(`perf-idees-harmonie-${u}`, on ? "1" : "0"); // allumé par défaut depuis F2 n° 5 : éteint, il se pose
   }, { u: profil.uid, zh: c.langue === "zh", on: allume, sombre });
   await signInAs(page, profil, { [`setlists/${SETLIST_ID}`]: setlist(depart, c.cle) }, `/setlists/${SETLIST_ID}`);
   await page.getByRole("button", { name: c.langue === "zh" ? /敬拜模式/ : /Mode Louange/ }).first().click();
@@ -58,7 +58,7 @@ const grandEcran = (page: Page) => (page.viewportSize()?.width ?? 0) >= 768;
 for (const c of CHANTS) {
   const reglage = c.langue === "zh" ? "和声提示" : "Idées d'harmonie";
 
-  test(`chant ${c.langue.toUpperCase()} : réglage éteint par défaut, les noms ne sont pas des boutons ; allumé, ils le deviennent`, async ({ page }) => {
+  test(`chant ${c.langue.toUpperCase()} : réglage éteint, les noms ne sont pas des boutons ; allumé, ils le deviennent`, async ({ page }) => {
     await ouvrirMode(page, AVEC_ACCES, c, { allume: false });
     await expect(onStage(page, "[data-section]").first()).toBeVisible();
     await expect(noms(page)).toHaveCount(0);

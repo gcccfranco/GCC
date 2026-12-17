@@ -3,6 +3,7 @@
 // Porte 2 en colonne (docs/spec-harmonie-accords.md, H4-2) : grand écran = tablette en paysage et ordinateur.
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { ecrireReglageIdees, lireReglageIdees } from "@/lib/harmonie/reglageIdees";
 
 const GRAND = "(min-width: 1024px)";
 const CLE = "gcc-harmonie-colonne";
@@ -47,17 +48,17 @@ export function useColonneHarmonie(): [boolean, (ouverte: boolean) => void] {
   return [ouverte, poser];
 }
 
-/** Réglage « Idées d'harmonie » des pages de lecture (chant, setlist), par appareil ; allumé par défaut. Éteint, plus rien
- *  n'ouvre Harmonie sur ces pages. Le mode louange garde le sien (`perf-idees-harmonie`, éteint par défaut : le culte). */
-export function useIdeesHarmonie(): [boolean, (allume: boolean) => void] {
+/** Réglage « Idées d'harmonie » des pages de lecture (chant, setlist) ; allumé par défaut. Éteint, plus rien n'ouvre
+ *  Harmonie sur ces pages. Le même que celui du lecteur (F2 n° 5, reglageIdees.ts) : `uid` lit la valeur du compte. */
+export function useIdeesHarmonie(uid: string | null | undefined): [boolean, (allume: boolean) => void] {
   const [allume, setAllume] = useState(true);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- lu du stockage après le montage (pas d'écart d'hydratation), puis réglé par la personne
-    try { if (localStorage.getItem("gcc-harmonie-idees") === "0") setAllume(false); } catch { /* stockage indisponible : allumé */ }
-  }, []);
+    setAllume(lireReglageIdees(uid ?? null));
+  }, [uid]);
   const poser = useCallback((a: boolean) => {
     setAllume(a);
-    try { localStorage.setItem("gcc-harmonie-idees", a ? "1" : "0"); } catch { /* ignore */ }
-  }, []);
+    ecrireReglageIdees(uid ?? null, a);
+  }, [uid]);
   return [allume, poser];
 }

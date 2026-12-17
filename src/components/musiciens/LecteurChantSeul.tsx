@@ -55,7 +55,8 @@ export function LecteurChantSeul({ slug }: { slug: string }) {
       onAffichageChange={changeLayout}
       jianpuPref={jianpuPref}
       onJianpuPrefChange={changeJianpuPref}
-      app={{ chantSeul: true, vue: vueMusicien(null, profile?.joue) }}
+      // F2 n° 3 : la vue part quand le profil est connu ; avant, le lecteur garde ses choix.
+      app={{ chantSeul: true, vue: loading ? undefined : vueMusicien(null, profile?.joue) }}
       onOuvrirSetlist={(id) => router.push(`/musiciens/setlists/${id}`)}
       onClose={() => router.push("/musiciens?liste=1")}
     />

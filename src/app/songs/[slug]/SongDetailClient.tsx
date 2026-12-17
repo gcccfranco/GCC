@@ -259,7 +259,7 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
     const boutonHarmonieRef = useRef<HTMLButtonElement>(null);
     const accesHarmonie = useAccesHarmonie();
     // Réglage « Idées d'harmonie » (marge Affichage) : éteint, ni pastille « Harmonie », ni nom de section touchable.
-    const [ideesAllumees, setIdeesAllumees] = useIdeesHarmonie();
+    const [ideesAllumees, setIdeesAllumees] = useIdeesHarmonie(compte?.uid);
     const harmonieVue = accesHarmonie.peut && ideesAllumees;
     const [instrumentHarmonie] = useInstrument(accesHarmonie);
     // Navigation 2.0 (BUG-04) : la page d'où l'on a ouvert ce chant, et son nom ; sinon la liste des chants.

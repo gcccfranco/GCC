@@ -4,7 +4,7 @@
 // le volet Harmonie du chant (porte 2, `HarmonieDuChant`) au bloc de ce passage, posé par-dessus la page : une fenêtre
 // comme le menu Setlist, accrochée au nom touché, dès 768 px (Timothée, 13/11/2026 ; elle remplace la colonne de
 // 1 024 px, qui coupait la partition), feuille à mi-hauteur en dessous. La page n'est ni rétrécie ni recomptée, le toucher ne la tourne pas.
-// Réglage « Idées d'harmonie » éteint par défaut (`perf-idees-harmonie-<uid>`) ; il remplace le point et la bande d'H8.
+// Réglage « Idées d'harmonie » : un seul pour les pages et le lecteur, allumé par défaut (reglageIdees.ts) ; il remplace le point et la bande d'H8.
 
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import type { ChordProSection } from "@/types/chordPro";
@@ -16,9 +16,7 @@ import { useAccesHarmonie, useInstrument } from "@/lib/harmonie/useHarmonie";
 import { getTransposedKey } from "@/lib/transpose";
 import { compter } from "@/lib/usage";
 
-const cle = (uid: string | null) => (uid ? `perf-idees-harmonie-${uid}` : "perf-idees-harmonie");
-export const lireReglageIdees = (uid: string | null) => { try { return localStorage.getItem(cle(uid)) === "1"; } catch { return false; } };
-export const ecrireReglageIdees = (uid: string | null, v: boolean) => { try { localStorage.setItem(cle(uid), v ? "1" : "0"); } catch { /* stockage refusé : réglage pour la séance seulement */ } };
+export { ecrireReglageIdees, lireReglageIdees } from "@/lib/harmonie/reglageIdees";
 
 /** « Toucher un accord pour voir comment le jouer » : un réglage à part, allumé par défaut, par compte (Timothée, 17/12/2026 ; jusque-là
  *  il fallait allumer « Idées d'harmonie », qui ne commande plus que les idées : noms de section et « Ici »). */

@@ -82,3 +82,14 @@ export function setRole(uid: string | null, id: RolePreset | null) {
     localStorage.setItem(cleAsked(uid), "1");
   } catch { /* stockage indisponible */ }
 }
+
+/** GCC Louange : la vue d'instrument appliquée en dernier à ce compte (`musiciens-vue-<uid>`, recopiée sur le compte par
+ *  reglagesCompte.ts). La vue ne s'applique qu'une première fois, ou quand l'instrument change (F2 n° 3, 17/12/2026) :
+ *  ensuite, ordre, paroles et style restent ceux que la personne a choisis. */
+const cleVue = (uid: string | null) => (uid ? `musiciens-vue-${uid}` : "musiciens-vue");
+export function vueDejaAppliquee(uid: string | null, vue: RolePreset): boolean {
+  try { return localStorage.getItem(cleVue(uid)) === vue; } catch { return false; }
+}
+export function noterVueAppliquee(uid: string | null, vue: RolePreset) {
+  try { localStorage.setItem(cleVue(uid), vue); } catch { /* stockage indisponible : la vue sera appliquée de nouveau */ }
+}

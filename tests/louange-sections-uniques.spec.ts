@@ -333,23 +333,26 @@ test.describe("Je joue : rôle et Ordre des sections", () => {
     await expect(encore.getByRole("radio", { name: "Tout le chant" })).toHaveAttribute("aria-checked", "true");
   });
 
-  test("paroles masquées et accords coupés, sans rôle : Affichage montre Structure seule (O7) (FR)", async ({ page }) => {
+  // F2 n° 6 (17/12/2026) : le chemin O7 est retiré. Éteindre le dernier des deux (Accords, paroles déjà masquées) ne
+  // passe plus en Structure sans prévenir : les paroles reviennent, l'ordre reste « Tout le chant ».
+  test("paroles masquées, accords coupés, sans rôle : les paroles reviennent, l'ordre ne change pas (F2 n° 6) (FR)", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("perf-hide-lyrics", "1"));
     await ouvrirMode(page, [ABBA], { role: null });
     const options = await reglages(page);
+    await expect(options.getByRole("switch", { name: "Paroles" })).toHaveAttribute("aria-checked", "false");
     await options.getByRole("switch", { name: "Accords" }).click();
+    await expect(options.getByRole("switch", { name: "Accords" })).toHaveAttribute("aria-checked", "false");
+    await expect(options.getByRole("switch", { name: "Paroles" })).toHaveAttribute("aria-checked", "true");
+    expect(await page.evaluate(() => localStorage.getItem("perf-hide-lyrics"))).toBe("0");
+    const affichage = options.getByRole("radiogroup", { name: "Ordre des sections" });
+    await expect(affichage.getByRole("radio", { name: "Tout le chant" })).toHaveAttribute("aria-checked", "true");
+    // Et dans l'autre sens : Paroles éteintes, accords coupés, les accords reviennent.
+    await options.getByRole("switch", { name: "Paroles" }).click();
+    await expect(options.getByRole("switch", { name: "Accords" })).toHaveAttribute("aria-checked", "true");
+    await expect(affichage.getByRole("radio", { name: "Tout le chant" })).toHaveAttribute("aria-checked", "true");
     await page.keyboard.press("Escape");
     await expect(options).toBeHidden();
-    const feuille = await jejoue(page);
-    const affichage = feuille.getByRole("radiogroup", { name: "Ordre des sections" });
-    await expect(affichage.getByRole("radio", { name: "Plan", exact: true })).toHaveAttribute("aria-checked", "true");
-    // Sections uniques depuis la vue structure : paroles et accords reviennent.
-    await affichage.getByRole("radio", { name: "Une fois chacune" }).click();
-    expect(await page.evaluate(() => localStorage.getItem("perf-hide-lyrics"))).toBe("0");
-    await page.keyboard.press("Escape");
-    await expect(feuille).toBeHidden();
-    await expect((await reglages(page)).getByRole("switch", { name: "Paroles" })).toHaveAttribute("aria-checked", "true");
-    await expect((await reglages(page)).getByRole("switch", { name: "Accords" })).toHaveAttribute("aria-checked", "true");
+    await expect(onStage(page, "[data-section]").first()).toBeVisible();
   });
 });
 

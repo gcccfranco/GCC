@@ -33,7 +33,7 @@ async function ouvrirMode(page: Page, profil: FakeProfile, c: { slug: string; la
     localStorage.setItem("accords-aide-vue", "1");
     localStorage.setItem("jianpu-sheet-pref", scan ? "always" : "never");
     if (zh) localStorage.setItem("i18nextLng", "zh-CN");
-    if (idees) localStorage.setItem(`perf-idees-harmonie-${u}`, "1");
+    localStorage.setItem(`perf-idees-harmonie-${u}`, idees ? "1" : "0"); // allumé par défaut depuis F2 n° 5 : éteint, il se pose
     if (!accords) localStorage.setItem(`perf-accords-toucher-${u}`, "0");
   }, { u: profil.uid, zh: c.langue === "zh", idees, accords, scan });
   await signInAs(page, profil, { [`setlists/${SETLIST_ID}`]: setlist(c.slug, c.cle, scan) }, `/setlists/${SETLIST_ID}`);

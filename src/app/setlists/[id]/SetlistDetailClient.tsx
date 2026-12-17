@@ -1189,7 +1189,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   // retouche ne touche personne d'autre.
   const accesHarmonie = useAccesHarmonie();
   // Réglage « Idées d'harmonie » (marge Affichage) : éteint, ni puce « Idées », ni nom de section touchable, ni colonne.
-  const [ideesAllumees, setIdeesAllumees] = useIdeesHarmonie();
+  const [ideesAllumees, setIdeesAllumees] = useIdeesHarmonie(user?.uid);
   const harmonieVue = accesHarmonie.peut && ideesAllumees;
   // Grand écran : la porte 2 est une colonne à droite des partitions (un second appel du puce la referme).
   // La colonne tient si la zone de lecture (à droite du rail) fait 824 px ; sinon, la feuille.
@@ -2794,7 +2794,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
           echecTraits={echecTraits}
           traitsEnAttente={mesPartitions.enAttente}
           chargerToutesSetlists={user ? chargerToutesSetlists : undefined}
-          app={app ? { vue: vueMusicien(rolePlanning, profile?.joue) } : undefined}
+          // F2 n° 3 : la vue part quand le profil et le planning sont connus (ou absents) ; avant, le lecteur garde ses choix.
+          app={app ? { vue: !authLoading && (!BACK_OFFICE || !planningName || servicesDuCompte?.nom === planningName || copieLueLe !== null) ? vueMusicien(rolePlanning, profile?.joue) : undefined } : undefined}
           onChantCourant={app ? (position) => {
             const n = setlist.items.filter((it) => it.type !== "transition" && it.type !== "proposition").findIndex((it) => it.position === position) + 1;
             if (n >= 1) ecrireDernier({ setlistId: id, chant: n });
