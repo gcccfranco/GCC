@@ -265,10 +265,11 @@ test("mode louange : le scan par défaut ; le bouton des Options d'affichage est
   await expect(onStage(page, "[data-jianpu-page]").first()).toBeVisible();
 
   const reglages = await ouvrirReglages(page);
-  const interrupteur = reglages.getByRole("button", { name: "Partition 简谱" });
-  await expect(interrupteur).toHaveAttribute("aria-pressed", "true");
-  await interrupteur.click();
-  await expect(interrupteur).toHaveAttribute("aria-pressed", "false");
+  // La marge « Affichage » (RU-5) a remplacé le bouton « Partition 简谱 » par la bascule « 简谱 | Paroles ».
+  const bascule = reglages.getByRole("radiogroup", { name: "简谱 | Paroles" });
+  await expect(bascule.getByRole("radio", { name: "简谱", exact: true })).toHaveAttribute("aria-checked", "true");
+  await bascule.getByRole("radio", { name: "Paroles", exact: true }).click();
+  await expect(bascule.getByRole("radio", { name: "简谱", exact: true })).toHaveAttribute("aria-checked", "false");
   expect(await lirePref(page)).toBe("never");
   await page.keyboard.press("Escape");
   await expect(onStage(page, "[data-section]").first()).toBeVisible();

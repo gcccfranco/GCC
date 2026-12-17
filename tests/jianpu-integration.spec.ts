@@ -23,8 +23,10 @@ type Calques = Record<string, { keyLabel: { y: number }; labels: { y: number; c:
 test.describe("recadrage (données)", () => {
   test("chords.json est intact : les calques certifiés ne bougent pas", () => {
     // 25/10/2026 : seul ajout depuis 1b488bdf, le calque de 仰望神儿子 ; aucun calque certifié modifié ni retiré.
+    // 17/12/2026 : empreinte reprise après 10a59e3b (12/11), qui ajoute le calque de 沙漠中的骆驼 ; comparé clé par clé
+    // avec la version d'avant : un calque ajouté, aucun modifié ni retiré.
     const empreinte = createHash("sha256").update(readFileSync("public/jianpu/chords.json")).digest("hex");
-    expect(empreinte).toBe("a02eec72e78981342434a70b291ba46981f8cb077b640d82a16b24c913960550");
+    expect(empreinte).toBe("b7291362e9d812d08f85ab265c1f2ca5bd607effb34ba13a9f27acf11b8b70f1");
   });
 
   test("cadrage.json : une valeur par page, dans la page, au-dessus des accords ; pages suivantes à 0", () => {
@@ -666,7 +668,8 @@ test("L3-T4 vue Partitions : un chant sur scan a le même en-tête qu'un chant e
   expect(Math.abs(scan.rondY - paroles.rondY), "n° à la même hauteur").toBeLessThan(1);
   const bloc = page.locator('[data-outline-item="2"]');
   // Depuis l'en-tête compact (exemples d'usage, T2), l'auteur ne paraît plus à l'écran, seulement à l'impression.
-  await expect(bloc.getByText("曾祥怡词 / 游智婷曲")).toBeAttached();
+  // L'artiste du .cho depuis 679f3bb (23/11/2026, tableau de Timothée) : 赞美之泉, plus « 曾祥怡词 / 游智婷曲 ».
+  await expect(bloc.getByText("赞美之泉")).toBeAttached();
   await expect(bloc.getByText("♩").locator("visible=true")).toHaveCount(1); // l’en-tête complet reste dans la page pour l’impression
   await expect(bloc.getByRole("button", { name: "Tonalité : D" })).toHaveText("1=D");
   await expect(bloc.getByText("Plus calme")).toBeVisible();

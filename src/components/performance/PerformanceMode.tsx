@@ -1546,15 +1546,22 @@ export function PerformanceMode({
       setRappelEcran((prev) => (prev === 0 ? prev : 0));
       return;
     }
+    // La hauteur retenue est celle du rappel sous la barre (sens des traits enregistrés, lot RS-C). Barre escamotée
+    // (A12, CI-22), la bande gardée se replie et le rappel prend le titre et la tonalité : il grandit sans que le contenu
+    // descende d'autant. On mesure donc (bande + rappel) et on retire la bande que la page garde barre ouverte : sans
+    // cela, une annotation de page sautait de la hauteur de la bande quand la barre s'escamotait (relevé le 17/12/2026).
+    const bandePage = currentEntry && (currentPageIndices[0] ?? -1) > currentEntry.index ? reserveBarre : 0;
     const mesurer = () => {
-      const h = (el.offsetHeight + (parseFloat(getComputedStyle(el).marginBottom) || 0)) * fontScale;
+      const avant = el.previousElementSibling;
+      const bande = avant instanceof HTMLElement && avant.hasAttribute("data-reserve-barre") ? avant.offsetHeight : 0;
+      const h = (bande + el.offsetHeight + (parseFloat(getComputedStyle(el).marginBottom) || 0) - bandePage) * fontScale;
       setRappelEcran((prev) => (Math.abs(prev - h) < 0.5 ? prev : h));
     };
     mesurer();
     const obs = new ResizeObserver(mesurer);
     obs.observe(el);
     return () => obs.disconnect();
-  }, [rappelPresent, currentPage, fontScale, currentPageKey, demiActif]);
+  }, [rappelPresent, currentPage, fontScale, currentPageKey, demiActif, currentEntry, currentPageIndices, reserveBarre]);
   // Ordre de lecture des traits (lot CV) : 1. la clé courante ; 2. si elle est vide, la clé de la pagination d'avant
   // le rappel (RS-C, ci-dessus) ; 3. sur une page « v2 » seulement, si rien n'a été trouvé, l'ancienne clé de
   // composition (la même sans « v2 »), lue pour le seul bandeau : ses traits ne s'affichent pas (ils ne sont plus à

@@ -467,7 +467,10 @@ test.describe("annotations avec le rappel", () => {
       await attendreCompteur(page, /^2 \//);
       await expect.poll(() => boite(page)).not.toBeNull();
       const [, y0, , y1] = (await boite(page))!;
-      expect(Math.abs((y0 + y1) / 2 - haut), `trait à ${((y0 + y1) / 2).toFixed(1)} px, haut de la section à ${haut.toFixed(1)} px`).toBeLessThanOrEqual(3);
+      // Le haut de la section tel qu'il est à l'écran au moment de la lecture : barre escamotée, la bande gardée se replie
+      // et la page remonte de quelques px (A12, CI-22) ; le trait suit la section.
+      const { haut: hautLu } = await mesures(page, echelle);
+      expect(Math.abs((y0 + y1) / 2 - hautLu), `trait à ${((y0 + y1) / 2).toFixed(1)} px, haut de la section à ${hautLu.toFixed(1)} px`).toBeLessThanOrEqual(3);
     });
   }
 
@@ -508,7 +511,10 @@ test.describe("annotations avec le rappel", () => {
       await attendreCompteur(page, new RegExp(`^${numero} /`));
       await expect.poll(() => boite(page)).not.toBeNull();
       const [, y0, , y1] = (await boite(page))!;
-      expect(Math.abs((y0 + y1) / 2 - haut), `trait à ${((y0 + y1) / 2).toFixed(1)} px, haut de la section à ${haut.toFixed(1)} px`).toBeLessThanOrEqual(3);
+      // Le haut de la section tel qu'il est à l'écran au moment de la lecture : barre escamotée, la bande gardée se replie
+      // et la page remonte de quelques px (A12, CI-22) ; le trait suit la section.
+      const { haut: hautLu } = await mesures(page, echelle);
+      expect(Math.abs((y0 + y1) / 2 - hautLu), `trait à ${((y0 + y1) / 2).toFixed(1)} px, haut de la section à ${hautLu.toFixed(1)} px`).toBeLessThanOrEqual(3);
 
       // Un trait de plus : il s'enregistre dans ma partition ; l'ancienne annotation reste en lecture seule, intacte.
       const yTrace = await tracer(page, db, 2);
