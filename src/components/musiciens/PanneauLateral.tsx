@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { Icone } from "./Icones";
+import { usePlacePastilles } from "./pastilles";
 import { useMaPhase } from "./Presence";
 
 /** Surface sombre des panneaux, popovers et Outils (D7) : même sur une page claire. */
@@ -40,6 +41,7 @@ export function PanneauLateral({
   children: ReactNode;
 }) {
   const racine = useRef<HTMLElement>(null);
+  const pastilles = usePlacePastilles();
   const phase = useMaPhase();
   const sort = phase === "sort";
   const fermerRef = useRef(onFermer ?? (() => {}));
@@ -83,7 +85,8 @@ export function PanneauLateral({
           paddingRight: cote === "droite" || plein ? "var(--sar, 0px)" : undefined,
         } as React.CSSProperties}
       >
-        <div className="flex min-h-[52px] shrink-0 items-center justify-between gap-2 pl-4 pr-3">
+        {/* iPad, app en fenêtre : le titre d'un panneau de gauche commence après les pastilles d'iPadOS (C11, pastilles.ts). */}
+        <div className="flex min-h-[52px] shrink-0 items-center justify-between gap-2 pl-4 pr-3" style={pastilles && (cote === "gauche" || plein) ? { paddingLeft: pastilles } : undefined}>
           <h2 id={`${id}-titre`} className="flex min-w-0 items-center gap-2 truncate text-[17px] font-bold tracking-[-0.01em]">{titre}</h2>
           <div className="flex shrink-0 items-center gap-1">
             {actions}

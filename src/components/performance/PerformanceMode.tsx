@@ -7,7 +7,7 @@ import { BarreBas } from "./BarreBas";
 import { Ilots, type BoutonIlot } from "@/components/musiciens/Ilots";
 import { BarrePoints } from "@/components/musiciens/BarrePoints";
 import { LARGEUR_PANNEAU, useCoquille, useCouche } from "@/components/musiciens/contexteCoquille";
-import { BAS_PASTILLES, usePlacePastilles } from "@/components/musiciens/pastilles";
+import { BAS_PASTILLES, PLACE_PASTILLES, usePlacePastilles } from "@/components/musiciens/pastilles";
 import { poserFondApp, retirerFondApp } from "@/lib/musiciens/fondApp";
 import { FournisseurPhase, Presence, SORTIE_PANNEAU } from "@/components/musiciens/Presence";
 import { PanneauSections } from "@/components/musiciens/PanneauSections";
@@ -2618,6 +2618,8 @@ export function PerformanceMode({
   const variablesRacine = {
     // App Musiciens sur iPad, fenêtre étroite : les pastilles d'iPadOS comptent comme une encoche (C11, pastilles.ts).
     "--sat": app && pastilles && telephone ? `max(env(safe-area-inset-top, 0px), ${BAS_PASTILLES}px)` : "env(safe-area-inset-top, 0px)",
+    // Fenêtre plus large : elles ne mordent que le début du titre, qui se décale (globals.css) ; 1.5rem, la marge de la page.
+    "--place-pastilles": app && pastilles && !telephone ? `calc(${PLACE_PASTILLES / fontScale}px - 1.5rem)` : "0px",
     "--sab": "max(env(safe-area-inset-bottom, 0px), var(--sab-retenue, 0px))",
     "--sal": "env(safe-area-inset-left, 0px)",
     "--sar": "env(safe-area-inset-right, 0px)",

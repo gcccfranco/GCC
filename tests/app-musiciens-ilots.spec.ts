@@ -116,6 +116,10 @@ test.describe("app Musiciens : les îlots", () => {
       await expect(page.locator("[data-ilots]")).toHaveAttribute("data-place-pastilles", "gauche");
       expect(ilot.x).toBeGreaterThanOrEqual(72);
       expect(titre.width).toBeGreaterThan(150);
+      // Îlots cachés, le titre de la page commence lui aussi après elles.
+      const debut = await page.evaluate(() => Math.min(...[...document.querySelectorAll("[data-performance-mode] [data-entete-chant] h2")]
+        .filter((h) => !h.closest('[aria-hidden="true"]')).map((h) => h.parentElement!.firstElementChild!.getBoundingClientRect().left)));
+      expect(debut).toBeGreaterThanOrEqual(72);
     }
     expect(droite.x + droite.width).toBeLessThanOrEqual(v.width);
     if (v.width < 768) {
@@ -127,6 +131,12 @@ test.describe("app Musiciens : les îlots", () => {
       await expect.poll(async () => (await hautFrise()) - (await basBarre())).toBeGreaterThanOrEqual(-1);
     }
     await page.screenshot({ path: test.info().outputPath("pastilles.png") });
+    // Le titre d'un panneau de gauche commence après elles, lui aussi.
+    await montrerBarres(page);
+    await page.locator('[data-ilot="gauche"] [data-ilot-bouton]').first().click();
+    const titrePanneau = page.locator("[data-panneau-musiciens] h2").first();
+    await titrePanneau.waitFor();
+    await expect.poll(async () => (await titrePanneau.boundingBox())!.x).toBeGreaterThanOrEqual(72);
   });
 
   test("pas d'animation de page : rien ne s'anime au tour de page (D16)", async ({ page }) => {

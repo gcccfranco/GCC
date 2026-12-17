@@ -24,6 +24,26 @@ test("bande de l'heure : absente d'un navigateur, remplacée par une neuve quand
   expect(await bande.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(0, 0, 0)");
 });
 
+test("bande de l'heure sur iPad : sa couleur se fige au premier toucher, et se relit quand l'appareil passe en sombre", async ({ page }) => {
+  await installee(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(window.screen, "width", { get: () => 1032 });
+    Object.defineProperty(window.screen, "height", { get: () => 1376 });
+  });
+  await page.emulateMedia({ colorScheme: "light" });
+  await ouvrir(page);
+  const couleur = () => page.locator("[data-bande-heure]").evaluate((el) => getComputedStyle(el).backgroundColor);
+  await page.addStyleTag({ content: "[data-bande-heure] { display: block !important; position: fixed; inset: 0 0 auto; height: 8px; background-color: inherit; transition: background-color 1ms; }" });
+  await page.evaluate(() => { document.body.style.backgroundColor = "rgb(10, 20, 30)"; });
+  await expect.poll(couleur).toBe("rgb(10, 20, 30)");
+  await page.getByRole("searchbox").click();
+  await page.evaluate(() => { document.body.style.backgroundColor = "rgb(200, 0, 0)"; });
+  await page.waitForTimeout(300);
+  expect(await couleur()).toBe("rgb(10, 20, 30)");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(couleur).toBe("rgb(200, 0, 0)");
+});
+
 test("marge du bas : iOS la rend à 0 au retour de Safari, l'app garde celle d'avant", async ({ page }) => {
   await installee(page);
   await ouvrir(page);
