@@ -871,6 +871,7 @@
     "partition": "阅读版本",
     "recopier": "将旧批注复制到我的乐谱",
     "recopierAide": "它们会放在本页第一行上，旧批注将不再显示。",
+    "annotAutreEcran": "本页的旧批注是在 {{w}} × {{h}} 的屏幕上画的，只在同样大小的屏幕上显示；在那里可以把它们复制到你的乐谱。",
     "annotationsIndisponibles": "批注暂时无法使用",
     "annotAutreTaille": "批注是在另一种字号下写的（{{taille}}%）",
     "annotRevenir": "回到这个字号",

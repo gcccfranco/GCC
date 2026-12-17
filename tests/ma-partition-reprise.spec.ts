@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { parseChordPro } from "../src/lib/chordpro/parser";
+import { memeEcran } from "../src/lib/annotations/strokes";
 import { signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
-import { attendreMiseEnPage, ouvrirJeJoue } from "./helpers/louange";
+import { attendreMiseEnPage, ouvrirJeJoue, toucherCentre } from "./helpers/louange";
 import { ouvrirPartitions } from "./helpers/setlist";
 
 // Ma partition, tranche MP-6 (docs/spec-ma-partition.md, « Questions ouvertes ») : reprise de l'existant. Les anciennes
@@ -131,6 +132,73 @@ for (const [slug, zh] of [["abba-pere", false], ["一生爱你", true]] as const
     }
   });
 }
+
+// S1 (docs/spec-corrections-app-installee.md, 18/12/2026) : une ancienne annotation est en pixels de l'écran où elle a
+// été dessinée. Étirée sur un autre écran, elle tombait à côté du texte, et « Recopier » figeait ce décalage.
+for (const [slug, zh] of [["abba-pere", false], ["一生爱你", true]] as const) {
+  test(`S1, mode louange : une ancienne annotation d'un écran d'une autre taille ne s'affiche pas, ne se recopie pas, et un bandeau le dit (${zh ? "ZH" : "FR"})`, async ({ page }) => {
+    test.setTimeout(60_000);
+    const db: FakeDb = await ouvrir(page, LISE, { [`partitions/${LISE.uid}__${slug}`]: partition(slug) }, [slug], zh);
+    const entrer = async () => {
+      await page.getByRole("button", { name: /Mode Louange/ }).click();
+      await attendreMiseEnPage(page);
+    };
+    await entrer();
+    const cle = (await page.locator("[data-performance-mode]").getAttribute("data-cle-page"))!;
+    const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+    // Dessinée sur un écran plus grand (une tablette, quand on lit au téléphone ; un Mac, quand on lit à la tablette).
+    const [W, H] = [w + 300, h + 220];
+    const strokes = [{ tool: "pen", size: 3.5, color: "#dc2626", points: [[W * 0.3, H * 0.4], [W * 0.6, H * 0.4]] }];
+    const ancien = `annotations/${LISE.uid}__${SL}__${cle}`;
+    db.set(ancien, { strokes: JSON.stringify({ w: W, h: H, strokes }), updatedAt: new Date() });
+    await page.reload();
+    await entrer();
+    // Le bandeau se lit barres affichées (il ne couvre pas la partition pendant qu'on joue).
+    if (!(await page.getByRole("button", { name: "Quitter" }).isVisible())) await toucherCentre(page);
+    const bandeau = page.locator("[data-alerte-autre-ecran]");
+    await expect(bandeau).toBeVisible();
+    await expect(bandeau).toContainText(`${W} × ${H}`);
+    expect(await boitesTraits(page), "aucun ancien trait dessiné").toEqual([]);
+    const menu = await ouvrirJeJoue(page);
+    await expect(menu.getByRole("button", { name: "Recopier mes anciennes annotations dans ma partition" })).toHaveCount(0);
+    expect(db.doc(ancien), "l'ancien document n'est pas effacé").toBeDefined();
+    expect(db.writes.filter((x) => decodeURIComponent(x.path).startsWith("annotations/") || decodeURIComponent(x.path).startsWith("partitions/")), "rien n'est écrit").toEqual([]);
+  });
+}
+
+test("S1, mode louange : à quelques pixels près (même écran), l'ancienne annotation s'affiche et se recopie toujours", async ({ page }) => {
+  test.setTimeout(60_000);
+  const db: FakeDb = await ouvrir(page, LISE, { [`partitions/${LISE.uid}__abba-pere`]: partition("abba-pere") });
+  const entrer = async () => {
+    await page.getByRole("button", { name: /Mode Louange/ }).click();
+    await attendreMiseEnPage(page);
+  };
+  await entrer();
+  const cle = (await page.locator("[data-performance-mode]").getAttribute("data-cle-page"))!;
+  const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+  const [W, H] = [w + 4, h - 6];
+  const strokes = [{ tool: "pen", size: 3.5, color: "#dc2626", points: [[W * 0.3, H * 0.4], [W * 0.6, H * 0.4]] }];
+  db.set(`annotations/${LISE.uid}__${SL}__${cle}`, { strokes: JSON.stringify({ w: W, h: H, strokes }), updatedAt: new Date() });
+  await page.reload();
+  await entrer();
+  await expect.poll(async () => (await boitesTraits(page)).length).toBe(1);
+  const menu = await ouvrirJeJoue(page);
+  await expect(menu.getByRole("button", { name: "Recopier mes anciennes annotations dans ma partition" })).toBeVisible();
+  await expect(page.locator("[data-alerte-autre-ecran]")).toHaveCount(0);
+});
+
+test("S1, règle pure : même écran à 2 % près sur chaque côté", () => {
+  expect(memeEcran({ w: 1032, h: 1344 }, 1032, 1344)).toBe(true);
+  expect(memeEcran({ w: 1032, h: 1344 }, 1040, 1330)).toBe(true);
+  // Les tailles mesurées le 17/12 : iPad → Mac, iPad → iPad mini, Mac → fenêtre plus petite.
+  expect(memeEcran({ w: 1032, h: 1344 }, 1440, 820)).toBe(false);
+  expect(memeEcran({ w: 1032, h: 1344 }, 834, 1150)).toBe(false);
+  expect(memeEcran({ w: 1376, h: 1000 }, 1280, 720)).toBe(false);
+  // Un côté seul suffit à changer la mise en page.
+  expect(memeEcran({ w: 1032, h: 1344 }, 1032, 1250)).toBe(false);
+  // Annotation sans taille (très ancienne) : rien à comparer, elle s'affiche comme avant.
+  expect(memeEcran({ w: 0, h: 0 }, 390, 844)).toBe(true);
+});
 
 test("mode louange : si l'écriture de ma partition est refusée, l'ancien document reste et l'ancien calque aussi", async ({ page }) => {
   test.setTimeout(60_000);

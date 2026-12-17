@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { type AnnotationData, ANCIEN_RAPPEL, recaler, deserializeAnnotations } from "@/lib/annotations/strokes";
+import { type AnnotationData, ANCIEN_RAPPEL, memeEcran, recaler, deserializeAnnotations } from "@/lib/annotations/strokes";
 import { loadAnnotation } from "@/lib/firebase/annotations";
 
 type Params = {
@@ -29,19 +29,24 @@ export function useAnnotationsPage({
   const anciennesStr = anciennesCompositions.join("\n");
   const anciennesClesStr = clesAnciennes.join("\n");
   const [pageAnnotations, setPageAnnotations] = useState<AnnotationData | null>(null);
+  // Demi-page : traits de la page suivante, lus seulement (jamais enregistrés ni modifiés).
+  const [suivanteLue, setSuivante] = useState<AnnotationData | null>(null);
+  const suivante = suivanteLue && memeEcran(suivanteLue, window.innerWidth, window.innerHeight) ? suivanteLue : null;
   // Clé du document ancien réellement lu pour la page (la sienne ou l'ancienne clé) : « Recopier » le supprime.
   const [cleLue, setCleLue] = useState<string | null>(null);
+  // S1 : dessinée sur un écran d'une autre taille, l'annotation ne s'affiche pas (étirée, elle tombe à côté du texte)
+  // et ne se recopie pas ; l'appelant le dit. Le document n'est ni modifié ni effacé.
+  const autreEcran = pageAnnotations && pageAnnotations.strokes.length > 0 && !memeEcran(pageAnnotations, window.innerWidth, window.innerHeight)
+    ? { w: Math.round(pageAnnotations.w), h: Math.round(pageAnnotations.h) } : null;
+  const cachee = autreEcran !== null;
   // Annotations d'avant le lot : Sections uniques avec rappel = ancienne réserve, sinon 0.
   const annotations = useMemo(
     () =>
       pageAnnotations
-        ? recaler(pageAnnotations, rappelEcran ?? 0, affichageVu === "unique" && rappelEcran !== null ? ANCIEN_RAPPEL * fontScale : 0, window.innerHeight)
+        ? cachee ? { ...pageAnnotations, strokes: [] } : recaler(pageAnnotations, rappelEcran ?? 0, affichageVu === "unique" && rappelEcran !== null ? ANCIEN_RAPPEL * fontScale : 0, window.innerHeight)
         : null,
-    [pageAnnotations, rappelEcran, affichageVu, fontScale],
+    [pageAnnotations, cachee, rappelEcran, affichageVu, fontScale],
   );
-
-  // Demi-page : traits de la page suivante, lus seulement (jamais enregistrés ni modifiés).
-  const [suivante, setSuivante] = useState<AnnotationData | null>(null);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement : l'état suit la requête lancée ici
     setSuivante(null);
@@ -116,5 +121,5 @@ export function useAnnotationsPage({
   /** Après « Recopier dans ma partition » : l'ancien calque se vide (le document est supprimé par l'appelant). */
   const viderAnciennes = () => { setPageAnnotations((p) => p && { ...p, strokes: [] }); setCleLue(null); };
 
-  return { annotationsIndispo, annotations, annotationsSuivante, ancienneCompositionTraits, cleLue, viderAnciennes };
+  return { annotationsIndispo, annotations, annotationsSuivante, ancienneCompositionTraits, cleLue, viderAnciennes, autreEcran };
 }

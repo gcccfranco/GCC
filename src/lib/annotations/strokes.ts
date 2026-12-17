@@ -37,6 +37,14 @@ export interface AnnotationData {
   rappel?: number;
 }
 
+/** Une ancienne annotation est en pixels de l'écran où elle a été dessinée (`w` × `h`). Sur un écran d'une autre
+ *  taille le texte se met en page autrement : étirée, elle tombe à côté (S1, docs/spec-corrections-app-installee.md).
+ *  Même écran = chaque côté à 2 % près (barre d'adresse, arrondis), décision déléguée du 18/12. */
+export function memeEcran(dessin: { w: number; h: number }, largeur: number, hauteur: number): boolean {
+  const proche = (a: number, b: number) => !a || Math.abs(b / a - 1) <= 0.02;
+  return proche(dessin.w, largeur) && proche(dessin.h, hauteur);
+}
+
 /** Ancienne réserve du rappel (px de mise en page) : Sections uniques avant le lot RS. */
 export const ANCIEN_RAPPEL = 32;
 

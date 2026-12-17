@@ -876,6 +876,7 @@
     "partition": "Version lue",
     "recopier": "Recopier mes anciennes annotations dans ma partition",
     "recopierAide": "Elles se posent sur la première ligne de la page ; les anciennes ne s'afficheront plus.",
+    "annotAutreEcran": "Tes anciennes annotations de cette page ont été dessinées sur un écran de {{w}} × {{h}}. Elles ne s'affichent qu'à cette taille ; là, tu peux les recopier dans ta partition.",
     "annotationsIndisponibles": "Annotations indisponibles pour l'instant",
     "annotAutreTaille": "Des annotations existent à une autre taille ({{taille}} %)",
     "annotRevenir": "Revenir à cette taille",

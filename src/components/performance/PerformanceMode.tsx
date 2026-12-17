@@ -1607,7 +1607,7 @@ export function PerformanceMode({
     l.push(...clesBande.bandeau);
     return l;
   }, [cleAvantFeuille, pageV2, cleSansV2, trancheCourante, blocks, currentPageIndices, layoutSig, ecran.grand, layout, currentPage, clesBande]);
-  const { annotationsIndispo, annotations, annotationsSuivante, ancienneCompositionTraits, cleLue, viderAnciennes } = useAnnotationsPage({
+  const { annotationsIndispo, annotations, annotationsSuivante, ancienneCompositionTraits, cleLue, viderAnciennes, autreEcran } = useAnnotationsPage({
     user, setlistId, currentPageKey, clesAnciennes, anciennesCompositions, rappelEcran, affichageVu, fontScale, clePageSuivante, rappelSuivantEcran,
   });
   // ── Traits accrochés au texte (MP-5, docs/spec-ma-partition.md, § Traits) ──
@@ -1775,6 +1775,9 @@ export function PerformanceMode({
   const etatTraits = slugAnnote && chantsCharges?.[slugAnnote] === false ? "chargement" : traitsEnAttente ? "en-attente" : "enregistre";
   // Un seul bandeau : celui de la taille (il a un bouton qui règle le problème) passe avant.
   const alerteComposition = !!user && !annotateMode && showAnnotations && ancienneCompositionTraits && !alerteAnnotations;
+  // S1 : l'ancienne annotation de la page vient d'un écran d'une autre taille. Dit barres affichées seulement : la
+  // partition reste dégagée pendant qu'on joue (décision déléguée, 18/12).
+  const alerteAutreEcran = !!user && !annotateMode && showAnnotations && showChrome && !alerteAnnotations && !alerteComposition ? autreEcran : null;
 
   // L5 : à l'entrée en annotation, la taille mémorisée du chant revient avant qu'on dessine.
   const surAjout = !!currentEntry && !Number.isInteger(currentEntry.block.position);
@@ -3096,6 +3099,19 @@ export function PerformanceMode({
         >
           <div className="flex max-w-[92%] flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-2xl border border-border/60 bg-background/90 px-4 py-1 text-sm text-muted-foreground backdrop-blur">
             <span>{t("performance.annotAncienneMiseEnPage")}</span>
+          </div>
+        </div>
+      )}
+
+      {/* ── S1 : l'ancienne annotation de la page a été dessinée sur un écran d'une autre taille (elle ne s'affiche pas) ── */}
+      {alerteAutreEcran && (
+        <div
+          data-alerte-autre-ecran
+          className="absolute left-0 right-0 flex justify-center pointer-events-none"
+          style={{ zIndex: 6, top: `${barres.haut + 8}px` }}
+        >
+          <div className="max-w-[92%] rounded-2xl border border-border/60 bg-background/90 px-4 py-1 text-center text-sm text-muted-foreground backdrop-blur">
+            {t("performance.annotAutreEcran", { w: alerteAutreEcran.w, h: alerteAutreEcran.h })}
           </div>
         </div>
       )}
