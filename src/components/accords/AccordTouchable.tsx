@@ -109,6 +109,8 @@ function Actifs({ etiquette, capo, visible, nu, sectionUids }: { etiquette: stri
             onClick={(e) => ouvrirCelui(e.currentTarget)}
             onKeyDown={(e) => {
               if (e.key !== "Enter" && e.key !== " ") return;
+              // Mode louange : le focus resté après un toucher n'est pas une saisie au clavier ; Espace (une pédale) tourne la page.
+              if (document.documentElement.hasAttribute("data-focus-pointeur")) return;
               e.preventDefault();
               ouvrirCelui(e.currentTarget);
             }}

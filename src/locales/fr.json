@@ -979,7 +979,7 @@
       "cercle": "cercle",
       "trait": "trait"
     },
-    "panneauAccord": "Panneau de l'accord"
+    "accordsToucher": "Toucher un accord pour voir comment le jouer"
   },
   "notifications": {
     "title": "Notifications",
@@ -2697,7 +2697,7 @@
     "mesInvites": "Mes invités",
     "invitesIllisibles": "Les noms des invités n'ont pas pu être lus. Recharge la page.",
     "retirerSansNomDe": "Retirer un invité sans nom de {{nom}}",
-    "nomDeja": "« {{nom}} » est déjà dans ta liste.",
+    "nomDeja": "« {{nom}} » est déjà dans ta liste.",
     "nomInviteCourt": "Écris le prénom et le nom de chaque invité.",
     "lienFiche": "Lien de la fiche",
     "partager": "Partager",
@@ -3248,7 +3248,7 @@
         "fr": "Français",
         "zh": "中文"
       },
-      "infos": "Informations sur « {{titre}} »",
+      "infos": "Informations sur « {{titre}} »",
       "erreur": "Impossible de lire les chants.",
       "aucunRecent": "Aucun chant ouvert récemment.",
       "jouer": "Jouer",
@@ -3285,7 +3285,7 @@
       "monter": "Monter",
       "descendre": "Descendre",
       "ajouterChant": "Ajouter un chant",
-      "ajouterCe": "Ajouter « {{titre}} »",
+      "ajouterCe": "Ajouter « {{titre}} »",
       "dejaDedans": "dans la setlist",
       "chercher": "Chercher un chant",
       "echecEcriture": "L’enregistrement a échoué. Réessaie.",
@@ -3334,12 +3334,12 @@
       "maVersion": "Ma version",
       "marquer": "Marquer la page",
       "demarquer": "Retirer le repère de la page",
-      "ajouterA": "Ajouter à « {{titre}} »",
+      "ajouterA": "Ajouter à « {{titre}} »",
       "dejaDedans": "Déjà dedans",
       "ajouterAutre": "Ajouter à une setlist…",
       "afficherDansChants": "Afficher dans les chants",
-      "ajouterIci": "Ajouter « {{titre}} » ici",
-      "dejaIci": "« {{titre}} » est dans cette setlist"
+      "ajouterIci": "Ajouter « {{titre}} » ici",
+      "dejaIci": "« {{titre}} » est dans cette setlist"
     },
     "recherche": {
       "placeholder": "Titre, auteur, paroles de ce chant",

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
-import { attendreMiseEnPage, onStage, ouvrirMenu, ouvrirReglages } from "./helpers/louange";
+import { attendreMiseEnPage, onStage, ouvrirMenu, ouvrirReglages, toucherCentre } from "./helpers/louange";
 import {
   COULEUR_DEFAUT, FOND_CLAIR, FOND_SOMBRE, TEINTES, contraste, garderContraste, hexVersHsl, hslVersHex,
 } from "../src/lib/performance/couleurIcones";
@@ -55,11 +55,6 @@ async function ouvrir(
   await expect(page.locator("[data-barre-haut]")).toBeVisible();
   // La pastille de développement de Next recouvre le coin bas gauche : hors champ, comme dans guide-captures.
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
-}
-
-async function toucherCentre(page: Page) {
-  const ecran = page.viewportSize()!;
-  await page.mouse.click(ecran.width / 2, ecran.height / 2);
 }
 
 const telephone = (page: Page) => page.viewportSize()!.width < 768;

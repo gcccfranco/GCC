@@ -7,7 +7,7 @@ import { buildPerformanceBlocks, computePageKey, type PerformanceBlock, type Sec
 import { deserializeAnnotations, recaler, serializeAnnotations } from "../src/lib/annotations/strokes";
 import type { SectionNuance, SetlistItem } from "../src/types/setList";
 import { signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
-import { attendreCompteur, basculerAnnoter, lireCompteur, onStage } from "./helpers/louange";
+import { attendreCompteur, basculerAnnoter, lireCompteur, onStage, toucherCentre } from "./helpers/louange";
 
 // Lot RS, tranche RS-C (docs/spec-rappel-structure-louange.md) : rappel en Ordre joué
 // (points / pleines / claires), réserve mesurée, Dp imprimé une fois dans le corps,
@@ -380,8 +380,7 @@ const boite = (page: Page) =>
 
 async function montrerChrome(page: Page) {
   if (await page.getByRole("button", { name: "Quitter" }).isVisible()) return;
-  const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
-  await page.mouse.click(w / 2, h / 2);
+  await toucherCentre(page);
   await expect(page.getByRole("button", { name: "Quitter" })).toBeVisible();
 }
 

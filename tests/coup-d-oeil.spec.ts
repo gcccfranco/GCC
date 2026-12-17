@@ -4,7 +4,7 @@ import { signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { attendreEditeur, reglerElement } from "./helpers/editeurSetlist";
 import { ouvrirAffichage, ouvrirPartitions, ouvrirSommaire } from "./helpers/setlist";
 import { fermerMarge } from "./helpers/marge";
-import { ouvrirJeJoue } from "./helpers/louange";
+import { ouvrirJeJoue, toucherCentre } from "./helpers/louange";
 import { abbreviateSection } from "../src/lib/chordpro/abbreviations";
 import { uniqueSections } from "../src/lib/setlist/uniqueSections";
 import { isLastPhraseOnly, materializeLastPhrase } from "../src/lib/setlist/lastPhrase";
@@ -228,8 +228,7 @@ test.describe("modes d'affichage de la vue partitions", () => {
     const quitter = page.getByRole("button", { name: "Quitter" });
     await expect(async () => {
       if (!(await quitter.isVisible())) {
-        const ecran = page.viewportSize()!;
-        await page.mouse.click(ecran.width / 2, ecran.height / 2);
+        await toucherCentre(page);
       }
       await quitter.click({ timeout: 2_000 });
     }).toPass({ timeout: 20_000 });

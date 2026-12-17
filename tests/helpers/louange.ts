@@ -62,17 +62,18 @@ export async function ouvrirMenu(page: Page, menu: Menu, langue: Langue = "fr") 
 
 /** Un toucher au centre de la page, qui bascule la barre. Depuis AL-2 un accord touché au centre ouvre son panneau :
  *  on touche au centre en largeur, à la première hauteur proche du milieu qui n'est pas sur un accord. */
-export async function toucherCentre(page: Page) {
-  const ecran = page.viewportSize()!;
-  const y = await page.evaluate(({ w, h }) => {
+export async function toucherCentre(page: Page, zone?: { x: number; y: number; width: number; height: number }) {
+  const { x, y, width, height } = zone ?? { x: 0, y: 0, ...page.viewportSize()! };
+  const [cx, cy] = [x + width / 2, y + height / 2];
+  const libre = await page.evaluate(({ cx, cy, h }) => {
     for (let d = 0; d < h / 3; d += 8) {
-      for (const yy of [h / 2 + d, h / 2 - d]) {
-        if (!document.elementFromPoint(w / 2, yy)?.closest("[data-accord-touchable]")) return yy;
+      for (const yy of [cy + d, cy - d]) {
+        if (!document.elementFromPoint(cx, yy)?.closest("[data-accord-touchable]")) return yy;
       }
     }
-    return h / 2;
-  }, { w: ecran.width, h: ecran.height });
-  await page.mouse.click(ecran.width / 2, y);
+    return cy;
+  }, { cx, cy, h: height });
+  await page.mouse.click(cx, libre);
 }
 
 /** Ouvre le panneau Métronome (MT-2) : par la pastille ♩ de la barre à partir de 768 px, par la ligne « Métronome » d'Outils

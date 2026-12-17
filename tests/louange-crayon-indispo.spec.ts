@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
-import { attendreMiseEnPage, ouvrirOutils } from "./helpers/louange";
+import { attendreMiseEnPage, ouvrirOutils, toucherCentre } from "./helpers/louange";
 
 // Retouche du point B (go de Timothée relayé par le pilote, 13/11/2026) : une lecture de ma partition refusée
 // (règles non publiées, réseau) laisse le Crayon visible mais désactivé, avec un message au toucher ; la lecture se
@@ -19,7 +19,7 @@ const PARTITIONS = /firestore\.googleapis\.com.*partitions/;
 async function crayon(page: Page) {
   if (page.viewportSize()!.width < 768) return (await ouvrirOutils(page)).locator("[data-annoter]");
   const bouton = page.locator("[data-performance-mode] [data-barre-haut]").getByRole("button", { name: "Crayon", exact: true });
-  if ((await bouton.count()) === 0) await page.mouse.click(page.viewportSize()!.width / 2, page.viewportSize()!.height / 2);
+  if ((await bouton.count()) === 0) await toucherCentre(page);
   return bouton;
 }
 

@@ -27,6 +27,8 @@ export function OptionsAffichage(props: {
   /** Le chant a un scan 简谱 : Texte ou 简谱. */
   jianpu?: Interrupteur;
   accords?: Interrupteur;
+  /** « Toucher un accord pour voir comment le jouer » (Timothée, 17/12/2026). */
+  accordsToucher?: Interrupteur;
   paroles: Interrupteur;
   pinyin?: Interrupteur;
   taille: { valeur: number; plus: () => void; moins: () => void; min: boolean; max: boolean };
@@ -77,9 +79,9 @@ export function OptionsAffichage(props: {
     </button>
   );
   const ligne = (id: string, label: string, i: Interrupteur) => (
-    <div key={id} className="flex h-[38px] items-center justify-between text-[13px]">
+    <div key={id} className="flex h-[38px] items-center justify-between gap-2 text-[13px] leading-tight">
       <span>{label}</span>
-      <button type="button" role="switch" data-option={id} aria-checked={i.on} aria-label={label} onClick={() => i.set(!i.on)} className={`relative h-[22px] w-[38px] rounded-full before:absolute before:-inset-x-[3px] before:-inset-y-2 before:content-[''] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] ${i.on ? "bg-[#30d158]" : "bg-[#48484a]"}`}>
+      <button type="button" role="switch" data-option={id} aria-checked={i.on} aria-label={label} onClick={() => i.set(!i.on)} className={`relative h-[22px] w-[38px] shrink-0 rounded-full before:absolute before:-inset-x-[3px] before:-inset-y-2 before:content-[''] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] ${i.on ? "bg-[#30d158]" : "bg-[#48484a]"}`}>
         <span className={`absolute top-[2px] h-[18px] w-[18px] rounded-full bg-white shadow transition-[left] ${i.on ? "left-[18px]" : "left-[2px]"}`} />
       </button>
     </div>
@@ -143,6 +145,7 @@ export function OptionsAffichage(props: {
         {titre("appMusiciens.options.contenu")}
         <div className="rounded-[14px] bg-[#2c2c2e] px-3 text-[#f2f2f7] [&>div+div]:border-t [&>div+div]:border-white/10">
           {props.accords && ligne("accords", t("performance.chords"), props.accords)}
+          {props.accordsToucher && ligne("accordsToucher", t("performance.accordsToucher"), props.accordsToucher)}
           {ligne("paroles", t("performance.lyrics"), props.paroles)}
           {props.pinyin && ligne("pinyin", t("performance.pinyin"), props.pinyin)}
           {props.notation && renvoi("notation", t("notationAccords.titre"), t(`notationAccords.${notationLue}`))}

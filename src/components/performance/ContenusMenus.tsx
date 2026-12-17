@@ -348,8 +348,8 @@ export function ContenuOutils({
   setShowTransitions: (v: boolean) => void;
   /** Annotations des autres sur la page (réglage de l'appareil) ; absent hors connexion. */
   annotations: { allume: boolean; set: (v: boolean) => void } | undefined;
-  /** Réglage du compte : « Idées d'harmonie » avec l'accès, « Panneau de l'accord » sans (accords touchables, sans idées). */
-  idees: { allume: boolean; set: (v: boolean) => void; acces: boolean };
+  /** Réglage du compte « Idées d'harmonie » ; absent sans l'accès Harmonie. */
+  idees: { allume: boolean; set: (v: boolean) => void } | undefined;
   /** Crayon : la barre ne l'a plus au téléphone. Absent = pas de ligne. */
   onAnnoter: (() => void) | undefined;
   /** Ma partition n'a pas pu être lue : la ligne reste, désactivée (son toucher dit pourquoi). */
@@ -362,7 +362,6 @@ export function ContenuOutils({
 }) {
   const { t } = useTranslation();
   const pleinEcran = usePleinEcran();
-  const libelleIdees = idees.acces ? t("performance.ideesHarmonie") : t("performance.panneauAccord");
   return (
     <div className="space-y-1">
       <TitreRubrique>{t("performance.outilsReglages")}</TitreRubrique>
@@ -379,9 +378,11 @@ export function ContenuOutils({
           <Switch checked={annotations.allume} onCheckedChange={annotations.set} aria-label={t("performance.annotations")} />
         </LigneMenu>
       )}
-      <LigneMenu label={libelleIdees}>
-        <Switch checked={idees.allume} onCheckedChange={idees.set} aria-label={libelleIdees} />
-      </LigneMenu>
+      {idees && (
+        <LigneMenu label={t("performance.ideesHarmonie")}>
+          <Switch checked={idees.allume} onCheckedChange={idees.set} aria-label={t("performance.ideesHarmonie")} />
+        </LigneMenu>
+      )}
       {(onReperes || onAnnoter || onMetronome) && <div className="pt-4"><TitreRubrique>{t("performance.outilsActions")}</TitreRubrique></div>}
       {onReperes && (
         <button

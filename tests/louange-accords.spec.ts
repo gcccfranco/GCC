@@ -3,11 +3,11 @@ import type { SetlistItem } from "../src/types/setList";
 import { musicien, signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { attendreCompteur, attendreMiseEnPage, basculerAnnoter, lireCompteur, onStage, ouvrirMenu, type Langue } from "./helpers/louange";
 
-// AL-2 + CL-4 (docs/spec-accords-louange.md, docs/spec-corrections-louange.md) : en mode louange, un accord (paroles ou scan 简谱)
-// n'est touchable que réglage « Idées d'harmonie » allumé (accès Harmonie) ; il ouvre alors le panneau d'accord, au centre comme dans
-// une bande latérale, sans tourner la page ni basculer la barre ; un toucher hors du panneau le ferme sans rien tourner ; en Crayon
-// les accords sont inertes ; l'appui long ouvre le Crayon ; « Ici » ouvre la fenêtre des idées. Réglage éteint : aucun accord
-// touchable, un toucher sur un accord tourne la page comme sur le texte. Sans accès, réglage allumé (CI-6) : le panneau s'ouvre sans « Ici ».
+// AL-2 + CL-4 (docs/spec-accords-louange.md, docs/spec-corrections-louange.md), règle du 17/12/2026 : en mode louange, un accord
+// (paroles ou scan 简谱) se touche par défaut, avec ou sans accès Harmonie ; il ouvre son panneau, au centre comme dans une bande
+// latérale, sans tourner la page ni basculer la barre ; un toucher hors du panneau le ferme sans rien tourner ; en Crayon les
+// accords sont inertes ; l'appui long ouvre le Crayon. Réglage « Toucher un accord… » (marge Affichage) éteint : aucun accord
+// touchable, un toucher sur un accord tourne la page comme sur le texte. « Idées d'harmonie » ne commande plus que « Ici ».
 // Spec d'agencement : cinq projets.
 // Captures : test-results/al2-*.png, cl4-*.png. Noms fictifs.
 
@@ -27,14 +27,15 @@ const setlist = (slug: string, cle: string, scan: boolean) => ({
   items: [{ songSlug: slug, position: 1, keyOverride: cle, showChords: true, showPinyin: true, useJianpu: false, jianpuSheet: scan, structureOverride: null, sectionNotes: {}, notes: "" } satisfies SetlistItem],
 });
 
-async function ouvrirMode(page: Page, profil: FakeProfile, c: { slug: string; langue: Langue; cle: string }, { scan = false, allume = false } = {}) {
-  await page.addInitScript(({ u, zh, on, scan }) => {
+async function ouvrirMode(page: Page, profil: FakeProfile, c: { slug: string; langue: Langue; cle: string }, { scan = false, idees = false, accords = true } = {}) {
+  await page.addInitScript(({ u, zh, idees, accords, scan }) => {
     localStorage.setItem("perf-role-preset", "pianiste");
     localStorage.setItem("accords-aide-vue", "1");
     localStorage.setItem("jianpu-sheet-pref", scan ? "always" : "never");
     if (zh) localStorage.setItem("i18nextLng", "zh-CN");
-    if (on) localStorage.setItem(`perf-idees-harmonie-${u}`, "1");
-  }, { u: profil.uid, zh: c.langue === "zh", on: allume, scan });
+    if (idees) localStorage.setItem(`perf-idees-harmonie-${u}`, "1");
+    if (!accords) localStorage.setItem(`perf-accords-toucher-${u}`, "0");
+  }, { u: profil.uid, zh: c.langue === "zh", idees, accords, scan });
   await signInAs(page, profil, { [`setlists/${SETLIST_ID}`]: setlist(c.slug, c.cle, scan) }, `/setlists/${SETLIST_ID}`);
   await page.getByRole("button", { name: c.langue === "zh" ? /敬拜模式/ : /Mode Louange/ }).first().click();
   await attendreMiseEnPage(page);
@@ -60,7 +61,7 @@ for (const c of [...CHANTS, SCAN]) {
   const scan = c === SCAN;
   const nom = scan ? "scan 简谱" : c.langue.toUpperCase();
   test(`chant ${nom} : un accord touché au centre ouvre le panneau, sans tourner la page ni basculer la barre`, async ({ page }, info) => {
-    await ouvrirMode(page, AVEC_ACCES, c, { scan, allume: true });
+    await ouvrirMode(page, AVEC_ACCES, c, { scan });
     const accord = await accordAuCentre(page, scan);
     const [page0, barre0] = [await lireCompteur(page), await barreOuverte(page)];
     await accord.click();
@@ -74,7 +75,7 @@ for (const c of [...CHANTS, SCAN]) {
 
 for (const c of CHANTS) {
   test(`chant ${c.langue.toUpperCase()} : toucher hors du panneau le ferme sans tourner la page ni basculer la barre`, async ({ page }) => {
-    await ouvrirMode(page, AVEC_ACCES, c, { allume: true });
+    await ouvrirMode(page, AVEC_ACCES, c);
     const accord = await accordAuCentre(page, false);
     await accord.click();
     await expect(panneau(page)).toBeVisible();
@@ -91,8 +92,8 @@ for (const c of CHANTS) {
   });
 
   for (const bord of ["gauche", "droite"] as const) {
-    test(`chant ${c.langue.toUpperCase()} : réglage allumé, un accord de la bande ${bord} ouvre le panneau, sans tourner la page ni basculer la barre`, async ({ page }, info) => {
-      await ouvrirMode(page, AVEC_ACCES, c, { allume: true });
+    test(`chant ${c.langue.toUpperCase()} : un accord de la bande ${bord} ouvre le panneau, sans tourner la page ni basculer la barre`, async ({ page }, info) => {
+      await ouvrirMode(page, AVEC_ACCES, c);
       const l = accords(page, false);
       await expect(l.first()).toBeVisible({ timeout: 15_000 });
       // Zone latérale : 0,3 de la largeur sur tablette, 1/3 ailleurs (largeurZoneLaterale) ; marge prudente : centre dans les 28 % du bord.
@@ -109,8 +110,8 @@ for (const c of CHANTS) {
     });
   }
 
-  test(`chant ${c.langue.toUpperCase()} : réglage éteint, aucun accord touchable ; un toucher sur un accord de la bande droite tourne la page`, async ({ page }) => {
-    await ouvrirMode(page, AVEC_ACCES, c, { allume: false });
+  test(`chant ${c.langue.toUpperCase()} : réglage des accords éteint, aucun accord touchable ; un toucher sur un accord de la bande droite tourne la page`, async ({ page }) => {
+    await ouvrirMode(page, AVEC_ACCES, c, { idees: true, accords: false });
     // Accord inerte : `.font-chord` (ChordLine, FR) ou `[data-accord]` (ZhLine, 中文 ; cases vides en `visibility: hidden`).
     const inertes = onStage(page, "[data-copy-line] .font-chord, [data-copy-line] [data-accord]");
     await expect(inertes.first()).toBeVisible({ timeout: 15_000 });
@@ -133,7 +134,7 @@ for (const c of CHANTS) {
   });
 
   test(`chant ${c.langue.toUpperCase()} : Crayon allumé, les accords sont inertes`, async ({ page }) => {
-    await ouvrirMode(page, AVEC_ACCES, c, { allume: true });
+    await ouvrirMode(page, AVEC_ACCES, c);
     await expect(accords(page, false).first()).toBeVisible({ timeout: 15_000 });
     // Barre masquée : un toucher en haut de page (aucun accord) la rappelle ; le centre peut tomber sur un accord, qui ouvrirait le panneau.
     if ((await page.locator("[data-barre-ouverte]").count()) === 0) await page.mouse.click(page.viewportSize()!.width / 2, 8);
@@ -144,7 +145,7 @@ for (const c of CHANTS) {
   });
 
   test(`chant ${c.langue.toUpperCase()} : appui long sur un accord (souris) ouvre le Crayon, pas le panneau`, async ({ page }) => {
-    await ouvrirMode(page, AVEC_ACCES, c, { allume: true });
+    await ouvrirMode(page, AVEC_ACCES, c);
     const accord = await accordAuCentre(page, false);
     const b = (await accord.boundingBox())!;
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
@@ -154,8 +155,8 @@ for (const c of CHANTS) {
     await expect(panneau(page)).toHaveCount(0);
   });
 
-  test(`chant ${c.langue.toUpperCase()} : « Ici » (accès Harmonie, réglage allumé) ouvre la fenêtre des idées sans tourner la page`, async ({ page }) => {
-    await ouvrirMode(page, AVEC_ACCES, c, { allume: true });
+  test(`chant ${c.langue.toUpperCase()} : « Ici » (accès Harmonie, « Idées d'harmonie » allumé) ouvre la fenêtre des idées sans tourner la page`, async ({ page }) => {
+    await ouvrirMode(page, AVEC_ACCES, c, { idees: true });
     // « Ici » ne paraît que si une idée de la section porte sur l'accord : on essaie les accords du centre jusqu'à en trouver un.
     const l = accords(page, false);
     await expect(l.first()).toBeVisible({ timeout: 15_000 });
@@ -182,13 +183,51 @@ for (const c of CHANTS) {
   });
 }
 
-// CI-6 : sans accès Harmonie, le réglage (« Panneau de l'accord ») rend les accords touchables ; le panneau n'a ni « Ici » ni noms de section.
+for (const c of CHANTS) {
+  test(`chant ${c.langue.toUpperCase()} : accès Harmonie, « Idées d'harmonie » éteint : les accords s'ouvrent, sans « Ici »`, async ({ page }) => {
+    await ouvrirMode(page, AVEC_ACCES, c);
+    const l = accords(page, false);
+    await expect(l.first()).toBeVisible({ timeout: 15_000 });
+    // Les premiers accords de la page : avec « Idées d'harmonie », l'un d'eux au moins offrirait « Ici » (test ci-dessus).
+    const n = Math.min(await l.count(), 6);
+    for (let i = 0; i < n; i++) {
+      await l.nth(i).focus();
+      await page.keyboard.press("Enter");
+      await expect(panneau(page)).toBeVisible();
+      await expect(panneau(page).locator("[data-ici]")).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(panneau(page)).toHaveCount(0);
+    }
+    await expect(onStage(page, "button[data-section-nom-bouton]")).toHaveCount(0);
+  });
+
+  test(`chant ${c.langue.toUpperCase()} : panneau fermé, Espace (une pédale) tourne la page sans rouvrir l'accord touché`, async ({ page }) => {
+    await ouvrirMode(page, AVEC_ACCES, c);
+    const avant = await lireCompteur(page);
+    test.skip(Number(avant.split(" / ")[1]) < 2, "chant d'une seule page à cette taille : rien à tourner");
+    const accord = await accordAuCentre(page, false);
+    await accord.click();
+    await expect(panneau(page)).toBeVisible();
+    const ecran = page.viewportSize()!;
+    const b = (await panneau(page).boundingBox())!;
+    await expect(async () => {
+      await page.mouse.click(b.x >= ecran.width * 0.5 - 1 ? b.x - 24 : b.x + b.width + 24, ecran.height * 0.12 + 4);
+      await expect(panneau(page)).toHaveCount(0, { timeout: 1_000 });
+    }).toPass({ timeout: 8_000 });
+    await accord.focus(); // le focus rendu à l'accord à la fermeture
+    await page.keyboard.press("Space");
+    await expect.poll(() => lireCompteur(page)).not.toBe(avant);
+    await expect(panneau(page)).toHaveCount(0);
+  });
+}
+
+// CI-6, règle du 17/12/2026 : sans accès Harmonie, les accords se touchent aussi ; le panneau n'a ni « Ici » ni noms de section.
 for (const c of [...CHANTS, SCAN]) {
   const scan = c === SCAN;
   const zh = c.langue === "zh";
   const nom = scan ? "scan 简谱" : c.langue.toUpperCase();
-  test(`${nom}, sans accès Harmonie : réglage éteint, aucun accord touchable`, async ({ page }) => {
-    await ouvrirMode(page, SANS_ACCES, c, { scan });
+  test(`${nom}, sans accès Harmonie : réglage des accords éteint, aucun accord touchable`, async ({ page }) => {
+    await ouvrirMode(page, SANS_ACCES, c, { scan, accords: false });
     if (!scan) {
       // Accord inerte : `.font-chord` (ChordLine, FR) ou `[data-accord]` (ZhLine, 中文 ; cases vides en `visibility: hidden`).
       await expect(onStage(page, "[data-copy-line] .font-chord, [data-copy-line] [data-accord]").first()).toBeVisible({ timeout: 15_000 });
@@ -196,8 +235,8 @@ for (const c of [...CHANTS, SCAN]) {
     await expect(onStage(page, "[data-accord-touchable]")).toHaveCount(0);
   });
 
-  test(`${nom}, sans accès Harmonie : réglage allumé, le panneau d'accord s'ouvre sans « Ici » ni idées`, async ({ page }) => {
-    await ouvrirMode(page, SANS_ACCES, c, { scan, allume: true });
+  test(`${nom}, sans accès Harmonie : par défaut, le panneau d'accord s'ouvre sans « Ici » ni idées`, async ({ page }) => {
+    await ouvrirMode(page, SANS_ACCES, c, { scan });
     const accord = await accordAuCentre(page, scan);
     const page0 = await lireCompteur(page);
     await accord.click();
@@ -212,20 +251,22 @@ for (const c of [...CHANTS, SCAN]) {
 }
 
 for (const c of CHANTS) {
-  test(`chant ${c.langue.toUpperCase()}, sans accès Harmonie : « Panneau de l'accord » dans Outils rend les accords touchables`, async ({ page }) => {
+  test(`chant ${c.langue.toUpperCase()} : « Toucher un accord… » dans Affichage, allumé par défaut, éteint et rallume les accords`, async ({ page }) => {
     await ouvrirMode(page, SANS_ACCES, c);
-    await expect(onStage(page, "[data-accord-touchable]")).toHaveCount(0);
-    const feuille = await ouvrirMenu(page, "outils", c.langue);
-    await feuille.getByRole("switch", { name: c.langue === "zh" ? "和弦面板" : "Panneau de l'accord" }).click();
-    await page.keyboard.press("Escape"); // la feuille couvre la scène au téléphone
-    await expect(feuille).toBeHidden();
     await expect(onStage(page, "[data-accord-touchable]").first()).toBeVisible({ timeout: 15_000 });
-    expect(await page.evaluate((u) => localStorage.getItem(`perf-idees-harmonie-${u}`), SANS_ACCES.uid)).toBe("1");
+    const marge = await ouvrirMenu(page, "affichage", c.langue);
+    const reglage = marge.getByRole("switch", { name: c.langue === "zh" ? "点击和弦查看弹法" : "Toucher un accord pour voir comment le jouer" });
+    await expect(reglage).toBeChecked();
+    await reglage.click();
+    await expect(onStage(page, "[data-accord-touchable]")).toHaveCount(0);
+    expect(await page.evaluate((u) => localStorage.getItem(`perf-accords-toucher-${u}`), SANS_ACCES.uid)).toBe("0");
+    await reglage.click();
+    await expect(onStage(page, "[data-accord-touchable]").first()).toBeVisible({ timeout: 15_000 });
   });
 }
 
-test("scan 简谱, « Ici » (accès Harmonie, réglage allumé) : un accord du scan ouvre le panneau avec « Ici »", async ({ page }) => {
-  await ouvrirMode(page, AVEC_ACCES, SCAN, { scan: true, allume: true });
+test("scan 简谱, « Ici » (accès Harmonie, « Idées d'harmonie » allumé) : un accord du scan ouvre le panneau avec « Ici »", async ({ page }) => {
+  await ouvrirMode(page, AVEC_ACCES, SCAN, { scan: true, idees: true });
   await (await accordAuCentre(page, true)).click();
   await expect(panneau(page)).toBeVisible();
 });

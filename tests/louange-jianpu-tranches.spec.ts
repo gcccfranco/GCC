@@ -1,7 +1,7 @@
 import { readFileSync } from "fs";
 import { expect, test, type Page } from "@playwright/test";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
-import { attendreCompteur, fermerBarre, lireCompteur, onStage, ouvrirMenu } from "./helpers/louange";
+import { attendreCompteur, fermerBarre, lireCompteur, onStage, ouvrirMenu, toucherCentre } from "./helpers/louange";
 
 // Lot CL, CL-1 (docs/spec-corrections-louange.md) : une page de partition 简谱 tient entière sur une page d'écran
 // (rendu `fit`, sans tranche), à toutes les tailles ; l'interrupteur « 2 colonnes » ne vaut que pour les chants en texte.
@@ -427,8 +427,7 @@ async function lireTete(page: Page): Promise<Tete> {
 /** Rouvre la barre de titre (un toucher au centre la montre ou la cache). */
 async function ouvrirBarre(page: Page) {
   if ((await page.locator("[data-barre-ouverte]").count()) === 0) {
-    const ecran = page.viewportSize()!;
-    await page.mouse.click(ecran.width / 2, ecran.height / 2);
+    await toucherCentre(page);
     await expect(page.locator("[data-barre-ouverte]")).toHaveCount(1);
   }
 }

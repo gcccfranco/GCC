@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { expect, test, type Page } from "@playwright/test";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
-import { attendreMiseEnPage, onStage, ouvrirReglages } from "./helpers/louange";
+import { attendreMiseEnPage, onStage, ouvrirReglages, toucherCentre } from "./helpers/louange";
 import { ouvrirAffichage, ouvrirPartitions as afficherPartitions } from "./helpers/setlist";
 import { fermerMarge } from "./helpers/marge";
 import { attendreEditeur, choisirTonalite, reglerElement, volet } from "./helpers/editeurSetlist";
@@ -279,8 +279,7 @@ test("mode louange : le scan par défaut ; le bouton des Options d'affichage est
   const quitter = page.getByRole("button", { name: "Quitter" });
   // La barre s'escamote après 3 s : un toucher au centre la rappelle.
   if (!(await quitter.isVisible())) {
-    const ecran = page.viewportSize()!;
-    await page.mouse.click(ecran.width / 2, ecran.height / 2);
+    await toucherCentre(page);
   }
   await quitter.click();
   await page.evaluate((to) => window.scrollTo(0, to), y);

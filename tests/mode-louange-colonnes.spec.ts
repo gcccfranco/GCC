@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
-import { attendreCompteur, fermerBarre, lireCompteur, ouvrirReglages } from "./helpers/louange";
+import { attendreCompteur, fermerBarre, lireCompteur, ouvrirReglages, toucherCentre } from "./helpers/louange";
 import { paginateColumns, pagesUneColonne, twoColumnsPossible, type PerfPage } from "../src/lib/performance/columns";
 
 // Lot U5, tranche T1 (docs/spec-deux-volets.md, Q2 à Q5) : le mode louange en deux
@@ -189,8 +189,7 @@ async function verifierInterrupteur(page: Page, etat: "true" | "false" | "absent
 /** Les barres s'effacent après 3 s : un toucher au centre les rappelle. */
 async function montrerChrome(page: Page) {
   if (await page.getByRole("button", { name: "Quitter" }).isVisible()) return;
-  const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
-  await page.mouse.click(w / 2, h / 2);
+  await toucherCentre(page);
   await expect(page.getByRole("button", { name: "Quitter" })).toBeVisible();
 }
 
@@ -392,8 +391,7 @@ async function verifierPastilleSuivant(page: Page, captureNom: string) {
   // la pastille se pose au-dessus de la barre, comme avant dimanche-11).
   const barre = page.locator("[data-performance-mode] .material-chrome").first();
   if ((await barre.evaluate((el) => getComputedStyle(el).pointerEvents)) !== "none") {
-    const v = page.viewportSize()!;
-    await page.mouse.click(v.width / 2, v.height / 2);
+    await toucherCentre(page);
     await expect(barre).toHaveCSS("pointer-events", "none");
   }
   await expect(suivant).toBeVisible();

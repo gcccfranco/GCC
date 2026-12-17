@@ -9,7 +9,7 @@ import { authHeader, FS_BASE } from "@/lib/firebase/setlists";
 export const CLES_REGLAGES = [
   "perf-theme", "perf-sepia", "perf-couleur-icones", "accords-couleurs", "accords-notation", "disposition", "perf-font-scale",
   "perf-two-columns", "perf-demi-page", "perf-demi-page-part", "perf-hide-lyrics", "gcc.showPinyin", "partition-layout",
-  "jianpu-sheet-pref", "perf-capos", "perf-personal-keys", "perf-role-preset", "perf-role-asked", "perf-idees-harmonie",
+  "jianpu-sheet-pref", "perf-capos", "perf-personal-keys", "perf-role-preset", "perf-role-asked", "perf-idees-harmonie", "perf-accords-toucher",
   "perf-metronome", "perf-metro-decompte", "perf-metro-son", "perf-metro-volume", "perf-metro-entrainement",
   "annot-doigt-libre", "annot-barre-position", "perf-pages-marquees",
   // Dernier chant ouvert de l'app Musiciens (memoire.ts) : GCC le pose avant d'envoyer vers l'app installée (T9).
@@ -20,7 +20,7 @@ export type Reglages = Record<string, string>;
 
 /** Clés que leur module ne lit que suffixées du compte (`<clé>-<uid>`) : sur un appareil neuf (l'app Musiciens sur son
  *  sous-domaine), `appliquer` doit les poser suffixées, sinon le lecteur ne les voit pas. */
-const PAR_COMPTE = new Set(["accords-couleurs", "accords-notation", "perf-idees-harmonie", "partition-layout", "perf-couleur-icones", "perf-role-preset", "perf-role-asked"]);
+const PAR_COMPTE = new Set(["accords-couleurs", "accords-notation", "perf-idees-harmonie", "perf-accords-toucher", "partition-layout", "perf-couleur-icones", "perf-role-preset", "perf-role-asked"]);
 
 /** Les valeurs de l'appareil pour ce compte : la clé suffixée `-<uid>` l'emporte sur la clé de l'appareil. */
 export function instantane(uid: string): Reglages {

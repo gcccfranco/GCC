@@ -50,6 +50,8 @@ type Props = {
   sansColonne?: boolean;
   /** RU-5, mode louange : réglages tenus par le mode (accords, pinyin, 简谱, ordre, rôle, taille, disposition), fusionnés sur le crochet. */
   reglages?: Partial<ReglagesAffichage>;
+  /** Mode louange : « Toucher un accord pour voir comment le jouer », sous « Accords » (Timothée, 17/12/2026). */
+  accordsToucher?: { on: boolean; set: (v: boolean) => void };
   /** RU-5 : contenu du groupe « Je joue » (le rôle du mode louange), à la place des pilules. */
   groupeRole?: ReactNode;
   /** RU-5 : lignes ajoutées à la fin de « Ce que je lis » (Paroles, Partition). */
@@ -90,7 +92,7 @@ export function LigneIdeesHarmonie({ allume, set }: { allume: boolean; set: (v: 
   );
 }
 
-export function MargeAffichage({ ouvert, onFermer, zh, aJianpu, jianpuVu, uid, mode, groupePage, retourFocus, sansColonne, sansRole, reglages, groupeRole, groupeLecture, avecPinyin, children }: Props) {
+export function MargeAffichage({ ouvert, onFermer, zh, aJianpu, jianpuVu, uid, mode, groupePage, retourFocus, sansColonne, sansRole, reglages, accordsToucher, groupeRole, groupeLecture, avecPinyin, children }: Props) {
   const { t } = useTranslation();
   const r = { ...useReglagesAffichage(uid), ...reglages };
   const placeEcran = usePlace();
@@ -261,6 +263,12 @@ export function MargeAffichage({ ouvert, onFermer, zh, aJianpu, jianpuVu, uid, m
                   <div className={LIGNE}>
                     <span className="text-sm">{t("performance.chords")}</span>
                     <Switch checked={r.accords} onCheckedChange={r.setAccords} aria-label={t("performance.chords")} />
+                  </div>
+                )}
+                {accordsToucher && (
+                  <div className={LIGNE}>
+                    <span className="text-sm">{t("performance.accordsToucher")}</span>
+                    <Switch checked={accordsToucher.on} onCheckedChange={accordsToucher.set} aria-label={t("performance.accordsToucher")} />
                   </div>
                 )}
                 <ChoixNotation variante="fenetre" />

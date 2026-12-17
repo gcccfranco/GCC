@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
-import { attendreMiseEnPage, fermerBarre, lireCompteur, onStage, ouvrirJeJoue, ouvrirReglages } from "./helpers/louange";
+import { attendreMiseEnPage, fermerBarre, lireCompteur, onStage, ouvrirJeJoue, ouvrirReglages, toucherCentre } from "./helpers/louange";
 import { basculerAccords, ouvrirAffichage, ouvrirPartitions } from "./helpers/setlist";
 import { fermerMarge, marge, ouvrirMarge } from "./helpers/marge";
 
@@ -355,8 +355,7 @@ test.describe("tonalité choisie sur la page du chant", () => {
       await expect(onStage(page, "*").getByText(c.after, { exact: true }).first()).toBeVisible();
 
       // Retour à la tonalité de la setlist : dans la fenêtre de l'armure de la barre, pour le chant en cours.
-      const ecran = page.viewportSize()!;
-      await page.mouse.click(ecran.width / 2, ecran.height / 2);
+      await toucherCentre(page);
       await page.locator("[data-barre-haut]").getByTestId("armure").click();
       await page.getByTestId("fenetre-armure").getByRole("radio", { name: new RegExp(`^${c.setlistKey}(?![♭♯])`) }).click();
       await page.keyboard.press("Escape");

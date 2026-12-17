@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
-import { attendreCompteur, basculerAnnoter, attendreMiseEnPage, lireCompteur, onStage, ouvrirMenu, ouvrirOutils, ouvrirReglages } from "./helpers/louange";
+import { attendreCompteur, basculerAnnoter, attendreMiseEnPage, lireCompteur, onStage, ouvrirMenu, ouvrirOutils, ouvrirReglages, toucherCentre } from "./helpers/louange";
 
 // Mode louange « façon forScore » (docs/spec-mode-louange-forscore.md), seul mode depuis le 27/10/2026.
 // Setlist et compte simulés : aucun accès au Firestore réel.
@@ -66,11 +66,6 @@ test("stockage inaccessible : mode ouvert, sans erreur", async ({ page }) => {
 // Lot L1 : barre à la demande et bandes invisibles qui ne captent plus.
 
 const BARRES = "[data-performance-mode] .material-chrome";
-
-async function toucherCentre(page: Page) {
-  const ecran = page.viewportSize()!;
-  await page.mouse.click(ecran.width / 2, ecran.height / 2);
-}
 
 /** Vrai si l'élément au milieu de la bande est dans l'une des deux barres. */
 async function bandeCapte(page: Page, bande: "haut" | "bas") {

@@ -132,3 +132,7 @@ tel qu'il est ; seul change l'endroit où il s'ouvre.
   inertes en louange et tout toucher tourne la page ou bascule la barre, comme avant AL-2. Conséquence pour Q3 en
   louange : sans accord touchable réglage éteint, « Ici » n'y paraît plus que réglage allumé (page chant et Partitions
   inchangées). Code : tranche CL-4.
+- 17/12/2026 : **CL-4 et CI-6 levées par Timothée** (« pouvoir cliquer sur un accord seulement quand idées d'harmonie est activé
+  c'est pas très intuitif », puis « Oui, vas-y »). Les accords ont leur propre réglage, « Toucher un accord pour voir comment le
+  jouer », allumé par défaut, avec ou sans accès Harmonie ; « Idées d'harmonie » ne commande plus que les noms de section et
+  « Ici ». Détail et état : `docs/spec-corrections-app-installee.md`, « Pour reprendre », F1.

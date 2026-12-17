@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
-import { attendreMiseEnPage, lireCompteur, onStage, type Langue } from "./helpers/louange";
+import { attendreMiseEnPage, lireCompteur, onStage, type Langue, toucherCentre } from "./helpers/louange";
 
 // Lot FS-D (docs/spec-mode-louange-forscore-2.md) : la feuille de route du batteur. Une ligne par section jouée,
 // à la hauteur de l'écran ; plus de grands cadres vides. Comptes simulés, noms fictifs, aucune écriture Firestore.
@@ -98,8 +98,7 @@ const boites = (page: Page) =>
 
 /** Referme la barre (toucher au centre) et attend la fin du fondu : sans quoi la capture saisit la barre à demi effacée. */
 async function fermerLaBarre(page: Page) {
-  const ecran = page.viewportSize()!;
-  await page.mouse.click(ecran.width / 2, ecran.height / 2);
+  await toucherCentre(page);
   await expect(page.locator("[data-barre-ouverte]")).toHaveCount(0);
   await expect(page.locator("[data-barre-haut]").locator("xpath=..")).toHaveCSS("opacity", "0");
 }

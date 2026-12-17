@@ -121,8 +121,7 @@ test("choriste : ni Accords, ni Lettres | Chiffres, ni Couleur des accords dans 
 // CL-3 : « Chiffres » dans la marge change les accords du texte (ChordLine, ZhLine) du mode louange ; « Lettres » les rend.
 for (const langue of ["fr", "zh"] as const) {
   test(`marge Chiffres (${langue}) : les accords du mode louange passent en chiffres puis reviennent en lettres`, async ({ page }) => {
-    // Les accords du mode louange ne se touchent que si « Idées d'harmonie » est allumé (CL-4), éteint par défaut.
-    await ouvrirMode(page, { langue, init: { "perf-role-preset": "pianiste", [`perf-idees-harmonie-${CLARA.uid}`]: "1" } });
+    await ouvrirMode(page, { langue, init: { "perf-role-preset": "pianiste" } });
     const accords = onStage(page, "[data-section] [data-accord-touchable]");
     const textes = () => accords.evaluateAll((els) => els.map((e) => (e.textContent ?? "").trim()).filter(Boolean));
     await expect(accords.first()).toBeVisible();

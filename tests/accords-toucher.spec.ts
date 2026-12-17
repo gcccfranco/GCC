@@ -230,15 +230,19 @@ test.describe("setlist", () => {
     });
   }
 
-  test("mode louange : sans accès Harmonie, les accords sont inertes même réglage « Idées d'harmonie » posé (CL-4), sans bulle d'aide", async ({ page }) => {
-    // Le panneau d'accord en louange (réglage allumé, accès Harmonie) est couvert par louange-accords.spec.ts.
-    await page.addInitScript((u) => localStorage.setItem(`perf-idees-harmonie-${u}`, "1"), MUSICIENNE.uid);
+  test("mode louange : sans accès Harmonie, les accords se touchent par défaut, sans bulle d'aide ; réglage éteint, ils sont inertes", async ({ page }) => {
+    // Le panneau d'accord en louange est couvert par louange-accords.spec.ts.
     await ouvrirLaSetlist(page);
+    await page.getByRole("button", { name: /Mode Louange/ }).click();
+    await attendreMiseEnPage(page);
+    await expect(page.locator("[data-performance-mode] [data-accord-touchable]").first()).toBeAttached();
+    await expect(aide(page)).toHaveCount(0);
+    await page.evaluate((u) => localStorage.setItem(`perf-accords-toucher-${u}`, "0"), MUSICIENNE.uid);
+    await page.reload();
     await page.getByRole("button", { name: /Mode Louange/ }).click();
     await attendreMiseEnPage(page);
     await expect(onStage(page, "[data-copy-line] .font-chord, [data-copy-line] [data-accord]").first()).toBeVisible();
     await expect(page.locator("[data-performance-mode] [data-accord-touchable]")).toHaveCount(0);
-    await expect(aide(page)).toHaveCount(0);
   });
 });
 

@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { signInAs, type FakeProfile } from "./fakeSession";
-import { attendreMiseEnPage } from "./louange";
+import { attendreMiseEnPage, toucherCentre } from "./louange";
 
 /** App Musiciens (docs/spec-app-musiciens.md) : ouvre `adresse` en musicien, barre déjà vue (elle s'ouvre masquée) et
  *  rôle déjà demandé (sinon « Je joue » s'ouvre seul), puis attend le lecteur mis en page et montre les îlots. */
@@ -30,7 +30,7 @@ export async function montrerIlots(page: Page) {
   const ilots = page.locator("[data-ilots]");
   if ((await ilots.getAttribute("class"))?.includes("pointer-events-none")) {
     const zone = (await page.locator("[data-performance-mode]").boundingBox())!;
-    await page.mouse.click(zone.x + zone.width / 2, zone.y + zone.height / 2);
+    await toucherCentre(page, zone);
   }
   await expect(ilots).toHaveClass(/pointer-events-auto/);
 }

@@ -256,14 +256,59 @@ l'installation, il faudra retirer puis remettre l'app. Le dessin est une décisi
 
 Plus aucune question ouverte au 16/12 au soir.
 
-### Pour reprendre (session suivante)
+### Pour reprendre (session suivante, au cloud ; écrit le 17/12/2026 à midi)
 
-Branche `sous-domaines`, tout est poussé. Reste : la planche de l’icône de GCC Louange (pas encore faite) ; la relecture unique depuis f4a36fb1 ; le choix de l'icône de GCC Louange par Timothée (planche du 17/12), puis
-son code ; ce qui est en E4 ; le formulaire de connexion dans l'app, à voir déconnecté ; l'index A–Z sur iPhone 17e et iPad
-mini. Pièges : un Mac en veille fige les tests, qui échouent par dépassement (`pmset -g log` le montre) ; une seule suite Playwright à la fois, et ne pas modifier `src/` pendant qu'elle tourne ; la base simulée
-ignore les filtres `where` des setlists ; un serveur de développement relancé à froid met plus de trois minutes à répondre
-(le lancer avant les tests) ; `louange-*` en entier, c'est 6 800 tests : choisir les specs voisines. Au simulateur, un clic
-par script ne vaut pas un toucher (historique, iPad) : vérifier avec de vrais touchers.
+Branche `sous-domaines`, tout est poussé. Ordre : F1, F2, F3, passe de tests, relecture unique (diff depuis f4a36fb1).
+
+**F1. « Toucher un accord pour voir comment le jouer » : codé, tests à finir.** Décision de Timothée (17/12, « Oui, vas-y ») : le
+réglage est séparé d'« Idées d'harmonie », allumé par défaut, dans le mode louange et GCC Louange, avec ou sans accès Harmonie
+(`perf-accords-toucher`, par compte ; `VoletHarmonie.tsx`, `PerformanceMode.tsx`, `MargeAffichage.tsx`, `OptionsAffichage.tsx`).
+« Idées d'harmonie » ne commande plus que les noms de section et « Ici ». Espace (pédale) ne rouvre plus l'accord touché. Cela lève
+CL-4 et CI-6 (14 et 15/11). `tsc` et lint propres. Passe téléphone et tablette arrêtée à 342 tests sur 2 024, quatre échecs, dont
+aucun ne porte sur les accords :
+- `coherence:225`, guillemets à espace ordinaire dans `fr.json`, antérieur au lot : **corrigé**, à rejouer ;
+- `jianpu-integration:24`, empreinte de `chords.json` (le fichier n'a pas été touché dans ce lot) ;
+- `jianpu-integration:658`, auteurs « 曾祥怡词 / 游智婷曲 » introuvables ;
+- `jianpu-par-defaut:260`, bouton « Partition 简谱 » introuvable dans la marge (devenu une bascule 简谱 | Paroles).
+Les trois derniers sont à vérifier sur f4a36fb1 avant de les dire antérieurs. Les touchers « au centre » des specs passent par
+`toucherCentre` (`tests/helpers/louange.ts`), qui évite les accords. `louange-harmonie:132`, instable depuis novembre : le test
+touchait la feuille avant qu'elle monte ; corrigé, à rejouer. Place des accords à l'écran, quatre chants au téléphone : 0 à 7 % du
+tiers droit, 6 à 24 % du centre et de la gauche.
+
+**F2. Onze réglages contre-intuitifs : à coder, go de Timothée le 17/12 (« Tous »).** Les n° 1 à 3 ont été vus en vrai.
+
+| N° | Constat et cause | À faire |
+|---|---|---|
+| 1 | Guitariste au capo 1 : toucher « Paroles » ou « Accords » fait passer les accords de F à F#, et rallumer ne les rend pas. `capoActive = rolePreset === "guitariste"` et `clearRolePreset()` au toucher (`PerformanceMode.tsx`) | Le capo reste. Règle avec le n° 2 |
+| 2 | « Je joue » s'efface (« Aucun », retenu) au même toucher | Garder l'instrument ; le toucher ne change que ce qu'il nomme (retirer les quatre `clearRolePreset()` des interrupteurs, dans la marge et dans les Options) |
+| 3 | GCC Louange remet ordre, paroles et style à ceux de l'instrument à chaque ouverture (`applyRolePreset(app.vue)`), alors que l'écran dit « Retenu sur ton compte » | Appliquer la vue de l'instrument la première fois, ou quand l'instrument change (profil, planning) ; ensuite, garder les choix. Lève la règle du 11/12 |
+| 4 | « Accords », « Transitions » et « Voir mes annotations » se rallument à chaque ouverture (`useState(true)`) | Les retenir comme « Paroles » (clés dans `reglagesCompte.ts`) ; l'accord passé par la page setlist (`initialShowChords`) l'emporte toujours |
+| 5 | Deux réglages « Idées d'harmonie » : pages (`gcc-harmonie-idees`, allumé) et lecteur (`perf-idees-harmonie`, éteint) | Un seul. Décision déléguée : allumé par défaut ; la valeur du compte l'emporte, sinon celle des pages |
+| 6 | Éteindre « Accords » puis « Paroles » passe en vue Structure sans prévenir (`structureMode`), et dans cette vue « Accords » se lit éteint | Le dernier des deux ne s'éteint pas sans le dire : soit il rallume l'autre, soit la vue Structure se choisit seulement dans « Ordre » ; trancher et l'écrire |
+| 7 | Mêmes choix, noms différents : « Tout le chant / Une fois chacune / Plan » (GCC), « Ordre joué / Sections uniques / Structure » (GCC Louange) | Les mots de GCC partout (`margeAffichage.ordre*`), y compris en chinois |
+| 8 | « Partition » : texte ou 简谱 (`appMusiciens.options.partition`), la version lue (`performance.partition`), un style (`dispositions.partition`) | Garder « Partition » pour un seul sens ; par exemple « Version lue » et « Style ». Trancher et l'écrire |
+| 9 | « Hors-ligne » (Outils de GCC Louange) ressemble à un interrupteur et copie aussitôt les setlists | Un libellé d'action : « Copier mes setlists pour le hors-ligne » |
+| 10 | « Mode d'affichage : Pages », bouton seul sans effet | Le retirer |
+| 11 | « Thème » dans GCC Louange change à chaque toucher sans montrer les choix | Les trois choix visibles : Clair, Sombre, Sépia |
+
+Un test par correction. Texte chinois ajouté : `python3 scripts/build-fonts.py`.
+
+**F3. Icône de GCC Louange : choix de Timothée (17/12) : « tu peux mettre une clé de sol […] en t'inspirant des couleurs du logo
+de GCC ».** Aucune des trois pistes de `docs/planches/planche-icone-gcc-louange.html`. Donc une clé de sol, avec le rouge et le bleu
+du sceau, sans reprendre le sceau, l'anneau, le globe ni la croix. Lecture retenue : clé de sol blanche sur un fond plein rouge
+(#e3120b environ, à relever dans `public/apple-icon.png`), une touche du bleu clair du globe au plus. iOS montre GCC comme un rond
+sur **carré blanc** (vu au simulateur) : un fond plein rouge s'en distingue, un fond blanc non. Dessiner la clé en tracé SVG (pas
+une police), image carrée et opaque, sujet dans le cercle central de 80 %. La montrer à Timothée à 60 et 180 px à côté de GCC, clair
+et sombre, **avant** de la brancher (`src/app/musiciens/manifest.webmanifest/route.ts`, `src/app/musiciens/layout.tsx`). Le nom
+« GCC Louange » s'affiche en entier.
+
+**Ensuite** : une passe des specs touchées sur les cinq dispositions, la relecture unique, puis le compte rendu. Restent pour le Mac :
+le formulaire de connexion dans l'app (déconnecté), l'index A–Z sur iPhone 17e et iPad mini, F1 à F3 dans le simulateur.
+
+Pièges : nommer les specs avec « .spec.ts », sinon les quatre serveurs démarrent et l'attente dépasse ; une seule suite Playwright à
+la fois, et ne pas modifier `src/` pendant qu'elle tourne ; `test-results/` se vide à chaque lancement, captures de planche
+comprises ; la base simulée ignore les filtres `where` des setlists ; `louange-*` en entier, c'est 6 800 tests : choisir les specs
+voisines ; un Mac en veille fige les tests (`pmset -g log`). Au simulateur, un clic par script ne vaut pas un toucher.
 
 ## À vérifier sur le Mac : fait le 17/12/2026
 

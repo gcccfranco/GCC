@@ -39,6 +39,25 @@ test.describe("app Musiciens : Options d'affichage", () => {
     await expect(options(page)).toHaveCount(0);
   });
 
+  test("« Toucher un accord pour voir comment le jouer » : allumé par défaut ; éteint, les accords sont inertes ; retenu", async ({ page }) => {
+    await ouvrirApp(page, MUSICIEN, docs, adresse);
+    const touchables = page.locator("[data-performance-mode] [data-accord-touchable]:not([aria-hidden=true] *)");
+    await expect(touchables.first()).toBeVisible();
+    await ouvrirOptions(page);
+    const reglage = options(page).getByRole("switch", { name: "Toucher un accord pour voir comment le jouer" });
+    await expect(reglage).toHaveAttribute("aria-checked", "true");
+    // Le libellé tient sur deux lignes dans sa rangée, l'interrupteur garde sa largeur.
+    const b = await reglage.evaluate((el) => { const r = el.parentElement!, l = r.querySelector("span")!; return { large: (el as HTMLElement).offsetWidth, deborde: l.getBoundingClientRect().height - r.getBoundingClientRect().height }; });
+    expect(b.large).toBe(38);
+    expect(b.deborde).toBeLessThanOrEqual(0);
+    await reglage.click();
+    await expect(reglage).toHaveAttribute("aria-checked", "false");
+    await page.keyboard.press("Escape");
+    await expect(options(page)).toHaveCount(0);
+    await expect(touchables).toHaveCount(0);
+    expect(await lire(page, `perf-accords-toucher-${MUSICIEN.uid}`)).toBe("0");
+  });
+
   test("chaque réglage garde l'effet du mode louange (paroles, ordre, demi-page, taille, thème, couleurs, style)", async ({ page }) => {
     await ouvrirApp(page, MUSICIEN, docs, adresse);
     await ouvrirOptions(page);

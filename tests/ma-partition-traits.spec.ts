@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { parseChordPro } from "../src/lib/chordpro/parser";
 import { ancrer, decouper, projeter, traitsValides } from "../src/lib/annotations/ancres";
 import { signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
-import { attendreMiseEnPage, basculerAnnoter, ouvrirJeJoue, onStage } from "./helpers/louange";
+import { attendreMiseEnPage, basculerAnnoter, ouvrirJeJoue, onStage, toucherCentre } from "./helpers/louange";
 
 // Ma partition, tranche MP-5 (docs/spec-ma-partition.md, « Traits accrochés au texte ») : les traits du Crayon au mode
 // louange s'accrochent au texte (section, ligne, caractère), suivent le mot quand la page se recompose, s'écrivent dans
@@ -299,7 +299,7 @@ test("lecture de ma partition lente : pas de Crayon pendant la lecture, puis le 
   await entrer(page);
   const barre = page.locator("[data-performance-mode] [data-barre-haut]");
   if (page.viewportSize()!.width >= 768) {
-    if (!(await barre.isVisible())) await page.mouse.click(page.viewportSize()!.width / 2, page.viewportSize()!.height / 2);
+    if (!(await barre.isVisible())) await toucherCentre(page);
     await expect(barre.getByRole("button", { name: "Crayon", exact: true }), "pas de Crayon tant que ma partition n'est pas lue").toHaveCount(0);
   }
   liberer();

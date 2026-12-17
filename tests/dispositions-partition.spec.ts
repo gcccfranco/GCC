@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { marge, ouvrirMarge } from "./helpers/marge";
 import { ouvrirAffichage, ouvrirPartitions } from "./helpers/setlist";
-import { attendreCompteur, attendreMiseEnPage, fermerBarre, lireCompteur, onStage, ouvrirMenu, type Langue } from "./helpers/louange";
+import { attendreCompteur, attendreMiseEnPage, fermerBarre, lireCompteur, onStage, ouvrirMenu, type Langue, toucherCentre } from "./helpers/louange";
 
 // Lot DP, tranche DP-A (docs/spec-mode-louange-forscore-2.md) : la disposition de la partition, retenue par appareil,
 // partagée entre la page du chant, la vue partitions de la setlist et le mode louange ; sa reprise de l'ancien réglage
@@ -266,8 +266,7 @@ for (const langue of ["fr", "zh"] as const) {
       }
       // DP-F : barre fermée, en Partition (dernière disposition de la boucle) : l'en-tête gravé se voit.
       if (await page.locator("[data-barre-ouverte]").count()) {
-        const ecran = page.viewportSize()!;
-        await page.mouse.click(ecran.width / 2, ecran.height / 2);
+        await toucherCentre(page);
         await expect(page.locator("[data-barre-ouverte]")).toHaveCount(0);
         await expect(page.locator("[data-barre-haut]").locator("xpath=..")).toHaveCSS("opacity", "0");
       }

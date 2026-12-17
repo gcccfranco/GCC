@@ -5,7 +5,7 @@ import { inflateSync } from "zlib";
 import { expect, test, type Page } from "@playwright/test";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { loadChords, openSheet, toucherScan } from "./helpers/jianpu";
-import { attendreCompteur, basculerAnnoter, fermerBarre } from "./helpers/louange";
+import { attendreCompteur, basculerAnnoter, fermerBarre, toucherCentre } from "./helpers/louange";
 import { ouvrirPartitions } from "./helpers/setlist";
 import { parseChordPro } from "../src/lib/chordpro/parser";
 import { SetlistFullPDF } from "../src/components/pdf/SetlistFullPDF";
@@ -772,8 +772,7 @@ test("8 K1 (mode louange) : le scan et son en-tête tiennent entre les deux barr
   await ouvrirLouangeT5(page);
   const chrome = page.locator("[data-performance-mode] [data-barre-haut]").locator("xpath=..");
   // Barres affichées (elles s'escamotent après 3 s : un toucher au centre les rappelle).
-  const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
-  if ((await chrome.evaluate((el) => getComputedStyle(el).opacity)) !== "1") await page.mouse.click(w / 2, h / 2);
+  if ((await chrome.evaluate((el) => getComputedStyle(el).opacity)) !== "1") await toucherCentre(page);
   await expect(chrome).toHaveCSS("opacity", "1");
   const b = await barres(page);
   const [affichee] = await fenetres(page, "[data-performance-mode]");
@@ -782,7 +781,7 @@ test("8 K1 (mode louange) : le scan et son en-tête tiennent entre les deux barr
   const entete = page.locator("[data-performance-mode] [data-entete-scan]:not([aria-hidden=true] *)");
   expect((await entete.boundingBox())!.y, "en-tête sous la barre du haut").toBeGreaterThanOrEqual(b.hautBas - 0.5);
   // Barres escamotées (un toucher au centre) : le scan ne bouge pas.
-  await page.mouse.click(w / 2, h / 2);
+  await toucherCentre(page);
   await expect(chrome).toHaveCSS("opacity", "0");
   const [escamotee] = await fenetres(page, "[data-performance-mode]");
   expect(await barres(page)).toEqual(b);

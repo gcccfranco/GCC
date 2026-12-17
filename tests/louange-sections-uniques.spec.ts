@@ -9,7 +9,7 @@ import type { SetlistItem } from "../src/types/setList";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { ouvrirAffichage, ouvrirPartitions } from "./helpers/setlist";
 import { fermerMarge } from "./helpers/marge";
-import { attendreCompteur, basculerAnnoter, fermerBarre, lireCompteur, ouvrirJeJoue, ouvrirOutils } from "./helpers/louange";
+import { attendreCompteur, basculerAnnoter, fermerBarre, lireCompteur, ouvrirJeJoue, ouvrirOutils, toucherCentre } from "./helpers/louange";
 
 // Lot 2 du chantier 简谱 (docs/spec-jianpu-integration.md) : « Sections uniques » et
 // structure dans le mode louange. Setlist « Culte du 11 octobre » (fictive) :
@@ -221,8 +221,7 @@ async function lancer(page: Page) {
 /** Les barres s'effacent après 3 s : un toucher au centre les rappelle. */
 async function montrerChrome(page: Page) {
   if (await page.getByRole("button", { name: "Quitter" }).isVisible()) return;
-  const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
-  await page.mouse.click(w / 2, h / 2);
+  await toucherCentre(page);
   await expect(page.getByRole("button", { name: "Quitter" })).toBeVisible();
 }
 
@@ -666,8 +665,7 @@ test.describe("rappel de structure (Sections uniques)", () => {
     expect(basRappel).toBeLessThanOrEqual(hautSections);
 
     // Barres escamotées (la barre ne s'efface plus seule : toucher au centre) : le rappel est dans la page, il reste.
-    const ecran = page.viewportSize()!;
-    await page.mouse.click(ecran.width / 2, ecran.height / 2);
+    await toucherCentre(page);
     await expect(page.getByRole("button", { name: "Quitter" })).toBeHidden({ timeout: 6000 });
     await expect(rappel).toBeVisible();
   });

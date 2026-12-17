@@ -20,6 +20,12 @@ const cle = (uid: string | null) => (uid ? `perf-idees-harmonie-${uid}` : "perf-
 export const lireReglageIdees = (uid: string | null) => { try { return localStorage.getItem(cle(uid)) === "1"; } catch { return false; } };
 export const ecrireReglageIdees = (uid: string | null, v: boolean) => { try { localStorage.setItem(cle(uid), v ? "1" : "0"); } catch { /* stockage refusé : réglage pour la séance seulement */ } };
 
+/** « Toucher un accord pour voir comment le jouer » : un réglage à part, allumé par défaut, par compte (Timothée, 17/12/2026 ; jusque-là
+ *  il fallait allumer « Idées d'harmonie », qui ne commande plus que les idées : noms de section et « Ici »). */
+const cleAccords = (uid: string | null) => (uid ? `perf-accords-toucher-${uid}` : "perf-accords-toucher");
+export const lireAccordsToucher = (uid: string | null) => { try { return localStorage.getItem(cleAccords(uid)) !== "0"; } catch { return true; } };
+export const ecrireAccordsToucher = (uid: string | null, v: boolean) => { try { localStorage.setItem(cleAccords(uid), v ? "1" : "0"); } catch { /* stockage refusé : réglage pour la séance seulement */ } };
+
 export type VoletOuvert = { slug: string; titre: string; sections: ChordProSection[]; tonalite: string; tonaliteOrigine: string; uid: string; cle: number; ancre: HTMLElement | null };
 
 /** Le nom ou l'étiquette de section touché en dernier (pointerdown) : la fenêtre s'y accroche. Au clavier, le focus. */
@@ -90,7 +96,7 @@ export function useIcisDuLouange(blocks: { kind: string }[], contents: Record<st
 const Icis = createContext<Map<string, IciDuChant>>(new Map());
 export const FournisseurIcis = Icis.Provider;
 // Les accords des paroles sont déjà en positions (capo déduit, comme `groupe`) ; ceux du scan reçoivent le capo de `JianpuSheet`.
-/** Réglage « Idées d'harmonie » allumé : seulement alors les noms et étiquettes de section sont touchables (l'`ici` du panneau d'accord, lui, suit l'accès). */
+/** Réglage « Idées d'harmonie » allumé : seulement alors les noms et étiquettes de section sont touchables, et le panneau d'un accord offre « Ici ». */
 const NomsOn = createContext(false);
 export const FournisseurNoms = NomsOn.Provider;
 

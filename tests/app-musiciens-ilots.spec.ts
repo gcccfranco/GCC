@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { SetlistItem } from "../src/types/setList";
 import { musicien, signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { attendreLecteur } from "./helpers/musiciens";
+import { toucherCentre } from "./helpers/louange";
 
 // App Musiciens, T2 (docs/spec-app-musiciens.md, D1, D15) : les trois îlots et la barre de points remplacent les barres
 // du mode louange ; toucher au centre les montre et les cache. Spec d'agencement (cinq projets). Noms fictifs.
@@ -29,8 +30,7 @@ async function ouvrir(page: import("@playwright/test").Page) {
 async function montrerBarres(page: import("@playwright/test").Page) {
   const ilots = page.locator("[data-ilots]");
   if (await ilots.getAttribute("class").then((c) => c?.includes("pointer-events-none"))) {
-    const v = page.viewportSize()!;
-    await page.mouse.click(v.width / 2, v.height / 2);
+    await toucherCentre(page);
   }
   await expect(page.locator('[data-ilot="centre"]')).toBeVisible();
 }
@@ -62,10 +62,9 @@ test.describe("app Musiciens : les îlots", () => {
   test("toucher au centre masque puis rend les îlots", async ({ page }) => {
     await ouvrir(page);
     await montrerBarres(page);
-    const v = page.viewportSize()!;
-    await page.mouse.click(v.width / 2, v.height / 2);
+    await toucherCentre(page);
     await expect(page.locator("[data-ilots]")).toHaveClass(/pointer-events-none/);
-    await page.mouse.click(v.width / 2, v.height / 2);
+    await toucherCentre(page);
     await expect(page.locator("[data-ilots]")).toHaveClass(/pointer-events-auto/);
   });
 

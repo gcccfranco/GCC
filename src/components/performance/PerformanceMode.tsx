@@ -94,7 +94,7 @@ import { getFontScalePref, setFontScalePref, MIN_FONT_SCALE, MAX_FONT_SCALE } fr
 import { useAuth } from "@/lib/firebase/auth";
 import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie";
 import { AccordsProvider } from "@/components/accords/AccordsProvider";
-import { ecrireReglageIdees, FournisseurIcis, FournisseurNoms, lireReglageIdees, NomsTouchables, ScanTouchable, useIcisDuLouange, VoletHarmonieLouange, type VoletOuvert } from "./VoletHarmonie";
+import { ecrireAccordsToucher, ecrireReglageIdees, FournisseurIcis, FournisseurNoms, lireAccordsToucher, lireReglageIdees, NomsTouchables, ScanTouchable, useIcisDuLouange, VoletHarmonieLouange, type VoletOuvert } from "./VoletHarmonie";
 import { NotationAccordsProvider } from "@/components/song/NotationAccordsProvider";
 import { tonaliteDesEtiquettes } from "@/lib/harmonie/suites";
 import type { SetlistItem } from "@/types/setList";
@@ -1039,12 +1039,14 @@ export function PerformanceMode({
   );
 
   // JV-5b : le nom d'une section ouvre le volet Harmonie par-dessus la page (réglage par compte, éteint par défaut ; accès comme la porte 2).
-  // CI-6 : sans accès Harmonie, le réglage rend les accords touchables (panneau d'accord seul, sans idées).
   const { peut: peutHarmonie } = useAccesHarmonie();
   const [reglageIdees, setReglageIdees] = useState(() => lireReglageIdees(uid));
   const ideesActives = reglageIdees && peutHarmonie;
+  // Toucher un accord ouvre son panneau : réglage à part, allumé par défaut, avec ou sans accès Harmonie.
+  const [accordsToucher, setAccordsToucher] = useState(() => lireAccordsToucher(uid));
+  const reglageAccords = { on: accordsToucher, set: (v: boolean) => { ecrireAccordsToucher(uid, v); setAccordsToucher(v); } };
   const [voletHarmonie, setVoletHarmonie] = useState<VoletOuvert | null>(null);
-  const icisDuLouange = useIcisDuLouange(blocks, contents, peutHarmonie && !annotateMode, setVoletHarmonie);
+  const icisDuLouange = useIcisDuLouange(blocks, contents, ideesActives && !annotateMode, setVoletHarmonie);
   // La fenêtre des idées d'harmonie se ferme comme un menu : un toucher dehors la ferme sans tourner la page (même drapeau).
   // La feuille du téléphone a son fond, que Radix écoute : rien à faire pour elle.
   const voletOuvert = voletHarmonie !== null;
@@ -2067,8 +2069,7 @@ export function PerformanceMode({
       tourner(geste === "balayage-gauche" ? 1 : -1);
       return;
     }
-    // CL-4 : un accord (touchable seulement réglage « Idées d'harmonie » allumé) ouvre son panneau par son click, bandes latérales comprises : ni page tournée ni barre basculée.
-    // CI-6 : sans accès Harmonie, le réglage rend les accords touchables (panneau d'accord seul, sans idées).
+    // CL-4 : un accord (réglage « Toucher un accord », allumé par défaut) ouvre son panneau par son click, bandes latérales comprises : ni page tournée ni barre basculée.
     if ((e.target as HTMLElement).closest("[data-accord-touchable]")) return;
     let grossier = false;
     try { grossier = window.matchMedia("(pointer: coarse)").matches; } catch { /* sans matchMedia : zones par défaut */ }
@@ -2541,7 +2542,7 @@ export function PerformanceMode({
       showTransitions={showTransitions}
       setShowTransitions={setShowTransitions}
       annotations={user ? { allume: showAnnotations, set: setShowAnnotations } : undefined}
-      idees={{ allume: reglageIdees, acces: peutHarmonie, set: (v) => { ecrireReglageIdees(uid, v); setReglageIdees(v); } }}
+      idees={peutHarmonie ? { allume: reglageIdees, set: (v) => { ecrireReglageIdees(uid, v); setReglageIdees(v); } } : undefined}
       onAnnoter={telephone && user && !horsLigne && (crayonPret || crayonIndispo) ? (crayonIndispo ? signalerCrayonIndispo : basculerAnnotation) : undefined}
       annoterIndispo={crayonIndispo}
       onMetronome={tempoChantId ? () => basculerMenu("metronome") : undefined}
@@ -2634,7 +2635,7 @@ export function PerformanceMode({
   return (
     <FournisseurIcis value={icisDuLouange}>
     <FournisseurNoms value={ideesActives && !annotateMode}>
-    <AccordsProvider actif={reglageIdees && !annotateMode} louange>
+    <AccordsProvider actif={accordsToucher && !annotateMode} louange>
     {/* App Musiciens : fond opaque, pour que rien de la page setlist ne se voie quand la page glisse. */}
     {app && <div aria-hidden="true" data-fond-lecteur data-sepia={sepiaVu} className="fixed inset-0 z-[9998] bg-background" />}
     <div
@@ -3314,6 +3315,7 @@ export function PerformanceMode({
           choisirOrdre={changeAffichage}
           jianpu={hasJianpuSheets && !structureMode ? { on: interrupteurAllume(jianpuPrefVu), set: (v) => onJianpuPrefChange(prefDepuisInterrupteur(v)) } : undefined}
           accords={rolePreset === "choriste" || rolePreset === "presidence" ? undefined : { on: chordsShown, set: (v) => { clearRolePreset(); quitterStructureSeule(); setShowChords(v); } }}
+          accordsToucher={rolePreset === "choriste" || rolePreset === "presidence" ? undefined : reglageAccords}
           paroles={{ on: !lyricsHidden, set: (v) => { clearRolePreset(); quitterStructureSeule(); toggleHideLyrics(!v); } }}
           pinyin={aPinyin ? { on: showPinyin, set: toggleShowPinyin } : undefined}
           couleurIcones={garderContraste(couleurChoix, SURFACE_MENU_SOMBRE)}
@@ -3418,6 +3420,7 @@ export function PerformanceMode({
           setOrdre: changeAffichage,
           role: rolePreset,
         }}
+        accordsToucher={reglageAccords}
         groupeRole={choixRole}
         groupeLecture={
           <>

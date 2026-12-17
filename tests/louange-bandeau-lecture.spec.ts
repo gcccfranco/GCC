@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { SetlistItem } from "../src/types/setList";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
-import { attendreCompteur, basculerAnnoter, lireCompteur } from "./helpers/louange";
+import { attendreCompteur, basculerAnnoter, lireCompteur, toucherCentre } from "./helpers/louange";
 
 // Lot CV, CV-3 : la lecture « pour information » des anciennes clés de composition (bandeau seul) ne retarde ni
 // l'affichage des traits de la page ni l'entrée en annotation. Noms fictifs seulement.
@@ -30,8 +30,7 @@ const trait = (w: number, h: number) =>
 /** Les barres se masquent seules : un toucher au centre les rend (voir louange-sections-uniques.spec.ts). */
 async function montrerChrome(page: Page) {
   if (await page.getByRole("button", { name: "Quitter" }).isVisible()) return;
-  const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
-  await page.mouse.click(w / 2, h / 2);
+  await toucherCentre(page);
   await expect(page.getByRole("button", { name: "Quitter" })).toBeVisible();
 }
 
