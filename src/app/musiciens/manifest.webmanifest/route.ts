@@ -10,7 +10,7 @@ export function GET() {
       display: "standalone",
       background_color: "#ffffff",
       theme_color: "#ffffff",
-      // Icône H (F3, 17/12/2026) : « louange » en Playfair Display 900 italique, encre #1c1c1e sur crème #f4ead8.
+      // Icône T (F3, 17/12/2026) : « Louange » en Playfair Display 900 italique, doré en relief sur crème #f4ead8.
       // Pleine et sans transparence : le système l'arrondit lui-même, d'où `any maskable` (le mot tient dans la zone sûre).
       icons: [
         { src: "/icon-louange-180.png", sizes: "180x180", type: "image/png" },
