@@ -472,6 +472,8 @@ test("CL-1, mode louange : réglage « Idées d'harmonie » allumé, chaque éti
 
 test("JV-5c, mode louange : réglage éteint, aucune étiquette", async ({ page }) => {
   await prefs(page);
+  // Allumé par défaut depuis F2 n° 5 (17/12/2026) : le test l'éteint lui-même.
+  await page.addInitScript((u) => localStorage.setItem(`perf-idees-harmonie-${u}`, "0"), LECTRICE.uid);
   await signInAs(page, LECTRICE, { [SETLIST_DOC]: { ...setlist(), ownerId: "uid-owner", items: [item({ songSlug: SCAN, position: 1 })] } }, `/setlists/${SETLIST_ID}`);
   await page.getByRole("button", { name: /Mode Louange/ }).first().click();
   await attendreMiseEnPage(page);

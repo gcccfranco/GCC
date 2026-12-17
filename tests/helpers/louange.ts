@@ -64,7 +64,7 @@ export async function ouvrirMenu(page: Page, menu: Menu, langue: Langue = "fr") 
  *  on touche au centre en largeur, à la première hauteur proche du milieu qui n'est pas sur un accord. */
 export async function toucherCentre(page: Page, zone?: { x: number; y: number; width: number; height: number }) {
   const { x, y, width, height } = zone ?? { x: 0, y: 0, ...page.viewportSize()! };
-  await toucherLibre(page, x + width / 2, y + height / 2, height);
+  await toucherLibre(page, x + width / 2, y + height / 2);
 }
 
 /** Un toucher à `part` de la largeur de l'écran (0,15 : zone de gauche, 0,85 : zone de droite), près de mi-hauteur, sur
@@ -72,19 +72,28 @@ export async function toucherCentre(page: Page, zone?: { x: number; y: number; w
  *  son panneau au lieu de tourner la page. */
 export async function toucherA(page: Page, part: number) {
   const { width, height } = page.viewportSize()!;
-  await toucherLibre(page, width * part, height / 2, height);
+  await toucherLibre(page, width * part, height / 2);
 }
 
-async function toucherLibre(page: Page, cx: number, cy: number, height: number) {
-  const libre = await page.evaluate(({ cx, cy, h }) => {
-    for (let d = 0; d < h / 3; d += 8) {
-      for (const yy of [cy + d, cy - d]) {
-        if (!document.elementFromPoint(cx, yy)?.closest("[data-accord-touchable]")) return yy;
-      }
+/** La hauteur la plus proche de `cy`, sur la verticale `cx`, où un toucher ne tombe sur rien qui l'arrête (accord, poignée
+ *  de la demi-page, bandeau « Ensuite », nom de section, bouton) : à 32 px au moins de chacun, car au doigt Chromium
+ *  rapproche un toucher de l'élément cliquable voisin. */
+export async function hauteurLibre(page: Page, cx: number, cy: number) {
+  const h = page.viewportSize()!.height;
+  return page.evaluate(({ cx, cy, h }) => {
+    const cibles = [...document.querySelectorAll("[data-performance-mode] :is([data-accord-touchable], [data-demi-poignee], [data-suivant], [data-section-nom-bouton], [data-repere-pastille], button, a[href], [role=button])")]
+      .map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
+    const libre = (y: number) => !cibles.some((r) => Math.hypot(Math.max(r.left - cx, 0, cx - r.right), Math.max(r.top - y, 0, y - r.bottom)) < 32);
+    for (let d = 0; d < h / 2; d += 8) {
+      // Dans l'écran : hors de lui, un toucher ne tombe sur rien.
+      for (const yy of [cy + d, cy - d]) if (yy > h * 0.1 && yy < h * 0.9 && libre(yy)) return yy;
     }
     return cy;
-  }, { cx, cy, h: height });
-  await page.mouse.click(cx, libre);
+  }, { cx, cy, h });
+}
+
+async function toucherLibre(page: Page, cx: number, cy: number) {
+  await page.mouse.click(cx, await hauteurLibre(page, cx, cy));
 }
 
 /** Ouvre le panneau Métronome (MT-2) : par la pastille ♩ de la barre à partir de 768 px, par la ligne « Métronome » d'Outils
