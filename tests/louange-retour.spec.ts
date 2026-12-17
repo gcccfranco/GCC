@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { SetlistItem } from "../src/types/setList";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
-import { attendreMiseEnPage, toucherCentre } from "./helpers/louange";
+import { attendreCompteur, attendreMiseEnPage, lireCompteur, toucherCentre } from "./helpers/louange";
 
 // C7 (docs/spec-corrections-app-installee.md, B4) : au mode louange du site, le geste de retour (bord gauche d'iOS,
 // bouton du navigateur) quittait le mode louange ET la setlist. Il ferme maintenant le mode louange et laisse sur la
@@ -56,4 +56,26 @@ test("mode louange du site : « Quitter » retire l'entrée du mode, le retour s
   await expect.poll(() => page.evaluate(() => !!window.history.state?.louange)).toBe(false);
   await page.goBack();
   await expect(page).toHaveURL(/\/setlists\/$/);
+});
+
+// D2 (docs/spec-corrections-app-installee.md, famille 12) : quitter sur le chant 2 ramenait au chant 1 de la setlist.
+test("mode louange du site : quitter sur le chant 2 laisse la setlist sur le chant 2", async ({ page }) => {
+  await ouvrirMode(page);
+  await page.goBack();
+  await expect(mode(page)).toHaveCount(0);
+  if (!(await page.locator("[data-outline-item]").count())) await page.getByTestId("bascule-vues").getByText("Partitions").click();
+  await expect(page.locator('[data-outline-item="2"]')).toHaveCount(1);
+  await page.getByRole("button", { name: /Mode Louange/ }).click();
+  await attendreMiseEnPage(page);
+  // La dernière page est dans le dernier chant.
+  const pages = Number((await lireCompteur(page)).match(/(\d+)\D*$/)![1]);
+  for (let i = 1; i < pages; i++) await page.keyboard.press("ArrowRight");
+  await attendreCompteur(page, new RegExp(`^${pages}\\D+${pages}$`));
+  await page.goBack();
+  await expect(mode(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/chant=2/);
+  await expect.poll(() => page.locator('[data-outline-item="2"]').evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return r.top < window.innerHeight / 2 && r.bottom > 0;
+  })).toBe(true);
 });

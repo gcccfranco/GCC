@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Icone, type NomIcone } from "./Icones";
 import { useMaPhase } from "./Presence";
+import { ChoixNotation } from "@/components/song/ChoixNotation";
+import { useNotationAccords } from "@/lib/notationAccords";
 
 export type ThemeLecteur = "clair" | "sombre" | "sepia";
 type Interrupteur = { on: boolean; set: (v: boolean) => void };
@@ -31,10 +33,18 @@ export function OptionsAffichage(props: {
   couleurAccords?: ReactNode;
   couleurBoutons: ReactNode;
   disposition: ReactNode;
+  /** La couleur des icônes, lisible sur la surface sombre des Options (les choix de rôle et de partition la lisent). */
+  couleurIcones: string;
+  /** « Je joue », la notation des accords et la partition lue : venus de la feuille « Affichage » du site, que
+   *  « Réglages » ouvrait (un seul panneau, Timothée, 16/12/2026). */
+  jeJoue: { choisi: string; choix: ReactNode };
+  notation: boolean;
+  uid: string | null | undefined;
+  lecture?: ReactNode;
 }) {
   const { t } = useTranslation();
   const { onFermer, sombre } = props;
-  const [sous, setSous] = useState<null | "accords" | "boutons" | "style">(null);
+  const [sous, setSous] = useState<null | "accords" | "boutons" | "style" | "jeJoue" | "notation" | "lecture">(null);
   const fermerRef = useRef(onFermer);
   useEffect(() => { fermerRef.current = onFermer; }, [onFermer]);
   const colonne = useRef<HTMLDivElement>(null);
@@ -74,18 +84,33 @@ export function OptionsAffichage(props: {
       </button>
     </div>
   );
+  const renvoi = (id: "jeJoue" | "notation" | "lecture", label: string, valeur?: string) => (
+    <div key={id}>
+      <button type="button" data-option={id} onClick={() => setSous(id)} className="flex min-h-11 w-full items-center gap-2 text-left text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0a84ff]">
+        <span className="min-w-0 flex-1">{label}</span>
+        {valeur && <span className="shrink-0 text-[#98989f]">{valeur}</span>}
+        <Icone nom="chevronDroite" taille={16} className="shrink-0 text-[#98989f]" />
+      </button>
+    </div>
+  );
+  const notationLue = useNotationAccords(props.uid);
   const titre = (k: string) => <h3 className={`mx-0.5 mt-1.5 text-[12px] font-semibold ${sombre ? "text-[#f2f2f7]" : "text-[#1c1c1e]"}`}>{t(k)}</h3>;
   const themeSuivant: Record<ThemeLecteur, ThemeLecteur> = { clair: "sombre", sombre: "sepia", sepia: "clair" };
 
   let contenu: ReactNode;
   if (sous) {
     contenu = (
-      <div data-options-sous={sous} className="dark flex flex-col gap-2">
+      <div data-options-sous={sous} className="dark flex flex-col gap-2" style={{ "--couleur-icones": props.couleurIcones } as React.CSSProperties}>
         <button type="button" onClick={() => setSous(null)} className="flex h-9 items-center gap-1 self-start rounded-full bg-[#2c2c2e] pl-2 pr-3 text-[13px] font-semibold text-[#f2f2f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff]">
           <Icone nom="retour" taille={18} />{t("appMusiciens.retour")}
         </button>
         <div className="rounded-[14px] bg-[#1c1c1e] p-3 text-[#f2f2f7]">
-          {sous === "accords" ? props.couleurAccords : sous === "boutons" ? props.couleurBoutons : props.disposition}
+          {sous === "accords" ? props.couleurAccords
+            : sous === "boutons" ? props.couleurBoutons
+            : sous === "jeJoue" ? props.jeJoue.choix
+            : sous === "notation" ? <ChoixNotation variante="fenetre" />
+            : sous === "lecture" ? props.lecture
+            : props.disposition}
         </div>
       </div>
     );
@@ -120,6 +145,9 @@ export function OptionsAffichage(props: {
           {props.accords && ligne("accords", t("performance.chords"), props.accords)}
           {ligne("paroles", t("performance.lyrics"), props.paroles)}
           {props.pinyin && ligne("pinyin", t("performance.pinyin"), props.pinyin)}
+          {props.notation && renvoi("notation", t("notationAccords.titre"), t(`notationAccords.${notationLue}`))}
+          {props.lecture && renvoi("lecture", t("performance.partition"))}
+          {renvoi("jeJoue", t("margeAffichage.jeJoue"), props.jeJoue.choisi)}
         </div>
         {titre("appMusiciens.options.couleurs")}
         <div className="flex gap-2">
@@ -132,6 +160,7 @@ export function OptionsAffichage(props: {
           <b data-taille className="text-[14px] tabular-nums">{Math.round(props.taille.valeur * 100)} %</b>
           <button type="button" data-option="plus" onClick={props.taille.plus} disabled={props.taille.max} aria-label={t("performance.textLarger")} className="h-9 w-12 touch-manipulation rounded-full text-[15px] font-bold disabled:opacity-35">A+</button>
         </div>
+        <p className={`text-center text-[12px] ${sombre ? "text-[#f2f2f7]" : "text-[#1c1c1e]"}`}>{t("margeAffichage.retenuCompte")}</p>
       </>
     );
   }

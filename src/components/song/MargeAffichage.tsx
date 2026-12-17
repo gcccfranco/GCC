@@ -46,8 +46,6 @@ type Props = {
   retourFocus?: RefObject<HTMLElement | null>;
   /** Page chant : pas de groupe « Je joue », tout est montré (le rôle reste propre au mode louange). */
   sansRole?: boolean;
-  /** App Musiciens : ces réglages partent sur le compte (D19), la mention le dit. */
-  surCompte?: boolean;
   /** Pas de colonne même dès 1 024 px (la musique garderait moins de 340 px) : feuille du bas sur la zone de la musique. */
   sansColonne?: boolean;
   /** RU-5, mode louange : réglages tenus par le mode (accords, pinyin, 简谱, ordre, rôle, taille, disposition), fusionnés sur le crochet. */
@@ -92,7 +90,7 @@ export function LigneIdeesHarmonie({ allume, set }: { allume: boolean; set: (v: 
   );
 }
 
-export function MargeAffichage({ ouvert, onFermer, zh, aJianpu, jianpuVu, uid, mode, groupePage, retourFocus, sansColonne, sansRole, surCompte, reglages, groupeRole, groupeLecture, avecPinyin, children }: Props) {
+export function MargeAffichage({ ouvert, onFermer, zh, aJianpu, jianpuVu, uid, mode, groupePage, retourFocus, sansColonne, sansRole, reglages, groupeRole, groupeLecture, avecPinyin, children }: Props) {
   const { t } = useTranslation();
   const r = { ...useReglagesAffichage(uid), ...reglages };
   const placeEcran = usePlace();
@@ -115,7 +113,7 @@ export function MargeAffichage({ ouvert, onFermer, zh, aJianpu, jianpuVu, uid, m
   }, [surVolet]);
   const titre = useId();
   const choriste = !sansRole && (r.role === "choriste" || r.role === "presidence");
-  const mention = t(surCompte ? "margeAffichage.retenuCompte" : "margeAffichage.retenu");
+  const mention = t("margeAffichage.retenu");
   const vuDejaOuvert = useRef(false);
 
   // Le focus entre dans la marge à l'ouverture et revient au bouton qui l'a ouverte (dépend d'`ouvert` seul :

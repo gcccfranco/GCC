@@ -44,6 +44,14 @@ test.describe("app Musiciens : Outils", () => {
     await expect(page.locator('[data-popover-ilot="metronome"] [data-onglet-metronome="diapason"]')).toHaveAttribute("aria-selected", "true");
   });
 
+  // D2 (docs/spec-corrections-app-installee.md, famille 12) : « 9 copiées » ne disait pas quoi.
+  test("Hors-ligne dit combien de setlists sont copiées", async ({ page }) => {
+    await ouvrirApp(page, PIANISTE, docs, `/musiciens/setlists/${ID}?chant=1`);
+    await ouvrirOutils(page);
+    await outils(page).locator('[data-outil="horsLigne"]').click();
+    await expect(outils(page).locator('[data-outil="horsLigne"]')).toContainText(/\d+ setlists? copiées?/, { timeout: 30_000 });
+  });
+
   test("accès filtrés : un batteur n'a que les Accords", async ({ page }) => {
     await ouvrirApp(page, BATTEUR, docs, `/musiciens/setlists/${ID}?chant=1`);
     await ouvrirOutils(page);
@@ -131,8 +139,11 @@ test.describe("app Musiciens : Outils", () => {
     expect(await page.evaluate(() => localStorage.getItem("i18nextLng"))).toBe("zh-CN");
     await langue.click();
     await expect(langue).toContainText("Français");
+    // Un seul panneau pour les mêmes réglages (Timothée, 16/12/2026) : « Réglages » ouvre les Options de l'app.
     await outils(page).locator('[data-outil="reglages"]').click();
-    await expect(page.getByText("Retenu sur ton compte").first()).toBeVisible();
+    await expect(page.locator("[data-options-affichage]")).toBeVisible();
+    await expect(page.locator('[data-testid="marge-affichage"][data-mode="louange"]')).toHaveCount(0);
+    await expect(page.locator("[data-options-affichage]").getByText("Retenu sur ton compte")).toBeVisible();
     // (La page de la setlist, montée derrière le lecteur, garde sa propre marge, fermée : on ne compte que ce qui se voit.)
     await expect(page.getByText("Retenu sur cet appareil").filter({ visible: true })).toHaveCount(0);
   });
@@ -141,6 +152,8 @@ test.describe("app Musiciens : Outils", () => {
   test("Outils en français : chaque ligne a son sous-titre chinois, sauf le nom d'un appareil", async ({ page }) => {
     await ouvrirApp(page, PIANISTE, docs, `/musiciens/setlists/${ID}?chant=1`);
     await ouvrirOutils(page);
+    // Les accès du musicien (Accords, Harmonie, Théorie, RD-2000) arrivent un instant après le panneau.
+    await expect(outils(page).locator('[data-outil="rd2000"]')).toBeVisible();
     const lignes = await outils(page).locator("[data-outil]").evaluateAll((ls) => ls.map((l) => ({ id: (l as HTMLElement).dataset.outil!, chinois: /[\u4e00-\u9fff]/.test(l.textContent ?? "") })));
     expect(lignes.length).toBeGreaterThanOrEqual(10);
     for (const l of lignes) expect(l.chinois, `ligne « ${l.id} »`).toBe(l.id !== "rd2000");

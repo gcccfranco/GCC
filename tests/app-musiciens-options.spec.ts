@@ -80,6 +80,30 @@ test.describe("app Musiciens : Options d'affichage", () => {
     expect(await page.evaluate(() => Object.entries(localStorage).find(([k]) => k.startsWith("perf-couleur-icones"))?.[1])).toBeTruthy();
   });
 
+  // D2 (docs/spec-corrections-app-installee.md) : « Réglages » ouvrait la feuille « Affichage » du site. Elle seule avait
+  // « Je joue », la notation des accords et le choix de la partition : ils sont dans les Options.
+  test("Je joue et la notation des accords se règlent dans les Options", async ({ page }) => {
+    await ouvrirApp(page, MUSICIEN, docs, adresse);
+    await ouvrirOptions(page);
+    const o = options(page);
+    const jeJoue = o.locator('[data-option="jeJoue"]'), notation = o.locator('[data-option="notation"]');
+    await expect(jeJoue).toContainText("Pianiste");
+    await jeJoue.click();
+    await expect(o.getByRole("button", { name: /^Choriste/ })).toHaveCount(0);
+    await o.getByRole("button", { name: /^Guitariste/ }).click();
+    await expect(o.getByRole("button", { name: /^Guitariste/ })).toHaveAttribute("aria-pressed", "true");
+    await page.screenshot({ path: test.info().outputPath("options-je-joue.png") });
+    await o.getByRole("button", { name: "Retour" }).click();
+    await expect(jeJoue).toContainText("Guitariste");
+    await expect(notation).toContainText("Lettres");
+    await notation.click();
+    await o.getByRole("button", { name: "Chiffres", exact: true }).click();
+    await o.getByRole("button", { name: "Retour" }).click();
+    await expect(notation).toContainText("Chiffres");
+    await page.screenshot({ path: test.info().outputPath("options-notation.png") });
+    expect(await page.evaluate(() => Object.entries(localStorage).find(([k]) => k.startsWith("accords-notation"))?.[1])).toBe("chiffres");
+  });
+
   // B1 (docs/spec-corrections-app-installee.md) : le zoom d'iOS, gardé dans le lecteur, avalait les touchers rapides.
   test("zoom figé dans le lecteur, libre sur une page Outils ; A+ touché trois fois vite compte trois fois", async ({ page }) => {
     await ouvrirApp(page, MUSICIEN, docs, adresse);

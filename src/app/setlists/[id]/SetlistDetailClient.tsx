@@ -692,6 +692,11 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   // T9 (spec-app-musiciens, § 4.5) : « Mode louange » devient « Jouer dans l'app Musiciens » une fois le retrait en place.
   const jouerApp = useJouerDansApp(id);
 
+  /** Mode louange du site : le chant où il s'est ouvert et celui qu'on joue. En quittant sur un autre chant, la setlist
+   *  se place sur lui (D2, docs/spec-corrections-app-installee.md) ; sur le même, la page reste où elle était. */
+  const joue = useRef<{ ouvert: number; n: number } | null>(null);
+  const deuxVoletsRef = useRef(deuxVolets);
+  useEffect(() => { deuxVoletsRef.current = deuxVolets; }, [deuxVolets]);
   // Vue lue dans l'adresse à l'ouverture (lien, rechargement) et au retour du
   // navigateur (Q9).
   useEffect(() => {
@@ -699,11 +704,16 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       // Retour vers une autre page : Next s'en charge.
       if (!surLaSetlist(id)) return;
       const a = lireAdresse();
-      if (a) {
+      // Le mode louange se ferme toujours par un retour (C7) : c'est ici qu'on arrive en le quittant.
+      const quitte = joue.current && joue.current.n !== joue.current.ouvert ? joue.current.n : null;
+      joue.current = null;
+      const chant = quitte ?? a?.chant ?? null;
+      if (a || (quitte !== null && deuxVoletsRef.current)) {
         setView("partitions");
-        if (a.chant !== null) setCurrent(a.chant);
-        setCible(a.chant !== null ? { type: "chant", n: a.chant } : { type: "haut" });
+        if (chant !== null) setCurrent(chant);
+        setCible(chant !== null ? { type: "chant", n: chant } : { type: "haut" });
       } else {
+        if (quitte !== null) setCurrent(quitte);
         setView("liste");
         setCible({ type: "ligne" });
       }
@@ -1954,6 +1964,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
    *  la setlist d'un coup. L'app Musiciens a ses adresses à elle : rien de plus pour elle. */
   function ouvrirLouange() {
     if (!app && !window.history.state?.louange) window.history.pushState({ louange: true }, "", window.location.href);
+    joue.current = null;
     setPerformanceMode(true);
   }
   /** `parRetour` : le retour du navigateur a déjà retiré l'entrée ; sinon (bouton Quitter) on la retire. */
@@ -2788,7 +2799,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
             const n = setlist.items.filter((it) => it.type !== "transition" && it.type !== "proposition").findIndex((it) => it.position === position) + 1;
             if (n >= 1) ecrireDernier({ setlistId: id, chant: n });
             ecrireDerniereSetlist({ id, titre: setlist.title });
-          } : undefined}
+          } : (position) => { joue.current = { ouvert: joue.current?.ouvert ?? position, n: position }; }}
           onMaVersion={app && user && !horsLigne ? (slug) => ouvrirOrdre(slug) : undefined}
           onOuvrirSetlist={(autre) => router.push(app ? `/musiciens/setlists/${autre}` : `/setlists/${autre}?louange=1`)}
           onClose={() => fermerLouange()}

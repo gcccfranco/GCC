@@ -2217,7 +2217,6 @@ export function PerformanceMode({
     : menuApp ?? (panneauG === "chants" ? "chants"
     : panneauG === "sections" ? "sections"
     : panneauG === "setlists" ? "setlists"
-    : popoverOuvert === "affichage" ? "options"
     : popoverOuvert === "reperes" ? "sections"
     : popoverOuvert === "metronome" ? "metronome"
     : popoverOuvert === "outils" ? "outils"
@@ -2441,6 +2440,100 @@ export function PerformanceMode({
     : undefined;
 
   // Le contenu d'Outils (transitions, plein écran, métronome, annotations, idées d'harmonie, raccourcis).
+  // « Je joue » et « Partition » : dans la feuille « Affichage » du site, et dans les Options de l'app Musiciens.
+  const choixRole = (
+    <div>
+      {accueilRole && (
+        <p className="mb-3 border-b border-border px-2 pb-3 text-base font-semibold text-foreground">
+          {t(uid ? "performance.rolePrompt.welcome" : "performance.rolePrompt.welcomeDevice")}
+        </p>
+      )}
+      <div className="flex flex-col">
+        {ROLE_IDS.filter((id) => !app || (VUES_MUSICIEN as readonly string[]).includes(id)).map((id) => {
+          const Icone = ICONES_ROLE[id];
+          const actif = rolePreset === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={actif}
+              onClick={() => {
+                if (actif) clearRolePreset();
+                else { applyRolePreset(id); compterRole(id); }
+                setAccueilRole(false);
+                if (etatPastille === "propose") setEtatPastille("fini"); // choisi à la main : plus de proposition
+              }}
+              className={`flex min-h-14 w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${actif ? "" : "hover:bg-muted/60 active:bg-muted"}`}
+              // Rôle retenu : fond léger de la couleur personnelle (décision 23), comme la planche.
+              style={actif ? { background: "color-mix(in srgb, var(--couleur-icones) 12%, transparent)" } : undefined}
+            >
+              <Icone className="h-5 w-5 shrink-0 text-[color:var(--couleur-icones)]" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-semibold text-foreground">{t(`performance.roles.${id}`)}</span>
+                <span className="block text-[13px] text-muted-foreground">{t(`performance.rolePrompt.hints.${id}`)}</span>
+              </span>
+              {id === rolePlanningOuverture && (
+                <span data-role-planning className="shrink-0 rounded-full px-2 py-1 text-[12.5px] font-semibold leading-none text-[color:var(--couleur-icones)]" style={{ background: "color-mix(in srgb, var(--couleur-icones) 14%, transparent)" }}>{t("performance.planning.label")}</span>
+              )}
+              {actif && <Check className="h-5 w-5 shrink-0 text-[color:var(--couleur-icones)]" aria-hidden="true" />}
+            </button>
+          );
+        })}
+        {/* « Aucun » : un sixième choix comme les rôles, coché quand aucun rôle n'est retenu (après réponse). */}
+        <button
+          type="button"
+          aria-pressed={rolePreset === null && !accueilRole}
+          onClick={() => { clearRolePreset(); setAccueilRole(false); if (etatPastille === "propose") setEtatPastille("fini"); }}
+          className={`flex min-h-14 w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${rolePreset === null && !accueilRole ? "" : "hover:bg-muted/60 active:bg-muted"}`}
+          style={rolePreset === null && !accueilRole ? { background: "color-mix(in srgb, var(--couleur-icones) 12%, transparent)" } : undefined}
+        >
+          <SlidersHorizontal className="h-5 w-5 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-semibold text-foreground">{t("performance.rolePrompt.none")}</span>
+            <span className="block text-[13px] text-muted-foreground">{t("performance.rolePrompt.hints.none")}</span>
+          </span>
+          {rolePreset === null && !accueilRole && <Check className="h-5 w-5 shrink-0 text-[color:var(--couleur-icones)]" aria-hidden="true" />}
+        </button>
+      </div>
+    </div>
+  );
+  const choixPartition = user && !horsLigne && slugAnnote && (peutChoisirLecture || peutRecopier) ? (
+    <div className="space-y-2 border-t border-border pt-3">
+      <div className="px-1"><TitreRubrique id="perf-partition">{t("performance.partition")}</TitreRubrique></div>
+      {peutChoisirLecture && <div role="radiogroup" aria-labelledby="perf-partition" data-je-joue-partition className="flex flex-col">
+        {lectures![slugAnnote].options.map((o) => {
+          const actif = lectures![slugAnnote].valeur === o.valeur;
+          return (
+            <button
+              key={o.valeur}
+              type="button"
+              role="radio"
+              aria-checked={actif}
+              onClick={() => onChoisirLecture?.(slugAnnote, o.valeur)}
+              className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-base font-semibold text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${actif ? "" : "hover:bg-muted/60 active:bg-muted"}`}
+              style={actif ? { background: "color-mix(in srgb, var(--couleur-icones) 12%, transparent)" } : undefined}
+            >
+              <span className="min-w-0 flex-1">{libelleLecture(t, o)}</span>
+              {actif && <Check className="h-5 w-5 shrink-0 text-[color:var(--couleur-icones)]" aria-hidden="true" />}
+            </button>
+          );
+        })}
+      </div>}
+      {peutRecopier && (
+        <div className="space-y-1">
+          <button
+            type="button"
+            data-recopier-annotations
+            onClick={recopierAnciennes}
+            className="flex min-h-11 w-full items-center rounded-lg px-2 py-2 text-left text-base font-medium text-[color:var(--couleur-icones)] transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-muted"
+          >
+            {t("performance.recopier")}
+          </button>
+          <p className="px-2 text-xs text-muted-foreground">{t("performance.recopierAide")}</p>
+        </div>
+      )}
+    </div>
+  ) : null;
   const contenuOutils = (
     <ContenuOutils
       showTransitions={showTransitions}
@@ -2857,7 +2950,7 @@ export function PerformanceMode({
           <button
             type="button"
             data-premiere-entree-changer
-            onClick={() => { setLigneEntree(false); setShowChrome(true); setPopoverOuvert("affichage"); }}
+            onClick={() => { setLigneEntree(false); setShowChrome(true); if (app) setOptionsApp(true); else setPopoverOuvert("affichage"); }}
             className="min-h-11 shrink-0 rounded-lg px-3 text-[15px] font-semibold text-[color:var(--couleur-icones)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {t("performance.planning.changer")}
@@ -3218,6 +3311,11 @@ export function PerformanceMode({
           accords={rolePreset === "choriste" || rolePreset === "presidence" ? undefined : { on: chordsShown, set: (v) => { clearRolePreset(); quitterStructureSeule(); setShowChords(v); } }}
           paroles={{ on: !lyricsHidden, set: (v) => { clearRolePreset(); quitterStructureSeule(); toggleHideLyrics(!v); } }}
           pinyin={aPinyin ? { on: showPinyin, set: toggleShowPinyin } : undefined}
+          couleurIcones={garderContraste(couleurChoix, SURFACE_MENU_SOMBRE)}
+          jeJoue={{ choisi: t(rolePreset ? `performance.roles.${rolePreset}` : "performance.rolePrompt.none"), choix: choixRole }}
+          notation={rolePreset !== "choriste" && rolePreset !== "presidence"}
+          uid={uid}
+          lecture={choixPartition ?? undefined}
           taille={{ valeur: fontScale, plus: () => changeFontScale(0.1), moins: () => changeFontScale(-0.1), min: fontScale <= MIN_FONT_SCALE || annotateMode, max: fontScale >= MAX_FONT_SCALE || annotateMode }}
           couleurAccords={rolePreset === "choriste" || rolePreset === "presidence" ? undefined : <ChoixCouleurAccords variante="panneau" theme={stageTheme} sansMention surSombre />}
           couleurBoutons={paletteIcones}
@@ -3277,7 +3375,7 @@ export function PerformanceMode({
           idees={peutHarmonie ? { allume: reglageIdees, set: (v) => { ecrireReglageIdees(uid, v); setReglageIdees(v); } } : undefined}
           onMetronome={() => { choisirOngletMetro("metronome"); setMenuApp("metronome"); }}
           onDiapason={() => { choisirOngletMetro("diapason"); setMenuApp("metronome"); }}
-          onReglages={() => basculerMenu("affichage")}
+          onReglages={() => setOptionsApp(true)}
           onFermer={() => setOutilsApp(false)}
         />
       )}</Presence>
@@ -3294,7 +3392,8 @@ export function PerformanceMode({
     {/* Marge « Affichage » (RU-5) : Je joue et Options fusionnés. Hors de la racine du mode, qui se raccourcit de sa place
         (320 px à droite dès 1 024 px, sinon 40 % en bas) : rien de la musique dessous. */}
     <div style={{ display: "contents", "--couleur-icones": couleurMenus, ...couleursAccords } as React.CSSProperties}>
-      <MargeAffichage
+      {/* L'app Musiciens a ses Options : un seul panneau pour les mêmes réglages (Timothée, 16/12/2026). */}
+      {!app && <MargeAffichage
         ouvert={margeOuverte}
         onFermer={() => fermerMenu("affichage")}
         zh={aPinyin || hasJianpuSheets}
@@ -3302,7 +3401,6 @@ export function PerformanceMode({
         aJianpu={hasJianpuSheets && !structureMode}
         uid={uid}
         mode="louange"
-        surCompte={!!app}
         retourFocus={RETOUR_AFFICHAGE}
         reglages={{
           accords: chordsShown,
@@ -3315,62 +3413,7 @@ export function PerformanceMode({
           setOrdre: changeAffichage,
           role: rolePreset,
         }}
-        groupeRole={
-          <div>
-            {accueilRole && (
-              <p className="mb-3 border-b border-border px-2 pb-3 text-base font-semibold text-foreground">
-                {t(uid ? "performance.rolePrompt.welcome" : "performance.rolePrompt.welcomeDevice")}
-              </p>
-            )}
-            <div className="flex flex-col">
-              {ROLE_IDS.filter((id) => !app || (VUES_MUSICIEN as readonly string[]).includes(id)).map((id) => {
-                const Icone = ICONES_ROLE[id];
-                const actif = rolePreset === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={actif}
-                    onClick={() => {
-                      if (actif) clearRolePreset();
-                      else { applyRolePreset(id); compterRole(id); }
-                      setAccueilRole(false);
-                      if (etatPastille === "propose") setEtatPastille("fini"); // choisi à la main : plus de proposition
-                    }}
-                    className={`flex min-h-14 w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${actif ? "" : "hover:bg-muted/60 active:bg-muted"}`}
-                    // Rôle retenu : fond léger de la couleur personnelle (décision 23), comme la planche.
-                    style={actif ? { background: "color-mix(in srgb, var(--couleur-icones) 12%, transparent)" } : undefined}
-                  >
-                    <Icone className="h-5 w-5 shrink-0 text-[color:var(--couleur-icones)]" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-base font-semibold text-foreground">{t(`performance.roles.${id}`)}</span>
-                      <span className="block text-[13px] text-muted-foreground">{t(`performance.rolePrompt.hints.${id}`)}</span>
-                    </span>
-                    {id === rolePlanningOuverture && (
-                      <span data-role-planning className="shrink-0 rounded-full px-2 py-1 text-[12.5px] font-semibold leading-none text-[color:var(--couleur-icones)]" style={{ background: "color-mix(in srgb, var(--couleur-icones) 14%, transparent)" }}>{t("performance.planning.label")}</span>
-                    )}
-                    {actif && <Check className="h-5 w-5 shrink-0 text-[color:var(--couleur-icones)]" aria-hidden="true" />}
-                  </button>
-                );
-              })}
-              {/* « Aucun » : un sixième choix comme les rôles, coché quand aucun rôle n'est retenu (après réponse). */}
-              <button
-                type="button"
-                aria-pressed={rolePreset === null && !accueilRole}
-                onClick={() => { clearRolePreset(); setAccueilRole(false); if (etatPastille === "propose") setEtatPastille("fini"); }}
-                className={`flex min-h-14 w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${rolePreset === null && !accueilRole ? "" : "hover:bg-muted/60 active:bg-muted"}`}
-                style={rolePreset === null && !accueilRole ? { background: "color-mix(in srgb, var(--couleur-icones) 12%, transparent)" } : undefined}
-              >
-                <SlidersHorizontal className="h-5 w-5 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-base font-semibold text-foreground">{t("performance.rolePrompt.none")}</span>
-                  <span className="block text-[13px] text-muted-foreground">{t("performance.rolePrompt.hints.none")}</span>
-                </span>
-                {rolePreset === null && !accueilRole && <Check className="h-5 w-5 shrink-0 text-[color:var(--couleur-icones)]" aria-hidden="true" />}
-              </button>
-            </div>
-          </div>
-        }
+        groupeRole={choixRole}
         groupeLecture={
           <>
             <div className="flex min-h-11 items-center justify-between gap-3">
@@ -3382,43 +3425,7 @@ export function PerformanceMode({
               />
             </div>
             {/* Partition (MP-5) : les choix « Je lis » du chant affiché ; ni « Partager… » ni « Garder une copie » (page de setlist). */}
-            {user && !horsLigne && slugAnnote && (peutChoisirLecture || peutRecopier) && (
-              <div className="space-y-2 border-t border-border pt-3">
-                <div className="px-1"><TitreRubrique id="perf-partition">{t("performance.partition")}</TitreRubrique></div>
-                {peutChoisirLecture && <div role="radiogroup" aria-labelledby="perf-partition" data-je-joue-partition className="flex flex-col">
-                  {lectures![slugAnnote].options.map((o) => {
-                    const actif = lectures![slugAnnote].valeur === o.valeur;
-                    return (
-                      <button
-                        key={o.valeur}
-                        type="button"
-                        role="radio"
-                        aria-checked={actif}
-                        onClick={() => onChoisirLecture?.(slugAnnote, o.valeur)}
-                        className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-base font-semibold text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${actif ? "" : "hover:bg-muted/60 active:bg-muted"}`}
-                        style={actif ? { background: "color-mix(in srgb, var(--couleur-icones) 12%, transparent)" } : undefined}
-                      >
-                        <span className="min-w-0 flex-1">{libelleLecture(t, o)}</span>
-                        {actif && <Check className="h-5 w-5 shrink-0 text-[color:var(--couleur-icones)]" aria-hidden="true" />}
-                      </button>
-                    );
-                  })}
-                </div>}
-                {peutRecopier && (
-                  <div className="space-y-1">
-                    <button
-                      type="button"
-                      data-recopier-annotations
-                      onClick={recopierAnciennes}
-                      className="flex min-h-11 w-full items-center rounded-lg px-2 py-2 text-left text-base font-medium text-[color:var(--couleur-icones)] transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-muted"
-                    >
-                      {t("performance.recopier")}
-                    </button>
-                    <p className="px-2 text-xs text-muted-foreground">{t("performance.recopierAide")}</p>
-                  </div>
-                )}
-              </div>
-            )}
+            {choixPartition}
           </>
         }
         groupePage={
@@ -3479,7 +3486,7 @@ export function PerformanceMode({
             {paletteIcones}
           </div>
         }
-      />
+      />}
     </div>
     </AccordsProvider>
     </FournisseurNoms>
