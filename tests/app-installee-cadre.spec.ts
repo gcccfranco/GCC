@@ -3,6 +3,9 @@ import { expect, test, type Page } from "@playwright/test";
 // Le cadre des deux apps installées (docs/spec-corrections-app-installee.md, B8 et D3) : bande de l'heure, marge du bas,
 // rotation. Ce que fait iOS a été relevé au simulateur le 17/12/2026 ; Chromium ne le fait pas, ces tests le rejouent.
 
+// iPhone et iPad seulement : ces composants ne font rien ailleurs, et sur ordinateur la page des chants ne défile pas.
+test.beforeEach(() => { test.skip(test.info().project.name.startsWith("ordinateur"), "app installée : téléphone et tablette"); });
+
 const installee = (page: Page) => page.addInitScript(() => { Object.defineProperty(navigator, "standalone", { value: true }); });
 const ouvrir = async (page: Page) => {
   await page.goto("/songs");
