@@ -193,6 +193,7 @@ l'installation, il faudra retirer puis remettre l'app. Le dessin est une décisi
 | 17/12/2026 | Relecture unique | 8507e29 | 3 tests ajoutés, rouges sur le code d'avant, verts après ; voisines téléphone et tablette : 262 réussis | Relecteur lancé sur Opus : la limite mensuelle de Fable était atteinte (retour le 19/12). « À corriger » : trois défauts de F2 et un mineur, tous corrigés. Rien dans F1, 9ebc0c0 ni les tests. |
 | 17/12/2026 | Passe finale | 8507e29 puis 56d24f2 | 59 specs du lot et voisines, cinq dispositions : ordinateur 1 154 réussis, 1 échec (41 min) ; tablette couchée et 1 440 px 1 943 réussis, 2 échecs (1 h 24) ; téléphone et tablette 2 346 réussis, 2 échecs (1 h 24) | Les cinq échecs sont traités. Annotation ancienne au grand écran, barre escamotée : vrai défaut, déjà là avant le lot, que l'ancien test ne voyait pas ; corrigé (56d24f2). Toucher à 15 % à 1 440 px : le helper cherche aussi de côté. Connexion répétée de `louange-toutes-setlists` : la session du tour d'avant restait ouverte (B2). `louange-tous-les-chants:55` : mesures prises avant et après défilement, échec antérieur (f4a36fb1). `deux-volets-finitions` : délai sous charge, vert seul. |
 | 17/12/2026 | F3 — icône | (ce commit) | `tsc` et lint propres ; `app-musiciens-porte` (nouveau test F3), `coherence`, `restes-b6`, `navigation-2-finition`, téléphone et tablette : 85 réussis ; test F3 aussi sur ordinateur | Planches montrées (clé de sol, mots, grille de 4 typos × 4 fonds). Premier choix de Timothée : « j'aime bien le H » (« louange » noir sur crème), branché (5f393d1). Puis, après des pistes en or (G, L, mot) : « Brancher Louange T », soit « Louange » en Playfair Display 900 italique, doré en relief fin sur crème #f4ead8, rendu par Playwright (dégradé or, éclairage SVG) ; montré à 60 et 180 px à côté de GCC, clair et sombre, puis branché aux mêmes fichiers : `public/icon-louange-{180,192,512}.png`, manifeste de la porte (`any maskable`, le mot tient dans le cercle de 80 %), `apple-touch-icon` de `/musiciens`. Le site principal garde la sienne. Cache du service worker inchangé (`/icon…` déjà servi en « stale-while-revalidate »). À voir au simulateur : ajout à l'écran d'accueil. |
+| 17/12/2026 (soir) | Vérification au simulateur, S1 et S2 | (ce commit) | `tsc` et lint complets propres ; `reglages-contre-intuitifs` (un test ajouté, vu rouge avant la correction) et `app-musiciens-outils`, téléphone et tablette : 46 réussis (54 s), avec le Chrome du Mac (le Chromium de Playwright n'y est plus) | Quatre simulateurs, iOS 27.2. Tout est bon sauf une glose chinoise coupée dans Outils, corrigée. S1 et S2 reproduits, causes et propositions en fin de spec. Trois demandes de Timothée notées. |
 | 16/12/2026 | E — préparé | (ce commit) | — | Planche de l'accueil et des icônes faite, critique « à retoucher » (E1) ; comparaison des deux voies de connexion (E2) ; icônes (E3) ; liste de ce qui sort de C et de D (E4) ; données de la base listées. Questions à Timothée : ci-dessous. La relecture unique par le relecteur n'est pas faite : elle attend la fin de D. |
 
 ### Questions à Timothée (en une liste)
@@ -428,3 +429,124 @@ une retouche change cette unique copie. Le choix « Toutes les répétitions / S
   3. Le reproduire avec la base simulée.
   4. Trouver pourquoi le choix manque sur ce chemin, ou pourquoi il ne tient pas.
   5. Proposer la correction.
+
+## Vérifié au simulateur le 17/12/2026 (soir)
+
+Simulateur, **iOS 27.2** (Xcode 27.3 n'a pas de simulateur iOS 26) : iPhone 18 Pro, iPad Pro 13 pouces (M5), iPhone 17e,
+iPad mini (A20 Pro), un seul allumé à la fois (le Mac de 16 Go saturait à quatre). Serveur de développement derrière le
+relais local : 43 écritures refusées (connexions, réglages), rien n'est parti dans la base. Timothée s'est connecté
+lui-même. Les réglages changés pendant l'essai ont été remis comme au départ.
+
+| Point | iPhone 18 Pro | iPad Pro 13 |
+|---|---|---|
+| F3, icône | **bon.** GCC Louange supprimée puis réinstallée : « Louange » doré sur beige, en clair et en sombre ; nom « GCC Louange » entier ; GCC garde son sceau. Le mot se lit, mais il est petit à la taille réelle (≈ 47 pt de large) | **bon**, clair et sombre |
+| B2, connexion déconnecté | **bon** : « Connecte-toi pour ouvrir GCC Louange », formulaire dans l'app, sans barre de Safari | **bon**, en deux volets |
+| A2, dernier chant (question de Timothée pendant l'essai) | **bon** : après une vraie fermeture, l'app revient sur le dernier chant et sa page. La liste vue au premier lancement venait de la réinstallation | — |
+| F1, toucher un accord | **bon** : « Bb » ouvre le panneau de l'accord ; à droite la page suivante, au centre la barre, à gauche la page d'avant | **bon** |
+| F2 n° 1 et 2 | **bon** : guitariste, capo 1 (E/G# A B E) ; éteindre puis rallumer Paroles ne change ni les accords ni « Je joue » | Options vues, mêmes libellés |
+| F2 n° 3 | **bon** : « Une fois chacune » et paroles masquées tiennent sur trois relancements, la vue ne se réapplique pas | — |
+| F2 n° 4 | **bon** pour Accords (éteint, le reste au relancement, clé par compte). Transitions et « Voir mes annotations » : pas vus à l'œil, couverts par les tests | — |
+| F2 n° 5 | **bon** : « Idées d'harmonie » allumé par défaut | — |
+| F2 n° 6 | **bon** : éteindre Paroles quand Accords est éteint rallume Accords à l'écran | — |
+| F2 n° 7 à 11 | **bon** : « Tout le chant / Une fois chacune / Plan » ; « Version lue », « Style », « Imprimée » ; « Copier mes setlists pour le hors-ligne » entier ; plus de « Pages » ; Thème à trois choix | **bon** (n° 7, 8, 10, 11 vus) |
+| Choriste et Présidence (mode louange de GCC) | **bon**, essayé en Présidence : pas d'interrupteur Accords ; les accords ne paraissent que paroles masquées et repartent quand on les rallume. Choriste : laissé aux tests | — |
+| Musicien à deux instruments, vue tirée du planning | pas visible avec ce compte (pianiste partout) : laissé aux tests de `reglages-contre-intuitifs`, verts ce soir | — |
+| Annotations anciennes quand la barre se cache | — | **bon** : annotation ancienne simulée sous une ligne de paroles ; barre ouverte puis cachée, le trait reste à 1,7 px sous la ligne |
+| Outils, glose chinoise | **défaut, corrigé** : « 和声建议 » se coupait en « 和 » / « 声建议 » à côté de l'interrupteur (`PanneauOutils.tsx:67`, `whitespace-nowrap`), un test | — |
+
+| Point | iPhone 17e | iPad mini |
+|---|---|---|
+| F3, icône | nouvelle icône vue dans la feuille d'ajout à l'installation | idem |
+| B7, index A–Z | **bon, avec une réserve** : vu depuis l'app connectée, sortie vers `/songs` (barres d'iOS en plus, écran plus court) : index de 164 à 577, sous l'en-tête (152), 26 lettres. La liste est réservée aux membres : GCC installée à part demanderait une connexion de plus | **bon**, dans GCC installée : fenêtre étroite (375 × 925) index de 224 à 835, en-tête à 212, barre d'onglets à 847 ; fenêtre large (594 × 1064) index de 283 à 915 |
+
+**Ce que le simulateur a appris ce soir.** Il ne supprime pas toujours le dossier d'une app web supprimée : au
+redémarrage de l'écran d'accueil, la copie supprimée est revenue avec l'ancienne icône (iPhone et iPad). Une seconde
+suppression l'a retirée du disque. Ce n'est pas un défaut de l'icône.
+
+## S1, diagnostic du 17/12/2026 : la piste est la bonne, pour les anciennes annotations seulement
+
+Deux calques existent. Mesures avec la base simulée (Chrome, spec provisoire non commitée), un trait rouge posé sous un mot.
+
+| Calque | Tracé à | Relu à | Écart avec le mot |
+|---|---|---|---|
+| Traits du Crayon d'aujourd'hui (MP-5, `partitions/{uid}__{chant}`, accrochés au texte) | 1032 × 1344 (iPad Pro portrait) | 1376 × 1000, 1440 × 820, 1280 × 720, 1100 × 800, 834 × 1150, 402 × 812 | **0 px partout** |
+| Anciennes annotations de page (`annotations/{uid}__{setlist}__{clé}`), chant court | 1032 × 1344 | 834 × 1150 (iPad 11) | 35 px trop haut (presque une ligne, interligne 41), 48 à 60 px trop à gauche |
+| idem | 1032 × 1344 | 1440 × 820 (Mac) | **100 px trop haut (deux lignes et demie), 93 à 128 px trop à droite** |
+| idem | 1376 × 1000 (iPad Pro paysage) | 1440 × 820 | 46 px trop haut, 9 à 16 px à droite |
+| idem | 1376 × 1000 | 1280 × 720 | 72 px trop haut |
+| Anciennes annotations, chant long (`abba-pere`) | 1032 × 1344 | les six autres tailles | le trait **ne s'affiche plus du tout** |
+
+Au simulateur, iPad Pro : la même annotation ancienne, juste en portrait, passe une ligne plus haut (62 px) et s'étire
+d'un tiers dès qu'on tourne l'iPad.
+
+- **Cause 1, le décalage** : une ancienne annotation garde des points en pixels de l'écran d'origine et ses dimensions
+  (`src/lib/annotations/strokes.ts`, `AnnotationData.w/h`). À la lecture, elle est seulement étirée aux dimensions du
+  nouvel écran (`src/components/performance/AnnotationCanvas.tsx:74-75`). Le texte, lui, ne s'étire pas : même police,
+  même marge.
+- **Cause 2, quelle annotation se charge** : la clé de page est faite des sections présentes sur la page et des réglages
+  d'affichage (`src/lib/performance/blocks.ts:461-485` et `:537-556`), sans rien sur l'écran. Un chant court tient sur
+  une page partout : même clé, trait décalé. Un chant long ne se découpe pas pareil : autre clé, trait absent.
+- **Cause 3, à corriger en premier** : « Recopier dans ma partition » étire les points de la même façon avant de les
+  accrocher au texte (`src/components/performance/hooks/useTraitsAncres.ts:133-136`). Une recopie faite sur un autre
+  appareil que celui du dessin **fige le décalage** dans le nouveau calque, et supprime l'original
+  (`PerformanceMode.tsx:1727-1746`).
+- **Le compte de Timothée** (lecture seule) : quatre partitions, un seul trait accroché (un point, 21/11). Ses dessins
+  sont donc presque tous des anciennes annotations. Il ne sait plus sur quel chant il a vu le défaut : l'étape 1
+  (capturer son chant sur l'iPad puis sur le Mac) n'a pas pu se faire.
+
+**Correction proposée** (à spécifier, pas codée) :
+1. Ne proposer « Recopier dans ma partition » que sur un écran aux dimensions du dessin (à quelques pixels près) ;
+   ailleurs, dire « Dessinée sur un autre écran : ouvre cette page sur l'appareil d'origine pour la recopier ».
+2. Ne plus afficher une ancienne annotation sur un écran d'une autre taille : un trait absent trompe moins qu'un trait
+   faux. Un bandeau le dit.
+3. Après un délai annoncé, retirer la lecture des anciennes annotations, comme prévu (`feuille-de-route.md`, MP-6).
+- **Ce que deviennent les annotations déjà faites** : rien ne s'efface. Elles restent justes sur l'appareil d'origine,
+  où la recopie les accroche au texte une fois pour toutes ; elles suivent alors sur tous les écrans.
+- **À décider par Timothée** : le délai avant le retrait, et s'il veut une recopie en un geste pour toutes ses pages.
+
+## S2, diagnostic du 17/12/2026 : deux chemins où « Seulement ce passage » manque ou ne tient pas
+
+Timothée ne sait plus par où il est passé. Les chemins ont été essayés avec la base simulée (téléphone et tablette,
+spec provisoire non commitée), sur un chant dont la structure joue le refrain deux fois. Dans GCC Louange, « Ma version »
+n'ouvre que l'ordre des sections : aucune retouche d'accord ou de paroles n'y existe encore (lot BC).
+
+| Chemin | Le choix s'affiche | Résultat |
+|---|---|---|
+| Page de la setlist, « Pour moi » | oui, « Seulement ce passage » d'avance | bon (tests existants) |
+| Page de la setlist, « Pour tout le culte », sans structure à moi | oui | bon : le passage devient une copie, la structure pointe dessus |
+| **Page de la setlist, « Pour tout le culte », quand j'ai ma propre structure du chant** | oui, « Seulement ce passage » d'avance | **défaut : le choix est ignoré.** La structure du culte ne change pas, l'unique refrain est réécrit : toutes les répétitions changent, pour tout le monde |
+| **Page du chant ouverte depuis une setlist** (toucher un chant dans la liste : le lien porte `?structure=`) | **non, aucun choix** | **défaut : toutes les répétitions changent**, dans ma partition, donc dans tous mes cultes |
+| Page du chant, avec ma propre structure | oui | bon (tests existants) |
+
+- **Cause du 1er défaut** : `src/app/setlists/[id]/SetlistDetailClient.tsx:1699-1700`. Pour le culte, dès que j'ai ma
+  propre structure, la retouche perd son passage (`repeatedSectionId: undefined`). Le commentaire le dit : l'occurrence
+  touchée n'est pas repérée dans la structure du culte. La feuille, elle, affiche toujours le choix (`:2686`).
+- **Cause du 2e défaut** : `src/app/songs/[slug]/SongDetailClient.tsx:418-419`. Avec `?structure=`, le passage n'est
+  jamais noté, donc ni choix (`:834`) ni copie (`:454-455`). Ce lien est celui de toute setlist qui a une structure
+  (`src/lib/setlist/songHref.ts:17`). C'est le chemin le plus probable : liste de la setlist, toucher le chant, Crayon.
+
+**Correction proposée** (à spécifier, pas codée ; le lot BC bâtira dessus) :
+1. Page du chant ouverte depuis une setlist : noter le passage touché comme ailleurs et proposer le choix, « Seulement
+   ce passage » d'avance. La copie s'écrit dans ma partition avec la structure de la setlist comme point de départ ; à
+   trancher dans la spec, car ma partition vaut pour tous mes cultes.
+2. « Pour tout le culte » avec ma propre structure : retrouver le passage dans la structure du culte par sa section et
+   son rang parmi les répétitions ; s'il n'y est pas, le dire (« ce passage n'existe pas dans le culte ») au lieu
+   d'écrire partout sans prévenir.
+3. Une règle simple pour toutes les feuilles : si la section est jouée plus d'une fois et qu'aucun choix n'a pu être
+   proposé, la feuille le dit avant d'enregistrer.
+
+## Demandes de Timothée notées pendant la vérification (17/12/2026, soir)
+
+- **« J'avais dit de retirer les choristes et la présidence des vues. »** Fait dans GCC Louange : « Je joue » y propose
+  Pianiste, Guitariste, Batteur, Aucun. **Pas fait sur le site GCC**, où la consigne du 11/12 a été lue comme « le site
+  garde les cinq vues » (`spec-app-musiciens.md`, Avancement du 11/12) : le mode louange du site les propose encore
+  (`PerformanceMode.tsx:2498`, `roleCompte.ts:7`), la marge d'affichage des partitions aussi (`MargeAffichage.tsx:251`).
+  À décider avant de retirer : sur le site, ces deux vues donnent aux choristes et à la présidence leurs partitions en
+  paroles seules (D20). Les retirer touche aussi les réglages déjà retenus et les tests de F2. Pas petit : une tranche à part.
+- **« Il faudrait faire en sorte que les paroles s'adapte à la page nan ? Parce qu'il y a beaucoup de vide quand on est
+  en mode portrait sur iPad. »** Vu : sur l'iPad Pro en portrait, « Roi des Rois » tient dans le tiers gauche de la page.
+  Seul « A− 100 % A+ » grossit le texte, à la main. Demande de design : planche, puis spec.
+- **« Y'a pas mal de choses que j'avais dit qu'on enlevait qui n'ont pas été fait. »** Relevé dans les specs : la tuile
+  « Pages » et le Structure caché (faits, vus) ; Ma version à retirer du site (lot BC, après sa construction dans l'app :
+  pas commencé) ; la lecture des anciennes annotations (pas retirée, voir S1) ; Choriste et Présidence (ci-dessus).
+  S'il en manque, Timothée les nomme.

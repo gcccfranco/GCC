@@ -63,8 +63,8 @@ export function PanneauOutils({ epingle, onAnnoter, onMaVersion, idees, onMetron
     const corps = (
       <>
         <Icone nom={icone} taille={20} trait={1.6} className="shrink-0 text-[#98989f]" />
-        {/* Un libellé long (« Copier mes setlists pour le hors-ligne ») passe à la ligne plutôt que d'être coupé. */}
-        <span className="min-w-0 flex-1 py-2.5 text-[15px] font-medium leading-tight">{libelle}{sous && !zh ? <span className="ml-1.5 text-[13px] font-normal text-[#98989f]">{sous}</span> : null}</span>
+        {/* Un libellé long (« Copier mes setlists pour le hors-ligne ») passe à la ligne plutôt que d'être coupé. La glose chinoise passe à la ligne entière, jamais coupée au milieu (« 和 » / « 声建议 »). */}
+        <span className="min-w-0 flex-1 py-2.5 text-[15px] font-medium leading-tight">{libelle}{sous && !zh ? <span className="ml-1.5 whitespace-nowrap text-[13px] font-normal text-[#98989f]">{sous}</span> : null}</span>
         {contenu.droite}
       </>
     );

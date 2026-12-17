@@ -256,6 +256,16 @@ test.describe("F2, réglages contre-intuitifs", () => {
     expect(coupe, "le libellé n'est pas coupé").toBe(false);
   });
 
+  // Vu au simulateur le 17/12 (iPhone 18 Pro) : « 和声建议 » se coupait en « 和 » / « 声建议 » à côté de l'interrupteur.
+  test("Outils : la glose chinoise d'« Idées d'harmonie » ne se coupe pas au milieu", async ({ page }) => {
+    await ouvrirApp(page, PIANISTE, docs, adresse);
+    await montrerIlots(page);
+    await page.locator('[data-ilot-bouton="outils"]').click();
+    const glose = page.locator('[data-panneau-musiciens="panneau-outils"] [data-outil="idees"]').getByText("和声建议", { exact: true });
+    await expect(glose).toBeVisible();
+    expect(await glose.evaluate((el) => el.getClientRects().length), "la glose tient sur une seule ligne").toBe(1);
+  });
+
   test("n° 10 : plus de « Mode d'affichage : Pages » dans les Options", async ({ page }) => {
     await ouvrirApp(page, PIANISTE, docs, adresse);
     const o = await ouvrirOptions(page);
