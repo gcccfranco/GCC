@@ -2616,8 +2616,9 @@ export function PerformanceMode({
     ? `calc(${(barres.haut + 6 - bandeH) / fontScale}px - 1rem - var(--sat, 0px) / ${fontScale})`
     : undefined;
   const variablesRacine = {
-    // App Musiciens sur iPad, fenêtre étroite : les pastilles d'iPadOS comptent comme une encoche (C11, pastilles.ts).
-    "--sat": app && pastilles && telephone ? `max(env(safe-area-inset-top, 0px), ${BAS_PASTILLES}px)` : "env(safe-area-inset-top, 0px)",
+    // iPad, app en fenêtre : les pastilles d'iPadOS comptent comme une encoche (C11, pastilles.ts), dans GCC à toute
+    // largeur, dans GCC Louange en fenêtre étroite (plus large, ses îlots se décalent).
+    "--sat": pastilles && (telephone || !app) ? `max(env(safe-area-inset-top, 0px), ${BAS_PASTILLES}px)` : "env(safe-area-inset-top, 0px)",
     // Fenêtre plus large : elles ne mordent que le début du titre, qui se décale (globals.css) ; 1.5rem, la marge de la page.
     "--place-pastilles": app && pastilles && !telephone ? `calc(${PLACE_PASTILLES / fontScale}px - 1.5rem)` : "0px",
     "--sab": "max(env(safe-area-inset-bottom, 0px), var(--sab-retenue, 0px))",

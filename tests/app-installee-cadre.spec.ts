@@ -65,6 +65,25 @@ test("marge du bas : iOS la rend à 0 au retour de Safari, l'app garde celle d'a
   await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--sab-retenue"))).toBe("");
 });
 
+test("GCC en fenêtre sur iPad : la page commence sous les pastilles d'iPadOS, pas en plein écran", async ({ page }) => {
+  const v = page.viewportSize()!;
+  const ecran = async (largeur: number, hauteur: number) => {
+    await page.addInitScript(([w, h]) => {
+      Object.defineProperty(window.screen, "width", { configurable: true, get: () => w });
+      Object.defineProperty(window.screen, "height", { configurable: true, get: () => h });
+    }, [largeur, hauteur]);
+  };
+  const haut = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--sat").trim());
+  await installee(page);
+  await ecran(Math.max(v.width, v.height) + 300, Math.max(v.width, v.height) + 600);
+  await ouvrir(page);
+  await expect.poll(haut).toBe("60px");
+  await ecran(v.width, v.height);
+  await page.reload();
+  await page.getByRole("searchbox").waitFor();
+  expect(await haut()).not.toBe("60px");
+});
+
 test("rotation, feuille ouverte : la marge de défilement calculée en pleine rotation n'élargit pas la page (tactile)", async ({ page }) => {
   await ouvrir(page);
   test.skip(!(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)), "tactile seulement");

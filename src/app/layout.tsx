@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { ThemeProvider } from "next-themes";
+import { PlacePastilles } from "@/components/layout/PlacePastilles";
 import { MargeBasRetenue } from "@/components/layout/MargeBasRetenue";
 import { RotationEnHaut } from "@/components/layout/RotationEnHaut";
 import { BandeHeure } from "@/components/layout/BandeHeure";
@@ -101,6 +102,7 @@ export default function RootLayout({
               <ViewportLecture />
               <RotationEnHaut />
               <MargeBasRetenue />
+              <PlacePastilles />
             </NotificationsProvider>
             <UsageCompteur />
             <EnvoiReglagesCompte />

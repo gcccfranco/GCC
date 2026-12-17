@@ -1276,7 +1276,7 @@
     @media (orientation: landscape) and (max-height: 500px) { [data-bande-heure] { display: none; } }
     /* GCC Louange : les pages d'Outils ont le fond du site, pas celui du lecteur ; au téléphone, un panneau ouvert prend le haut. */
     :root[data-fond-app]:not(:has([data-performance-mode], [data-fond-lecteur])) [data-bande-heure] { background-color: hsl(var(--background)); }
-    @media (max-width: 767px) { :root:has([data-panneau-musiciens]) [data-bande-heure] { background-color: #1c1c1e; } }
+    @media (max-width: 767px) { :root[data-fond-app]:has([data-panneau-musiciens]) [data-bande-heure] { background-color: #1c1c1e; } }
   }
 }
 @media print { [data-bande-heure] { display: none !important; } }
