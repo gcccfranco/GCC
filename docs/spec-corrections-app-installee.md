@@ -398,3 +398,33 @@ connectées.
   Une page qui était en haut y revient (`RotationEnHaut.tsx`).
 - **Marge du bas (C5)** : `MargeBasRetenue.tsx` garde la plus grande valeur vue pour cette taille de fenêtre ; toutes les
   marges du bas lisent `--sab`.
+
+## Signalé par Timothée le 17/12/2026 au soir : à reproduire sur le Mac, sans corriger
+
+Hors du lot. Ces deux points se diagnostiquent seulement : cause prouvée par capture et `fichier:ligne`, puis une
+correction proposée ici. Le code attend une spec et le go de Timothée, dans une session neuve. Rien ne s'écrit dans la
+vraie base : la lecture des annotations existantes de Timothée est permise, les écritures passent par la base simulée
+(`tests/helpers/fakeSession.ts`).
+
+**S1. Les annotations du mode louange changent de place d'un appareil à l'autre** (« quand on passe d'iPad à Mac par
+exemple »). Piste relevée dans le cloud : un dessin garde des coordonnées d'écran (`src/lib/annotations/strokes.ts`,
+`AnnotationData.w/h`), simplement mises à l'échelle de l'autre écran (`AnnotationCanvas.tsx`, `scaleX: w / data.w`).
+Or la mise en page change d'un appareil à l'autre : forme de l'écran, colonnes, retours à la ligne. La clé de page
+(`computePageKey`, `signatureAffichage` dans `src/lib/performance/blocks.ts`) ne dit rien de l'appareil. Une page qui
+porte les mêmes blocs charge donc les traits de l'autre appareil, au même endroit de l'écran et non du texte.
+- À faire :
+  1. Sur un chant où Timothée a vu le défaut, regarder la même page sur l'iPad (simulateur) puis sur le Mac (navigateur), en lecture seule, et capturer les deux.
+  2. Reproduire le défaut avec la base simulée : tracer à une taille de tablette, relire à une taille d'ordinateur, mesurer l'écart.
+  3. Dire si la piste est la bonne.
+  4. Proposer la correction. Le plus probable : accrocher les dessins au texte (section, ligne, caractère), comme les traits de « Ma partition » (`useTraitsAncres.ts`, `src/lib/annotations/ancres.ts`), et dire ce que deviennent les annotations déjà faites.
+
+**S2. Modifier un refrain (accords ou paroles) le modifie à toutes ses répétitions**, alors qu'on veut ne changer
+qu'un passage. Piste relevée dans le cloud : dans le `.cho`, le refrain est écrit une fois et l'ordre joué le répète ;
+une retouche change cette unique copie. Le choix « Toutes les répétitions / Seulement ce passage » existe déjà
+(`EditLineSheet.tsx`, `repeatScope`, `passages`), mais seulement dans certains cas.
+- À faire :
+  1. Demander d'abord à Timothée par où il est passé : page de la setlist, page du chant ou mode louange ; quel appareil ; quel chant ; si le choix « Seulement ce passage » s'est affiché.
+  2. Refaire ce chemin au simulateur pour le voir, sans enregistrer : le relais refuse les écritures.
+  3. Le reproduire avec la base simulée.
+  4. Trouver pourquoi le choix manque sur ce chemin, ou pourquoi il ne tient pas.
+  5. Proposer la correction.
