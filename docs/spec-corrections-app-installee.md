@@ -194,6 +194,7 @@ l'installation, il faudra retirer puis remettre l'app. Le dessin est une décisi
 | 17/12/2026 | Passe finale | 8507e29 puis 56d24f2 | 59 specs du lot et voisines, cinq dispositions : ordinateur 1 154 réussis, 1 échec (41 min) ; tablette couchée et 1 440 px 1 943 réussis, 2 échecs (1 h 24) ; téléphone et tablette 2 346 réussis, 2 échecs (1 h 24) | Les cinq échecs sont traités. Annotation ancienne au grand écran, barre escamotée : vrai défaut, déjà là avant le lot, que l'ancien test ne voyait pas ; corrigé (56d24f2). Toucher à 15 % à 1 440 px : le helper cherche aussi de côté. Connexion répétée de `louange-toutes-setlists` : la session du tour d'avant restait ouverte (B2). `louange-tous-les-chants:55` : mesures prises avant et après défilement, échec antérieur (f4a36fb1). `deux-volets-finitions` : délai sous charge, vert seul. |
 | 17/12/2026 | F3 — icône | (ce commit) | `tsc` et lint propres ; `app-musiciens-porte` (nouveau test F3), `coherence`, `restes-b6`, `navigation-2-finition`, téléphone et tablette : 85 réussis ; test F3 aussi sur ordinateur | Planches montrées (clé de sol, mots, grille de 4 typos × 4 fonds). Premier choix de Timothée : « j'aime bien le H » (« louange » noir sur crème), branché (5f393d1). Puis, après des pistes en or (G, L, mot) : « Brancher Louange T », soit « Louange » en Playfair Display 900 italique, doré en relief fin sur crème #f4ead8, rendu par Playwright (dégradé or, éclairage SVG) ; montré à 60 et 180 px à côté de GCC, clair et sombre, puis branché aux mêmes fichiers : `public/icon-louange-{180,192,512}.png`, manifeste de la porte (`any maskable`, le mot tient dans le cercle de 80 %), `apple-touch-icon` de `/musiciens`. Le site principal garde la sienne. Cache du service worker inchangé (`/icon…` déjà servi en « stale-while-revalidate »). À voir au simulateur : ajout à l'écran d'accueil. |
 | 17/12/2026 (soir) | Vérification au simulateur, S1 et S2 | (ce commit) | `tsc` et lint complets propres ; `reglages-contre-intuitifs` (un test ajouté, vu rouge avant la correction) et `app-musiciens-outils`, téléphone et tablette : 46 réussis (54 s), avec le Chrome du Mac (le Chromium de Playwright n'y est plus) | Quatre simulateurs, iOS 27.2. Tout est bon sauf une glose chinoise coupée dans Outils, corrigée. S1 et S2 reproduits, causes et propositions en fin de spec. Trois demandes de Timothée notées. |
+| 18/12/2026 | Choriste et Présidence retirés du site ; S2 et S1 corrigés | 151c1e62 (retrait), 6d50f9aa (S2), f441cb8e (S1) | `tsc`, lint et `validate` (384 chants) propres ; téléphone et tablette, avec le Chrome du Mac : retrait, dix specs, 326 réussis et 5 échecs qui étaient trois tests à adapter (corrigés, 100/100 au second passage) ; S2, huit specs, 192 réussis ; S1, `ma-partition-reprise`, 18 réussis ; dernière passe, dix specs : 372 réussis, 7 ignorés, 1 échec | Ordre de Timothée du 18/12. Sept tests de S2 et quatre de S1, vus rouges avant la correction. **Deux tests échouent, déjà avant ces commits** (contre-épreuve faite) : `setlist-partage` « PS13 » et `louange-bandeau-lecture` sur tablette, voir la section. Pas de passe sur cinq dispositions ni de relecteur : à faire en fin de lot. |
 | 16/12/2026 | E — préparé | (ce commit) | — | Planche de l'accueil et des icônes faite, critique « à retoucher » (E1) ; comparaison des deux voies de connexion (E2) ; icônes (E3) ; liste de ce qui sort de C et de D (E4) ; données de la base listées. Questions à Timothée : ci-dessous. La relecture unique par le relecteur n'est pas faite : elle attend la fin de D. |
 
 ### Questions à Timothée (en une liste)
@@ -537,7 +538,8 @@ n'ouvre que l'ordre des sections : aucune retouche d'accord ou de paroles n'y ex
 
 ## Demandes de Timothée notées pendant la vérification (17/12/2026, soir)
 
-- **« J'avais dit de retirer les choristes et la présidence des vues. »** Fait dans GCC Louange : « Je joue » y propose
+- **« J'avais dit de retirer les choristes et la présidence des vues. »** (**Fait aussi sur le site le 18/12**, voir
+  « Codé le 18/12/2026 » ; le texte qui suit est le constat du 17/12.) Fait dans GCC Louange : « Je joue » y propose
   Pianiste, Guitariste, Batteur, Aucun. **Pas fait sur le site GCC**, où la consigne du 11/12 a été lue comme « le site
   garde les cinq vues » (`spec-app-musiciens.md`, Avancement du 11/12) : le mode louange du site les propose encore
   (`PerformanceMode.tsx:2498`, `roleCompte.ts:7`), la marge d'affichage des partitions aussi (`MargeAffichage.tsx:251`).
@@ -550,3 +552,84 @@ n'ouvre que l'ordre des sections : aucune retouche d'accord ou de paroles n'y ex
   « Pages » et le Structure caché (faits, vus) ; Ma version à retirer du site (lot BC, après sa construction dans l'app :
   pas commencé) ; la lecture des anciennes annotations (pas retirée, voir S1) ; Choriste et Présidence (ci-dessus).
   S'il en manque, Timothée les nomme.
+
+## Codé le 18/12/2026 : Choriste et Présidence retirés du site, S2 et S1 corrigés
+
+Ordres de Timothée (18/12) : « Les choristes et présidence n'ont pas accès à l'application des musiciens donc pas besoin
+de la vue choriste et président sur le site principal aussi vu que le mode louange n'y est plus » ; « Et fait les
+corrections nécessaire pour que les bugs n'apparaissent plus ».
+
+### Vues Choriste et Présidence retirées du site (151c1e62)
+
+- « Je joue » ne propose plus que Pianiste, Guitariste, Batteur (et Aucun), dans le mode louange du site et dans la
+  marge d'affichage des partitions. `ROLE_IDS` (`src/lib/performance/roleCompte.ts`) n'a plus que ces trois vues.
+- Partent avec elles : l'absence d'interrupteur Accords, l'armure en lecture seule, les icônes des deux vues, la vue
+  proposée d'après le planning pour le chant et la présidence, `prefPourRole`, les libellés devenus inutiles (français et
+  chinois). « Choriste » reste un rôle de l'équipe d'une setlist (`VoletEquipe`) : ce n'est pas une vue.
+- **Décisions déléguées, 18/12** (faciles à défaire) :
+  - Une vue « choriste » ou « présidence » déjà retenue sur un appareil ou un compte se lit comme aucune vue. Rien n'est
+    migré ni réécrit : la personne retombe sur les réglages par défaut et peut choisir une des trois vues.
+  - Le réglage « paroles + pinyin par défaut » des chants à scan 简谱, qui ne valait que pour ces deux vues, disparaît :
+    tout le monde voit le scan par défaut, et la bascule « 简谱 | Paroles » reste. **Conséquence à connaître** : tant que
+    le mode louange du site existe (interrupteur `NEXT_PUBLIC_APP_MUSICIENS` éteint), une personne qui chante y voit
+    les accords et le scan, et les éteint à la main.
+  - Une personne inscrite au planning comme choriste ou à la présidence ne reçoit plus de proposition de vue. Inscrite
+    au chant le soir et au piano le matin, le piano lui est proposé.
+- Tests : `louange-roles-jianpu.spec.ts` supprimée (elle ne testait que ces vues) ; un test du retrait dans
+  `reglages-contre-intuitifs` (une vue « choriste » retenue : accords et interrupteur présents, trois vues proposées) ;
+  `louange-je-joue`, `louange-reglages`, `louange-role-planning`, `role-planning-pures`, `jianpu-par-defaut`,
+  `ma-partition-traits` adaptées.
+
+### S2 corrigé (6d50f9aa)
+
+- **Page du chant ouverte depuis une setlist** (`?structure=`) : le choix « Seulement ce passage | Toutes les
+  répétitions » s'affiche, « Seulement ce passage » d'avance, comme partout ailleurs. La copie s'écrit dans ma
+  partition. **Décision déléguée, 18/12** : si j'ai déjà ma propre structure du chant, la copie s'y range au même
+  passage (même section, même rang parmi les répétitions) ; sinon la structure de la setlist devient la mienne, avec la
+  copie. Raison : c'est ce que fait déjà la page de la setlist (`materializeMine`), et sans structure la copie n'aurait
+  nulle part où se jouer. Conséquence : hors de cette setlist, ma partition de ce chant suit désormais cette structure.
+  Rouverte par le même lien, la page montre ma copie à son passage (`avecMesCopies`).
+- **Page de la setlist, « Pour tout le culte » alors que je lis ma propre structure** : le passage touché se retrouve
+  dans la structure du culte par sa section et son rang (`memePassage`), et le culte reçoit sa copie. S'il n'y est pas
+  joué (ma structure répète le refrain une fois de plus), un message le dit et rien ne s'écrit : « Ce passage n'est pas
+  joué dans la version du culte : enregistre-le pour toi, ou choisis « Toutes les répétitions ». »
+- **Raccourci gardé** : page du chant ouverte depuis une setlist, avec ma propre structure qui ne joue pas le passage
+  touché : pas de choix, la retouche vaut pour toutes les répétitions (comme avant). La piste 3 du diagnostic (« le dire
+  avant d'enregistrer quand aucun choix n'a pu être proposé ») n'est pas codée.
+- Code : `src/lib/setlist/memePassage.ts` (pur), `SongDetailClient.tsx`, `SetlistDetailClient.tsx` (`editBase`).
+  Sept tests dans `ma-partition-crayon`, vus rouges avant.
+
+### S1 corrigé (f441cb8e)
+
+- Une ancienne annotation de page ne s'affiche plus quand l'écran n'a pas la taille de celui où elle a été dessinée, et
+  « Recopier mes anciennes annotations dans ma partition » n'est alors pas proposé. Un bandeau le dit : « Tes anciennes
+  annotations de cette page ont été dessinées sur un écran de L × H. Elles ne s'affichent qu'à cette taille ; là, tu
+  peux les recopier dans ta partition. » Rien n'est modifié ni effacé dans la base.
+- **Décisions déléguées, 18/12** : « même écran » = chaque côté à 2 % près (`memeEcran`, `src/lib/annotations/strokes.ts`),
+  pour absorber une barre du navigateur ou un arrondi sans laisser passer les écarts mesurés le 17/12 ; le bandeau ne se
+  lit que barres affichées, pour ne pas couvrir la partition pendant qu'on joue (un toucher au centre le montre).
+- **Ce que la correction ne fait pas** : sur un chant long, l'annotation rangée sous une autre clé de page (autre
+  découpage sur cet écran) n'est toujours pas trouvée, et là aucun bandeau ne le dit. Elle reste visible sur son écran
+  d'origine. Le retrait complet de la lecture des anciennes annotations (`docs/feuille-de-route.md`) reste à décider.
+- Le bandeau, à l'œil : `captures-verif-18-12/` (téléphone et tablette, Chrome). Sur téléphone il tient sur quatre
+  lignes et couvre le haut de la première section tant que les barres sont affichées.
+- Quatre tests dans `ma-partition-reprise` (chant français et chant chinois), vus rouges avant.
+
+### Ce qui n'est pas vérifié, ou mal
+
+- **Deux tests échouent, déjà avant ces trois commits** (contre-épreuve : `src/` remis à a4ee2c64, tests du jour, mêmes
+  deux échecs, puis `src/` rendu) : `setlist-partage`, « une privée avec équipe prévient en quittant l'éditeur (PS13) »,
+  sur téléphone et tablette (aucun avis envoyé) ; `louange-bandeau-lecture`, sur tablette seulement (la lecture de
+  l'ancienne clé n'est pas encore demandée quand le test la vérifie). Cause non cherchée. Piste : le Chrome du Mac, qui
+  remplace le Chromium de Playwright depuis le 17/12 ; à relancer avec le Chromium de Playwright avant de les croire.
+- Dernière passe, specs touchées et voisines de S1 (dix specs, téléphone et tablette, 6 min) : 372 réussis, 7 ignorés,
+  1 échec, celui de `louange-bandeau-lecture` ci-dessus.
+- Libellé mort repéré, pas supprimé : `performance.jianpuSheetHint` (français et chinois) parle encore des paroles
+  « pour choriste et présidence » ; aucun code ne le lit.
+- **La vérification au simulateur du 17/12 était incomplète**, Timothée l'a relevé (« J'ai l'impression que tu as bâclé
+  les tests ») : aucun chant chinois ouvert ; les onze réglages rejoués sur l'iPhone seulement ; « Transitions » et
+  « Voir mes annotations » par compte pas vus ; la vue tirée du planning et le musicien à deux instruments pas essayés ;
+  B7 vu sur l'iPhone 17e depuis GCC Louange et non depuis GCC ; l'annotation ancienne simulée, en portrait seulement ;
+  S1 jamais vu dans le navigateur du Mac ; S2 jamais refait au simulateur ; captures supprimées au ménage.
+- Les trois corrections du 18/12 ne sont vérifiées que par les tests (téléphone et tablette) et deux captures.
+
