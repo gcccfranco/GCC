@@ -13,6 +13,7 @@ import { SECTION_PALETTE_KEY } from "@/components/song/SongView";
 import { sectionColorKind } from "@/lib/sectionPalette";
 import type { SongIndexEntry } from "@/types/song";
 import { compter } from "@/lib/usage";
+import { formatJourMois } from "@/lib/utils/formatDate";
 
 // Historique des modifications (docs/spec-setlist.md, lot 2) : une ligne sous
 // le titre de la setlist, qui ouvre une feuille — la dernière entrée, puis les
@@ -32,15 +33,15 @@ function relativeTime(at: Date, language: string): string {
   return rtf.format(0, "second");
 }
 
-/** « 2026-09-21|soir » → « 21/09 soir ». */
-function shortDate(value: string, t: TFunction): string {
+/** « 2026-09-21|soir » → « 21/09 soir » (« 9月21日 … » en 中文). */
+function shortDate(value: string, t: TFunction, langue: string): string {
   const [date, moment] = value.split("|");
   const [, mm, dd] = (date ?? "").split("-");
-  const day = dd && mm ? `${dd}/${mm}` : date || "—";
+  const day = dd && mm ? formatJourMois(date, langue) : date || "—";
   return moment ? `${day} ${t(`setlists.history.moment.${moment}`, { defaultValue: moment })}` : day;
 }
 
-function describeChange(change: HistoryChange, t: TFunction, songsMap: Record<string, SongIndexEntry>): string {
+function describeChange(change: HistoryChange, t: TFunction, songsMap: Record<string, SongIndexEntry>, langue: string): string {
   const title = (slug: string) => songsMap[slug]?.title ?? slug;
   const keyName = (slug: string, key: string | null) => key ?? songsMap[slug]?.originalKey ?? "—";
   const p = "setlists.history.";
@@ -59,7 +60,7 @@ function describeChange(change: HistoryChange, t: TFunction, songsMap: Record<st
         to: change.kind === "category" ? t("categories." + change.to, { defaultValue: change.to }) : change.to || "—",
       });
     case "date":
-      return t(p + "date", { from: shortDate(change.from, t), to: shortDate(change.to, t) });
+      return t(p + "date", { from: shortDate(change.from, t, langue), to: shortDate(change.to, t, langue) });
     case "visibility":
       return t(p + (change.to ? "private" : "shared"));
     case "songAdded":
@@ -393,7 +394,7 @@ export function SetlistHistory({ setlistId, songsMap }: { setlistId: string; son
                 <ul className="mt-1.5 space-y-1 text-sm text-foreground">
                   {entry.changes.map((change, i) => (
                     <li key={i}>
-                      {describeChange(change, t, songsMap)}
+                      {describeChange(change, t, songsMap, i18n.language)}
                       <ChangeDetail change={change} songsMap={songsMap} />
                     </li>
                   ))}

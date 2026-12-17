@@ -51,6 +51,22 @@ test("un musicien : Mes applis › GCC Louange ouvre /musiciens sur le même sit
   await expect(applis.getByRole("link", { name: /Back-Office/ })).toHaveCount(0);
 });
 
+// D1 (docs/spec-corrections-app-installee.md) : GCC Louange ouverte depuis le Profil n'avait pas de retour visible.
+test("GCC Louange ouverte depuis le Profil : « ‹ GCC » ramène au Profil ; ouverte seule, rien", async ({ page }) => {
+  await sheetsVides(page);
+  await signInAs(page, PIANISTE, {}, "/musiciens");
+  const panneau = page.locator("#panneau-setlists");
+  await expect(panneau).toBeVisible({ timeout: 30_000 });
+  await expect(panneau.locator("[data-retour-gcc]")).toHaveCount(0);
+  await page.goto("/moi");
+  await page.getByTestId("mes-applis").getByRole("link", { name: "GCC Louange" }).click();
+  const retour = panneau.getByRole("link", { name: "GCC", exact: true });
+  await expect(retour).toBeVisible({ timeout: 30_000 });
+  expect((await retour.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await retour.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Profil" })).toBeVisible({ timeout: 30_000 });
+});
+
 test("un responsable : Back-Office dans Mes applis, nombre à remplir et point rouge sur le cercle", async ({ page }) => {
   await sheetsVides(page);
   // Un lundi de fin décembre : les quatre prochains dimanches sont en 2027, lignes vides.

@@ -406,7 +406,7 @@ export function PlanningGrille({
   useEffect(() => { effacer() }, [definition.key, periode, effacer])
 
   const { apercu, setApercu, fenetreCopie, copiePour, aideCopie, infobulleCopie, copier, choixDeLaFenetre } =
-    useCopiePrecedent({ definition, mode, datesDuPlanning, lireCase, verrou, appliquer, t })
+    useCopiePrecedent({ definition, mode, datesDuPlanning, lireCase, verrou, appliquer, t, langue: i18n.language })
   /** « Remplir vers le bas » pour la case dont « Choisir » est ouvert (PG18, PG19) : null si la case
    *  ne porte pas un seul nom. Les dimanches sont les lignes données à la grille, « Mes dates » ignoré. */
   const remplirPour = () => {
@@ -461,7 +461,7 @@ export function PlanningGrille({
         className="mt-1 inline-flex min-h-7 items-center gap-1 rounded-full border border-dashed border-border bg-card px-2 text-xs font-semibold text-foreground opacity-0 transition-opacity hover:bg-secondary focus-visible:opacity-100 group-hover/ligne:opacity-100"
       >
         <Copy className="h-3 w-3" aria-hidden />
-        {t("planning.gestes.copierLe", { date: fdShort(c.source) })}
+        {t("planning.gestes.copierLe", { date: fdShort(c.source, i18n.language) })}
       </button>
       <span id={`copie-aide-${date}`} className="sr-only">{infobulleCopie(c)}</span>
       </>
@@ -920,7 +920,7 @@ export function PlanningGrille({
       {peutModifier && (
         <ChoisirNom
           ouverture={choix && {
-            titre: `${t(choix.c.i18n)} · ${fdShort(choix.l.row[0])}`,
+            titre: `${t(choix.c.i18n)} · ${fdShort(choix.l.row[0], i18n.language)}`,
             libelle: t(choix.c.i18n),
             valeur: valeur(choix.l.row[0], choix.c, choix.l.row),
             ancre: choix.ancre,
@@ -929,13 +929,13 @@ export function PlanningGrille({
           remplir={remplissage ? {
             grise: remplissage.cases.length === 0,
             aide: remplissage.cases.length
-              ? t("planning.gestes.remplirAide", { nom: remplissage.nom, count: remplissage.cases.length, fin: fdShort(remplissage.fin) })
+              ? t("planning.gestes.remplirAide", { nom: remplissage.nom, count: remplissage.cases.length, fin: fdShort(remplissage.fin, i18n.language) })
               : t("planning.gestes.rienARemplir"),
             onRemplir: () => {
               setChoix(null)
               void appliquer(
                 remplissage.cases,
-                t("planning.gestes.rempli", { nom: remplissage.nom, count: remplissage.cases.length, fin: fdShort(remplissage.fin) }),
+                t("planning.gestes.rempli", { nom: remplissage.nom, count: remplissage.cases.length, fin: fdShort(remplissage.fin, i18n.language) }),
                 remplissage.verrouillees ? [t("planning.gestes.verrouillees", { count: remplissage.verrouillees })] : [],
               )
             },

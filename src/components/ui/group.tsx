@@ -31,7 +31,8 @@ export function Group({
 
 type RowProps = {
   href?: string;
-  onClick?: () => void;
+  /** Avec `href` : appelé avant de suivre le lien (`preventDefault` l'arrête). */
+  onClick?: (e: React.MouseEvent) => void;
   leading?: React.ReactNode;
   trailing?: React.ReactNode;
   /** Chevron à droite : la ligne mène à une autre page. */
@@ -62,7 +63,7 @@ export function GroupRow({ href, onClick, leading, trailing, chevron, destructiv
       {chevron && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60" aria-hidden />}
     </>
   );
-  if (href) return <Link href={href} className={classes} aria-current={actif ? "page" : undefined}>{inner}</Link>;
+  if (href) return <Link href={href} onClick={onClick} className={classes} aria-current={actif ? "page" : undefined}>{inner}</Link>;
   if (onClick) return <button type="button" onClick={onClick} className={classes}>{inner}</button>;
   return <div className={classes}>{inner}</div>;
 }

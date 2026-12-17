@@ -26,7 +26,9 @@ export function filterByTri(rows: string[][], tri: string, idx = 0) {
   return rows.filter(r => getTri(r[idx]) === tri)
 }
 
-export function fdShort(dateStr: string) {
+/** « 4/10 » en français, « 10月4日 » en 中文 : « 4/10 » s'y lit 10 avril (D1, 17/12/2026). */
+export function fdShort(dateStr: string, lang: string) {
+  if (lang === "zh-CN") return fdLongL(dateStr, lang)
   const [, mm, dd] = dateStr.split("-")
   return `${parseInt(dd)}/${parseInt(mm)}`
 }

@@ -130,7 +130,7 @@ export function PlanningTable({ cols, rows, color, dateBadge, minWidth = 480, gr
                     <td className="w-[100px] px-3 py-2 font-semibold whitespace-nowrap" style={{ color }}>
                       <div>{isThis ? (
                         <span className="inline-block text-xs font-bold px-1.5 py-0.5 rounded text-white mt-0.5" style={{ background: color }}>{t("planning.table.thisWeek")}</span>
-                      ) : fdShort(row[0])}</div>
+                      ) : fdShort(row[0], i18n.language)}</div>
                       {dateBadge?.(row, rows)}
                     </td>
                     {row.slice(1).map((cell, ci) => (
@@ -187,7 +187,7 @@ export function PlanningTable({ cols, rows, color, dateBadge, minWidth = 480, gr
                   className="px-3.5 py-2 flex items-center gap-2 flex-wrap"
                   style={{ background: isThis ? `${color}1a` : `${color}0d` }}
                 >
-                  <span className="text-sm font-bold" style={{ color }}>{fdShort(row[0])}</span>
+                  <span className="text-sm font-bold" style={{ color }}>{fdShort(row[0], i18n.language)}</span>
                   {isThis && (
                     <span className="text-xs font-bold px-1.5 py-0.5 rounded text-white" style={{ background: color }}>
                       Cette semaine

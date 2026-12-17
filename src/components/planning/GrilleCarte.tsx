@@ -39,7 +39,7 @@ export function CarteDimanche({
   actions: ReactNode
   children: ReactNode
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   return (
     <div
       data-testid="grille-carte"
@@ -51,7 +51,7 @@ export function CarteDimanche({
         className="px-3.5 py-2 flex items-center gap-2 flex-wrap"
         style={{ background: cetteSemaine ? `${couleur}1a` : `${couleur}0d` }}
       >
-        <span className="text-sm font-bold texte-service" style={styleTexteService(couleur)}>{fdShort(date)}</span>
+        <span className="text-sm font-bold texte-service" style={styleTexteService(couleur)}>{fdShort(date, i18n.language)}</span>
         {cetteSemaine && (
           <span className="text-xs font-bold px-1.5 py-0.5 rounded text-white" style={{ background: couleur }}>
             {t("planning.table.thisWeek")}

@@ -17,6 +17,16 @@ export function adresseApp(chemin: string, loc: { protocol: string; host: string
   return hote ? `${loc.protocol}//${hote}${chemin}` : chemin;
 }
 
+/** L'app ouverte par le Profil de GCC, dans la même fenêtre : son panneau d'accueil montre « ‹ GCC » (D1, 17/12/2026).
+ *  Ouverte par son icône, rien : `sessionStorage` ne vit que le temps de la fenêtre. */
+const DEPUIS_GCC = "musiciens-depuis-gcc";
+export function marquerDepuisGcc() {
+  try { sessionStorage.setItem(DEPUIS_GCC, "1"); } catch { /* stockage indisponible */ }
+}
+export function depuisGcc(): boolean {
+  try { return sessionStorage.getItem(DEPUIS_GCC) === "1"; } catch { return false; }
+}
+
 /** Adresse de GCC (l'app principale) depuis l'app Musiciens : l'hôte sans `musiciens.` sur le sous-domaine, sinon le
  *  même site (en local). */
 export function adresseGcc(): string {

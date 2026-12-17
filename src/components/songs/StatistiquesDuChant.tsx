@@ -62,7 +62,7 @@ export function StatistiquesDuChant({ slug }: { slug: string }) {
   const nom = (service: string) => (zh ? t("categories." + service, { defaultValue: serviceCourt(service) }) : serviceCourt(service));
   // « Jamais : Groupe Bonté, 高班 » (ST4) : le nom entier, une liste à lire hors contexte.
   const nomEntier = (service: string) => (zh ? t("categories." + service, { defaultValue: service }) : service);
-  const jour = (j: string) => jourCourt(j, aujourdhui);
+  const jour = (j: string) => jourCourt(j, aujourdhui, zh);
   const noeud = { n: <span className="font-medium text-foreground" /> };
   const debut = debutDeLHistorique(lecture.setlists, aujourdhui);
 

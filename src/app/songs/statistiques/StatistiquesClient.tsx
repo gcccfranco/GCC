@@ -22,7 +22,7 @@ import { listProfiles } from "@/lib/firebase/users";
 import { normalizeName } from "@/lib/planning/names";
 import type { UserProfile } from "@/types/user";
 import {
-  SEUIL_A_REDECOUVRIR, bornesDeLaPeriode, choixDesFiltres, debutDeLHistorique, jourCourt, jourEnLettres, libellePart, libelleTendance, nomDePresidence,
+  SEUIL_A_REDECOUVRIR, bornesDeLaPeriode, choixDesFiltres, debutDeLHistorique, jourCourt as jourCourtDe, jourEnLettres, libellePart, libelleTendance, nomDePresidence,
   presidences, serviceCourt, statsChants, statsGroupe, statsPresidence,
   veille, type FiltresStats, type LigneChant, type LignePresidence, type Periode, type StatsChants, type StatsGroupe, type StatsPresidence,
 } from "@/lib/stats/chantsJoues";
@@ -113,10 +113,15 @@ function enPeriode(e: Etat): Periode {
   return { mois: Number(e.periode) as 3 | 6 | 12 };
 }
 
-/** « 24/05/2026 ». */
-function jourLong(jour: string): string {
-  const [a, m, j] = jour.split("-");
-  return `${j}/${m}/${a}`;
+/** « 24/05/2026 » ; en 中文 « 2026年5月24日 ». */
+function jourLong(jour: string, zh: boolean): string {
+  return jourCourtDe(jour, "", zh);
+}
+/** La date courte dans la langue de l'écran. */
+function useJourCourt() {
+  const { i18n } = useTranslation();
+  const zh = i18n.language === "zh-CN";
+  return (jour: string, aujourdhui: string) => jourCourtDe(jour, aujourdhui, zh);
 }
 
 type Lecture =
@@ -131,6 +136,7 @@ export function StatistiquesClient() {
 
 function StatistiquesContenu() {
   const { t, i18n } = useTranslation();
+  const jourCourt = useJourCourt();
   const zh = i18n.language === "zh-CN";
   // `useAuth` n'est pas partagé : sa première lecture rend `null`, ne rien décider avant `loading` faux.
   const { user, loading } = useAuth();
@@ -488,6 +494,7 @@ function ListeTelephone({ lignes, aujourdhui, tri, trier }: {
   lignes: LigneChant[]; aujourdhui: string; tri: CleTri; trier: (cle: CleTri) => void;
 }) {
   const { t } = useTranslation();
+  const jourCourt = useJourCourt();
   return (
     <div className="space-y-3 sm:hidden">
       <Menu label={t("stats.trierParAria")} value={tri} defaultValue={tri} onChange={(c) => c !== tri && trier(c)} surGris
@@ -519,6 +526,7 @@ function Tableau({ lignes, aujourdhui, tri, sens, trier }: {
   lignes: LigneChant[]; aujourdhui: string; tri: CleTri; sens: Sens; trier: (cle: CleTri) => void;
 }) {
   const { t } = useTranslation();
+  const jourCourt = useJourCourt();
   const enTete = (cle: CleTri, className?: string) => {
     const libelle = t(`stats.col.${cle}`);
     const actif = tri === cle;
@@ -601,6 +609,7 @@ function CarteJamais({ testId, titre, chants, limite, colonnes, tonalites, aujou
   tonalites: Map<string, string>; aujourdhui: string;
 }) {
   const { t } = useTranslation();
+  const jourCourt = useJourCourt();
   const [tout, setTout] = useState(false);
   const montres = tout ? chants : chants.slice(0, limite);
   return (
@@ -644,7 +653,8 @@ function ARedecouvrir({ chants, aujourdhui, debutPeriode, finPeriode, debutHisto
   chants: StatsChants["aRedecouvrir"]; aujourdhui: string;
   debutPeriode: string | null; finPeriode: string | null; debutHistorique: string | null;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const jourCourt = useJourCourt();
   // Dates libres, « Du » vidé : la période n'a pas de début, donc pas d'avant.
   if (debutPeriode === "") {
     return <p role="status" className={MESSAGE}>{t("stats.choisirDebut")}</p>;
@@ -652,7 +662,7 @@ function ARedecouvrir({ chants, aujourdhui, debutPeriode, finPeriode, debutHisto
   if (!debutPeriode || !debutHistorique || debutHistorique >= debutPeriode) {
     return (
       <p role="status" className={MESSAGE}>
-        {t("stats.historique", { date: debutHistorique ? jourLong(debutHistorique) : "?" })}
+        {t("stats.historique", { date: debutHistorique ? jourLong(debutHistorique, i18n.language === "zh-CN") : "?" })}
       </p>
     );
   }
@@ -749,6 +759,7 @@ function BlocPresidence({ nom, stats, aujourdhui, nomService }: {
   nom: string; stats: StatsPresidence; aujourdhui: string; nomService: (s: string) => string;
 }) {
   const { t } = useTranslation();
+  const jourCourt = useJourCourt();
   return (
     <section data-testid="presidence-bloc" className="carte-groupe px-5 py-4">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -780,6 +791,7 @@ function CartePresidences({ lignes, service, aujourdhui, nomService, choisir, pr
   choisir: (nom: string) => void; profils: UserProfile[] | null;
 }) {
   const { t } = useTranslation();
+  const jourCourt = useJourCourt();
   const [tout, setTout] = useState(false);
   const [noms, setNoms] = useState(false);
   const montrees = tout ? lignes : lignes.slice(0, LIGNES_PRESIDENCES);

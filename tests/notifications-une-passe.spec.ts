@@ -111,3 +111,18 @@ test("cloche : une lecture ratée des setlists ne fait pas perdre la setlist à 
   await expect(page.getByRole("menu")).toContainText("Louange Paix fictive");
   await expect(page.getByRole("menu")).toContainText("Rappel fictif");
 });
+
+// D1 (docs/spec-corrections-app-installee.md) : la cloche affichait « equipe:decoration », le code de l'audience.
+test("cloche : un évènement d'équipe porte le nom de l'équipe, pas son code", async ({ page }) => {
+  const evenement = {
+    titre: "Atelier fictif", type: "loisir", pour: "equipe:decoration", date: "2099-12-19", heure: "13:00", heureFin: "", dateFin: "",
+    lieu: "", description: "", organisateurUid: "uid-autre", organisateur: "Basile O.", createdAt: new Date(Date.now() - 3_600_000).toISOString(),
+  };
+  await signInAs(page, { ...CLEMENCE, dansEquipes: ["decoration"] }, { "evenements/atelier": evenement }, "/songs");
+  await page.goto("/accords");
+  await page.getByRole("button", { name: "Notifications" }).first().click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toContainText("Atelier fictif");
+  await expect(menu).toContainText("TEAM DÉCORATION");
+  await expect(menu).not.toContainText("equipe:");
+});

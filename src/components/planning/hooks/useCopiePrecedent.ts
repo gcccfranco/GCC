@@ -14,10 +14,12 @@ interface Entree {
   verrou: (date: string, cle: string) => boolean
   appliquer: (cases: CaseGeste[], texte: string | null, notes?: string[], sansCompte?: string[]) => Promise<CaseGeste[]>
   t: TFunction
+  /** La langue de l'interface : les dates en dépendent. */
+  langue: string
 }
 
 /** « Copier le dimanche précédent » (PG13 à PG15) : le dimanche dont l'aperçu est posé, la fenêtre, et le geste. */
-export function useCopiePrecedent({ definition, mode, datesDuPlanning, lireCase, verrou, appliquer, t }: Entree) {
+export function useCopiePrecedent({ definition, mode, datesDuPlanning, lireCase, verrou, appliquer, t, langue }: Entree) {
   const [apercu, setApercu] = useState<string | null>(null)
   const [fenetreCopie, setFenetreCopie] = useState<DemandeCopie | null>(null)
 
@@ -37,7 +39,7 @@ export function useCopiePrecedent({ definition, mode, datesDuPlanning, lireCase,
     definition.colonnes.filter((x) => x.cle === "orateur" || x.cle === "theme").map((x) => t(x.i18n)).join(", ")
   const aideCopie = (c: NonNullable<ReturnType<typeof copiePour>>) => {
     if (!c.source) return undefined
-    const d = fdShort(c.source)
+    const d = fdShort(c.source, langue)
     if (!c.offert) return t("planning.gestes.rienACopier", { date: d })
     const base = c.plan.vides.length
       ? t("planning.gestes.copierAide", { date: d, count: c.plan.vides.length })
@@ -48,7 +50,7 @@ export function useCopiePrecedent({ definition, mode, datesDuPlanning, lireCase,
   /** L'infobulle de la pastille (PG14) : « Les N cases vides reprennent le 17/1. … Un nom déjà posé reste. » */
   const infobulleCopie = (c: NonNullable<ReturnType<typeof copiePour>>) => {
     if (!c.source) return ""
-    const d = fdShort(c.source)
+    const d = fdShort(c.source, langue)
     const exclues = colonnesExclues()
     return [
       c.plan.vides.length
@@ -63,7 +65,7 @@ export function useCopiePrecedent({ definition, mode, datesDuPlanning, lireCase,
     compter("cmd.planning.grille.copie")
     void appliquer(
       cases,
-      t("planning.gestes.copie", { cible: fdShort(cible), source: fdShort(source), count: cases.length }),
+      t("planning.gestes.copie", { cible: fdShort(cible, langue), source: fdShort(source, langue), count: cases.length }),
       verrouillees ? [t("planning.gestes.verrouillees", { count: verrouillees })] : [],
     )
   }

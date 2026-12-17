@@ -72,7 +72,7 @@ export function AncienTableau() {
                     <td className="px-3 py-2.5 font-semibold w-16 align-top pt-3 texte-service" style={styleTexteService(COLOR)}>
                       {isThis ? (
                         <span className="inline-block text-xs font-bold px-1.5 py-0.5 rounded text-white mt-0.5" style={{ background: COLOR }}>{t("planning.table.thisWeek")}</span>
-                      ) : fdShort(row[0])}
+                      ) : fdShort(row[0], i18n.language)}
                     </td>
                     <td className="px-3 py-2.5 text-foreground leading-relaxed">{row[1] || "—"}</td>
                   </tr>

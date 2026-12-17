@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { colonneDe, doitSemer, motifDuRefus, phraseHistorique, sansCompteDe, styleCase } from "../src/lib/planning/grilleAffichage";
-import { jourCourtL } from "../src/lib/planning/utils";
+import { fdShort, jourCourtL } from "../src/lib/planning/utils";
+import { jourCourt } from "../src/lib/stats/chantsJoues";
 import type { CaseGeste } from "../src/lib/planning/gestes";
 
 // Lot N, tranche N6a (docs/spec-nettoyage-code.md) : fonctions pures sorties de PlanningGrille. Spec sans page :
@@ -117,4 +118,12 @@ test("jourCourtL : le jour de la semaine abrégé, « Lun. 27/7 » en français,
   expect(jourCourtL("2026-07-27", "zh-CN")).toBe("7/27 周一");
   expect(jourCourtL("2026-12-06", "fr")).toBe("Dim. 6/12");
   expect(jourCourtL("2026-12-06", "zh-CN")).toBe("12/6 周日");
+});
+
+test("en 中文, le 4 octobre s'écrit « 10月4日 », pas « 4/10 » (Planning, Statistiques, présidences)", () => {
+  expect(fdShort("2026-10-04", "fr")).toBe("4/10");
+  expect(fdShort("2026-10-04", "zh-CN")).toBe("10月4日");
+  expect(jourCourt("2026-10-04", "2026-12-17", false)).toBe("04/10");
+  expect(jourCourt("2026-10-04", "2026-12-17", true)).toBe("10月4日");
+  expect(jourCourt("2025-10-04", "2026-12-17", true)).toBe("2025年10月4日");
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { useProfile } from "@/lib/firebase/users";
 import { createSetlist, getMySetlists, getSetlist, getSetlists, getSetlistsFrom, updateSetlist } from "@/lib/firebase/setlists";
@@ -11,6 +12,8 @@ import { itemDeChant } from "@/lib/musiciens/ajoutSetlist";
 import { rangJoue, suivreDernier } from "@/lib/musiciens/memoire";
 import { formatDate, langueCourte } from "@/lib/utils/formatDate";
 import { titreAffiche } from "@/lib/fetes/droits";
+import { depuisGcc } from "@/lib/musiciens/retrait";
+import { useLuAuNavigateur } from "@/hooks/useMonte";
 import { useSongsIndex } from "@/hooks/useSongsIndex";
 import type { FSSetlist, SetlistItem } from "@/types/setList";
 import type { SongIndexEntry } from "@/types/song";
@@ -155,6 +158,7 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
     }
   };
 
+  const venuDeGcc = useLuAuNavigateur(depuisGcc, false);
   const langue = langueCourte(i18n.language);
   const retour = () => {
     if (ajout) { setAjout(false); return; }
@@ -280,6 +284,11 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
         <button type="button" data-action="creer" onClick={() => setCreation(true)} aria-label={t("appMusiciens.setlists.creer")} title={t("appMusiciens.setlists.creer")} className={bouton}><Icone nom="plus" taille={18} /></button>
       ) : undefined}
     >
+      {venuDeGcc && (
+        <Link href="/moi" data-retour-gcc className="mx-2 -mt-1 flex min-h-11 items-center gap-1 self-start rounded-[10px] px-2 text-[15px] font-semibold text-[#f2f2f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+          <Icone nom="retour" taille={18} />GCC
+        </Link>
+      )}
       {plein && dossier === "aVenir" && !ouverte && (
         <button type="button" data-dossier-racine onClick={() => setDossier(null)} className="mx-4 mb-1 self-start text-[13px] font-semibold text-[#98989f] underline-offset-2 hover:underline">{t("appMusiciens.setlists.tousDossiers")}</button>
       )}

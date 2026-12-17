@@ -17,7 +17,7 @@ const SANS_PRESIDENCE: FakeProfile = {
 const ANCIEN: FakeProfile = {
   uid: "uid-paul-spb", email: "paul-spb@example.com", firstName: "Paul", lastName: "Ancien", planningName: "Paul Ancien",
 };
-const CAPTURES = "/home/user/GCC/test-results/sp-b";
+const CAPTURES = "test-results/sp-b";
 
 const FR = "abba-pere";
 const ZH = "回家";
@@ -195,7 +195,7 @@ test.describe("Moi : Mes présidences (SP-B)", () => {
     await expect(carte(page)).toContainText("我的主领");
     await expect(carte(page)).toContainText("仅你和管理员可见");
     await expect(page.getByTestId("chiffre-presidences")).toHaveText("次主领3");
-    await expect(page.getByTestId("mes-presidences-ligne")).toHaveText("主要在 信实团契（2） · 下次 09/11");
+    await expect(page.getByTestId("mes-presidences-ligne")).toHaveText("主要在 信实团契（2） · 下次 11月9日");
     await carte(page).scrollIntoViewIfNeeded();
     await capture(page, "carte-zh");
     await carte(page).click();

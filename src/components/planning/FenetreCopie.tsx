@@ -22,9 +22,9 @@ export function FenetreCopie({ demande, libelle, onChoix }: {
   /** `vides` : seulement les cases vides ; `tout` : les cases vides et les noms remplacés ; `null` : rien. */
   onChoix: (choix: "vides" | "tout" | null) => void
 }) {
-  const { t } = useTranslation()
-  const source = demande ? fdShort(demande.source) : ""
-  const cible = demande ? fdShort(demande.cible) : ""
+  const { t, i18n } = useTranslation()
+  const source = demande ? fdShort(demande.source, i18n.language) : ""
+  const cible = demande ? fdShort(demande.cible, i18n.language) : ""
   const vides = demande?.vides.length ?? 0
   const remplies = demande?.remplace.length ?? 0
   return (

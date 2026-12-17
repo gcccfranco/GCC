@@ -35,7 +35,7 @@ export function GrilleCelluleDate({
   /** Le « ⋯ » du dimanche (toucher), à droite de la date (bo-messages-planning-10). */
   menu?: ReactNode
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   return (
     <td
       data-date-cell={date}
@@ -53,7 +53,7 @@ export function GrilleCelluleDate({
               <span className="sr-only">{t("planning.table.thisWeek")}</span>
             </span>
           )}
-          {fdShort(date)}
+          {fdShort(date, i18n.language)}
         </div>
         {menu}
       </div>

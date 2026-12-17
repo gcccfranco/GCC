@@ -225,7 +225,7 @@ export function Bibliotheque({
   }, [songs, filtres, triActif, stats]);
   // 中文 : le nom du service traduit ; sinon le nom court.
   const nom = (s: string) => (zh ? t("categories." + s, { defaultValue: serviceCourt(s) }) : serviceCourt(s));
-  const jour = (j: string) => jourCourt(j, aujourdhui);
+  const jour = (j: string) => jourCourt(j, aujourdhui, zh);
   const nomService = service !== null ? nom(service) : "";
   const changer = (f: Partial<FiltresBibliotheque>) => setFiltres((prev) => ({ ...prev, ...f }));
 

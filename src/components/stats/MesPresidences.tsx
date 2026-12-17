@@ -62,7 +62,7 @@ export function MesPresidences({ profile }: { profile: Pick<UserProfile, "planni
 
   // 中文 : le nom du service traduit ; sinon le nom court.
   const nom = (service: string) => (zh ? t("categories." + service, { defaultValue: serviceCourt(service) }) : serviceCourt(service));
-  const jour = (j: string) => jourCourt(j, aujourdhui);
+  const jour = (j: string) => jourCourt(j, aujourdhui, zh);
   const titres = new Map(lecture.recueil.map((c) => [c.slug, c.title]));
   const premier = depuisLeDebut.parService[0];
 

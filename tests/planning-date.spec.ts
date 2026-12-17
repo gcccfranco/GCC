@@ -36,3 +36,10 @@ test("?date= : le Planning s'ouvre sur la date demandée", async ({ page }) => {
   await expect(ligne(page, "2026-11-08")).toHaveAttribute("data-placee", "", { timeout: 30_000 });
   await aLEcran(page, "2026-11-08");
 });
+
+test("en 中文, les dates du Planning s'écrivent « 12月20日 »", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("i18nextLng", "zh-CN"));
+  await ouvrir(page, "/planning/culte");
+  await expect(ligne(page, "2026-12-20")).toContainText("12月20日", { timeout: 30_000 });
+  await expect(ligne(page, "2026-12-20")).not.toContainText("20/12");
+});

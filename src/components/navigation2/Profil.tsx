@@ -29,7 +29,7 @@ import { useAuth, logOut } from "@/lib/firebase/auth";
 import { useProfile } from "@/lib/firebase/users";
 import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie";
 import { audiencesNotifiables, entreesBackOffice, equipesDesTaches, estResponsable, isAdminUser } from "@/lib/access";
-import { adresseApp } from "@/lib/musiciens/retrait";
+import { adresseApp, marquerDepuisGcc } from "@/lib/musiciens/retrait";
 import { compter } from "@/lib/usage";
 import { BACK_OFFICE } from "@/lib/backOffice";
 
@@ -75,7 +75,10 @@ export function ProfilNav2() {
   // V6 (§ 2.3) : vers une autre adresse seulement, et sur iPhone et iPad installés, la feuille « Ouvre … depuis ton
   // écran d'accueil » ; ailleurs, le lien. Sur le même site (aujourd'hui), le lien simple.
   const versApp = (nom: string, adresse: string, chemin: string) => (e: MouseEvent) => {
-    if (adresse === chemin) return;
+    if (adresse === chemin) {
+      if (chemin === "/musiciens/") marquerDepuisGcc();
+      return;
+    }
     e.preventDefault();
     if (appleInstallee()) setFeuilleApp(nom);
     else window.location.assign(adresse);
@@ -107,9 +110,8 @@ export function ProfilNav2() {
     <section data-testid="mes-applis" aria-label={t("nav2.mesApplis")} className={SECTION}>
       <Group title={t("nav2.mesApplis")}>
         {musicien && (
-          <GroupRow href={adresseLouange} leading={<Music />} chevron>
-            <span onClickCapture={versApp("GCC Louange", adresseLouange, "/musiciens/")} className="contents">GCC Louange</span>
-          </GroupRow>
+          // Le toucher est sur le lien entier : sur son seul texte, un toucher à côté des mots passait à côté (D1).
+          <GroupRow href={adresseLouange} onClick={versApp("GCC Louange", adresseLouange, "/musiciens/")} leading={<Music />} chevron>GCC Louange</GroupRow>
         )}
         {backOffice && (
           <GroupRow

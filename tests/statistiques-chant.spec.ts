@@ -78,7 +78,7 @@ test.describe("Statistiques sur la page du chant (ST4)", () => {
 
   test("chant ZH 回家 en 中文", async ({ page }) => {
     await ouvrir(page, ZH, { langue: "zh-CN" });
-    await expect(ligne(page)).toHaveText("共唱 2 次 · 最近一次 18/10，信实团契");
+    await expect(ligne(page)).toHaveText("共唱 2 次 · 最近一次 10月18日，信实团契");
     await capture(page, "chant-zh-ligne");
     await ligne(page).click();
     const detail = page.getByRole("dialog", { name: "诗歌统计" });

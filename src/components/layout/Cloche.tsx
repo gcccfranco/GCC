@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Bell } from "lucide-react";
 import type { NotificationItem } from "@/hooks/useNotifications";
 import { useNotificationsPartagees } from "@/components/layout/NotificationsPartagees";
+import { libelleAudience } from "@/components/admin/libelles";
 import { compter } from "@/lib/usage";
 import { NAVIGATION_2 } from "@/lib/navigation2";
 import {
@@ -83,7 +84,8 @@ export function Cloche({
                     {n.category && (
                       <>
                         {" · "}
-                        {t("categories." + n.category, { defaultValue: n.category })}
+                        {/* `equipe:<id>` et `louange:<sous-équipe>` sont des audiences : leur nom, pas leur code (D1). */}
+                        {/^(equipe|louange):/.test(n.category) ? libelleAudience(t, isZh, n.category) : t("categories." + n.category, { defaultValue: n.category })}
                       </>
                     )}
                     {" · "}
