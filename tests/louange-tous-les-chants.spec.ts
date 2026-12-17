@@ -61,8 +61,9 @@ test.describe("« Tous les chants » dans le menu Setlist", () => {
         expect(y, "aucune ligne de setlist au-dessus des onglets").toBeGreaterThan(onglets.y);
       }
     }
-    const liste = (await d.locator("ol").boundingBox())!;
     await d.locator("[data-toutes-setlists]").scrollIntoViewIfNeeded();
+    // Les deux mesures après le défilement du menu (la liste mesurée avant, puis le titre après, se comparaient mal).
+    const liste = (await d.locator("ol").boundingBox())!;
     expect((await d.locator("[data-toutes-setlists]").boundingBox())!.y, "« Mes autres setlists » sous la liste numérotée").toBeGreaterThan(liste.y);
     await expect(onglet(d, "setlist")).toHaveAttribute("aria-selected", "true");
     await onglet(d, "chants").click();
