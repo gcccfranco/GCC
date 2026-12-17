@@ -10,11 +10,12 @@ export function GET() {
       display: "standalone",
       background_color: "#ffffff",
       theme_color: "#ffffff",
-      // Icône à pastille : à dessiner (décision Q2) ; en attendant, celles du site.
+      // Icône H (F3, 17/12/2026) : « louange » en Playfair Display 900 italique, encre #1c1c1e sur crème #f4ead8.
+      // Pleine et sans transparence : le système l'arrondit lui-même, d'où `any maskable` (le mot tient dans la zone sûre).
       icons: [
-        { src: "/apple-icon.png", sizes: "180x180", type: "image/png" },
-        { src: "/icon.png", sizes: "256x256", type: "image/png", purpose: "any" },
-        { src: "/icon.png", sizes: "256x256", type: "image/png", purpose: "maskable" },
+        { src: "/icon-louange-180.png", sizes: "180x180", type: "image/png" },
+        { src: "/icon-louange-192.png", sizes: "192x192", type: "image/png", purpose: "any maskable" },
+        { src: "/icon-louange-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
       ],
     },
     { headers: { "Content-Type": "application/manifest+json" } },

@@ -211,6 +211,22 @@ test.describe("app Musiciens : la porte", () => {
     expect(html).toContain("/musiciens/manifest.webmanifest");
   });
 
+  test("F3 : l'icône de GCC Louange est la sienne, au manifeste comme à l'écran d'accueil d'iPhone", async ({ request }) => {
+    const m = await (await request.get("/musiciens/manifest.webmanifest")).json();
+    const icones = m.icons as { src: string; sizes: string; purpose?: string }[];
+    expect(icones.map((i) => i.src)).toEqual(["/icon-louange-180.png", "/icon-louange-192.png", "/icon-louange-512.png"]);
+    expect(icones.find((i) => i.sizes === "512x512")?.purpose).toContain("maskable");
+    for (const i of icones) {
+      const res = await request.get(i.src);
+      expect(res.ok(), i.src).toBe(true);
+      expect(res.headers()["content-type"]).toBe("image/png");
+    }
+    const html = await (await request.get("/musiciens/")).text();
+    expect(html).toMatch(/<link[^>]*rel="apple-touch-icon"[^>]*href="\/icon-louange-180\.png"/);
+    // Le site principal garde la sienne.
+    expect(await (await request.get("/")).text()).not.toContain("icon-louange");
+  });
+
   test("le proxy : `/` sert la porte sur musiciens.*, un autre chemin renvoie au site principal", async ({ request, baseURL }) => {
     const port = new URL(baseURL!).port;
     const host = `musiciens.localhost:${port}`;
