@@ -318,6 +318,22 @@ Un test par correction. Texte chinois ajouté : `python3 scripts/build-fonts.py`
 - n° 11 : Thème, une bascule à trois choix visibles (Clair, Sombre, Sépia).
 - Caractères chinois ajoutés : tous déjà dans `SourceHanSansCN-Medium-sub.woff2` (vérifié) ; polices inchangées.
 
+**F2, après la relecture (17/12/2026, soir).** Trois défauts trouvés par le relecteur, corrigés, un test chacun (rouges sur
+le code d'avant, verts après) :
+- Choriste et Présidence n'ont pas d'interrupteur Accords : éteindre puis rallumer Paroles leur laissait les accords, sans
+  moyen de les retirer, d'une ouverture à l'autre. Leurs accords restent éteints et ne se montrent que paroles masquées,
+  sans que ce soit retenu.
+- Profil illisible (hors ligne) : la vue tombait sur « pianiste » et s'appliquait. Un profil en échec ne donne plus de vue
+  tirée du profil ; celle du planning, si elle est connue, vaut toujours.
+- Deux instruments : passer d'une setlist où l'on sert à la guitare (planning) à un chant seul (profil : piano) réappliquait
+  la vue à chaque page. **Décision déléguée (session F2, 17/12)** : une vue retenue par source,
+  `musiciens-vue-<uid>` (profil) et `musiciens-vue-planning-<uid>` (planning). La vue du planning se réapplique quand
+  l'instrument du planning change d'un service à l'autre ; celle du profil, quand l'instrument du profil change. Changer
+  de page ne réinitialise plus rien. Raison : c'est la lecture de « quand l'instrument change (profil, planning) » qui ne
+  dépend pas de la page ouverte ; elle se défait en une ligne si Timothée préfère autre chose.
+- Mineur : Accords, Transitions et Annotations retenus par compte (`perf-show-*-<uid>`), jamais repris d'un autre compte
+  du même appareil, comme les deux vues.
+
 **F3. Icône de GCC Louange : choix de Timothée (17/12) : « tu peux mettre une clé de sol […] en t'inspirant des couleurs du logo
 de GCC ».** Aucune des trois pistes de `docs/planches/planche-icone-gcc-louange.html`. Donc une clé de sol, avec le rouge et le bleu
 du sceau, sans reprendre le sceau, l'anneau, le globe ni la croix. Lecture retenue : clé de sol blanche sur un fond plein rouge

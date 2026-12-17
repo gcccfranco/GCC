@@ -97,13 +97,88 @@ test.describe("F2, réglages contre-intuitifs", () => {
     expect(await lire(page, `musiciens-vue-${PIANISTE.uid}`)).toBe("pianiste");
   });
 
+  test("n° 3, relecture : profil illisible (hors ligne), la vue retenue reste ; aucune vue du piano par défaut", async ({ page }) => {
+    // Un chant seul : la page setlist, elle, demande le profil pour ouvrir (hors ligne, c'est la copie qui sert).
+    await ouvrirApp(page, GUITARISTE, docs, "/musiciens/chants/a-jamais-tu-es-saint");
+    let o = await ouvrirOptions(page);
+    await expect(jeJoue(page)).toContainText("Guitariste");
+    await o.locator('[data-option="unique"]').click();
+    await fermerOptions(page);
+    // Relancée sans réseau pour le profil (gardé en mémoire seulement) : posée après la base simulée, cette route l'emporte.
+    await page.route(new RegExp(`firestore\\.googleapis\\.com/.*/documents/users/${GUITARISTE.uid}(\\?|$)`), (route) =>
+      route.request().method() === "GET" ? route.abort("internetdisconnected") : route.fallback());
+    await relancer(page);
+    o = await ouvrirOptions(page);
+    await expect(jeJoue(page)).toContainText("Guitariste");
+    await expect(o.locator('[data-option="unique"]'), "l'ordre choisi reste").toHaveAttribute("aria-checked", "true");
+    expect(await lire(page, `musiciens-vue-${GUITARISTE.uid}`)).toBe("guitariste");
+  });
+
+  test("n° 3, relecture : deux instruments, la vue du profil ne revient pas après celle du planning, d'une page à l'autre", async ({ page }) => {
+    // Jeudi 1er octobre 2026 ; au planning du culte du 4, Isaure est à la guitare. Son profil : piano et guitare.
+    await page.clock.setFixedTime(new Date("2026-10-01T10:00:00"));
+    const csv = (rows: string[][]) => rows.map((r) => r.map((c) => `"${c}"`).join(",")).join("\n");
+    const louange = csv([
+      ["2026 DATE", "Présidence", "Choristes", "", "Pianiste", "Guitariste", "Batterie", "Sono + Live", "PPT", "Orateur", "Traducteur", "Sainte cène", "Notes"],
+      ["04/10", "Léa M.", "Noé T.", "", "Ruth K.", "Isaure D.", "Tancrède D.", "", "", "", "", "", ""],
+    ]);
+    await page.route(/docs\.google\.com\/spreadsheets/, (route) =>
+      route.fulfill({ status: 200, contentType: "text/csv", body: new URL(route.request().url()).searchParams.get("sheet") === "Franco_Louange" ? louange : "" }));
+    const DUO: FakeProfile = { uid: "uid-f2-duo", email: "f2-duo@example.com", firstName: "Isaure", lastName: "D.", planningName: "Isaure D.", ...musicien("piano", "guitare") };
+    const docsDuo = { [`setlists/sl-duo`]: { ...docs[`setlists/${ID}`], title: "Culte du 4 octobre", date: "2026-10-04" } };
+    const chantSeul = "/musiciens/chants/a-jamais-tu-es-saint";
+    // 1. Un chant seul : la vue du profil (piano).
+    await ouvrirApp(page, DUO, docsDuo, chantSeul);
+    await ouvrirOptions(page);
+    await expect(jeJoue(page)).toContainText("Pianiste");
+    await fermerOptions(page);
+    // 2. La setlist du culte où elle sert à la guitare : la vue du planning s'applique ; elle choisit ensuite son ordre.
+    await page.goto("/musiciens/setlists/sl-duo?chant=1");
+    await attendreLecteur(page);
+    let o = await ouvrirOptions(page);
+    await expect(jeJoue(page)).toContainText("Guitariste", { timeout: 15_000 });
+    await o.locator('[data-option="unique"]').click();
+    await fermerOptions(page);
+    // 3. De retour sur un chant seul : la vue du profil, déjà appliquée, ne revient pas ; ses choix restent.
+    await page.goto(chantSeul);
+    await attendreLecteur(page);
+    o = await ouvrirOptions(page);
+    await expect(jeJoue(page)).toContainText("Guitariste");
+    await expect(o.locator('[data-option="unique"]')).toHaveAttribute("aria-checked", "true");
+  });
+
+  test("relecture : choriste, éteindre puis rallumer Paroles ne laisse pas d'accords, ni à la réouverture", async ({ page }) => {
+    await page.addInitScript(() => { localStorage.setItem("accords-aide-vue", "1"); localStorage.setItem("jianpu-sheet-pref", "never"); });
+    await page.addInitScript((u) => { localStorage.setItem(`perf-role-preset-${u}`, "choriste"); localStorage.setItem(`perf-role-asked-${u}`, "1"); }, PIANISTE.uid);
+    await signInAs(page, PIANISTE, docs, `/setlists/${ID}`);
+    await page.getByRole("button", { name: /Mode Louange/ }).first().click();
+    await attendreMiseEnPage(page);
+    await expect(onStage(page, "[data-section]").first()).toBeVisible();
+    await expect(accords(page)).toHaveCount(0);
+    const menu = await ouvrirMenu(page, "affichage");
+    const paroles = menu.getByRole("switch", { name: "Paroles" });
+    await paroles.click();
+    await expect(paroles).toHaveAttribute("aria-checked", "false");
+    // Paroles masquées : les accords se montrent, la page n'est pas vide.
+    await expect(accords(page).first()).toBeAttached();
+    await paroles.click();
+    await expect(paroles).toHaveAttribute("aria-checked", "true");
+    await expect(accords(page)).toHaveCount(0);
+    expect(await lire(page, `perf-show-chords-${PIANISTE.uid}`), "rien de retenu pour les accords").not.toBe("1");
+    await page.reload();
+    await page.getByRole("button", { name: /Mode Louange/ }).first().click();
+    await attendreMiseEnPage(page);
+    await expect(onStage(page, "[data-section]").first()).toBeVisible();
+    await expect(accords(page)).toHaveCount(0);
+  });
+
   test("n° 4 : Accords éteint dans GCC Louange reste éteint au lancement suivant", async ({ page }) => {
     await ouvrirApp(page, PIANISTE, docs, adresse);
     const o = await ouvrirOptions(page);
     await o.locator('[data-option="accords"]').click();
     await fermerOptions(page);
     await expect(accords(page)).toHaveCount(0);
-    expect(await lire(page, "perf-show-chords")).toBe("0");
+    expect(await lire(page, `perf-show-chords-${PIANISTE.uid}`)).toBe("0");
     await relancer(page);
     await expect(onStage(page, "[data-section]").first()).toBeVisible();
     await expect(accords(page)).toHaveCount(0);
@@ -116,8 +191,8 @@ test.describe("F2, réglages contre-intuitifs", () => {
     let outils = await ouvrirMenu(page, "outils");
     await outils.getByRole("switch", { name: "Transitions" }).click();
     await outils.getByRole("switch", { name: "Voir mes annotations" }).click();
-    expect(await lire(page, "perf-show-transitions")).toBe("0");
-    expect(await lire(page, "perf-show-annotations")).toBe("0");
+    expect(await lire(page, `perf-show-transitions-${PIANISTE.uid}`)).toBe("0");
+    expect(await lire(page, `perf-show-annotations-${PIANISTE.uid}`)).toBe("0");
     await page.reload();
     await page.getByRole("button", { name: /Mode Louange/ }).first().click();
     await attendreMiseEnPage(page);

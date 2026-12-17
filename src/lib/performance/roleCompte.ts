@@ -83,13 +83,19 @@ export function setRole(uid: string | null, id: RolePreset | null) {
   } catch { /* stockage indisponible */ }
 }
 
-/** GCC Louange : la vue d'instrument appliquée en dernier à ce compte (`musiciens-vue-<uid>`, recopiée sur le compte par
- *  reglagesCompte.ts). La vue ne s'applique qu'une première fois, ou quand l'instrument change (F2 n° 3, 17/12/2026) :
- *  ensuite, ordre, paroles et style restent ceux que la personne a choisis. */
-const cleVue = (uid: string | null) => (uid ? `musiciens-vue-${uid}` : "musiciens-vue");
-export function vueDejaAppliquee(uid: string | null, vue: RolePreset): boolean {
-  try { return localStorage.getItem(cleVue(uid)) === vue; } catch { return false; }
+/** GCC Louange : la vue d'instrument appliquée en dernier à ce compte, une par source (F2 n° 3, 17/12/2026, et relecture) :
+ *  `musiciens-vue-<uid>` pour la vue tirée du profil (« je joue »), `musiciens-vue-planning-<uid>` pour celle tirée du
+ *  planning, toutes deux recopiées sur le compte par reglagesCompte.ts. Une vue ne s'applique qu'une première fois, ou
+ *  quand l'instrument de sa source change : passer d'une setlist où l'on sert à la guitare à un chant seul (vue du piano
+ *  du profil) ne remet pas les choix à zéro ; ensuite, ordre, paroles et style restent ceux que la personne a choisis. */
+export type SourceVue = "profil" | "planning";
+const cleVue = (uid: string | null, source: SourceVue) => {
+  const cle = source === "planning" ? "musiciens-vue-planning" : "musiciens-vue";
+  return uid ? `${cle}-${uid}` : cle;
+};
+export function vueDejaAppliquee(uid: string | null, vue: RolePreset, source: SourceVue): boolean {
+  try { return localStorage.getItem(cleVue(uid, source)) === vue; } catch { return false; }
 }
-export function noterVueAppliquee(uid: string | null, vue: RolePreset) {
-  try { localStorage.setItem(cleVue(uid), vue); } catch { /* stockage indisponible : la vue sera appliquée de nouveau */ }
+export function noterVueAppliquee(uid: string | null, vue: RolePreset, source: SourceVue) {
+  try { localStorage.setItem(cleVue(uid, source), vue); } catch { /* stockage indisponible : la vue sera appliquée de nouveau */ }
 }

@@ -455,7 +455,7 @@ interface PerformanceModeProps {
   onChantCourant?: (position: number) => void;
   /** App Musiciens (docs/spec-app-musiciens.md) : le lecteur est l'écran racine, ses barres sont les trois îlots.
    *  `chantSeul` : un chant joué seul, hors setlist (D12). */
-  app?: { chantSeul?: boolean; vue?: RolePreset };
+  app?: { chantSeul?: boolean; vue?: RolePreset; vueDuPlanning?: boolean };
   /** App Musiciens, menu du chant, « Ma version » : ouvre la feuille de ma structure de ce chant (absent : pas d'entrée). */
   onMaVersion?: (slug: string) => void;
   /** Ma partition (docs/spec-ma-partition.md) : quelle partition se lit, par chant ; sert aux signes et à la rubrique « Partition » de « Je joue ». */
@@ -547,14 +547,15 @@ export function PerformanceMode({
     storedRole !== null && initialShowChords !== undefined && ROLE_PRESETS[storedRole].chords !== initialShowChords;
   const batteurHorsPlan = storedRole === "batteur" && !roleOverridden && affichage !== "structure";
   const [rolePreset, setRolePreset] = useState<RolePreset | null>(roleOverridden ? null : storedRole);
-  // Accords, Transitions et Annotations retenus comme Paroles (F2 n° 4, 17/12/2026) ; les accords choisis sur la page
-  // setlist juste avant l'emportent toujours. Sans valeur retenue : celle de l'instrument.
+  // Accords, Transitions et Annotations retenus comme Paroles (F2 n° 4, 17/12/2026), par compte ; les accords choisis sur
+  // la page setlist juste avant l'emportent toujours. Sans valeur retenue : celle de l'instrument.
+  const cleCompte = (cle: string) => (uid ? `${cle}-${uid}` : cle);
   const [showChords, setShowChordsEtat] = useState(() =>
-    initialShowChords ?? (batteurHorsPlan ? true : lireRetenu("perf-show-chords", storedRole && !roleOverridden ? ROLE_PRESETS[storedRole].chords : true)),
+    initialShowChords ?? (batteurHorsPlan ? true : lireRetenu(cleCompte("perf-show-chords"), storedRole && !roleOverridden ? ROLE_PRESETS[storedRole].chords : true)),
   );
-  const setShowChords = useCallback((v: boolean) => { setShowChordsEtat(v); ecrireRetenu("perf-show-chords", v); }, []);
-  const [showTransitions, setShowTransitionsEtat] = useState(() => lireRetenu("perf-show-transitions", true));
-  const setShowTransitions = useCallback((v: boolean) => { setShowTransitionsEtat(v); ecrireRetenu("perf-show-transitions", v); }, []);
+  const setShowChords = useCallback((v: boolean) => { setShowChordsEtat(v); ecrireRetenu(uid ? `perf-show-chords-${uid}` : "perf-show-chords", v); }, [uid]);
+  const [showTransitions, setShowTransitionsEtat] = useState(() => lireRetenu(cleCompte("perf-show-transitions"), true));
+  const setShowTransitions = useCallback((v: boolean) => { setShowTransitionsEtat(v); ecrireRetenu(uid ? `perf-show-transitions-${uid}` : "perf-show-transitions", v); }, [uid]);
   const [hideLyrics, setHideLyrics] = useState(() => {
     if (roleOverridden || batteurHorsPlan) return false;
     return lireRetenu("perf-hide-lyrics", rolePreset ? ROLE_PRESETS[rolePreset].hideLyrics : false);
@@ -831,9 +832,10 @@ export function PerformanceMode({
     if (app) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- une fois, à l'ouverture
       setEtatPastille("fini");
-      if (app.vue && !vueDejaAppliquee(uid, app.vue)) {
+      const source = app.vueDuPlanning ? "planning" : "profil";
+      if (app.vue && !vueDejaAppliquee(uid, app.vue, source)) {
         applyRolePreset(app.vue);
-        noterVueAppliquee(uid, app.vue);
+        noterVueAppliquee(uid, app.vue, source);
       }
       return;
     }
@@ -854,16 +856,17 @@ export function PerformanceMode({
   // reconnu entre sans l'attendre, docs/spec-corrections-app-installee.md, A2). Elle s'applique si l'instrument a changé
   // (F2 n° 3). Un choix fait à la main dans « Je joue » ne la change pas, il reste.
   const vueApp = app?.vue;
-  const vueAppliquee = useRef(vueApp);
+  const sourceVue = app?.vueDuPlanning ? "planning" : "profil";
+  const vueAppliquee = useRef(vueApp && `${sourceVue}:${vueApp}`);
   useEffect(() => {
-    if (!vueApp || vueAppliquee.current === vueApp) return;
-    vueAppliquee.current = vueApp;
-    if (vueDejaAppliquee(uid, vueApp)) return;
-    noterVueAppliquee(uid, vueApp);
+    if (!vueApp || vueAppliquee.current === `${sourceVue}:${vueApp}`) return;
+    vueAppliquee.current = `${sourceVue}:${vueApp}`;
+    if (vueDejaAppliquee(uid, vueApp, sourceVue)) return;
+    noterVueAppliquee(uid, vueApp, sourceVue);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- la vue arrivée après l'ouverture, appliquée une fois
     applyRolePreset(vueApp);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `applyRolePreset` est recréée à chaque rendu ; seule la vue compte
-  }, [vueApp]);
+  }, [vueApp, sourceVue]);
 
   const capoActive = rolePreset === "guitariste";
   const jianpuPrefVu = prefPourRole(jianpuPref, rolePreset);
@@ -889,7 +892,10 @@ export function PerformanceMode({
   const bandeau: Bandeau = affichageVu === "structure" ? "aucun" : affichageVu === "unique" ? "details" : "simple";
   // En vue ossature, ni paroles ni accords.
   const lyricsHidden = hideLyrics || structureMode;
-  const chordsShown = (showChords || hideLyrics) && !structureMode;
+  // Choriste et Présidence n'ont pas d'interrupteur Accords : leurs accords restent éteints, et ne se montrent que paroles
+  // masquées (la page ne reste pas vide), sans que ce soit retenu (relecture de F2, 17/12/2026).
+  const sansInterrupteurAccords = rolePreset === "choriste" || rolePreset === "presidence";
+  const chordsShown = ((showChords && !sansInterrupteurAccords) || hideLyrics) && !structureMode;
   const poserAccords = (v: boolean) => {
     quitterStructureSeule();
     if (!v && lyricsHidden) toggleHideLyrics(false);
@@ -897,7 +903,7 @@ export function PerformanceMode({
   };
   const poserParoles = (v: boolean) => {
     quitterStructureSeule();
-    if (!v && !(showChords && !structureMode)) setShowChords(true);
+    if (!v && !sansInterrupteurAccords && !(showChords && !structureMode)) setShowChords(true);
     toggleHideLyrics(!v);
   };
 
@@ -907,10 +913,10 @@ export function PerformanceMode({
     if (v !== affichageVu) compter(`cmd.louange.affichage.${v}`);
     if (v !== "structure" && structureMode) {
       toggleHideLyrics(false);
-      setShowChords(true);
+      if (!sansInterrupteurAccords) setShowChords(true);
     }
     onAffichageChange(v);
-  }, [structureMode, toggleHideLyrics, setShowChords, onAffichageChange, affichageVu]);
+  }, [structureMode, toggleHideLyrics, setShowChords, onAffichageChange, affichageVu, sansInterrupteurAccords]);
   // « Accords » et « Masquer les paroles » portent sur le corps : les toucher
   // depuis Structure seule ramène l'ordre joué, comme le faisait « Accords »
   // pour le batteur avant l'Affichage.
@@ -1027,8 +1033,8 @@ export function PerformanceMode({
   // se replacent selon le rappel qu'il y avait à leur tracé (lot RS-C).
   const rappelRef = useRef<HTMLDivElement>(null);
   const [rappelEcran, setRappelEcran] = useState(0);
-  const [showAnnotations, setShowAnnotationsEtat] = useState(() => lireRetenu("perf-show-annotations", true));
-  const setShowAnnotations = useCallback((v: boolean) => { setShowAnnotationsEtat(v); ecrireRetenu("perf-show-annotations", v); }, []);
+  const [showAnnotations, setShowAnnotationsEtat] = useState(() => lireRetenu(cleCompte("perf-show-annotations"), true));
+  const setShowAnnotations = useCallback((v: boolean) => { setShowAnnotationsEtat(v); ecrireRetenu(uid ? `perf-show-annotations-${uid}` : "perf-show-annotations", v); }, [uid]);
 
   // Build flat block list (memoised — only changes when content changes)
   const jianpuManifest = useJianpuManifest();

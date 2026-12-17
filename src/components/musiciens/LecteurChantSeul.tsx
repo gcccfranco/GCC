@@ -19,7 +19,7 @@ import type { SetlistItem } from "@/types/setList";
 export function LecteurChantSeul({ slug }: { slug: string }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { user, profile, loading } = useProfile();
+  const { user, profile, loading, echec } = useProfile();
   const [contenu, setContenu] = useState<SongContent | null | undefined>(undefined);
   const { layout, jianpuPref, changeLayout, changeJianpuPref } = usePreferencesAffichage(user?.uid ?? null, loading);
 
@@ -56,7 +56,8 @@ export function LecteurChantSeul({ slug }: { slug: string }) {
       jianpuPref={jianpuPref}
       onJianpuPrefChange={changeJianpuPref}
       // F2 n° 3 : la vue part quand le profil est connu ; avant, le lecteur garde ses choix.
-      app={{ chantSeul: true, vue: loading ? undefined : vueMusicien(null, profile?.joue) }}
+      // Profil illisible (hors ligne) : vue inconnue, rien ne s'applique (relecture de F2, 17/12/2026).
+      app={{ chantSeul: true, vue: loading || echec ? undefined : vueMusicien(null, profile?.joue) }}
       onOuvrirSetlist={(id) => router.push(`/musiciens/setlists/${id}`)}
       onClose={() => router.push("/musiciens?liste=1")}
     />

@@ -165,7 +165,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   const { t, i18n } = useTranslation();
   const params = useParams();
   const router = useRouter();
-  const { user, profile, loading: authLoading } = useProfile();
+  const { user, profile, loading: authLoading, echec: echecProfil } = useProfile();
   const id = idSetlist ?? (params.id as string);
 
   const [setlist, setSetlist] = useState<FSSetlist | null>(null);
@@ -310,6 +310,13 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       : null),
     [user, planningName, servicesDuCompte, setlist, copieLueLe, profile?.joue],
   );
+  // GCC Louange (F2 n° 3, 17/12/2026, et sa relecture) : la vue de l'instrument, tirée du planning quand il donne un rôle
+  // pour ce service, sinon du profil. Elle part seulement quand profil et planning sont connus (ou absents) ; avant, le
+  // lecteur garde ses choix. Un profil illisible (hors ligne) ne donne pas de vue tirée du profil.
+  const vueLecteur = vueMusicien(rolePlanning, profile?.joue);
+  const vueDuPlanning = rolePlanning !== null && vueLecteur === rolePlanning;
+  const vueConnue = !authLoading && (!BACK_OFFICE || !planningName || servicesDuCompte?.nom === planningName || copieLueLe !== null)
+    && (vueDuPlanning || !echecProfil);
   // Menu Setlist du mode louange, « ‹ Toutes mes setlists » : les setlists à venir que je peux lire ; hors ligne ou lecture
   // en échec, seulement les copies gardées sur l'appareil. Sans compte : pas de ligne (visibilité et copies tiennent au compte).
   const chargerToutesSetlists = useCallback(async () => {
@@ -2794,8 +2801,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
           echecTraits={echecTraits}
           traitsEnAttente={mesPartitions.enAttente}
           chargerToutesSetlists={user ? chargerToutesSetlists : undefined}
-          // F2 n° 3 : la vue part quand le profil et le planning sont connus (ou absents) ; avant, le lecteur garde ses choix.
-          app={app ? { vue: !authLoading && (!BACK_OFFICE || !planningName || servicesDuCompte?.nom === planningName || copieLueLe !== null) ? vueMusicien(rolePlanning, profile?.joue) : undefined } : undefined}
+          app={app ? { vue: vueConnue ? vueLecteur : undefined, vueDuPlanning } : undefined}
           onChantCourant={app ? (position) => {
             const n = setlist.items.filter((it) => it.type !== "transition" && it.type !== "proposition").findIndex((it) => it.position === position) + 1;
             if (n >= 1) ecrireDernier({ setlistId: id, chant: n });

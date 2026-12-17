@@ -15,21 +15,25 @@ export const CLES_REGLAGES = [
   // Dernier chant ouvert de l'app Musiciens (memoire.ts) : GCC le pose avant d'envoyer vers l'app installée (T9).
   "musiciens-dernier",
   // F2 n° 3 et 4 (17/12/2026) : la vue d'instrument déjà appliquée ; Accords, Transitions et Annotations retenus.
-  "musiciens-vue", "perf-show-chords", "perf-show-transitions", "perf-show-annotations",
+  "musiciens-vue", "musiciens-vue-planning", "perf-show-chords", "perf-show-transitions", "perf-show-annotations",
 ] as const;
 
 export type Reglages = Record<string, string>;
 
 /** Clés que leur module ne lit que suffixées du compte (`<clé>-<uid>`) : sur un appareil neuf (l'app Musiciens sur son
  *  sous-domaine), `appliquer` doit les poser suffixées, sinon le lecteur ne les voit pas. */
-const PAR_COMPTE = new Set(["accords-couleurs", "accords-notation", "perf-idees-harmonie", "perf-accords-toucher", "partition-layout", "perf-couleur-icones", "perf-role-preset", "perf-role-asked", "musiciens-vue"]);
+const PAR_COMPTE = new Set(["accords-couleurs", "accords-notation", "perf-idees-harmonie", "perf-accords-toucher", "partition-layout", "perf-couleur-icones", "perf-role-preset", "perf-role-asked",
+  "musiciens-vue", "musiciens-vue-planning", "perf-show-chords", "perf-show-transitions", "perf-show-annotations"]);
+/** Clés de F2 (17/12/2026), lues seulement suffixées : jamais reprises de la clé de l'appareil, qu'un autre compte a pu
+ *  poser (relecture de F2). */
+const SANS_REPLI = new Set(["musiciens-vue", "musiciens-vue-planning", "perf-show-chords", "perf-show-transitions", "perf-show-annotations"]);
 
 /** Les valeurs de l'appareil pour ce compte : la clé suffixée `-<uid>` l'emporte sur la clé de l'appareil. */
 export function instantane(uid: string): Reglages {
   const r: Reglages = {};
   try {
     for (const k of CLES_REGLAGES) {
-      const v = localStorage.getItem(`${k}-${uid}`) ?? localStorage.getItem(k);
+      const v = localStorage.getItem(`${k}-${uid}`) ?? (SANS_REPLI.has(k) ? null : localStorage.getItem(k));
       if (v !== null) r[k] = v;
     }
   } catch { /* stockage indisponible */ }
@@ -41,7 +45,7 @@ export function appliquer(uid: string, r: Reglages) {
   try {
     for (const [k, v] of Object.entries(r)) {
       if (!(CLES_REGLAGES as readonly string[]).includes(k)) continue;
-      localStorage.setItem(k, v);
+      if (!SANS_REPLI.has(k)) localStorage.setItem(k, v);
       if (PAR_COMPTE.has(k) || localStorage.getItem(`${k}-${uid}`) !== null) localStorage.setItem(`${k}-${uid}`, v);
     }
   } catch { /* stockage indisponible */ }
