@@ -15,8 +15,7 @@ import { CloudCheck, Play } from "lucide-react"
 import type { FSSetlist } from "@/types/setList"
 import type { SongIndexEntry } from "@/types/song"
 import type { ServiceDuJour } from "@/lib/planning/accueil"
-import { getRoleSansMigrer, type RolePreset } from "@/lib/performance/roleCompte"
-import { useAuth } from "@/lib/firebase/auth"
+import type { RolePreset } from "@/lib/performance/roleCompte"
 import type { Disposition } from "@/hooks/useDisposition"
 import { serviceColor } from "@/lib/serviceColors"
 import { jianpuImageUrl, loadJianpuManifest, type JianpuManifest } from "@/lib/jianpu/images"
@@ -47,8 +46,6 @@ export function Pupitre({
   const { t, i18n } = useTranslation()
   const vignettes = disposition !== "telephone"
   const [manifeste, setManifeste] = useState<JianpuManifest>({})
-  const { user } = useAuth()
-  const uid = user?.uid ?? null
   const pref = useLuAuNavigateur<JianpuPref>(getJianpuPref, "auto")
   useEffect(() => {
     if (!vignettes) return
@@ -56,8 +53,6 @@ export function Pupitre({
     loadJianpuManifest().then((m) => { if (vivant) setManifeste(m) })
     return () => { vivant = false }
   }, [vignettes])
-  // « Je joue » de la personne, pas le rôle du planning (spec-jianpu-deux-volets.md, JV-1).
-  const roleJoue = useLuAuNavigateur<RolePreset | null>(() => getRoleSansMigrer(uid), null)
   const jouerApp = useJouerDansApp(setlist.id)
 
 
@@ -118,7 +113,7 @@ export function Pupitre({
         <ol className="mt-3 grid grid-cols-3 gap-3">
           {chants.map(({ it, song, fusion, titre, n, tonalite }) => {
             const page = manifeste[it.songSlug]?.pages[0]
-            const scan = !!page && sheetEnabled(pref, roleJoue)
+            const scan = !!page && sheetEnabled(pref)
             const sections = song?.sections ?? []
             return (
               <li key={it.position}>

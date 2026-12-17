@@ -810,8 +810,6 @@
       "hints": {
         "pianiste": "Accords et paroles",
         "guitariste": "Accords, paroles et capo",
-        "presidence": "Paroles seules",
-        "choriste": "Paroles seules",
         "batteur": "Feuille de route",
         "none": "Je règle moi-même"
       }
@@ -819,7 +817,6 @@
     "roles": {
       "pianiste": "Pianiste",
       "guitariste": "Guitariste",
-      "presidence": "Présidence",
       "choriste": "Choriste",
       "batteur": "Batteur"
     },
@@ -833,17 +830,13 @@
       "regle": {
         "pianiste": "Réglé pour piano d'après le planning.",
         "guitariste": "Réglé pour guitare d'après le planning.",
-        "batteur": "Réglé pour batterie d'après le planning.",
-        "choriste": "Réglé pour le chant d'après le planning.",
-        "presidence": "Réglé pour la présidence d'après le planning."
+        "batteur": "Réglé pour batterie d'après le planning."
       },
       "changer": "Changer",
       "instrument": {
         "pianiste": "Piano",
         "guitariste": "Guitare",
-        "batteur": "Batterie",
-        "choriste": "Chant",
-        "presidence": "Présidence"
+        "batteur": "Batterie"
       }
     },
     "chords": "Accords",

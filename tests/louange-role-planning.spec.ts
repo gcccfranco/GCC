@@ -191,7 +191,7 @@ test("planning muet, aucun rôle retenu : Je joue s'ouvre seul avec la phrase d'
   await expect(dialogue.getByText("Choisis ce que tu joues, ton compte s'en souviendra.")).toBeVisible();
   await expect(ligneEntree(page)).toHaveCount(0);
   await expect(dialogue.locator("[data-role-planning]")).toHaveCount(0);
-  for (const role of ["Pianiste", "Guitariste", "Présidence", "Choriste", "Batteur"]) {
+  for (const role of ["Pianiste", "Guitariste", "Batteur"]) {
     await expect(dialogue.getByRole("button", { name: new RegExp(`^${role}`) }), `${role} non coché`).toHaveAttribute("aria-pressed", "false");
   }
   expect(await lire(page, `partition-layout-${UID}`)).toBeNull();
@@ -514,7 +514,7 @@ test("Sheet qui répond après l'ouverture, sans rôle retenu : pas d'étiquette
   liberer();
   await attendreSheet(page, suivi);
   await expect(dialogue.locator("[data-role-planning]"), "toujours aucune étiquette").toHaveCount(0);
-  for (const role of ["Pianiste", "Guitariste", "Présidence", "Choriste", "Batteur"]) {
+  for (const role of ["Pianiste", "Guitariste", "Batteur"]) {
     await expect(dialogue.getByRole("button", { name: new RegExp(`^${role}`) })).toHaveAttribute("aria-pressed", "false");
   }
   await expect(pastille(page)).toHaveCount(0);

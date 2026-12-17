@@ -47,7 +47,7 @@ import { PASTILLE_SUIVANT_H, twoColumnsPossible, type PerfPage } from "@/lib/per
 import { layoutFeuilleDeRoute, lireEcran, pageAncree, paginer, replisStructure, sansTransitions, splitSheetPages } from "@/lib/performance/pagination";
 import { useJianpuManifest, useJianpuMargesToutes, useJianpuSections, useJianpuSystemes } from "@/lib/jianpu/images";
 import { bornesX, sectionsDeTranche, trancheDeSection } from "@/lib/performance/tranchesScan";
-import { interrupteurAllume, prefDepuisInterrupteur, prefPourRole, type JianpuPref } from "@/lib/jianpu/preference";
+import { interrupteurAllume, prefDepuisInterrupteur, type JianpuPref } from "@/lib/jianpu/preference";
 import { JianpuSheet } from "@/components/jianpu/JianpuSheet";
 import { SectionView, StructureStrip, rangLibelle, TransitionNote, KaiTiFont, gelasio_font, zh_lyric_font } from "@/components/song/SongView";
 import { TempoPartition } from "@/components/song/NoteNoire";
@@ -420,8 +420,6 @@ function ecrireRetenu(cle: string, v: boolean) {
 const ROLE_PRESETS: Record<RolePreset, { chords: boolean; hideLyrics: boolean; ordre: PartitionLayout | null; disposition: Disposition | null }> = {
   pianiste: { chords: true, hideLyrics: false, ordre: "played", disposition: "classique" },
   guitariste: { chords: true, hideLyrics: false, ordre: "played", disposition: "classique" },
-  presidence: { chords: false, hideLyrics: false, ordre: null, disposition: null },
-  choriste: { chords: false, hideLyrics: false, ordre: null, disposition: null },
   batteur: { chords: false, hideLyrics: true, ordre: "structure", disposition: null },
 };
 
@@ -760,8 +758,7 @@ export function PerformanceMode({
     setShowChords(p.chords);
     toggleHideLyrics(p.hideLyrics);
     setRolePreset(id);
-    // Ordre et disposition du rôle s'il en impose ; sinon (Présidence, Choriste) ils gardent les leurs,
-    // sauf Structure seule, qui cache les paroles que ces rôles montrent (O5).
+    // Ordre et disposition du rôle s'il en impose.
     if (p.ordre) onAffichageChange(p.ordre);
     else if (affichage === "structure") onAffichageChange("played");
     if (p.disposition) changeDisposition(p.disposition);
@@ -869,7 +866,7 @@ export function PerformanceMode({
   }, [vueApp, sourceVue]);
 
   const capoActive = rolePreset === "guitariste";
-  const jianpuPrefVu = prefPourRole(jianpuPref, rolePreset);
+  const jianpuPrefVu = jianpuPref;
 
   const setCapo = useCallback((slug: string, frets: number) => {
     compter("cmd.chant.capo");
@@ -892,10 +889,7 @@ export function PerformanceMode({
   const bandeau: Bandeau = affichageVu === "structure" ? "aucun" : affichageVu === "unique" ? "details" : "simple";
   // En vue ossature, ni paroles ni accords.
   const lyricsHidden = hideLyrics || structureMode;
-  // Choriste et Présidence n'ont pas d'interrupteur Accords : leurs accords restent éteints, et ne se montrent que paroles
-  // masquées (la page ne reste pas vide), sans que ce soit retenu (relecture de F2, 17/12/2026).
-  const sansInterrupteurAccords = rolePreset === "choriste" || rolePreset === "presidence";
-  const chordsShown = ((showChords && !sansInterrupteurAccords) || hideLyrics) && !structureMode;
+  const chordsShown = (showChords || hideLyrics) && !structureMode;
   const poserAccords = (v: boolean) => {
     quitterStructureSeule();
     if (!v && lyricsHidden) toggleHideLyrics(false);
@@ -903,7 +897,7 @@ export function PerformanceMode({
   };
   const poserParoles = (v: boolean) => {
     quitterStructureSeule();
-    if (!v && !sansInterrupteurAccords && !(showChords && !structureMode)) setShowChords(true);
+    if (!v && !(showChords && !structureMode)) setShowChords(true);
     toggleHideLyrics(!v);
   };
 
@@ -913,10 +907,10 @@ export function PerformanceMode({
     if (v !== affichageVu) compter(`cmd.louange.affichage.${v}`);
     if (v !== "structure" && structureMode) {
       toggleHideLyrics(false);
-      if (!sansInterrupteurAccords) setShowChords(true);
+      setShowChords(true);
     }
     onAffichageChange(v);
-  }, [structureMode, toggleHideLyrics, setShowChords, onAffichageChange, affichageVu, sansInterrupteurAccords]);
+  }, [structureMode, toggleHideLyrics, setShowChords, onAffichageChange, affichageVu]);
   // « Accords » et « Masquer les paroles » portent sur le corps : les toucher
   // depuis Structure seule ramène l'ordre joué, comme le faisait « Accords »
   // pour le batteur avant l'Affichage.
@@ -2231,7 +2225,6 @@ export function PerformanceMode({
       onChange={poserCle}
       // Dans l'app, les tonalités personnelles partent sur le compte (D19) : le texte le dit.
       portee={app ? "compte" : "appareil"}
-      lectureSeule={rolePreset === "choriste" || rolePreset === "presidence"}
       capo={capoActive ? currentCapo : undefined}
       onCapo={capoActive ? (n) => setCapo(entreeSlug!, Math.min(11, n)) : undefined}
       onChangerEquipe={onChangerEquipe ? (k) => onChangerEquipe(entreeSlug!, k) : undefined}
@@ -3357,17 +3350,17 @@ export function PerformanceMode({
           ordre={affichageVu}
           choisirOrdre={changeAffichage}
           jianpu={hasJianpuSheets && !structureMode ? { on: interrupteurAllume(jianpuPrefVu), set: (v) => onJianpuPrefChange(prefDepuisInterrupteur(v)) } : undefined}
-          accords={rolePreset === "choriste" || rolePreset === "presidence" ? undefined : { on: chordsShown, set: poserAccords }}
-          accordsToucher={rolePreset === "choriste" || rolePreset === "presidence" ? undefined : reglageAccords}
+          accords={{ on: chordsShown, set: poserAccords }}
+          accordsToucher={reglageAccords}
           paroles={{ on: !lyricsHidden, set: poserParoles }}
           pinyin={aPinyin ? { on: showPinyin, set: toggleShowPinyin } : undefined}
           couleurIcones={garderContraste(couleurChoix, SURFACE_MENU_SOMBRE)}
           jeJoue={{ choisi: t(rolePreset ? `performance.roles.${rolePreset}` : "performance.rolePrompt.none"), choix: choixRole }}
-          notation={rolePreset !== "choriste" && rolePreset !== "presidence"}
+          notation
           uid={uid}
           lecture={choixPartition ?? undefined}
           taille={{ valeur: fontScale, plus: () => changeFontScale(0.1), moins: () => changeFontScale(-0.1), min: fontScale <= MIN_FONT_SCALE || annotateMode, max: fontScale >= MAX_FONT_SCALE || annotateMode }}
-          couleurAccords={rolePreset === "choriste" || rolePreset === "presidence" ? undefined : <ChoixCouleurAccords variante="panneau" theme={stageTheme} sansMention surSombre />}
+          couleurAccords={<ChoixCouleurAccords variante="panneau" theme={stageTheme} sansMention surSombre />}
           couleurBoutons={paletteIcones}
           // Sur la surface sombre des Options : la couleur des icônes, noire sur un thème clair, y était illisible (§ 8 n° 9).
           disposition={<ChoixDisposition variante="panneau" souple langue={currentEntry?.block.language === "zh" ? "zh" : "fr"} couleur={garderContraste(couleurChoix, SURFACE_MENU_SOMBRE)} disposition={disposition} changeDisposition={changeDisposition} />}
@@ -3497,12 +3490,10 @@ export function PerformanceMode({
                 </BoutonRond>
               </div>
             </SettingRow>
-            {rolePreset !== "choriste" && rolePreset !== "presidence" && (
-              <div className="space-y-1">
-                <p className="text-sm">{t("couleurAccords.titre")}</p>
-                <ChoixCouleurAccords variante="panneau" theme={stageTheme} sansMention />
-              </div>
-            )}
+            <div className="space-y-1">
+              <p className="text-sm">{t("couleurAccords.titre")}</p>
+              <ChoixCouleurAccords variante="panneau" theme={stageTheme} sansMention />
+            </div>
             {twoColumnsAvailable && (
               <SettingRow label={t("performance.twoColumns")}>
                 <Switch checked={twoColumnsPref !== "0"} onCheckedChange={toggleTwoColumns} aria-label={t("performance.twoColumns")} />

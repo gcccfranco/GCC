@@ -10,9 +10,6 @@ const VUE_DU_ROLE: Record<string, RolePreset> = {
   Cajon: "batteur",
   "Cajon/Batterie": "batteur",
   Percussion: "batteur",
-  Choriste: "choriste",
-  Chant: "choriste",
-  "Présidence": "presidence",
 }
 
 const sansAccent = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim()

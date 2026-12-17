@@ -147,29 +147,23 @@ test.describe("F2, réglages contre-intuitifs", () => {
     await expect(o.locator('[data-option="unique"]')).toHaveAttribute("aria-checked", "true");
   });
 
-  test("relecture : choriste, éteindre puis rallumer Paroles ne laisse pas d'accords, ni à la réouverture", async ({ page }) => {
+  // Timothée, 18/12/2026 : « pas besoin de la vue choriste et président sur le site principal aussi ».
+  test("site : « Je joue » ne propose plus Présidence ni Choriste ; une vue « choriste » retenue avant se lit comme aucune", async ({ page }) => {
     await page.addInitScript(() => { localStorage.setItem("accords-aide-vue", "1"); localStorage.setItem("jianpu-sheet-pref", "never"); });
     await page.addInitScript((u) => { localStorage.setItem(`perf-role-preset-${u}`, "choriste"); localStorage.setItem(`perf-role-asked-${u}`, "1"); }, PIANISTE.uid);
     await signInAs(page, PIANISTE, docs, `/setlists/${ID}`);
     await page.getByRole("button", { name: /Mode Louange/ }).first().click();
     await attendreMiseEnPage(page);
     await expect(onStage(page, "[data-section]").first()).toBeVisible();
-    await expect(accords(page)).toHaveCount(0);
-    const menu = await ouvrirMenu(page, "affichage");
-    const paroles = menu.getByRole("switch", { name: "Paroles" });
-    await paroles.click();
-    await expect(paroles).toHaveAttribute("aria-checked", "false");
-    // Paroles masquées : les accords se montrent, la page n'est pas vide.
+    // Plus de vue « paroles seules » : les accords et leur interrupteur sont là, comme pour tout le monde.
     await expect(accords(page).first()).toBeAttached();
-    await paroles.click();
-    await expect(paroles).toHaveAttribute("aria-checked", "true");
-    await expect(accords(page)).toHaveCount(0);
-    expect(await lire(page, `perf-show-chords-${PIANISTE.uid}`), "rien de retenu pour les accords").not.toBe("1");
-    await page.reload();
-    await page.getByRole("button", { name: /Mode Louange/ }).first().click();
-    await attendreMiseEnPage(page);
-    await expect(onStage(page, "[data-section]").first()).toBeVisible();
-    await expect(accords(page)).toHaveCount(0);
+    const menu = await ouvrirMenu(page, "affichage");
+    await expect(menu.getByRole("switch", { name: "Accords" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    const roles = await ouvrirMenu(page, "jejoue");
+    for (const nom of ["Pianiste", "Guitariste", "Batteur"]) await expect(roles.getByRole("button", { name: new RegExp(`^${nom}`) })).toBeVisible();
+    for (const nom of ["Présidence", "Choriste"]) await expect(roles.getByRole("button", { name: new RegExp(`^${nom}`) })).toHaveCount(0);
+    for (const nom of ["Pianiste", "Guitariste", "Batteur"]) await expect(roles.getByRole("button", { name: new RegExp(`^${nom}`) })).toHaveAttribute("aria-pressed", "false");
   });
 
   test("n° 4 : Accords éteint dans GCC Louange reste éteint au lancement suivant", async ({ page }) => {

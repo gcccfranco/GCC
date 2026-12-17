@@ -26,16 +26,11 @@ import {
 // choix de la personne prime sur le « Paroles » du responsable (D4, O1).
 // Setlists et comptes simulés, noms fictifs.
 
-test("règle : préférence × rôle « Je joue » (18 cas)", () => {
-  const roles = [null, "pianiste", "guitariste", "batteur", "choriste", "presidence"];
-  const paroles = ["choriste", "presidence"];
-  for (const role of roles) {
-    // Réglée : le choix de la personne prime sur son rôle (D4).
-    expect(sheetEnabled("always", role), `always × ${role}`).toBe(true);
-    expect(sheetEnabled("never", role), `never × ${role}`).toBe(false);
-    // Non réglée : le scan, sauf choriste et présidence (paroles + pinyin).
-    expect(sheetEnabled("auto", role), `auto × ${role}`).toBe(role === null || !paroles.includes(role));
-  }
+test("règle : la préférence seule décide (les vues Choriste et Présidence sont retirées, 18/12/2026)", () => {
+  expect(sheetEnabled("always")).toBe(true);
+  expect(sheetEnabled("never")).toBe(false);
+  // Non réglée : le scan, pour tout le monde.
+  expect(sheetEnabled("auto")).toBe(true);
 });
 
 test("règle : l'interrupteur montre et écrit la préférence (reprise D3)", () => {
@@ -205,17 +200,9 @@ test.describe("setlist, vue Partitions", () => {
   });
 
   for (const role of ["choriste", "presidence"]) {
-    test(`préférence non réglée, rôle « ${role} » : paroles + pinyin ; réglée sur 简谱, le scan`, async ({ page }) => {
+    test(`une vue « ${role} » retenue avant le retrait (18/12/2026) : le scan par défaut, comme tout le monde`, async ({ page }) => {
       await page.addInitScript((r) => localStorage.setItem(`perf-role-preset-${r.uid}`, r.role), { uid: MUSICIEN.uid, role });
       await ouvrirPartitions(page, TROIS);
-      await rendus(page, [1, 2, 3]).toEqual(["paroles", "paroles", "paroles"]);
-      await expect(page.locator('[data-outline-item="1"] [data-copy-pinyin]').first()).toBeAttached();
-      await expect(await interrupteurMenu(page)).toHaveAttribute("aria-checked", "false");
-    });
-
-    test(`rôle « ${role} » + préférence « 简谱 » : le scan (le choix de la personne prime)`, async ({ page }) => {
-      await page.addInitScript((r) => localStorage.setItem(`perf-role-preset-${r.uid}`, r.role), { uid: MUSICIEN.uid, role });
-      await ouvrirPartitions(page, TROIS, "always");
       await rendus(page, [1, 2, 3]).toEqual(["scan", "scan", "scan"]);
     });
   }

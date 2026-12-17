@@ -108,16 +108,6 @@ test("marge et panneau Métronome ne s'ouvrent jamais ensemble", async ({ page }
   await expect(page.getByTestId("panneau-metronome")).toBeHidden();
 });
 
-test("choriste : ni Accords, ni Lettres | Chiffres, ni Couleur des accords dans la marge ; armure en lecture seule", async ({ page }) => {
-  await ouvrirMode(page, { init: { "perf-role-preset": "choriste" } });
-  await expect(armure(page)).toHaveAttribute("data-armure", "lecture");
-  await ouvrirMenu(page, "affichage");
-  await expect(marge(page).getByRole("switch", { name: "Accords" })).toHaveCount(0);
-  await expect(marge(page).locator("[data-notation]")).toHaveCount(0);
-  await expect(marge(page).getByText("Couleur des accords")).toHaveCount(0);
-  await expect(marge(page).getByRole("switch", { name: "Paroles" })).toBeVisible();
-});
-
 // CL-3 : « Chiffres » dans la marge change les accords du texte (ChordLine, ZhLine) du mode louange ; « Lettres » les rend.
 for (const langue of ["fr", "zh"] as const) {
   test(`marge Chiffres (${langue}) : les accords du mode louange passent en chiffres puis reviennent en lettres`, async ({ page }) => {

@@ -805,8 +805,6 @@
       "hints": {
         "pianiste": "和弦和歌词",
         "guitariste": "和弦、歌词和变调夹",
-        "presidence": "仅歌词",
-        "choriste": "仅歌词",
         "batteur": "路线图",
         "none": "我自己设置"
       }
@@ -814,7 +812,6 @@
     "roles": {
       "pianiste": "钢琴手",
       "guitariste": "吉他手",
-      "presidence": "领会",
       "choriste": "和声",
       "batteur": "鼓手"
     },
@@ -828,17 +825,13 @@
       "regle": {
         "pianiste": "按排班已设为钢琴。",
         "guitariste": "按排班已设为吉他。",
-        "batteur": "按排班已设为鼓。",
-        "choriste": "按排班已设为和声。",
-        "presidence": "按排班已设为领会。"
+        "batteur": "按排班已设为鼓。"
       },
       "changer": "更改",
       "instrument": {
         "pianiste": "钢琴",
         "guitariste": "吉他",
-        "batteur": "鼓",
-        "choriste": "和声",
-        "presidence": "领会"
+        "batteur": "鼓"
       }
     },
     "chords": "和弦",

@@ -20,9 +20,7 @@ import { categoryColor, categoryLabel } from "@/lib/serviceColors";
 import { serviceButtonFill } from "@/lib/serviceButton";
 import { formatDate, langueCourte } from "@/lib/utils/formatDate";
 import { parsePresentationUrl } from "@/lib/setlist/presentationLink";
-import { getJianpuPref, prefPourRole } from "@/lib/jianpu/preference";
-import { getRoleSansMigrer } from "@/lib/performance/roleCompte";
-import { useAuth } from "@/lib/firebase/auth";
+import { getJianpuPref } from "@/lib/jianpu/preference";
 import { ListView } from "@/app/setlists/[id]/_components/ListView";
 import { SetlistHistory } from "@/app/setlists/[id]/_components/SetlistHistory";
 import { CarteEquipeDeSetlist, useEquipeDeSetlist } from "@/components/setlists/EquipeDeSetlist";
@@ -42,7 +40,6 @@ export function ApercuSetlist({
   monNom: string;
 }) {
   const { t, i18n } = useTranslation();
-  const uid = useAuth().user?.uid ?? null;
   const router = useRouter();
   const passageFete = usePassageDeLaSetlist(setlist);
   const couleur = categoryColor(setlist.category);
@@ -103,7 +100,7 @@ export function ApercuSetlist({
           <ListView
             items={resoudrePropositions(setlist.items, Object.values(songsMap))}
             songsMap={songsMap}
-            jianpuPref={prefPourRole(getJianpuPref(), getRoleSansMigrer(uid))}
+            jianpuPref={getJianpuPref()}
             current={null}
             lienBase={lien}
             onOpen={(position) => router.push(`${lien}?vue=partitions&chant=${position}`)}

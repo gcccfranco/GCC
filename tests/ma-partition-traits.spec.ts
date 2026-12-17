@@ -275,8 +275,8 @@ test("accords affichés ou masqués : le trait reste sur le même mot", async ({
   await ouvrirLouange(page, IRIS, docs);
   await expect.poll(async () => (await boitesTraits(page)).length).toBe(1);
   surLeMot((await boitesTraits(page))[0], (await boiteMot(page, MOT))!);
-  // Rôle sans accords (Présidence) : mêmes paroles, le caractère n° CAR_MOT est le même.
-  await page.evaluate(() => localStorage.setItem("perf-role-preset", "presidence"));
+  // Accords éteints : mêmes paroles, le caractère n° CAR_MOT est le même.
+  await page.evaluate((u) => { localStorage.setItem("perf-show-chords", "0"); localStorage.setItem(`perf-show-chords-${u}`, "0"); }, IRIS.uid);
   await page.reload();
   await entrer(page);
   await expect.poll(async () => (await boitesTraits(page)).length).toBe(1);

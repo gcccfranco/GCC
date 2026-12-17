@@ -2,7 +2,7 @@
 
 import type { ComponentType, ReactNode, RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { Bookmark, Drum, Guitar, ListMusic, Mic, MicVocal, Pencil, Piano, Play, SlidersHorizontal, Square, Wrench, X } from "lucide-react";
+import { Bookmark, Drum, Guitar, ListMusic, Pencil, Piano, Play, SlidersHorizontal, Square, Wrench, X } from "lucide-react";
 import type { JianpuSheetBlock, SectionBlock } from "@/lib/performance/blocks";
 import { TEMPO_DEPART } from "@/lib/performance/tempo";
 import { useAuMoinsMd, type MenuId } from "./MenuLouange";
@@ -10,8 +10,6 @@ import { useAuMoinsMd, type MenuId } from "./MenuLouange";
 export const ICONES_ROLE: Record<string, ComponentType<{ className?: string }>> = {
   pianiste: Piano,
   guitariste: Guitar,
-  presidence: Mic,
-  choriste: MicVocal,
   batteur: Drum,
 };
 

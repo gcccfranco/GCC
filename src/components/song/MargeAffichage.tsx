@@ -36,7 +36,7 @@ type Props = {
   zh: boolean;
   /** Le chant a une partition 简谱 : sans elle, pas de ligne 简谱 | Paroles. */
   aJianpu: boolean;
-  /** 简谱 | Paroles tel que l'écran le montre, quand il suit autre chose que la clé seule (setlist : paroles par défaut du choriste, RU-4). */
+  /** 简谱 | Paroles tel que l'écran le montre, quand il suit autre chose que la clé seule (setlist, RU-4). */
   jianpuVu?: boolean;
   uid: string | null | undefined;
   mode: "page" | "louange";
@@ -114,7 +114,6 @@ export function MargeAffichage({ ouvert, onFermer, zh, aJianpu, jianpuVu, uid, m
     return () => { ro.disconnect(); window.removeEventListener("resize", mesure); };
   }, [surVolet]);
   const titre = useId();
-  const choriste = !sansRole && (r.role === "choriste" || r.role === "presidence");
   const mention = t("margeAffichage.retenu");
   const vuDejaOuvert = useRef(false);
 
@@ -256,24 +255,20 @@ export function MargeAffichage({ ouvert, onFermer, zh, aJianpu, jianpuVu, uid, m
           </Groupe>}
 
           <Groupe titre={t("margeAffichage.jeLis")} mention={mention}>
-            {!choriste && (
-              <>
-                {/* Page : le bouton « Accords » de la barre double l'interrupteur (B6). */}
-                {mode === "louange" && (
-                  <div className={LIGNE}>
-                    <span className="text-sm">{t("performance.chords")}</span>
-                    <Switch checked={r.accords} onCheckedChange={r.setAccords} aria-label={t("performance.chords")} />
-                  </div>
-                )}
-                {accordsToucher && (
-                  <div className={LIGNE}>
-                    <span className="text-sm">{t("performance.accordsToucher")}</span>
-                    <Switch checked={accordsToucher.on} onCheckedChange={accordsToucher.set} aria-label={t("performance.accordsToucher")} />
-                  </div>
-                )}
-                <ChoixNotation variante="fenetre" />
-              </>
+            {/* Page : le bouton « Accords » de la barre double l'interrupteur (B6). */}
+            {mode === "louange" && (
+              <div className={LIGNE}>
+                <span className="text-sm">{t("performance.chords")}</span>
+                <Switch checked={r.accords} onCheckedChange={r.setAccords} aria-label={t("performance.chords")} />
+              </div>
             )}
+            {accordsToucher && (
+              <div className={LIGNE}>
+                <span className="text-sm">{t("performance.accordsToucher")}</span>
+                <Switch checked={accordsToucher.on} onCheckedChange={accordsToucher.set} aria-label={t("performance.accordsToucher")} />
+              </div>
+            )}
+            <ChoixNotation variante="fenetre" />
             {(avecPinyin ?? zh) && (
               <div className={LIGNE}>
                 <span className="text-sm">{t("performance.pinyin")}</span>
@@ -323,12 +318,10 @@ export function MargeAffichage({ ouvert, onFermer, zh, aJianpu, jianpuVu, uid, m
                     <button type="button" aria-label={t("performance.textLarger")} disabled={r.taille >= MAX_FONT_SCALE} onClick={() => r.setTaille(r.taille + 0.1)} className="grid h-11 w-11 place-items-center rounded-full border border-border text-sm font-semibold disabled:opacity-40">A+</button>
                   </span>
                 </div>
-                {!choriste && (
-                  <div className="space-y-1 py-1">
-                    <p className="text-sm">{t("couleurAccords.titre")}</p>
-                    <ChoixCouleurAccords variante="panneau" sansMention />
-                  </div>
-                )}
+                <div className="space-y-1 py-1">
+                  <p className="text-sm">{t("couleurAccords.titre")}</p>
+                  <ChoixCouleurAccords variante="panneau" sansMention />
+                </div>
               </>
             )}
           </Groupe>

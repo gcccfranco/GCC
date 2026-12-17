@@ -4,7 +4,7 @@
 // d'appareil existant est recopié vers ce compte et la marque `perf-role-migre` (= son uid) est posée ; un autre
 // compte du même appareil n'hérite de rien. Les clés d'appareil ne sont pas effacées (elles servent hors connexion).
 // Stockage en try/catch : indisponible = aucun rôle, question reposée.
-export const ROLE_IDS = ["pianiste", "guitariste", "presidence", "choriste", "batteur"] as const;
+export const ROLE_IDS = ["pianiste", "guitariste", "batteur"] as const;
 export type RolePreset = (typeof ROLE_IDS)[number];
 
 const PRESET = "perf-role-preset";

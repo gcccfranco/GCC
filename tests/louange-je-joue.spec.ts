@@ -97,7 +97,7 @@ async function pointsInertes(page: Page, boite: { x: number; y: number; width: n
   }, { b: boite, ps: parts });
 }
 
-const ROLES = ["Pianiste", "Guitariste", "Présidence", "Choriste", "Batteur"];
+const ROLES = ["Pianiste", "Guitariste", "Batteur"];
 
 test("Je joue : s'ouvre avec la marge Affichage, cinq rôles et « Aucun », le rôle actif coché ; un toucher dedans ne tourne pas la page ; Échap ferme puis quitte", async ({ page }) => {
   await preparer(page, { init: { "perf-role-preset": "guitariste", "perf-font-scale": "1.5" } });

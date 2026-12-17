@@ -60,12 +60,12 @@ test("e. Groupe Paix, Percussion", () => {
   expect(role(d, LINA, { date: D, category: "Groupe Paix" })).toBe("batteur");
 });
 
-test("f. Choriste et Présidence", () => {
+test("f. Choriste et Présidence : plus de vue (retirées le 18/12/2026)", () => {
   const d = vide();
   d.culte = [ligne(12, { 2: LINA, 1: MARC })];
   const s = { date: D, category: "Culte Francophone" };
-  expect(role(d, LINA, s)).toBe("choriste");
-  expect(role(d, MARC, s)).toBe("presidence");
+  expect(role(d, LINA, s)).toBeNull();
+  expect(role(d, MARC, s)).toBeNull();
 });
 
 test("g. Musicien sans préfixe : joue", () => {
@@ -98,7 +98,7 @@ test("i. Campus séance et répétition dédoublonnées", () => {
   // Deux entrées pour le même service (séance, répétition liée par setlistDate), une seule proposition.
   const memeService = findMyServices(d, "Ondine Pradel").filter((e) => (e.setlistDate ?? e.date) === D);
   expect(memeService.map((e) => e.service).sort()).toEqual(["Campus (matin)", "Campus (répét.)"]);
-  expect(role(d, "Ondine Pradel", { date: D, category: "Campus", moment: "matin" })).toBe("choriste");
+  expect(role(d, "Ondine Pradel", { date: D, category: "Campus", moment: "matin" })).toBeNull();
   expect(role(d, "Ondine Pradel", { date: "2026-11-12", category: "Campus", moment: "matin" })).toBeNull();
 });
 
@@ -110,8 +110,9 @@ test("j. Campus matin et soir le même jour", () => {
   ];
   const s = { date: D, category: "Campus" };
   expect(role(d, LINA, { ...s, moment: "matin" })).toBe("pianiste");
-  expect(role(d, LINA, { ...s, moment: "soir" })).toBe("choriste");
-  expect(role(d, LINA, s)).toBeNull();
+  expect(role(d, LINA, { ...s, moment: "soir" })).toBeNull();
+  // Sans moment : le chant du soir n'a plus de vue (18/12/2026), il ne reste que le piano du matin.
+  expect(role(d, LINA, s)).toBe("pianiste");
 });
 
 test("k. deux rôles le même service", () => {
@@ -119,7 +120,7 @@ test("k. deux rôles le même service", () => {
   d.culte = [ligne(12, { 4: LINA, 5: LINA })];
   expect(role(d, LINA, { date: D, category: "Culte Francophone" })).toBeNull();
   d.paix = [ligne(8, { 1: "Yanis Coudert", 3: "Yanis Coudert" })];
-  expect(role(d, "Yanis Coudert", { date: D, category: "Groupe Paix" })).toBe("presidence");
+  expect(role(d, "Yanis Coudert", { date: D, category: "Groupe Paix" })).toBeNull();
 });
 
 test("l. même jour, deux services", () => {

@@ -83,8 +83,7 @@ import { ChoixDestination, type Destination } from "@/components/partition/Choix
 import { adresseVue, lireAdresse, poser, surLaSetlist } from "@/lib/setlist/adresseVue";
 import { demanderPrecache, urlsAGarder } from "@/lib/setlist/gardeServices";
 import { jianpuPngDataUrl, loadJianpuCadrage, loadJianpuChords, loadJianpuManifest, scansAbsentsDuCache, useJianpuManifest } from "@/lib/jianpu/images";
-import { interrupteurAllume, prefPourRole, sheetEnabled } from "@/lib/jianpu/preference";
-import { getRoleSansMigrer } from "@/lib/performance/roleCompte";
+import { interrupteurAllume, sheetEnabled } from "@/lib/jianpu/preference";
 import { aDesRetouches } from "@/lib/jianpu/retouches";
 import { fetchSongAST, type SongContent} from "@/lib/api/songs";
 import { ecrireDernier, ecrireDerniereSetlist } from "@/lib/musiciens/memoire";
@@ -536,9 +535,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     setPersonalKey(id, slug, k);
     setPersonalKeys(getPersonalKeys(id));
   };
-  // « Je joue » de la personne (lu sans migrer, roleCompte.ts) : choriste et présidence ont paroles + pinyin tant que
-  // la préférence 简谱 n'est pas réglée (spec-jianpu-deux-volets.md, JV-1). Le mode louange applique son propre rôle.
-  const jianpuPrefVu = prefPourRole(jianpuPref, getRoleSansMigrer(user?.uid ?? null));
+  const jianpuPrefVu = jianpuPref;
   // Crayon : le bouton de la barre d'outils et, sur téléphone étroit, l'entrée du menu « ⋯ ».
   // Depuis la Liste, il ouvre les partitions au chant lu (Q11) ; en deux volets, elles sont déjà là.
   const toggleCrayon = () => {
