@@ -8,7 +8,7 @@ import { Ilots, type BoutonIlot } from "@/components/musiciens/Ilots";
 import { BarrePoints } from "@/components/musiciens/BarrePoints";
 import { LARGEUR_PANNEAU, useCoquille, useCouche } from "@/components/musiciens/contexteCoquille";
 import { BAS_PASTILLES, usePlacePastilles } from "@/components/musiciens/pastilles";
-import { poserFondApp } from "@/lib/musiciens/fondApp";
+import { poserFondApp, retirerFondApp } from "@/lib/musiciens/fondApp";
 import { FournisseurPhase, Presence, SORTIE_PANNEAU } from "@/components/musiciens/Presence";
 import { PanneauSections } from "@/components/musiciens/PanneauSections";
 import { MenuChant, type AjoutSetlist } from "@/components/musiciens/MenuChant";
@@ -698,7 +698,9 @@ export function PerformanceMode({
   const [sepia, setSepiaEtat] = useState(() => { try { return !!app && localStorage.getItem("perf-sepia") === "1"; } catch { return false; } });
   const themeLecteur: ThemeLecteur = stageTheme === "dark" ? "sombre" : sepia ? "sepia" : "clair";
   // Bandeau de l'heure de l'app installée (C6) : le fond de la page suit le thème du lecteur (fondApp.ts).
-  useEffect(() => { if (app) poserFondApp(themeLecteur); }, [app, themeLecteur]);
+  // Dans le site aussi, le temps du mode louange ; l'app le retire elle-même en sortant (GardeMusiciens).
+  useEffect(() => { poserFondApp(themeLecteur); }, [themeLecteur]);
+  useEffect(() => { if (!app) return retirerFondApp; }, [app]);
   const choisirTheme = (th: ThemeLecteur) => {
     compter("cmd.louange.themeScene");
     setTheme(th === "sombre" ? "dark" : "light");
@@ -2616,7 +2618,7 @@ export function PerformanceMode({
   const variablesRacine = {
     // App Musiciens sur iPad, fenêtre étroite : les pastilles d'iPadOS comptent comme une encoche (C11, pastilles.ts).
     "--sat": app && pastilles && telephone ? `max(env(safe-area-inset-top, 0px), ${BAS_PASTILLES}px)` : "env(safe-area-inset-top, 0px)",
-    "--sab": "env(safe-area-inset-bottom, 0px)",
+    "--sab": "max(env(safe-area-inset-bottom, 0px), var(--sab-retenue, 0px))",
     "--sal": "env(safe-area-inset-left, 0px)",
     "--sar": "env(safe-area-inset-right, 0px)",
     "--couleur-icones": couleurIcones,

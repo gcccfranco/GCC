@@ -175,7 +175,7 @@ export function OptionsAffichage(props: {
       // Pas de `items-center` : sur un écran moins haut que la colonne (iPhone couché), le centrage rejetait le haut hors
       // de la zone qui défile, « Mode d'affichage » était inatteignable (§ 8 n° 8). La colonne se centre par ses marges.
       className={`fixed inset-0 z-[10001] flex overflow-y-auto overscroll-contain backdrop-blur-[30px] ${sort ? "voile-sort" : "voile-entre"} ${sombre ? "bg-black/55" : "bg-white/55"}`}
-      style={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)", paddingLeft: "var(--sal, 0px)", paddingRight: "var(--sar, 0px)" }}
+      style={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "var(--sab)", paddingLeft: "var(--sal, 0px)", paddingRight: "var(--sar, 0px)" }}
       onClick={(e) => { if (e.target === e.currentTarget) onFermer(); }}
       onPointerDown={(e) => e.stopPropagation()}
       onPointerUp={(e) => e.stopPropagation()}

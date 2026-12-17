@@ -214,7 +214,7 @@
     /* Hauteur de la navbar — source unique pour tous les offsets fixed/sticky. */
     --nav-h: calc(58px + var(--sat));
     /* Zone sûre du bas (indicateur d'accueil de l'iPhone), lue par la barre d'onglets. */
-    --sab: env(safe-area-inset-bottom, 0px);
+    --sab: max(env(safe-area-inset-bottom, 0px), var(--sab-retenue, 0px)); /* retenue : MargeBasRetenue.tsx */
     /* Écart entre la barre d'onglets flottante et le bas de l'écran : 14 px sans
        zone sûre ; avec, la barre se pose DANS la zone sûre, 8 px au-dessus de
        l'indicateur d'accueil (qui finit à 13 px du bord). Jamais marge + zone
@@ -1252,10 +1252,34 @@
   .voile-sort { animation: voile-sort 0.16s ease-in forwards; }
 }
 /* App Musiciens, bandeau de l'heure (C6) : sous /musiciens, le fond de la page est celui du thème du lecteur, posé avant
-   le premier dessin (`data-fond-app`, src/lib/musiciens/fondApp.ts). Rien ne se voit de ce fond : la garde couvre l'écran. */
+   le premier dessin (`data-fond-app`, src/lib/musiciens/fondApp.ts) ; le mode louange de GCC fait pareil. La garde couvre
+   l'écran : de ce fond on ne voit que la bande de l'heure, plus bas. */
 :root[data-fond-app="clair"], :root[data-fond-app="clair"] body { background-color: #fff; }
 :root[data-fond-app="sombre"], :root[data-fond-app="sombre"] body { background-color: #000; }
 :root[data-fond-app="sepia"], :root[data-fond-app="sepia"] body { background-color: hsl(42 55.6% 92.94%); }
+/* Feuille ou menu ouvert (react-remove-scroll) : la marge qui remplace la barre de défilement se calcule
+   « fenêtre − page ». Pendant une rotation d'iPhone, la fenêtre a encore l'ancienne largeur : 874 − 402 = 472 px de marge,
+   et la page déborde ou rétrécit (C2, docs/spec-corrections-app-installee.md B8). Au toucher, cette marge vaut toujours 0. */
+@media (pointer: coarse) { html body[data-scroll-locked] { margin-right: 0 !important; } }
+/* Bande de l'heure des apps installées (B8, docs/spec-corrections-app-installee.md). Relevé au simulateur (iOS 26,
+   17/12/2026) : iOS ne lit pas le fond de la page. Sans élément fixe uni en haut, la bande est blanche ou noire selon le
+   réglage de l'appareil, et un flou descend sur la page dès qu'elle défile ; avec une bande fixe, unie, pleine largeur,
+   de 8 px (4 px ne suffisent pas), la bande de l'heure prend sa couleur et le flou disparaît. La transition sert de
+   signal à BandeHeure.tsx, qui remplace l'élément quand sa couleur change. Rien de la page n'est dans ces 8 px au repos. Elle prend le fond de `body`, dont elle est l'enfant direct. */
+[data-bande-heure] { display: none; }
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    [data-bande-heure] { display: block; position: fixed; inset: 0 0 auto; height: 8px; z-index: 10050; pointer-events: none; background-color: inherit; transition: background-color 1ms; }
+    /* Le halo des pages naît en fondu sous la bande : sans cela, elle le coupait d'un trait. */
+    .halo { -webkit-mask-image: linear-gradient(transparent 8px, #000 64px); mask-image: linear-gradient(transparent 8px, #000 64px); }
+    /* iPhone couché : pas de bande de l'heure. */
+    @media (orientation: landscape) and (max-height: 500px) { [data-bande-heure] { display: none; } }
+    /* GCC Louange : les pages d'Outils ont le fond du site, pas celui du lecteur ; au téléphone, un panneau ouvert prend le haut. */
+    :root[data-fond-app]:not(:has([data-performance-mode], [data-fond-lecteur])) [data-bande-heure] { background-color: hsl(var(--background)); }
+    @media (max-width: 767px) { :root:has([data-panneau-musiciens]) [data-bande-heure] { background-color: #1c1c1e; } }
+  }
+}
+@media print { [data-bande-heure] { display: none !important; } }
 /* App Musiciens, thème Sépia (D7) : le fond crème de la planche (#f7f1e3), dans le lecteur seulement ; les couleurs de
    section (--sec-*, zone gelée) ne changent pas. */
 [data-performance-mode][data-sepia], [data-fond-lecteur][data-sepia] { --background: 42 55.6% 92.94%; }

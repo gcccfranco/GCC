@@ -188,7 +188,7 @@ export function GuideFigure({ figure }: { figure: Figure }) {
             if (e.target === e.currentTarget) setOuvert(false);
           }}
         >
-          <div style={{ transformOrigin: origine }} className="capture-feuille flex h-full max-h-full w-full flex-col overflow-hidden bg-card max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)] sm:h-auto sm:w-[92vw] sm:max-w-[1280px] sm:rounded-2xl sm:border sm:border-foreground/15">
+          <div style={{ transformOrigin: origine }} className="capture-feuille flex h-full max-h-full w-full flex-col overflow-hidden bg-card max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[var(--sab)] sm:h-auto sm:w-[92vw] sm:max-w-[1280px] sm:rounded-2xl sm:border sm:border-foreground/15">
             <div className="flex items-start gap-3 border-b border-border px-4 py-2">
               <div className="min-w-0 flex-1">
                 <DialogTitle className="sr-only">{alt || t("guide.agrandirCapture")}</DialogTitle>

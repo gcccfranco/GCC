@@ -1,9 +1,8 @@
-// Bandeau de l'heure de l'app installée (C6, docs/spec-corrections-app-installee.md B8). iOS prend la couleur du
-// bandeau au fond de la page à son premier affichage, puis ne la relit plus (essais du § 8 de la spec App Musiciens :
-// changer le fond en cours de route est sans effet). Ce fond suivait le thème du site, donc le réglage de l'iPhone, et
-// non le thème du lecteur : bandeau blanc au-dessus d'un lecteur sombre, noir au-dessus d'un lecteur clair. Sous
-// /musiciens, le fond de `html` et de `body` est celui du thème du lecteur, posé avant le premier dessin (script en
-// ligne de la mise en page racine) ; rien d'autre n'en dépend, la garde couvre tout l'écran. Règles : globals.css.
+// Fond de page du thème du lecteur (C6, docs/spec-corrections-app-installee.md B8). Le fond de `html` et de `body` suivait
+// le thème du site, non celui du lecteur : la bande de l'heure de l'app installée, qui le montre (`data-bande-heure`,
+// globals.css), était blanche au-dessus d'un lecteur sombre. Sous /musiciens, et le temps du mode louange dans GCC, ce
+// fond est celui du thème du lecteur, posé dès le premier dessin (script en ligne de la mise en page racine) ; rien
+// d'autre n'en dépend, le lecteur couvre tout l'écran.
 
 export type FondApp = "clair" | "sombre" | "sepia";
 const ATTRIBUT = "data-fond-app";

@@ -238,7 +238,7 @@ export function MargeAffichage({ ouvert, onFermer, zh, aJianpu, jianpuVu, uid, m
           )}
           <EnTeteFeuille titre={t("margeAffichage.titre")} titreId={titre} onFermer={onFermer} labelFermer={t("margeAffichage.fermer")} refFermer={fermer} className={`px-4 pt-2${colonne ? "" : " mx-auto w-full max-w-[560px]"}`} />
         </div>
-        <div data-testid="marge-corps" className="min-h-0 flex-1 overflow-y-auto overscroll-contain" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 16px)" }}>
+        <div data-testid="marge-corps" className="min-h-0 flex-1 overflow-y-auto overscroll-contain" style={{ paddingBottom: "calc(var(--sab) + 16px)" }}>
           {/* Feuille pleine largeur : les réglages gardent une colonne de 560 px au plus, centrée (critique CI-11). */}
           <div className={colonne ? undefined : "mx-auto w-full max-w-[560px]"}>
           {!sansRole && <Groupe titre={t("margeAffichage.jeJoue")} mention={mention}>

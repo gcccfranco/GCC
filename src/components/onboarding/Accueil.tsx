@@ -392,7 +392,7 @@ function Ecrans({ mode, notifs, uid, onFermer }: {
           toucheX.current = null;
           if (Math.abs(dx) > 50) aller(etape + (dx < 0 ? 1 : -1));
         }}
-        className="flex h-[100dvh] w-full flex-col bg-background outline-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] md:h-auto md:max-h-[90dvh] md:max-w-md md:rounded-2xl md:shadow-2xl"
+        className="flex h-[100dvh] w-full flex-col bg-background outline-none pt-[env(safe-area-inset-top)] pb-[var(--sab)] md:h-auto md:max-h-[90dvh] md:max-w-md md:rounded-2xl md:shadow-2xl"
       >
         <div className="flex items-center justify-between px-5 pt-4">
           <span className="sr-only">{t("accueil.etape", { n: etape + 1, total })}</span>

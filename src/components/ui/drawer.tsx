@@ -92,7 +92,7 @@ const DrawerBarre = ({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
-    className={cn("shrink-0 flex items-center justify-end gap-2 border-t border-border px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]", className)}
+    className={cn("shrink-0 flex items-center justify-end gap-2 border-t border-border px-4 pt-3 pb-[max(0.75rem,var(--sab))]", className)}
     {...props}
   />
 )

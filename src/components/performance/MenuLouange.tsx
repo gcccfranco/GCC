@@ -152,7 +152,7 @@ export function MenuLouange({
           {titreVisible != null && <DrawerTitle className="sr-only">{titre}</DrawerTitle>}
           <EnTeteFeuille Titre={titreVisible != null ? "h2" : DrawerTitle} titre={titreVisible ?? titre} onFermer={() => onOuvertChange(false)} labelFermer={labelFermer ?? t("common.buttons.close")} className="px-4 pt-3" />
           <ZoneDefilante className="mx-auto w-full max-w-md overflow-y-auto px-4 pt-1 max-h-[calc(85dvh-4rem)]">
-            <div style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom, 0px))" }}>{children}</div>
+            <div style={{ paddingBottom: "calc(1.5rem + var(--sab))" }}>{children}</div>
           </ZoneDefilante>
         </DrawerContent>
       </Drawer>

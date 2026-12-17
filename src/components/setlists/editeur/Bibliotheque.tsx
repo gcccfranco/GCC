@@ -422,7 +422,7 @@ export function Bibliotheque({
       )}
 
       {feuille ? (
-        <div data-barre-bibliotheque className="sticky bottom-0 mt-auto flex items-center justify-between gap-3 border-t border-border bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div data-barre-bibliotheque className="sticky bottom-0 mt-auto flex items-center justify-between gap-3 border-t border-border bg-background pt-3 pb-[max(0.75rem,var(--sab))]">
           <p className="text-sm font-semibold text-foreground">{t("setlists.editeur.nDansLaSetlist", { count: pris.size })}</p>
           <button
             type="button"

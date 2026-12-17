@@ -83,7 +83,7 @@ export function EditeurFeuilles({
       {/* Barre du bas. z-50 : devant la barre d'onglets (z-40, fixée en bas elle aussi) ;
           fond opaque pour qu'elle ne transparaisse pas. */}
       <div data-barre-editeur className="fixed bottom-0 left-[var(--barre-laterale)] right-0 z-50 border-t border-border bg-background">
-        <div className="mx-auto max-w-3xl space-y-2 px-4 pt-2.5 sm:px-7" style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}>
+        <div className="mx-auto max-w-3xl space-y-2 px-4 pt-2.5 sm:px-7" style={{ paddingBottom: "calc(0.75rem + var(--sab))" }}>
           <p role="status" className="min-h-4 text-xs font-medium text-muted-foreground">{statut}</p>
           <div className="flex items-center justify-between gap-3">
             <button

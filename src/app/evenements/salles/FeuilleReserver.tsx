@@ -328,7 +328,7 @@ function Formulaire({ ouverture, fermer, today, langue, occupationsDu, feteDu, n
 
       {/* Pied collant : l’action reste à portée sans faire défiler les neuf salles (critique-design T3a) ; collé au bord
           de la feuille, par-dessus le pb-6 de `FeuilleOuPanneau`. */}
-      <div className="sticky -bottom-6 -mx-4 -mb-6 border-t border-border/60 bg-background px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3">
+      <div className="sticky -bottom-6 -mx-4 -mb-6 border-t border-border/60 bg-background px-4 pb-[max(1.5rem,var(--sab))] pt-3">
         <button
           type="submit"
           disabled={!pret}

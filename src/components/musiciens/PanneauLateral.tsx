@@ -78,7 +78,7 @@ export function PanneauLateral({
           width: plein ? undefined : `min(calc(${largeur}px + var(${cote === "gauche" ? "--sal" : "--sar"}, 0px)), calc(100vw - 48px))`,
           "--largeur-panneau": `${largeur}px`,
           paddingTop: "env(safe-area-inset-top, 0px)",
-          paddingBottom: "env(safe-area-inset-bottom, 0px)",
+          paddingBottom: "var(--sab)",
           paddingLeft: cote === "gauche" || plein ? "var(--sal, 0px)" : undefined,
           paddingRight: cote === "droite" || plein ? "var(--sar, 0px)" : undefined,
         } as React.CSSProperties}

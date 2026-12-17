@@ -81,7 +81,7 @@ export function ResumeSaison({ programme, onSave, jourJCalcule, autre, onErreur 
           <DrawerHeader className="pb-1 text-left">
             <DrawerTitle className="text-xl font-bold">{titre}</DrawerTitle>
           </DrawerHeader>
-          <div className="space-y-5 overflow-y-auto px-4 pt-2 pb-[calc(16px+env(safe-area-inset-bottom))]">
+          <div className="space-y-5 overflow-y-auto px-4 pt-2 pb-[calc(16px+var(--sab))]">
             {montre && (
               <SaisonForm
                 key={`${programme.id}-${montre}`}

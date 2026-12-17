@@ -1,0 +1,73 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Le cadre des deux apps installées (docs/spec-corrections-app-installee.md, B8 et D3) : bande de l'heure, marge du bas,
+// rotation. Ce que fait iOS a été relevé au simulateur le 17/12/2026 ; Chromium ne le fait pas, ces tests le rejouent.
+
+const installee = (page: Page) => page.addInitScript(() => { Object.defineProperty(navigator, "standalone", { value: true }); });
+const ouvrir = async (page: Page) => {
+  await page.goto("/songs");
+  await page.getByRole("searchbox").waitFor();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(3000);
+};
+
+test("bande de l'heure : absente d'un navigateur, remplacée par une neuve quand sa couleur change", async ({ page }) => {
+  await ouvrir(page);
+  const bande = page.locator("[data-bande-heure]");
+  await expect(bande).toHaveCount(1);
+  await expect(bande).toBeHidden();
+  // Les règles d'iOS, posées à la main (globals.css les réserve à l'app installée).
+  await page.addStyleTag({ content: "[data-bande-heure] { display: block !important; position: fixed; inset: 0 0 auto; height: 8px; background-color: inherit; transition: background-color 1ms; }" });
+  await bande.evaluate((el) => { (window as unknown as { avant: Element }).avant = el; });
+  await page.evaluate(() => { document.body.style.backgroundColor = "rgb(0, 0, 0)"; });
+  await expect.poll(() => page.evaluate(() => document.querySelector("[data-bande-heure]") !== (window as unknown as { avant: Element }).avant)).toBe(true);
+  await expect(bande).toHaveCount(1);
+  expect(await bande.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(0, 0, 0)");
+});
+
+test("marge du bas : iOS la rend à 0 au retour de Safari, l'app garde celle d'avant", async ({ page }) => {
+  await installee(page);
+  await ouvrir(page);
+  const marge = () => page.evaluate(() => {
+    const d = document.createElement("div");
+    d.style.cssText = "position:fixed;height:var(--sab)";
+    document.body.appendChild(d);
+    const h = d.offsetHeight;
+    d.remove();
+    return h;
+  });
+  const poser = (px: number) => page.locator("[data-sonde-bas]").evaluate((el, h) => { (el as HTMLElement).style.height = `${h}px`; }, px);
+  expect(await marge(), "rien de retenu : rien d'inventé").toBe(0);
+  await poser(34);
+  await expect.poll(() => page.evaluate(() => Object.values(sessionStorage).includes("34"))).toBe(true);
+  await poser(0);
+  await expect.poll(marge).toBe(34);
+  await poser(34);
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--sab-retenue"))).toBe("");
+});
+
+test("rotation, feuille ouverte : la marge de défilement calculée en pleine rotation n'élargit pas la page (tactile)", async ({ page }) => {
+  await ouvrir(page);
+  test.skip(!(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)), "tactile seulement");
+  await page.addStyleTag({ content: "body[data-scroll-locked] { overflow: hidden !important; margin-right: 472px !important; }" });
+  await page.evaluate(() => document.body.setAttribute("data-scroll-locked", "1"));
+  expect(await page.evaluate(() => [getComputedStyle(document.body).marginRight, document.body.clientWidth === document.documentElement.clientWidth])).toEqual(["0px", true]);
+});
+
+test("rotation : une page qui était en haut y revient, une page défilée ne bouge pas", async ({ page }) => {
+  await installee(page);
+  await ouvrir(page);
+  const v = page.viewportSize()!;
+  const tourner = async (glisse: number) => {
+    const { width, height } = page.viewportSize()!;
+    await page.setViewportSize({ width: height, height: width });
+    await page.evaluate((y) => window.scrollBy(0, y), glisse); // ce que fait iOS
+  };
+  await tourner(62);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => window.scrollTo(0, 900));
+  await page.waitForTimeout(800);
+  await page.setViewportSize(v);
+  await page.waitForTimeout(1200);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(80);
+});

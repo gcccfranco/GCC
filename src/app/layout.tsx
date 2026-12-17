@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { ThemeProvider } from "next-themes";
+import { MargeBasRetenue } from "@/components/layout/MargeBasRetenue";
+import { RotationEnHaut } from "@/components/layout/RotationEnHaut";
+import { BandeHeure } from "@/components/layout/BandeHeure";
 import { SCRIPT_FOND_APP } from "@/lib/musiciens/fondApp";
 import { I18nProvider } from "@/lib/I18nProvider";
 import { Navbar } from "@/components/layout/Navbar";
@@ -75,6 +78,8 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_FOND_APP }} />
       </head>
       <body className="font-sans antialiased min-h-screen">
+        {/* App installée sur iPhone et iPad : la couleur de la bande de l'heure, et pas de flou dessous (globals.css). */}
+        <BandeHeure />
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <I18nProvider>
             {/* Une seule fenêtre de confirmation pour tout le site (agencement v18, R9) : `useConfirmer`. */}
@@ -94,6 +99,8 @@ export default function RootLayout({
               <MobileTabBar />
               {NAVIGATION_2 && <RetenirNav2 />}
               <ViewportLecture />
+              <RotationEnHaut />
+              <MargeBasRetenue />
             </NotificationsProvider>
             <UsageCompteur />
             <EnvoiReglagesCompte />
