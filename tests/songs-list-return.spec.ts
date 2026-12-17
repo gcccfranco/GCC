@@ -41,9 +41,9 @@ async function recordFrames(page: Page) {
 }
 
 const retourParLeBouton = (page: Page) =>
-  // Sur téléphone, le libellé est masqué : le lien se reconnaît à sa flèche.
+  // Sur téléphone, le libellé est masqué : le lien se reconnaît à sa classe (sa flèche a changé de dessin).
   page.evaluate(() =>
-    (document.querySelector('a[href^="/songs"] path[d="M19 12H5m6-7l-7 7 7 7"]')!.closest("a") as HTMLElement).click()
+    document.querySelector<HTMLElement>(".retour-chant")!.click()
   );
 
 for (const [nom, liste, revenir] of [
@@ -80,7 +80,7 @@ for (const [nom, liste, revenir] of [
     // son bouton encore sur la liste), et un chant ouvert sur son scan 简谱
     // n'a pas de h1.
     await page.waitForURL((url) => /^\/songs\/[^/]+\/?$/.test(url.pathname));
-    await page.locator('a[href^="/songs"] path[d="M19 12H5m6-7l-7 7 7 7"]').first().waitFor({ state: "attached" });
+    await page.locator(".retour-chant").first().waitFor({ state: "attached" });
     await page.waitForTimeout(600);
 
     await recordFrames(page);

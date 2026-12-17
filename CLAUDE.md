@@ -24,6 +24,7 @@ Une seule suite Playwright à la fois (ports 3100 à 3103). Commandes de test ra
 ## Vérifier son travail
 - tsc, lint, `npm run validate` pour un `.cho`, puis les specs Playwright touchées et leurs voisines, **sur les trois
   appareils** (ordinateur, téléphone, tablette). Règles des tests : `.claude/rules/tests.md`.
+- **Régime de test d'un lot** (Timothée, 17/12/2026 ; l'emporte sur les deux lignes voisines) : pendant le travail, tsc, lint et les specs touchées sur téléphone et tablette seulement ; une seule passe sur les cinq dispositions à la fin du lot, avant la relecture ; à l'œil, iPhone et iPad seulement, dans le simulateur.
 - Toute modification d'interface se regarde à l'œil, une capture par disposition au moins : téléphone, tablette
   portrait, tablette paysage, ordinateur, plus 1 440 px pour une page de lecture.
 - Tester sur au moins un chant FR et un chant ZH avant de valider une étape.

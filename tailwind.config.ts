@@ -20,6 +20,11 @@ const config: Config = {
       screens: { "2xl": "1400px" },
     },
     extend: {
+      // `min-h-screen` et `h-screen` : la hauteur vraiment visible, pas `100vh`. Dans l'app installée sur iPhone et iPad,
+      // `100vh` compte la bande de l'heure (874 px pour 812 visibles) : toute page courte défilait de 62 px, et une page
+      // ouverte depuis le bas d'une autre y restait calée, titre sous l'heure (docs/spec-corrections-app-installee.md, D1).
+      minHeight: { screen: "100svh" },
+      height: { screen: "100svh" },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
