@@ -631,5 +631,44 @@ corrections nécessaire pour que les bugs n'apparaissent plus ».
   « Voir mes annotations » par compte pas vus ; la vue tirée du planning et le musicien à deux instruments pas essayés ;
   B7 vu sur l'iPhone 17e depuis GCC Louange et non depuis GCC ; l'annotation ancienne simulée, en portrait seulement ;
   S1 jamais vu dans le navigateur du Mac ; S2 jamais refait au simulateur ; captures supprimées au ménage.
-- Les trois corrections du 18/12 ne sont vérifiées que par les tests (téléphone et tablette) et deux captures.
+- S2 (b), « Pour tout le culte » avec ma propre structure, et l'enregistrement de S2 (a) ne se voient pas au
+  simulateur : le relais refuse toute écriture, et le compte d'essai n'a pas de structure à lui sur cette setlist.
+  Seuls les tests les couvrent.
+
+### Vérifié au simulateur le 18/12/2026 (nuit), après les trois corrections
+
+iOS 27.2, un simulateur à la fois : iPhone 18 Pro puis iPad Pro 13 pouces, dans les deux apps installées (GCC et GCC
+Louange), compte de Timothée déjà connecté. Serveur local derrière le relais : 34 écritures refusées, rien dans la base.
+Navigation par la sonde et par de vrais touchers ; chaque point regardé sur une capture. Captures dans
+`captures-verif-18-12/` (hors dépôt : elles montrent de vrais noms). Réglages remis comme avant sur les deux appareils.
+
+| Point | iPhone 18 Pro | iPad Pro 13 |
+|---|---|---|
+| Site, mode louange : « Je joue » = Pianiste, Guitariste, Batteur, Aucun | bon | bon |
+| Site : une vue « choriste » retenue avant se lit comme aucune (accords affichés, interrupteur Accords présent, « Aucun » coché) | bon (clé posée à la main, puis retirée) | pas refait |
+| Site : marge « Affichage » de la page d'un chant et de la setlist (« Notation des accords » présent, aucune des deux vues) | sans objet (pas de marge) | bon |
+| S2 (a), page du chant ouverte depuis la setlist (« Roi des Rois », quatre refrains) : le choix s'affiche, « Seulement ce passage » d'avance | bon | bon |
+| S1, mode louange du site : annotation simulée d'un autre écran, pas dessinée, bandeau affiché | bon (annotation « d'un iPad », 1032 × 1344) | bon (annotation « d'un iPhone », 402 × 812) |
+| S1 : annotation simulée du même écran, dessinée comme avant, pas de bandeau | bon | pas refait |
+| S1 dans GCC Louange : même bandeau, sous les îlots | bon | bon |
+| Bandeau en 中文 (interface passée en chinois, puis remise) | bon, deux lignes, aucun caractère manquant | pas refait |
+| Chant chinois (一生爱你) : scan 简谱 par défaut | bon (GCC Louange) | bon (page du site, bascule « 简谱 \| Paroles » ; GCC Louange) |
+| Options de GCC Louange en 中文 | bon (« 我演奏 : 钢琴手 ») | pas refait |
+| F2 rejoué sur l'iPad (pas fait le 17/12) : n° 2 (Je joue reste après Paroles), n° 6 (éteindre le dernier rallume l'autre), n° 3 et 4 (« Une fois chacune » et Accords éteints tiennent après relance), n° 7, 8, 10, 11 (libellés) | fait le 17/12 | bon |
+
+À savoir :
+
+- Le bandeau de S1 couvre le haut de la page tant que les barres sont affichées : quatre lignes sur l'iPhone (les
+  pastilles, le titre de la première section et sa première ligne d'accords), deux lignes sur l'iPad (les pastilles).
+  Il disparaît avec les barres. À raccourcir ou à déplacer si Timothée le trouve gênant.
+- **Modifier accords et paroles dans GCC Louange : ça n'existe pas encore** (question de Timothée du 18/12). Vu sur
+  l'iPhone : toucher un accord ouvre le dictionnaire (doigtés, Écouter), sans rien modifier ; le menu du chant a une
+  entrée « Ma version » qui ouvre la feuille « Sections » (choisir les sections et leur ordre, pour soi), rien pour les
+  accords ni les paroles. La retouche de ligne (Crayon → Accords ou Paroles) n'existe que sur le site (`EditLineSheet`,
+  pages du chant et de la setlist). C'est le lot BC, à spécifier. Le nom « Ma version » pour une feuille « Sections »,
+  à côté d'une autre entrée « Sections », prête à confusion.
+- Pas vus cette fois non plus : « Transitions » et « Voir mes annotations » retenus par compte ; la vue tirée du
+  planning ; le musicien à deux instruments (le compte d'essai est pianiste partout) ; n° 1 (capo du guitariste), n° 5 et
+  n° 9 sur l'iPad ; B7 dans la vraie app GCC sur l'iPhone 17e et l'iPad mini (non rallumés) ; une vraie ancienne
+  annotation de Timothée (la collection ne se liste pas) ; le navigateur du Mac.
 
