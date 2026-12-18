@@ -2,7 +2,6 @@
 
 import { NAVIGATION_2, origineDuChant } from "@/lib/navigation2";
 import { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
-import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Retour } from "@/components/layout/EnTetePage";
 import { TOUCHER_44, TOUCHER_RANGEE } from "@/lib/toucher44";
@@ -30,8 +29,7 @@ import { useScrollDirection } from "@/hooks/useScrollDirection";
 import { useDeuxVolets } from "@/hooks/useDeuxVolets";
 import { FondDeBarre } from "@/components/layout/FondDeBarre";
 import { keyLike, semitonesTo } from "@/lib/transpose";
-import { idDeSection, structUidAt } from "@/lib/setlist/sectionOrigins";
-import { avecMesCopies, memePassage } from "@/lib/setlist/memePassage";
+import { idDeSection } from "@/lib/setlist/sectionOrigins";
 import { useSearchParams } from "next/navigation";
 import type { SectionItem } from "@/types/song";
 import type { SectionNuance } from "@/types/setList";
@@ -49,19 +47,9 @@ import { canExporterPdfChant, isAdminUser } from "@/lib/access";
 import { todayIso } from "@/lib/scene/dimanches";
 import type { FSSetlist } from "@/types/setList";
 import { useAuth } from "@/lib/firebase/auth";
-import { useProfile } from "@/lib/firebase/users";
 import { compter } from "@/lib/usage";
 import { telechargerBlob } from "@/lib/telecharger";
-import { useMesPartitions } from "@/lib/partition/useMesPartitions";
-import { lire, resoudreConflit } from "@/lib/partition/lecture";
-import { MenuJeLis, LigneMaPartition, LignePartagee } from "@/components/partition/MenuJeLis";
-import { BarreCrayon, type CibleCrayon } from "@/components/partition/BarreCrayon";
-import { EditLineSheet, type EditLineTarget } from "@/components/setlists/EditLineSheet";
-import type { PastillePassage } from "@/lib/setlist/passages";
-import { pastillesDuPlan } from "@/lib/setlist/passages";
-import { replaceSourceLine, insertSourceLineAfter, deleteSourceLines, materializeSectionCopy } from "@/lib/chordpro/editSource";
-import { historyAuthor } from "@/lib/firebase/setlistHistory";
-import type { ChordProLine } from "@/types/chordPro";
+import { lire } from "@/lib/partition/lecture";
 import type { JianpuChords } from "@/types/setList";
 
 interface SongDetailClientProps {
@@ -150,10 +138,7 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
       safeParseParam<number | null>(searchParams.get("item"), null, estNombreOuNul),
     );
     const sourceAdaptee = versionSetlist?.source;
-    // Ma partition (docs/spec-ma-partition.md) : « Je lis » = la mienne, une partagée, l'origine — et celle du culte
-    // quand la page s'ouvre depuis une setlist qui a adapté ce chant. Pas de compte : le chant d'origine, sans menu.
     const { user: compte, loading: authEnCours } = useAuth();
-    const { profile } = useProfile();
     // PDF réservé : sans compte, visible ; connecté non admin, seulement pour l'équipe d'une setlist à venir (lue ici).
     const [equipeAVenir, setEquipeAVenir] = useState<{ uid: string; oui: boolean } | null>(null);
     const uidCompte = compte?.uid;
@@ -166,20 +151,14 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
     }, [uidCompte, admin]);
     // Auth en cours : pas de bouton (sinon un compte sans droit le verrait passer, `user` valant null au départ).
     const pdf = !authEnCours && canExporterPdfChant(compte ?? null, !!equipeAVenir && equipeAVenir.uid === uidCompte && equipeAVenir.oui);
-    const mp = useMesPartitions(compte?.uid, [song.slug]);
-    const mienne = mp.mes[song.slug] ?? null;
-    const lecture = useMemo(
-      () => compte ? lire({
-        origine: song.chordProSource,
-        culte: sourceAdaptee ?? null,
-        mienne,
-        partagees: mp.partagees.filter((p) => p.slug === song.slug),
-        choix: mp.choix[song.slug],
-      }) : null,
-      [compte, song.chordProSource, song.slug, sourceAdaptee, mienne, mp.partagees, mp.choix],
+    // Le site lit la version du culte (lot BC, BC-6, Timothée 18/12/2026) : celle de la setlist d'où la page s'ouvre,
+    // sinon le chant. Ma partition et celles qu'on m'a partagées se lisent dans GCC Louange. Les lignes que le culte a
+    // changées gardent leur signe.
+    const marques = useMemo(
+      () => (compte && sourceAdaptee ? lire({ origine: song.chordProSource, culte: sourceAdaptee, mienne: null, partagees: [] }).marques : undefined),
+      [compte, song.chordProSource, sourceAdaptee],
     );
-    // `source` indéfini : rien de choisi, on garde le comportement d'avant (la version de la setlist, sinon le chant).
-    const sourceLue = lecture && lecture.source !== undefined ? lecture.source : sourceAdaptee;
+    const sourceLue = sourceAdaptee;
     const ast = useMemo(() => parseChordPro(sourceLue ?? song.chordProSource), [sourceLue, song.chordProSource]);
     const isZh = song.language === "zh";
     // Partition 简谱 en image (scan d'origine) — absente pour la plupart des chants
@@ -293,28 +272,12 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
       [customize.structure]
     );
 
-    // Page ouverte d'une setlist (`?structure=`) : sa structure, où mes copies « Seulement ce passage » se voient à leur
-    // passage quand je lis ma partition (S2, docs/spec-corrections-app-installee.md).
+    // Page ouverte d'une setlist (`?structure=`) : sa structure.
     const structureDuLien = useMemo(
       () => safeParseParam<string[] | null>(searchParams.get("structure"), null, estListeDeTextes),
       [searchParams]
     );
-    const maStructure = useMemo(
-      () => (lecture?.valeur === "mienne" && mienne?.structure?.length
-        ? { structure: mienne.structure, origines: mienne.sectionOrigins, ids: ast.sections.map((s) => s.id) } : null),
-      [lecture?.valeur, mienne, ast]
-    );
-    const structureAvecMesCopies = useMemo(
-      () => structureDuLien && avecMesCopies({ structure: structureDuLien, ids: ast.sections.map((s) => s.id) }, maStructure),
-      [structureDuLien, maStructure, ast]
-    );
-    const structureOverride = structureAvecMesCopies ?? defaultStructure;
-    /** Rang, dans la structure où une copie s'écrira (la mienne si j'en ai une, sinon celle affichée), du passage affiché
-     *  au rang `k` ; `null` si ma structure ne le joue pas. */
-    const rangPourMoi = (k: number): number | null =>
-      structureAvecMesCopies && maStructure
-        ? memePassage({ structure: structureAvecMesCopies, origines: maStructure.origines, ids: maStructure.ids }, k, maStructure)?.index ?? null
-        : k;
+    const structureOverride = structureDuLien ?? defaultStructure;
 
     const sectionsNote = useMemo(() => {
       const defaultSectionsNote = Object.fromEntries(
@@ -332,12 +295,8 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
       () => safeParseParam<Record<string, string>>(searchParams.get('sectionKeys'), {}, estObjet),
       [searchParams]
     )
-    // Je lis ma partition, qui a sa propre structure (copie « Seulement ce passage ») : elle s'affiche, sauf `?structure=`.
-    const structureMienne = !searchParams.get("structure") && lecture?.valeur === "mienne" && mienne?.structure?.length ? mienne.structure : null;
-    const avaitStructureMienne = useRef(false);
     useEffect(() => {
-      const base = structureMienne ?? (avaitStructureMienne.current && !searchParams.get("structure") ? buildDefaultStructure(ast.sections).map((s) => s.uid) : structureOverride);
-      avaitStructureMienne.current = !!structureMienne;
+      const base = structureOverride;
       const structure: SectionItem[] = base.map((uid: string, index: number) => {
         const sectionId = idDeSection(uid);
         const cleanUid = uid.match(/-\d+$/) ? uid : `${sectionId}-${index}`;
@@ -348,11 +307,12 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
           note: sectionsNote[cleanUid] ?? sectionsNote[uid] ?? sectionsNote[sectionId] ?? "",
         };
       });
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- structure reposée quand le chant ou la structure du lien change
       setCustomize(prev => ({...prev, structure: structure}))
       // Rejoué quand la version adaptée arrive de la setlist : sa Dernière
       // phrase prend alors son nom dans le panneau.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    },[ast, structureMienne, structureAvecMesCopies]);
+    },[ast, structureDuLien]);
 
     // Ouverte depuis une setlist : la tonalité choisie ici est retenue pour ce
     // chant dans cette setlist, sur cet appareil (reprise en mode louange).
@@ -376,37 +336,6 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
       // eslint-disable-next-line react-hooks/exhaustive-deps -- une seule fois au montage : la tonalité de départ
     }, []);
 
-    // Ma partition : sa tonalité est celle de départ (avant la recommandée), une fois, sauf `?key=` ou setlist (celle du
-    // culte prévaut). Un changement de tonalité ici est enregistré dans ma partition, s'il y en a une (pas de
-    // partition créée pour une tonalité seule : c'est le Crayon, MP-3).
-    const cleSuivie = useRef<string | null>(null);
-    const cleDePartitionPosee = useRef(false);
-    const cleDeMaPartition = lecture?.valeur === "mienne" ? mienne?.key ?? null : null;
-    useEffect(() => {
-      if (!keyReady || !cleDeMaPartition || cleDePartitionPosee.current) return;
-      cleDePartitionPosee.current = true;
-      if (setlistDOrigine || searchParams.get("key") !== null) return;
-      const k = keyLike(originalKey, cleDeMaPartition);
-      cleSuivie.current = k;
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- tonalité de ma partition, posée une fois quand elle arrive
-      setCustomize(prev => ({ ...prev, currentKey: k, semitones: semitonesTo(originalKey, k) }));
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [keyReady, cleDeMaPartition]);
-    useEffect(() => {
-      if (!keyReady) return;
-      if (cleSuivie.current === null) { cleSuivie.current = customize.currentKey; return; }
-      if (cleSuivie.current === customize.currentKey) return;
-      cleSuivie.current = customize.currentKey;
-      // Seulement quand je lis ma partition ; regroupé (plusieurs pas de tonalité = une écriture).
-      if (!mienne || setlistDOrigine || lecture?.valeur !== "mienne") return;
-      const cle = customize.currentKey;
-      const minuteur = window.setTimeout(() => {
-        mp.enregistrer({ ...mienne, key: cle }).catch(() => { /* la page garde la tonalité */ });
-      }, 800);
-      return () => window.clearTimeout(minuteur);
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [keyReady, customize.currentKey]);
-
     useEffect(() => {
       if (!setlistDOrigine || !keyReady) return;
       setPersonalKey(setlistDOrigine, song.slug, customize.currentKey === setlistKey ? null : customize.currentKey);
@@ -416,105 +345,6 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
       () => transposeAST(ast, customize.semitones, customize.currentKey),
       [ast, customize.semitones, customize.currentKey]
     );
-
-    // Crayon (docs/spec-ma-partition.md) : retoucher ce que je lis, toujours pour moi (`partitions/{uid}__{slug}`).
-    // shortcut: « Pour tout le culte » (page ouverte depuis une setlist, `canEditSetlist`) pas offert ici, le chemin
-    // d'écriture de la setlist (`persistOverride`) vit dans SetlistDetailClient ; à extraire avant de l'offrir.
-    const [crayon, setCrayon] = useState(false);
-    const [viseeCrayon, setViseeCrayon] = useState<CibleCrayon>("accord");
-    const [editTarget, setEditTarget] = useState<(EditLineTarget & { srcLine: number; pinyinSrcLine?: number; jianpuSrcLine?: number; repeatedSectionId?: string; structIndex?: number; plan?: PastillePassage[] }) | null>(null);
-    const [repeatScope, setRepeatScope] = useState<"all" | "one">("one");
-    const [enregistrement, setEnregistrement] = useState(false);
-    const [erreurCrayon, setErreurCrayon] = useState(false);
-    const sourceCrayon = sourceLue ?? song.chordProSource;
-    function toucherLigne(line: ChordProLine, sectionUid?: string) {
-      if (line.srcLine === undefined) return;
-      // Section répétée par la structure affichée : le choix « Seulement ce passage | Toutes les répétitions » se propose.
-      let repeatedSectionId: string | undefined;
-      let structIndex: number | undefined;
-      let plan: PastillePassage[] | undefined;
-      const sec = sectionUid ? ast.sections.find((s) => s.lines.some((l) => l.srcLine === line.srcLine)) : undefined;
-      const passages = sec ? structureOverride.map((ov, k) => (ov === sec.id || idDeSection(ov) === sec.id ? k : -1)).filter((k) => k !== -1) : [];
-      if (sec && passages.length > 1) {
-        const j = structureOverride.findIndex((ov, k) => structUidAt(ov, k) === sectionUid);
-        // shortcut: ouverte d'une setlist alors que ma propre structure ne joue pas ce passage → pas de choix, la retouche
-        // vaut pour toutes les répétitions (la copie n'aurait pas de place dans ma structure).
-        if (j !== -1 && (layout === "unique" ? passages : [j]).every((k) => rangPourMoi(k) !== null)) {
-          repeatedSectionId = sec.id;
-          structIndex = j;
-          // « Une fois chacune » : on ne voit pas quel passage on touche, la feuille montre le plan et le demande.
-          if (layout === "unique") {
-            plan = pastillesDuPlan(structureOverride, ast.sections, mienne?.sectionOrigins, sec.id, t);
-            structIndex = undefined;
-          }
-        }
-      }
-      setRepeatScope("one");
-      const displayKey = customize.currentKey;
-      setEditTarget({
-        itemIndex: 0,
-        raw: sourceCrayon.split("\n")[line.srcLine] ?? "",
-        pinyin: line.pinyin ?? null,
-        language: ast.metadata.language === "zh" ? "zh" : "fr",
-        semitones: semitonesTo(originalKey, displayKey),
-        targetKey: displayKey,
-        originalKey,
-        srcLine: line.srcLine,
-        pinyinSrcLine: line.pinyinSrcLine,
-        jianpuSrcLine: line.jianpuSrcLine,
-        repeatedSectionId,
-        structIndex,
-        plan,
-        cible: viseeCrayon,
-      });
-    }
-    /** Ma partition réécrite : `base` = la couche du dessous (celle du culte si la page s'ouvre d'une setlist, sinon le .cho). */
-    async function retoucher(fabriquer: (source: string, t: NonNullable<typeof editTarget>) => string) {
-      if (!compte || !editTarget) return;
-      // « Seulement ce passage » : la section répétée est copiée dans ma source, cette occurrence pointe vers la copie.
-      // La copie se range dans ma structure si j'en ai une, au même passage ; sinon dans celle affichée, qui devient la
-      // mienne (celle de la setlist quand la page en vient : décision déléguée, 18/12).
-      const rang = repeatScope === "one" && editTarget.repeatedSectionId !== undefined && editTarget.structIndex !== undefined
-        ? rangPourMoi(editTarget.structIndex) : null;
-      const mat = rang !== null ? materializeSectionCopy(sourceCrayon, editTarget.repeatedSectionId!) : null;
-      const cible = mat ? {
-        ...editTarget,
-        srcLine: editTarget.srcLine + mat.lineOffset,
-        pinyinSrcLine: editTarget.pinyinSrcLine !== undefined ? editTarget.pinyinSrcLine + mat.lineOffset : undefined,
-        jianpuSrcLine: editTarget.jianpuSrcLine !== undefined ? editTarget.jianpuSrcLine + mat.lineOffset : undefined,
-      } : editTarget;
-      const prochain = fabriquer(mat?.source ?? sourceCrayon, cible);
-      if (prochain === sourceCrayon) {
-        setEditTarget(null);
-        return;
-      }
-      const courante = sourceAdaptee ?? song.chordProSource;
-      setEnregistrement(true);
-      try {
-        await mp.enregistrer({
-          slug: song.slug,
-          ownerUid: compte.uid,
-          ownerName: historyAuthor(profile)?.name ?? "",
-          base: courante,
-          content: prochain === courante ? null : prochain,
-          structure: mat ? (maStructure && structureAvecMesCopies ? maStructure.structure : structureOverride).map((ov, k) => (k === rang ? `${mat.newSectionId}-${k}` : ov)) : mienne?.structure ?? null,
-          sectionOrigins: mat ? { ...mienne?.sectionOrigins, [mat.newSectionId]: editTarget.repeatedSectionId! } : mienne?.sectionOrigins,
-          jianpuChords: mienne?.jianpuChords,
-          key: mienne?.key ?? null,
-          traits: mienne?.traits ?? [],
-          sharedWith: mienne?.sharedWith ?? [],
-          sharedTraits: mienne?.sharedTraits ?? false,
-        });
-        const choisi = mp.choix[song.slug];
-        if (choisi && choisi !== "mienne") mp.choisir(song.slug, "mienne");
-        compter("cmd.chant.maVersion");
-        setEditTarget(null);
-      } catch {
-        setErreurCrayon(true);
-      } finally {
-        setEnregistrement(false);
-      }
-    }
 
     const fontScale = r.taille;
     const disposition = r.disposition;
@@ -552,7 +382,7 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
 
   // Libellés par priorité (spec-barre-chant.md, Q4) : tous, puis ceux des actions seuls, puis
   // aucun — le premier niveau qui tient sur la ligne. Mesuré sur la rangée elle-même : ce qu'elle
-  // porte varie (Retour, Vidéo, Harmonie, Crayon), un seuil fixe la ferait
+  // porte varie (Retour, Vidéo, Harmonie), un seuil fixe la ferait
   // déborder ou cacherait des libellés qui tiennent (globals.css, `data-libelles`).
   const rangeeRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -589,7 +419,7 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
     return () => ro.disconnect();
   }, [isZh, youtubeId, harmonieVue, compte, setlistDOrigine, deuxVolets]);
 
-  // Menu ⋯ (spec-reglages-unifies.md, RU-3) : PDF, Personnaliser, Signaler ; Vidéo, Harmonie, Crayon et Affichage sont dans la barre.
+  // Menu ⋯ (spec-reglages-unifies.md, RU-3) : PDF, Personnaliser, Signaler ; Vidéo, Harmonie et Affichage sont dans la barre.
   const menuChant = <MenuChant pdf={pdf} downloading={downloading} setShowPdfChoice={setShowPdfChoice} setShowPanel={setShowPanel} setShowReport={setShowReport} />;
 
   const ici = useMemo<IciDuChant | undefined>(
@@ -626,7 +456,7 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
             >
               <span className="mot-retour">{t(setlistDOrigine ? "common.header.setlists" : origineNav2 ? origineNav2.libelle : backPath.startsWith("/setlists") ? "common.header.setlists" : "common.header.songs")}</span>
             </Retour>
-            {/* Harmonie · Vidéo · Crayon · Affichage · ⋯ : une seule ligne à toutes les tailles (RU-3) ;
+            {/* Harmonie · Vidéo · Affichage · ⋯ : une seule ligne à toutes les tailles (RU-3) ;
                 les libellés suivent la place de la rangée (globals.css, `.actions-chant`). */}
             <div className="actions-chant ml-auto shrink-0 items-center gap-1">
               {harmonieVue && (
@@ -646,7 +476,7 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
                   <span className="libelle-harmonie">{t("harmonie.idees")}</span>
                 </Button>
               )}
-              <ActionsChant youtubeId={youtubeId} showVideo={showVideo} setShowVideo={setShowVideo} crayon={compte ? crayon : undefined} setCrayon={setCrayon} menuChant={menuChant}>
+              <ActionsChant youtubeId={youtubeId} showVideo={showVideo} setShowVideo={setShowVideo} menuChant={menuChant}>
                 {/* Accords et Pinyin à un toucher, synchronisés avec la marge par le crochet (RU-3, retour du 13/11) */}
                 <Button
                   variant="secondary"
@@ -737,18 +567,6 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
             setBarPinned(true);
           }}
         >
-          {lecture && lecture.options.length > 1 && (
-            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 print:hidden" onClick={(e) => e.stopPropagation()}>
-              <MenuJeLis lecture={lecture} onChoisir={(v) => mp.choisir(song.slug, v)} partage={compte ? { slug: song.slug, uid: compte.uid, setlistId: setlistDOrigine, mp } : undefined} />
-              {lecture.valeur === "mienne" && <LigneMaPartition date={lecture.mienne?.updatedAt} enAttente={mp.enAttente} />}
-              {lecture.options.find((o) => o.valeur === lecture.valeur)?.type === "partagee" && (
-                <LignePartagee
-                  nom={lecture.options.find((o) => o.valeur === lecture.valeur)?.nom} mienne={mienne}
-                  onGarder={() => { const p = mp.partagees.find((x) => x.slug === song.slug && x.ownerUid === lecture.valeur); if (p) mp.garderUneCopie(p, historyAuthor(profile)?.name ?? "").catch(() => {}); }}
-                />
-              )}
-            </div>
-          )}
           {/* L'en-tête du site reste au-dessus du scan (K3) ; le segment « 简谱 · Paroles »
               à droite des pastilles règle la préférence de l'appareil (D5). */}
             <SongView
@@ -823,10 +641,7 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
               sectionKeys={sectionsKeys}
               disposition={disposition}
               layout={layout}
-              sectionOrigins={lecture?.valeur === "mienne" ? mienne?.sectionOrigins : undefined}
-              marques={lecture?.marques}
-              onLineSelect={crayon ? toucherLigne : undefined}
-              onConflit={lecture?.modifiable ? (index, choix) => { mp.enregistrer(resoudreConflit(lecture, index, choix)).catch(() => {}); } : undefined}
+              marques={marques}
             />
         </main>
         {/* Idées d'harmonie du chant (lot 9) : colonne à droite de la partition en grand écran, feuille sinon. */}
@@ -849,43 +664,6 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
         </div>
         </MargeAffichage>
         </div>
-
-        {crayon && (
-          <>
-            <BarreCrayon cible={viseeCrayon} onCible={setViseeCrayon} onTermine={() => { setCrayon(false); setEditTarget(null); }} deuxVolets={deuxVolets} />
-            {/* Dans `body` : la feuille ouverte masque le reste de la page aux lecteurs d'écran, l'alerte doit rester annoncée. */}
-            {erreurCrayon && createPortal(
-              <p role="alert" className="fixed inset-x-4 bottom-[calc(var(--tabbar-bottom)+78px+56px)] z-[60] mx-auto w-fit rounded-full bg-foreground px-4 py-2 text-sm text-background">
-                {t("maPartition.erreurEnregistrement")}
-              </p>,
-              document.body,
-            )}
-            <EditLineSheet
-              target={editTarget}
-              saving={enregistrement}
-              repeatScope={editTarget?.repeatedSectionId !== undefined && !editTarget.plan ? repeatScope : undefined}
-              onRepeatScope={setRepeatScope}
-              passages={editTarget?.plan}
-              passage={editTarget?.plan ? (repeatScope === "all" ? "all" : editTarget.structIndex ?? null) : undefined}
-              onPassage={(p) => {
-                setRepeatScope(p === "all" ? "all" : "one");
-                if (p !== "all") setEditTarget((cur) => (cur ? { ...cur, structIndex: p } : cur));
-              }}
-              onClose={() => { setEditTarget(null); setErreurCrayon(false); }}
-              onSaveLine={(newRaw) => {
-                // Ligne inchangée : rien à copier ni enregistrer.
-                if (editTarget && newRaw === sourceCrayon.split("\n")[editTarget.srcLine]) { setEditTarget(null); return; }
-                return retoucher((source, c) => {
-                const next = replaceSourceLine(source, c.srcLine, newRaw);
-                // Le pinyin est désormais inline dans la ligne → la ligne séparée disparaît.
-                return c.pinyinSrcLine !== undefined ? deleteSourceLines(next, [c.pinyinSrcLine]) : next;
-                });
-              }}
-              onInsertAfter={(newRaw) => retoucher((source, c) => insertSourceLineAfter(source, Math.max(c.srcLine, c.pinyinSrcLine ?? -1), newRaw))}
-              onDeleteLine={() => retoucher((source, c) => deleteSourceLines(source, [c.srcLine, ...(c.pinyinSrcLine !== undefined ? [c.pinyinSrcLine] : []), ...(c.jianpuSrcLine !== undefined ? [c.jianpuSrcLine] : [])]))}
-            />
-          </>
-        )}
 
         {/* Panneau de personnalisation */}
         {showPanel && (

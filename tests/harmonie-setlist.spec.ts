@@ -27,7 +27,7 @@ const MUSICIEN: FakeProfile = {
 
 const SETLIST_ID = "setlist-harmonie";
 const SETLIST_DOC = `setlists/${SETLIST_ID}`;
-// MP-3 : « Essayer dans Ma version » écrit ma partition de ce chant (`versions/{uid}` n'est plus écrit).
+// Ma partition de ce chant (là où « Essayer dans Ma version » écrivait, avant BC-6).
 const VERSION_DOC = `partitions/${MUSICIEN.uid}__abba-pere`;
 
 const item = (over: Record<string, unknown>) => ({
@@ -71,11 +71,6 @@ const ouvrirLesIdees = async (page: Page) => {
   await expect(page.locator("[data-idees-harmonie]")).toBeVisible();
 };
 
-/** Une carte d'un passage : « Essayer dans Ma version » s'applique d'un clic, à ce passage
- *  (H4-1 : plus de « Essayer où ? »). */
-const uneSection = (page: Page) =>
-  page.locator("[data-suggestion]").filter({ has: page.getByRole("button", { name: "Essayer dans Ma version", exact: true }) }).first();
-
 test("un pianiste ouvre les idées d'un chant de la setlist, avec la transition vers le suivant", async ({ page }) => {
   await openPartitions(page);
   await ouvrirLesIdees(page);
@@ -104,62 +99,20 @@ test("« Harmonie » est une puce de 32 px, 12 px au moins, zone de toucher de 4
   await verifierPuce(page.locator('[data-outline-item="1"]').getByRole("button", { name: "Harmonie", exact: true }), info);
 });
 
-test("hors « Ma version », l'idée se lit mais ne s'applique pas", async ({ page }) => {
-  await openPartitions(page);
-  await ouvrirLesIdees(page);
-  await expect(page.getByRole("button", { name: "Essayer dans Ma version" })).toHaveCount(0);
-});
-
-test("« Essayer dans Ma version » écrit dans ma partition, jamais dans la setlist", async ({ page }) => {
+// Lot BC, BC-6 (docs/spec-ma-version-gcc-louange.md) : « Essayer dans Ma version » est parti du site avec « Pour moi » (le
+// site ne lit plus ma version) ; les idées s'y lisent, et le Crayon de qui règle la setlist retouche pour tout le culte.
+test("BC-6 : l'idée se lit mais ne s'applique plus, Crayon fermé ou ouvert ; rien ne s'écrit", async ({ page }) => {
   const db = await openPartitions(page);
-  await basculerMode(page, "Ma version");
   await ouvrirLesIdees(page);
-  const premiere = uneSection(page);
-  // Les accords proposés sont les seconds de la ligne « avant → après ».
-  const apres = await premiere.locator(".font-chord").nth(1).innerText();
-  await premiere.getByRole("button", { name: "Essayer dans Ma version" }).click();
-
-  await expect.poll(() => db.writes.filter((w) => w.path === VERSION_DOC).length).toBeGreaterThan(0);
-  const dernier = db.writes.filter((w) => w.path === VERSION_DOC).pop()!;
-  const premierAccord = apres.split(" – ")[0];
-  expect(String(dernier.data.content), `le nouvel accord ${premierAccord} est écrit`).toContain(`[${premierAccord}]`);
-  expect(
-    db.writes.filter((w) => w.path === SETLIST_DOC || w.path.startsWith(`${SETLIST_DOC}/history`)),
-    "la setlist de la présidence ne bouge pas",
-  ).toHaveLength(0);
-});
-
-test("chant lu sur son scan 简谱 : l'app rappelle de reporter le changement", async ({ page }) => {
-  // Préférence « toujours le scan » : la retouche part bien dans la version
-  // texte, mais l'image ne bouge pas — l'app doit le dire.
-  await page.addInitScript(() => localStorage.setItem("jianpu-sheet-pref", "always"));
-  await openPartitions(page);
-  await basculerMode(page, "Ma version");
-  // Le chant à scan est le second (Abba Père, en premier, n'en a pas).
-  await page.locator('[data-outline-item="2"]').getByRole("button", { name: "Harmonie", exact: true }).click();
-  await expect(page.locator("[data-idees-harmonie]")).toBeVisible();
-  const premiere = page.locator("[data-suggestion]").first();
-  await premiere.getByRole("button", { name: "Essayer dans Ma version" }).click();
-  await expect(page.getByText(/À reporter sur la partition 简谱/)).toBeVisible();
-});
-
-test("chant sans scan 简谱 : pas de rappel « À reporter sur la partition 简谱 »", async ({ page }) => {
-  // Sans préférence stockée, le scan est le défaut — mais Abba Père n'en a pas :
-  // la retouche se voit directement dans la version texte.
-  const db = await openPartitions(page);
-  await basculerMode(page, "Ma version");
-  await page.locator('[data-outline-item="1"]').getByRole("button", { name: "Harmonie", exact: true }).click();
-  await expect(page.locator("[data-idees-harmonie]")).toBeVisible();
-  const premiere = uneSection(page);
-  const enColonne = (await page.locator("[data-harmonie-colonne]").count()) > 0;
-  await premiere.getByRole("button", { name: "Essayer dans Ma version" }).click();
-  // En colonne (grand écran, H4-2), « Essayer » la laisse ouverte ; la feuille, elle, se ferme.
-  if (enColonne) await expect(page.locator("[data-harmonie-colonne]")).toBeVisible();
-  else await expect(page.locator("[data-idees-harmonie]")).toBeHidden();
-  await expect.poll(() => db.writes.some((w) => w.path === VERSION_DOC), "la retouche est bien écrite").toBe(true);
-  // Compte immédiat (sans attente) : le message dure 3 s, un `toHaveCount(0)`
-  // attendrait sa disparition et passerait à tort.
-  expect(await page.getByText(/À reporter sur la partition 简谱/).count()).toBe(0);
+  await expect(page.locator("[data-suggestion]").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Essayer dans Ma version/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await basculerMode(page);
+  await expect(page.locator("[data-barre-crayon]")).toBeVisible();
+  await ouvrirLesIdees(page);
+  await expect(page.locator("[data-suggestion]").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Essayer dans Ma version/ })).toHaveCount(0);
+  expect(db.writes.filter((w) => w.path === VERSION_DOC || w.path === SETLIST_DOC), "ni ma partition ni la setlist").toHaveLength(0);
 });
 
 test("un 升调 se voit au-dessus du scan 简谱, qui ne peut pas le montrer", async ({ page }) => {

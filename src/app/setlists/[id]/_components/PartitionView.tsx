@@ -21,8 +21,6 @@ import { lyricsText } from "@/components/song/copyLyrics";
 import { compter } from "@/lib/usage";
 import { playedSections } from "@/lib/setlist/playedSections";
 import { Button } from "@/components/ui/button";
-import { MenuJeLis, LigneMaPartition, LignePartagee } from "@/components/partition/MenuJeLis";
-import type { PartageProps } from "@/components/partition/PartagerMaPartition";
 import type { Lecture } from "@/lib/partition/lecture";
 import { Check, Copy, Link2, MessageSquare, RotateCcw } from "lucide-react";
 import { TOUCHER_44 } from "@/lib/toucher44";
@@ -98,10 +96,9 @@ export function PartitionsView({
   layout,
   editMode = false,
   versions,
-  retouches,
+  retouchesDuCulte,
   onSelectLine,
   onRevert,
-  onPasserAuCulte,
   onEditJianpu,
   onIdees,
   onIci,
@@ -110,11 +107,6 @@ export function PartitionsView({
   onRetryChant,
   titres,
   lectures,
-  onChoisirLecture,
-  partage,
-  onGarderCopie,
-  onConflit,
-  enAttente = false,
   personalKeys,
   onTonalite,
   onChangerEquipe,
@@ -125,15 +117,8 @@ export function PartitionsView({
   onTonalite?: (slug: string, tonalite: string | null) => void;
   /** « Changer pour toute l'équipe » : seulement pour qui peut éditer la setlist. */
   onChangerEquipe?: (itemIndex: number, tonalite: string) => void;
-  /** Ma partition (docs/spec-ma-partition.md) : par chant, quelle partition se lit, le menu « Je lis » et les signes. */
+  /** Par chant, la lecture du site : la version du culte et ses signes (lot BC, BC-6). */
   lectures?: Record<string, Lecture>;
-  onChoisirLecture?: (itemIndex: number, valeur: string) => void;
-  /** De quoi partager ma partition de ce chant (feuille « Partager ma partition ») ; `undefined` : pas de partage. */
-  partage?: (itemIndex: number, slug: string) => PartageProps | undefined;
-  onGarderCopie?: (itemIndex: number) => void;
-  onConflit?: (itemIndex: number, index: number, choix: "mienne" | "chant") => void;
-  /** Des écritures de ma partition attendent le réseau (« En attente »). */
-  enAttente?: boolean;
   /** Le titre de chaque chant mène à sa page, dans les réglages de la setlist. */
   setlistId: string;
   items: SetlistItem[];
@@ -154,15 +139,11 @@ export function PartitionsView({
    *  du chant (le bandeau garde celle de la présidence) ; badge, sélecteur de
    *  version, partage. */
   versions?: Record<string, SongVersionView>;
-  /** Crayon : ce que chaque chant a de retouché pour moi et pour le culte (puces « Revenir à la présidence » et
-   *  « Rétablir l'original »). */
-  retouches?: (itemIndex: number) => { moi: boolean; culte: boolean };
+  /** Crayon : ce chant a des retouches du culte (puce « Rétablir l'original »). */
+  retouchesDuCulte?: (itemIndex: number) => boolean;
   onSelectLine?: (itemIndex: number, line: ChordProLine, sectionUid?: string) => void;
-  onRevert?: (itemIndex: number, destination: "moi" | "culte") => void;
-  /** Crayon, pour qui règle le culte : « Passer au culte » sous une ligne marquée « moi ». */
-  onPasserAuCulte?: (itemIndex: number, srcLine: number) => void;
-  /** Retouche d'accords sur un scan 简谱 (lot 9) : l'item pour la présidence,
-   *  ma version pour moi — la page tranche. */
+  onRevert?: (itemIndex: number) => void;
+  /** Retouche d'accords sur un scan 简谱 (lot 9), dans l'item de la setlist. */
   onEditJianpu?: (itemIndex: number, next: JianpuChords) => void;
   /** Idées d'harmonie du chant (lot 9) — absent si la personne n'y a pas droit.
    *  Fusion : `slug` dit lequel de ses chants. */
@@ -409,24 +390,18 @@ export function PartitionsView({
             showPinyinGlobal={showPinyinGlobal}
             editMode={editMode}
             version={versions?.[item.songSlug]}
-            retouches={retouches?.(origIndex)}
+            retoucheDuCulte={!!retouchesDuCulte?.(origIndex)}
             disposition={disposition}
             jianpuPref={jianpuPref}
             layout={layout}
             onSelectLine={onSelectLine}
             onRevert={onRevert}
-            onPasserAuCulte={onPasserAuCulte}
             onEditJianpu={onEditJianpu}
             onIdees={onIdees}
             onIci={onIci}
             onRetryChant={onRetryChant}
             titre={titres?.[item.songSlug]}
             lecture={lectures?.[item.songSlug]}
-            onChoisirLecture={onChoisirLecture}
-            partage={partage}
-            onGarderCopie={onGarderCopie}
-            onConflit={onConflit}
-            enAttente={enAttente}
             personalKeys={personalKeys}
             onTonalite={onTonalite}
             onChangerEquipe={onChangerEquipe}
@@ -448,24 +423,18 @@ function NormalSongItem({
   showPinyinGlobal,
   editMode,
   version,
-  retouches,
+  retoucheDuCulte,
   disposition,
   jianpuPref,
   layout: layoutPref,
   onSelectLine,
   onRevert,
-  onPasserAuCulte,
   onEditJianpu,
   onIdees,
   onIci,
   onRetryChant,
   titre,
   lecture,
-  onChoisirLecture,
-  partage,
-  onGarderCopie,
-  onConflit,
-  enAttente,
   personalKeys,
   onTonalite,
   onChangerEquipe,
@@ -475,11 +444,6 @@ function NormalSongItem({
   onTonalite?: (slug: string, tonalite: string | null) => void;
   onChangerEquipe?: (itemIndex: number, tonalite: string) => void;
   lecture?: Lecture;
-  onChoisirLecture?: (itemIndex: number, valeur: string) => void;
-  partage?: (itemIndex: number, slug: string) => PartageProps | undefined;
-  onGarderCopie?: (itemIndex: number) => void;
-  onConflit?: (itemIndex: number, index: number, choix: "mienne" | "chant") => void;
-  enAttente: boolean;
   setlistId: string;
   item: SetlistItem;
   origIndex: number;
@@ -488,13 +452,12 @@ function NormalSongItem({
   showPinyinGlobal: boolean;
   editMode: boolean;
   version?: SongVersionView;
-  retouches?: { moi: boolean; culte: boolean };
+  retoucheDuCulte: boolean;
   disposition: Disposition;
   jianpuPref: JianpuPref;
   layout: PartitionLayout;
   onSelectLine?: (itemIndex: number, line: ChordProLine, sectionUid?: string) => void;
-  onRevert?: (itemIndex: number, destination: "moi" | "culte") => void;
-  onPasserAuCulte?: (itemIndex: number, srcLine: number) => void;
+  onRevert?: (itemIndex: number) => void;
   onEditJianpu?: (itemIndex: number, next: JianpuChords) => void;
   onIdees?: (itemIndex: number) => void;
   onIci?: (itemIndex: number, slug: string | undefined, sectionUid: string, idee?: string, options?: { depuisNom?: boolean; element?: HTMLElement | null }) => void;
@@ -574,14 +537,8 @@ function NormalSongItem({
   // le chant s'affiche en paroles ou en partition.
   const badges = (
     <>
-      {editMode && retouches?.moi && (
-        <button type="button" onClick={() => onRevert?.(origIndex, "moi")} className={PUCE}>
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-          {t("setlists.myVersion.revert")}
-        </button>
-      )}
-      {editMode && retouches?.culte && (
-        <button type="button" onClick={() => onRevert?.(origIndex, "culte")} className={PUCE}>
+      {editMode && retoucheDuCulte && (
+        <button type="button" onClick={() => onRevert?.(origIndex)} className={PUCE}>
           <RotateCcw className="h-3.5 w-3.5" aria-hidden />
           {t("setlists.contentEdit.revert", { defaultValue: "Rétablir l'original" })}
         </button>
@@ -595,11 +552,6 @@ function NormalSongItem({
         >
           {t("harmonie.idees")}
         </button>
-      )}
-      {!editMode && lecture && <MenuJeLis lecture={lecture} onChoisir={(v) => onChoisirLecture?.(origIndex, v)} partage={partage?.(origIndex, item.songSlug)} />}
-      {!editMode && lecture?.valeur === "mienne" && <LigneMaPartition date={lecture.mienne?.updatedAt} enAttente={enAttente} />}
-      {!editMode && lecture && lecture.options.find((o) => o.valeur === lecture.valeur)?.type === "partagee" && onGarderCopie && (
-        <LignePartagee nom={lecture.options.find((o) => o.valeur === lecture.valeur)?.nom} mienne={lecture.mienne ?? null} onGarder={() => onGarderCopie(origIndex)} />
       )}
     </>
   );
@@ -690,8 +642,6 @@ function NormalSongItem({
         apresBandeau={premier ? <AideAccordsEnLigne /> : undefined}
         onLineSelect={editMode ? (line, sectionUid) => onSelectLine?.(origIndex, line, sectionUid) : undefined}
         marques={lecture?.marques}
-        onPasserAuCulte={editMode && onPasserAuCulte ? (srcLine) => onPasserAuCulte(origIndex, srcLine) : undefined}
-        onConflit={!editMode && lecture?.modifiable && onConflit ? (index, choix) => onConflit(origIndex, index, choix) : undefined}
         corps={
           // Partition 简谱 : le scan prend la place des paroles, sous le même
           // en-tête (K3). Structure seule : ni l'un ni l'autre.

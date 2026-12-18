@@ -61,8 +61,10 @@ for (const chant of CHANTS) {
       // RU-3 : ce qui est passé dans la marge « Affichage » ou le menu ⋯ n'est plus dans la barre ; Accords (et Pinyin en ZH) y restent.
       for (const n of ["PDF", "Agrandir le texte", "Réduire le texte"]) await expect(b.getByRole("button", { name: n, exact: true })).toHaveCount(0);
 
-      // Spec RU-3 : ←, puis à droite Harmonie, Vidéo, Crayon, Accords, Pinyin (ZH), Affichage et ⋯ ; tous sur la même ligne.
-      const noms = ["Harmonie", ...(chant.video ? ["Vidéo"] : []), "Crayon", "Accords", ...(chant.zh ? ["Pinyin"] : []), "Affichage", "Plus d'actions"];
+      // Spec RU-3 : ←, puis à droite Harmonie, Vidéo, Accords, Pinyin (ZH), Affichage et ⋯ ; tous sur la même ligne.
+      // Lot BC, BC-6 : le Crayon (« pour moi ») n'est plus sur la page du chant, il est dans GCC Louange.
+      await expect(b.getByRole("button", { name: "Crayon", exact: true })).toHaveCount(0);
+      const noms = ["Harmonie", ...(chant.video ? ["Vidéo"] : []), "Accords", ...(chant.zh ? ["Pinyin"] : []), "Affichage", "Plus d'actions"];
       const boites = await Promise.all(noms.map((n) => b.getByRole("button", { name: n, exact: true }).boundingBox()));
       // En deux volets (grand écran) le retour est masqué : la ligne se mesure alors sur Harmonie.
       const retour = (await b.locator(".retour-chant").boundingBox()) ?? boites[0]!;

@@ -1,20 +1,25 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
+import { musicien, signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
+import { onStage } from "./helpers/louange";
+import { attendreLecteur, montrerIlots } from "./helpers/musiciens";
 
 // Ma partition, tranche MP-4 (docs/spec-ma-partition.md, « Partage ») : la feuille « Partager ma partition », la
-// lecture d'une partition partagée, « Garder une copie », le retrait du partage, « toutes mes partitions ». Base
-// simulée, deux comptes fictifs. Agencement (feuille du bas / popover) : dans SPECS_GRAND_ECRAN.
+// lecture d'une partition partagée, le retrait du partage, « toutes mes partitions ». Lot BC, BC-6
+// (docs/spec-ma-version-gcc-louange.md) : le partage n'est plus sur le site ; ces tests passent par GCC Louange
+// (Options d'affichage › Version lue), en complément de tests/app-musiciens-partage.spec.ts, et le dernier vérifie
+// l'absence sur le site. Base simulée, deux comptes fictifs. Agencement (feuille du bas) : dans SPECS_GRAND_ECRAN.
 
 const AMBRE: FakeProfile = {
   uid: "uid-ambre", email: "ambre.quere@example.invalid", firstName: "Ambre", lastName: "Quéré", planningName: "Ambre Q.",
-  serviceRoles: { "Culte Francophone": ["musicien"] },
+  serviceRoles: { "Culte Francophone": ["musicien"] }, ...musicien("piano"),
 };
 const BASTIEN: FakeProfile = {
   uid: "uid-bastien", email: "bastien.roussel@example.invalid", firstName: "Bastien", lastName: "Roussel", planningName: "Bastien R.",
-  serviceRoles: { "Culte Francophone": ["musicien"] },
+  serviceRoles: { "Culte Francophone": ["musicien"] }, ...musicien("guitare"),
 };
-const profilDoc = (p: FakeProfile) => ({ email: p.email, firstName: p.firstName, lastName: p.lastName, planningName: p.planningName, serviceRoles: p.serviceRoles ?? {} });
+/** Le document `users/{uid}` d'un compte, tel que l'autre session le lit (équipes comprises : l'app est réservée aux musiciens). */
+const profilDoc = ({ uid: _uid, ...reste }: FakeProfile) => reste;
 
 const ABBA = readFileSync("content/songs/abba-pere.cho", "utf8");
 const ZH = readFileSync("content/songs/一生爱你.cho", "utf8");
@@ -42,11 +47,12 @@ const SERVICE = {
 };
 const DOCS_DE_AMBRE = { [`users/${BASTIEN.uid}`]: profilDoc(BASTIEN), "setlists/partage-sl": SERVICE };
 
-const sansAide = (page: Page) => page.addInitScript(() => localStorage.setItem("accords-aide-vue", "1"));
 const enParoles = (page: Page) => page.addInitScript(() => localStorage.setItem("jianpu-sheet-pref", "never"));
-const feuille = (page: Page) => page.locator('[data-testid="partage-feuille"], [data-testid="partage-popover"]');
+const feuille = (page: Page) => page.locator('[data-testid="partage-feuille"]');
 const case_ = (page: Page, nom: string) => feuille(page).getByRole("checkbox", { name: nom, exact: true });
-const lu = (page: Page, mot: string) => page.getByText(mot).first();
+const lu = (page: Page, mot: string) => onStage(page, "[data-copy-line]").filter({ hasText: mot }).first();
+const versions = (page: Page) => page.locator("[data-je-joue-partition]");
+const chantSeul = (slug: string) => `/musiciens/chants/${encodeURIComponent(slug)}`;
 
 async function capture(page: Page, name: string) {
   const dir = process.env.PW_CAPTURES;
@@ -55,16 +61,25 @@ async function capture(page: Page, name: string) {
   await page.screenshot({ path: `${dir}/${name}-${test.info().project.name}.png` });
 }
 
+/** GCC Louange, en paroles, le lecteur prêt et ses îlots montrés. */
 async function ouvrir(page: Page, qui: FakeProfile, docs: Record<string, Record<string, unknown>>, vers: string, db?: FakeDb) {
-  await sansAide(page);
+  await enParoles(page);
+  await page.addInitScript((uid) => {
+    localStorage.setItem("perf-barre-vue", "1");
+    localStorage.setItem(`perf-role-asked-${uid}`, "1");
+    localStorage.setItem("perf-retouche-aide-vue", "1");
+  }, qui.uid);
   await page.clock.setFixedTime(new Date("2026-10-01T10:00:00"));
   await page.route(/docs\.google\.com\/spreadsheets/, (route) => {
     const nom = new URL(route.request().url()).searchParams.get("sheet") ?? "";
     return route.fulfill({ status: 200, contentType: "text/csv", body: FEUILLES[nom] ?? "" });
   });
-  return signInAs(page, qui, docs, vers, db);
+  const base = await signInAs(page, qui, docs, vers, db);
+  await attendreLecteur(page);
+  await montrerIlots(page);
+  return base;
 }
-/** Une seconde session (autre compte) sur la même base. */
+/** Une seconde session (autre compte) de l'app sur la même base. */
 async function autreSession(browser: Browser, page: Page, qui: FakeProfile, vers: string, db: FakeDb, docs: Record<string, Record<string, unknown>> = {}) {
   const { defaultBrowserType: _ignore, ...use } = test.info().project.use as Record<string, unknown>;
   const contexte = await browser.newContext({ ...(use as object), baseURL: new URL(page.url()).origin });
@@ -72,79 +87,65 @@ async function autreSession(browser: Browser, page: Page, qui: FakeProfile, vers
   await ouvrir(p, qui, docs, vers, db);
   return { page: p, fermer: () => contexte.close() };
 }
-const menuJeLis = (page: Page) => page.getByRole("button", { name: /^Je lis/ }).first();
-async function choisirDansLeMenu(page: Page, entree: string) {
-  await menuJeLis(page).click();
-  await page.getByRole("menuitemradio", { name: entree, exact: true }).click();
+async function ouvrirVersionLue(page: Page) {
+  await montrerIlots(page);
+  await page.locator('[data-ilot-bouton="options"]').click();
+  await page.locator('[data-options-affichage] [data-option="lecture"]').click();
+  await expect(versions(page)).toBeVisible();
 }
 async function ouvrirLaFeuille(page: Page) {
-  await choisirDansLeMenu(page, "Partager ma partition…");
+  await ouvrirVersionLue(page);
+  await page.locator("[data-partager-partition]").click();
   await expect(feuille(page)).toBeVisible();
+}
+/** Une retouche au Crayon de l'app : « Modifier accords et paroles », « Paroles », la ligne, ses paroles changées, « Valider ». */
+async function retoucher(page: Page, de: string, vers: string) {
+  await montrerIlots(page);
+  const annoter = page.locator('[data-ilot-bouton="annoter"]');
+  if (await annoter.count()) await annoter.click();
+  else {
+    await page.locator('[data-ilot-bouton="outils"]').click();
+    await page.locator('[data-outil="annoter"]').click();
+  }
+  await page.locator("[data-retouche-bascule] button").click();
+  await page.locator('[data-outil-retouche="paroles"]').click();
+  await onStage(page, "[data-ligne-crayon]").filter({ hasText: de }).first().click();
+  const f = page.locator("[data-vaul-drawer][role=dialog]");
+  const champ = f.locator("textarea");
+  await champ.fill((await champ.inputValue()).replace(de, vers));
+  await f.getByRole("button", { name: "Valider", exact: true }).click();
+  await f.getByRole("button", { name: "Valider", exact: true }).click();
+  await expect(f).toBeHidden();
 }
 
 test("A partage sa partition avec B ; B la lit sous « Partition de A » et suit une retouche de A", async ({ page, browser }) => {
-  const db = await ouvrir(page, AMBRE, { ...DOCS_DE_AMBRE, [CHEMIN_ABBA]: DOC_ABBA }, "/songs/abba-pere");
+  const db = await ouvrir(page, AMBRE, { ...DOCS_DE_AMBRE, [CHEMIN_ABBA]: DOC_ABBA }, chantSeul("abba-pere"));
+  await expect(lu(page, "flottait")).toBeVisible({ timeout: 20_000 });
   await ouvrirLaFeuille(page);
   await feuille(page).getByRole("searchbox").fill("Bastien");
   await case_(page, "Bastien R.").click();
   await expect.poll(() => db.doc(CHEMIN_ABBA)?.sharedWith).toEqual([BASTIEN.uid]);
   await expect(case_(page, "Bastien R.")).toBeChecked();
   await expect(feuille(page).getByRole("switch", { name: "Inclure mes traits" })).not.toBeChecked();
-  await page.keyboard.press("Escape");
+  await feuille(page).getByRole("button", { name: "Fermer" }).click();
+  await expect(feuille(page)).toHaveCount(0);
 
-  const b = await autreSession(browser, page, BASTIEN, "/songs/abba-pere", db, { [`users/${AMBRE.uid}`]: profilDoc(AMBRE) });
+  const b = await autreSession(browser, page, BASTIEN, chantSeul("abba-pere"), db, { [`users/${AMBRE.uid}`]: profilDoc(AMBRE) });
   try {
-    await expect(lu(b.page, "planait")).toBeVisible();
-    await choisirDansLeMenu(b.page, "Partition de Ambre Q.");
+    await expect(lu(b.page, "planait")).toBeVisible({ timeout: 20_000 });
+    await ouvrirVersionLue(b.page);
+    await versions(b.page).getByRole("radio", { name: "Partition de Ambre Q." }).click();
     await expect(lu(b.page, "flottait")).toBeVisible();
     await expect.poll(() => db.doc(`partitions/${BASTIEN.uid}__choix`)).toMatchObject({ choices: { "abba-pere": AMBRE.uid } });
 
-    // A retouche à son tour : B, qui relit la page, suit.
-    await page.getByRole("button", { name: "Crayon", exact: true }).filter({ visible: true }).first().click();
-    await page.getByRole("button", { name: "Paroles", exact: true }).click();
-    await page.getByRole("button").filter({ hasText: "flottait" }).first().click();
-    const champ = page.getByRole("dialog").first().locator("textarea");
-    await champ.fill((await champ.inputValue()).replace("flottait", "glissait"));
-    await page.getByRole("dialog").first().getByRole("button", { name: "Valider", exact: true }).click();
-    await page.getByRole("dialog").first().getByRole("button", { name: "Valider", exact: true }).click();
+    // A retouche à son tour : B, qui rouvre le chant, suit.
+    await retoucher(page, "flottait", "glissait");
     await expect.poll(() => String(db.doc(CHEMIN_ABBA)?.content)).toContain("glissait");
     await b.page.reload();
-    await expect(lu(b.page, "glissait")).toBeVisible();
+    await expect(lu(b.page, "glissait")).toBeVisible({ timeout: 30_000 });
   } finally {
     await b.fermer();
   }
-});
-
-test("B « Garde une copie » : la partition de A devient la sienne et son choix passe à « Ma partition »", async ({ page }) => {
-  const db = await ouvrir(page, BASTIEN, {
-    [`users/${AMBRE.uid}`]: profilDoc(AMBRE),
-    [CHEMIN_ABBA]: { ...DOC_ABBA, sharedWith: [BASTIEN.uid] },
-    [`partitions/${BASTIEN.uid}__choix`]: { choices: { "abba-pere": AMBRE.uid }, partageTout: [] },
-  }, "/songs/abba-pere");
-  await expect(lu(page, "flottait")).toBeVisible();
-  await page.getByRole("button", { name: "Garder une copie", exact: true }).click();
-  await expect.poll(() => db.doc(`partitions/${BASTIEN.uid}__abba-pere`)).toMatchObject({ ownerUid: BASTIEN.uid, content: MA_ABBA, sharedWith: [] });
-  await expect.poll(() => db.doc(`partitions/${BASTIEN.uid}__choix`)).toMatchObject({ choices: { "abba-pere": "mienne" } });
-  await expect(menuJeLis(page)).toContainText("Ma partition");
-  await expect(page.getByRole("button", { name: "Garder une copie", exact: true })).toHaveCount(0);
-});
-
-test("« Garder une copie » devant une partition retouchée : une confirmation, Annuler la garde", async ({ page }) => {
-  const [chemin, doc] = partition(BASTIEN, "abba-pere", ABBA, ABBA.replace("planait", "glissait"));
-  const db = await ouvrir(page, BASTIEN, {
-    [`users/${AMBRE.uid}`]: profilDoc(AMBRE),
-    [CHEMIN_ABBA]: { ...DOC_ABBA, sharedWith: [BASTIEN.uid] },
-    [chemin]: doc,
-    [`partitions/${BASTIEN.uid}__choix`]: { choices: { "abba-pere": AMBRE.uid }, partageTout: [] },
-  }, "/songs/abba-pere");
-  await page.getByRole("button", { name: "Garder une copie", exact: true }).click();
-  const alerte = page.getByRole("alertdialog");
-  await expect(alerte).toContainText("Remplacer ma partition ?");
-  await alerte.getByRole("button", { name: "Annuler" }).click();
-  expect(String(db.doc(chemin)?.content)).toContain("glissait");
-  await page.getByRole("button", { name: "Garder une copie", exact: true }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Garder une copie", exact: true }).click();
-  await expect.poll(() => String(db.doc(chemin)?.content)).toContain("flottait");
 });
 
 test("A retire le partage : B, sans copie, retombe sur le chant d'origine", async ({ page, browser }) => {
@@ -152,26 +153,26 @@ test("A retire le partage : B, sans copie, retombe sur le chant d'origine", asyn
     ...DOCS_DE_AMBRE,
     [CHEMIN_ABBA]: { ...DOC_ABBA, sharedWith: [BASTIEN.uid] },
     [`partitions/${BASTIEN.uid}__choix`]: { choices: { "abba-pere": AMBRE.uid }, partageTout: [] },
-  }, "/songs/abba-pere");
+  }, chantSeul("abba-pere"));
   await ouvrirLaFeuille(page);
   await expect(case_(page, "Bastien R.")).toBeChecked();
   await case_(page, "Bastien R.").click();
   await expect.poll(() => db.doc(CHEMIN_ABBA)?.sharedWith).toEqual([]);
-  await page.keyboard.press("Escape");
 
-  const b = await autreSession(browser, page, BASTIEN, "/songs/abba-pere", db, { [`users/${AMBRE.uid}`]: profilDoc(AMBRE) });
+  const b = await autreSession(browser, page, BASTIEN, chantSeul("abba-pere"), db, { [`users/${AMBRE.uid}`]: profilDoc(AMBRE) });
   try {
-    await expect(lu(b.page, "planait")).toBeVisible();
-    await expect(b.page.getByText("flottait")).toHaveCount(0);
-    await expect(menuJeLis(b.page)).toHaveCount(0);
+    await expect(lu(b.page, "planait")).toBeVisible({ timeout: 20_000 });
+    await expect(onStage(b.page, "[data-copy-line]").filter({ hasText: "flottait" })).toHaveCount(0);
+    await b.page.locator('[data-ilot-bouton="options"]').click();
+    await expect(b.page.locator("[data-options-affichage]")).toBeVisible();
+    await expect(b.page.getByText("Partition de Ambre Q.")).toHaveCount(0);
   } finally {
     await b.fermer();
   }
 });
 
 test("« toutes mes partitions » : les partitions présentes, puis une partition neuve, sont partagées avec B", async ({ page }) => {
-  await enParoles(page);
-  const db = await ouvrir(page, AMBRE, { ...DOCS_DE_AMBRE, [CHEMIN_ZH]: DOC_ZH }, `/songs/${encodeURIComponent("一生爱你")}`);
+  const db = await ouvrir(page, AMBRE, { ...DOCS_DE_AMBRE, [CHEMIN_ZH]: DOC_ZH }, chantSeul("一生爱你"));
   await ouvrirLaFeuille(page);
   await feuille(page).getByRole("searchbox").fill("Bastien");
   await case_(page, "Bastien R.").click();
@@ -180,17 +181,14 @@ test("« toutes mes partitions » : les partitions présentes, puis une partitio
   await expect.poll(() => db.doc(CHEMIN_ZH)?.sharedWith).toEqual([BASTIEN.uid]);
 
   // Une partition neuve (une première retouche sur un autre chant) la reçoit à sa création.
-  await page.goto("/songs/abba-pere");
-  await page.getByRole("button", { name: "Crayon", exact: true }).filter({ visible: true }).first().click();
-  await page.getByRole("button", { name: "Paroles", exact: true }).click();
-  await page.getByRole("button").filter({ hasText: "planait" }).first().click();
-  const champ = page.getByRole("dialog").first().locator("textarea");
-  await champ.fill((await champ.inputValue()).replace("planait", "flottait"));
-  await page.getByRole("dialog").first().getByRole("button", { name: "Valider", exact: true }).click();
-  await page.getByRole("dialog").first().getByRole("button", { name: "Valider", exact: true }).click();
+  await page.goto(chantSeul("abba-pere"));
+  await attendreLecteur(page);
+  await expect(lu(page, "planait")).toBeVisible({ timeout: 20_000 });
+  await retoucher(page, "planait", "flottait");
   await expect.poll(() => db.doc(CHEMIN_ABBA)?.sharedWith).toEqual([BASTIEN.uid]);
 
   // Décocher « toutes » retire B des deux, et du document de choix.
+  await page.locator("[data-crayon-barre]").getByRole("button", { name: "Terminé" }).click();
   await ouvrirLaFeuille(page);
   await feuille(page).getByRole("checkbox", { name: "Partager toutes mes partitions avec cette personne : Bastien R.", exact: true }).click();
   await expect.poll(() => db.doc(`partitions/${AMBRE.uid}__choix`)?.partageTout).toEqual([]);
@@ -198,39 +196,32 @@ test("« toutes mes partitions » : les partitions présentes, puis une partitio
 });
 
 test("chant ZH : B lit la partition de A, avec son texte chinois", async ({ page, browser }) => {
-  await enParoles(page);
-  const adresse = `/songs/${encodeURIComponent("一生爱你")}`;
-  const db = await ouvrir(page, AMBRE, { ...DOCS_DE_AMBRE, [CHEMIN_ZH]: DOC_ZH }, adresse);
+  const db = await ouvrir(page, AMBRE, { ...DOCS_DE_AMBRE, [CHEMIN_ZH]: DOC_ZH }, chantSeul("一生爱你"));
   await ouvrirLaFeuille(page);
   await feuille(page).getByRole("searchbox").fill("Bastien");
   await case_(page, "Bastien R.").click();
   await expect.poll(() => db.doc(CHEMIN_ZH)?.sharedWith).toEqual([BASTIEN.uid]);
   await capture(page, "partage-feuille-zh");
-  await page.keyboard.press("Escape");
 
-  const b = await autreSession(browser, page, BASTIEN, adresse, db, { [`users/${AMBRE.uid}`]: profilDoc(AMBRE) });
+  const b = await autreSession(browser, page, BASTIEN, chantSeul("一生爱你"), db, { [`users/${AMBRE.uid}`]: profilDoc(AMBRE) });
   try {
-    await enParoles(b.page);
-    await b.page.reload();
-    await choisirDansLeMenu(b.page, "Partition de Ambre Q.");
-    await expect(b.page.getByText("寶").first()).toBeVisible();
+    await ouvrirVersionLue(b.page);
+    await versions(b.page).getByRole("radio", { name: "Partition de Ambre Q." }).click();
+    await expect(lu(b.page, "寶")).toBeVisible();
   } finally {
     await b.fermer();
   }
 });
 
-test("la feuille : l'équipe du service (moi exclu), les traits, la disposition (feuille au téléphone, popover ailleurs)", async ({ page }, info) => {
-  const db = await ouvrir(page, AMBRE, { ...DOCS_DE_AMBRE, [CHEMIN_ABBA]: DOC_ABBA }, "/songs/abba-pere?setlist=partage-sl");
+test("la feuille, dans une setlist : l'équipe du service (moi exclu), les traits, la feuille du bas à toutes les tailles", async ({ page }) => {
+  const db = await ouvrir(page, AMBRE, { ...DOCS_DE_AMBRE, [CHEMIN_ABBA]: DOC_ABBA }, "/musiciens/setlists/partage-sl?chant=1");
   await ouvrirLaFeuille(page);
   const ouverte = feuille(page);
   await expect(ouverte.getByText("Partager ma partition", { exact: true }).first()).toBeVisible();
   await expect(ouverte.getByText("Ce dimanche avec toi")).toBeVisible();
   await expect(case_(page, "Bastien R.")).toBeVisible();
   await expect(case_(page, "Ambre Q.")).toHaveCount(0);
-  const telephone = info.project.name === "telephone";
-  await expect(page.getByTestId("partage-feuille")).toHaveCount(telephone ? 1 : 0);
-  await expect(page.getByTestId("partage-popover")).toHaveCount(telephone ? 0 : 1);
-  if (!telephone) expect(Math.round((await page.getByTestId("partage-popover").boundingBox())!.width)).toBe(380);
+  await expect(page.getByTestId("partage-popover"), "dans l'app, jamais le popover du site").toHaveCount(0);
   const fermer = ouverte.getByRole("button", { name: "Fermer" });
   expect((await fermer.boundingBox())!.width).toBeGreaterThanOrEqual(44);
   expect((await fermer.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -244,9 +235,21 @@ test("la feuille : l'équipe du service (moi exclu), les traits, la disposition 
   await expect(feuille(page)).toHaveCount(0);
 });
 
-test("sans partition à moi, le menu « Je lis » n'offre pas « Partager ma partition… »", async ({ page }) => {
-  await ouvrir(page, BASTIEN, { [`users/${AMBRE.uid}`]: profilDoc(AMBRE), [CHEMIN_ABBA]: { ...DOC_ABBA, sharedWith: [BASTIEN.uid] } }, "/songs/abba-pere");
-  await menuJeLis(page).click();
-  await expect(page.getByRole("menuitemradio", { name: "Partition de Ambre Q.", exact: true })).toBeVisible();
-  await expect(page.getByRole("menuitemradio", { name: "Partager ma partition…" })).toHaveCount(0);
+test("BC-6, sur le site : ni « Partager ma partition… », ni « Garder une copie », ni la partition qu'on m'a partagée ; le partage reste dans la base", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("accords-aide-vue", "1"));
+  await page.route(/docs\.google\.com\/spreadsheets/, (route) => route.fulfill({ status: 200, contentType: "text/csv", body: "" }));
+  const [mien, doc] = partition(BASTIEN, "abba-pere", ABBA, ABBA.replace("planait", "voguait"));
+  const db = await signInAs(page, BASTIEN, {
+    [`users/${AMBRE.uid}`]: profilDoc(AMBRE),
+    [CHEMIN_ABBA]: { ...DOC_ABBA, sharedWith: [BASTIEN.uid] },
+    [mien]: doc,
+    [`partitions/${BASTIEN.uid}__choix`]: { choices: { "abba-pere": AMBRE.uid }, partageTout: [] },
+  }, "/songs/abba-pere");
+  await expect(page.locator("[data-copy-line]", { hasText: "planait" }).first()).toBeVisible();
+  await expect(page.locator("[data-copy-line]", { hasText: /flottait|voguait/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Je lis/ })).toHaveCount(0);
+  await expect(page.getByText(/Partager ma partition|Garder une copie|Partition de Ambre/)).toHaveCount(0);
+  await expect(feuille(page)).toHaveCount(0);
+  expect(db.writes.filter((w) => w.path.startsWith("partitions/"))).toEqual([]);
+  expect(db.doc(CHEMIN_ABBA)?.sharedWith).toEqual([BASTIEN.uid]);
 });

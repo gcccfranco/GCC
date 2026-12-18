@@ -609,8 +609,6 @@
       "modifiedHidden": "Adaptation masquée par le 简谱"
     },
     "myVersion": {
-      "revert": "Revenir à la présidence",
-      "revertConfirm": "Ta version de ce chant sera perdue. La setlist de la présidence n'est pas touchée.",
       "sections": "Sections",
       "sectionsHint": "Choisis les sections à voir et leur ordre, pour toi seul. Le bandeau et la liste gardent la structure de la présidence.",
       "sectionsHintSeul": "Choisis les sections à voir et leur ordre, pour toi seul.",
@@ -1284,15 +1282,15 @@
       },
       "maVersion": {
         "title": "Ma version d'un chant",
-        "for": "Tous ceux qui voient la setlist",
-        "body": "Dans la vue partitions, tu peux te faire **ta version** d'un chant, pour cette setlist seulement : choisir les sections et leur ordre, retoucher accords et paroles. Rien ne change pour les autres.",
+        "for": "Les musiciens, dans GCC Louange",
+        "body": "Ta **version** d'un chant se prépare et se lit dans l'app **GCC Louange** : retoucher accords et paroles, ranger tes sections. Rien ne change pour les autres. Le site, lui, montre toujours la **version du culte**.",
         "points": [
-          "**Sections** : garde et range les sections qui te servent.",
-          "Touche une ligne pour retoucher ses accords ou ses paroles.",
-          "**Partager ma version** la propose aux autres sous ton nom ; chacun choisit la version qu'il suit.",
-          "Le Mode Louange suit la version que tu as choisie."
+          "**Crayon**, puis **Modifier accords et paroles** : touche une ligne pour la retoucher.",
+          "**Ordre de mes sections**, dans le menu du chant : garde et range les sections qui te servent.",
+          "**Options d'affichage › Version lue** : la tienne, celle du culte, le chant d'origine, ou celle qu'on t'a partagée.",
+          "**Partager ma partition…** la propose à ton équipe ; **Garder une copie** fait tienne celle d'un autre."
         ],
-        "tip": "Le bandeau, le PDF et le lien de présentation restent sur la version de la présidence."
+        "tip": "Pour changer un chant pour tout le monde, c'est sur le site : le **Crayon** de la setlist, pour qui la règle."
       },
       "taches": {
         "title": "Tâches des équipes",
@@ -2805,18 +2803,13 @@
       "note": "{{nom}} · {{rang}}",
       "retouche": "{{nom}} · {{rang}}, retouché seul"
     },
-    "jeLis": "Je lis",
     "mienne": "Ma partition",
     "culte": "Celle du culte",
     "partageePar": "Partition de {{nom}}",
     "origine": "Le chant d'origine",
-    "dansLaSetlist": "Dans cette setlist",
     "maVersion": "Ma version",
     "versionDe": "Version de {{nom}}",
     "quelquUn": "Quelqu'un",
-    "retouchee": "Ma partition · retouchée le {{date}}",
-    "retoucheeSansDate": "Ma partition",
-    "enAttente": " · En attente",
     "conflit": "Le chant a changé ici",
     "garderLaMienne": "Garder la mienne",
     "prendreCelleDuChant": "Prendre celle du chant",
@@ -2837,21 +2830,12 @@
     },
     "crayon": {
       "bouton": "Crayon",
-      "aide": "Crayon : touche un accord ou un mot pour le retoucher.",
+      "aide": "Crayon : touche un accord ou un mot pour le retoucher. La retouche vaut pour tout le culte : tout le monde la lit.",
       "barre": "Outils du Crayon",
       "accord": "Accord",
       "paroles": "Paroles",
-      "ordre": "Ordre",
       "termine": "Terminé",
-      "choixTitre": "Enregistrer la retouche",
-      "pourMoi": "Pour moi",
-      "pourMoiAide": "Seul toi la vois, dans tous tes cultes.",
-      "pourLeCulte": "Pour tout le culte du {{date}}",
-      "pourLeCulteAide": "Tout le monde la lit.",
-      "enregistrer": "Enregistrer",
-      "passerAuCulte": "Passer au culte",
-      "pasDansLeCulte": "Cette ligne n'existe pas dans la version du culte : enregistre-la pour toi.",
-      "passagePasDansLeCulte": "Ce passage n'est pas joué dans la version du culte : enregistre-le pour toi, ou choisis « Toutes les répétitions »."
+      "passerAuCulte": "Passer au culte"
     }
   },
   "moi": {
@@ -3623,7 +3607,6 @@
     "remettre": "Remettre cette idée",
     "toutesRepetitions": "Toutes les répétitions",
     "seulementCePassage": "Seulement ce passage",
-    "reporterJianpu": "À reporter sur la partition 简谱 : {{quoi}}",
     "bandeauModulation": "{{section}} : on monte en {{ton}}",
     "nouveau": "nouveau",
     "endroits_one": "{{count}} endroit",

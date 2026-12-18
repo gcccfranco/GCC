@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { basculerMode, choisirDestination } from "./helpers/menuSetlist";
+import { basculerMode } from "./helpers/menuSetlist";
 import { musicien, signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { ligneHistorique, ouvrirPartitions } from "./helpers/setlist";
 import { loadChords, toucherScan } from "./helpers/jianpu";
@@ -89,13 +89,13 @@ async function toucher(page: Page, x: number, y: number) {
   await toucherScan(page, x, y, CHORDS.w, CHORDS.h);
 }
 
-/** Pavé d'accord de la feuille : fondamentale, altération, qualité, valider ; puis le choix du lieu (MP-3 : la
- *  musicienne règle le culte, « Enregistrer » lui demande Pour moi ou Pour tout le culte). */
-async function pave(page: Page, destination: "moi" | "culte", ...touches: string[]) {
+/** Pavé d'accord de la feuille : fondamentale, altération, qualité, valider. La retouche va à tout le culte, sans
+ *  question (lot BC, BC-6 : « Pour moi » est dans GCC Louange). */
+async function pave(page: Page, ...touches: string[]) {
   const feuille = page.getByRole("dialog");
   for (const nom of touches) await feuille.getByRole("button", { name: nom, exact: true }).click();
   await feuille.getByRole("button", { name: "Valider l'accord" }).click();
-  await choisirDestination(page, destination);
+  await expect(page.locator("[data-choix-destination]")).toHaveCount(0);
 }
 
 /** Dernier état des items écrit dans la setlist. */
@@ -112,7 +112,7 @@ test("Crayon, pour tout le culte : toucher un accord imprimé le change, et l'hi
   // Étiquette 0 : « G » gravé en haut à gauche (x 80, y 344).
   await toucher(page, 90, 356);
   await capture(page, "jianpu-pave");
-  await pave(page, "culte", "E", "m7");
+  await pave(page, "E", "m7");
 
   const retouche = page.locator('[data-jianpu-retouche="0"]');
   await expect(retouche).toHaveText("Em7");
@@ -132,7 +132,6 @@ test("Crayon, pour tout le culte : un accord touché puis effacé disparaît du 
   // Étiquette 1 : « G7 » (x 638, y 344).
   await toucher(page, 655, 356);
   await page.getByRole("dialog").getByRole("button", { name: "Supprimer l'accord" }).click();
-  await choisirDestination(page, "culte");
 
   await expect(page.locator('[data-jianpu-retouche="1"]')).toHaveText("");
   await capture(page, "jianpu-accord-efface");
@@ -146,7 +145,7 @@ test("Crayon, pour tout le culte : toucher la ligne d'accords en ajoute un à la
   await basculerMode(page);
   // Rangée du bas (y 1163), entre le « C » (x 662) et le « D » (x 920).
   await toucher(page, 800, 1176);
-  await pave(page, "culte", "A");
+  await pave(page, "A");
 
   const ajout = page.locator('[data-jianpu-ajout="0"]');
   await expect(ajout).toHaveText("A");
@@ -169,29 +168,23 @@ test("retouche transposée : saisie dans la tonalité jouée, stockée dans cell
   // Le « G » gravé s'affiche « A » : on le remplace par F#m, qui vaut Em en G.
   await expect(page.locator('[data-jianpu-label="G"]').first()).toHaveText("A");
   await toucher(page, 90, 356);
-  await pave(page, "culte", "F", "♯", "m");
+  await pave(page, "F", "♯", "m");
 
   await expect(page.locator('[data-jianpu-retouche="0"]')).toHaveText("F#m");
   expect(scanItem(db).jianpuChords).toEqual({ changed: { "0": "Em" } });
   await capture(page, "jianpu-retouche-transposee");
 });
 
-test("Crayon, pour moi : même geste, écrit dans ma partition et jamais dans la setlist", async ({ page }) => {
-  const db = await openPartitions(page);
-  await basculerMode(page);
-  await toucher(page, 90, 356);
-  await pave(page, "moi", "C");
-
-  await expect(page.locator('[data-jianpu-retouche="0"]')).toHaveText("C");
-  await capture(page, "jianpu-ma-version");
-
-  const miennes = db.writes.filter((w) => w.path === PARTITION_DOC);
-  expect(miennes.length).toBeGreaterThan(0);
-  expect(miennes.at(-1)!.data.jianpuChords).toEqual({ changed: { "0": "C" } });
-  expect(
-    db.writes.filter((w) => w.path === SETLIST_DOC || w.path.startsWith(`${SETLIST_DOC}/history`)),
-    "la setlist et son historique ne bougent pas",
-  ).toHaveLength(0);
+test("BC-6 : mes accords du calque (ma partition) ne se lisent plus sur le site, qui garde ceux du culte ; rien n'est écrit", async ({ page }) => {
+  const db = await openPartitions(page, {
+    [SETLIST_DOC]: setlist({ jianpuChords: { changed: { "1": "A7" } } }),
+    [PARTITION_DOC]: { ownerUid: MUSICIEN.uid, ownerName: "Ruth K.", base: null, content: null, structure: null, key: null, traits: [], sharedWith: [], sharedTraits: false, jianpuChords: { changed: { "0": "C" } } },
+  });
+  await expect(page.locator('[data-jianpu-retouche="1"]'), "la retouche du culte").toHaveText("A7");
+  await expect(page.locator('[data-jianpu-retouche="0"]'), "pas la mienne").toHaveCount(0);
+  await capture(page, "jianpu-version-du-culte");
+  expect(db.writes.filter((w) => w.path.startsWith("partitions")), "ma partition reste telle quelle dans la base").toHaveLength(0);
+  expect(db.doc(PARTITION_DOC)?.jianpuChords).toEqual({ changed: { "0": "C" } });
 });
 
 test("hors Crayon : les retouches s'affichent, rien ne se touche", async ({ page }) => {

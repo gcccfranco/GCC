@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { signInAs, type FakeProfile } from "./helpers/fakeSession";
+import { musicien, type FakeProfile } from "./helpers/fakeSession";
 import { attendreCompteur, lireCompteur } from "./helpers/louange";
+import { attendreLecteur, ouvrirApp } from "./helpers/musiciens";
 
 // Un passage ou tous, tranche UP-7 (docs/spec-ma-partition.md) : en mode louange, un passage retouché seul au Crayon
 // (section copiée, `sectionOrigins`) porte « Refrain · 2ᵉ fois » en « Une fois chacune », se place sous son origine, et sa
 // pastille de la rangée de structure porte le badge « retouché seul » dans les trois ordres. Base simulée ; noms fictifs.
+// Lot BC, BC-6 : ma partition ne se lit plus que dans GCC Louange ; ces tests passent par son lecteur (`/musiciens`).
 
 const SOLENE: FakeProfile = {
   uid: "uid-solene",
@@ -14,6 +16,7 @@ const SOLENE: FakeProfile = {
   lastName: "Marchetti",
   planningName: "Solène M.",
   serviceRoles: { "Culte Francophone": ["musicien"] },
+  ...musicien("piano"),
 };
 
 const ABBA = readFileSync("content/songs/abba-pere.cho", "utf8");
@@ -62,8 +65,17 @@ async function ouvrir(
     localStorage.setItem("accords-aide-vue", "1");
   }, affichage);
   await page.route(/docs\.google\.com\/spreadsheets/, (route) => route.fulfill({ status: 200, contentType: "text/csv", body: "" }));
-  await signInAs(page, SOLENE, { [SETLIST_DOC]: setlist(slug, structSetlist), ...(partition ?? {}) }, `/setlists/${SETLIST_ID}`);
-  await page.getByRole("button", { name: /Mode Louange/ }).click();
+  await ouvrirApp(page, SOLENE, { [SETLIST_DOC]: setlist(slug, structSetlist), ...(partition ?? {}) }, `/musiciens/setlists/${SETLIST_ID}?chant=1`);
+  // L'ordre se choisit dans les Options d'affichage de l'app (la clé d'appareil ne suffit pas à l'ouverture).
+  if (affichage !== "played") {
+    await page.locator('[data-ilot-bouton="options"]').click();
+    const tuile = page.locator(`[data-options-affichage] [data-option="${affichage}"]`);
+    await tuile.click();
+    await expect(tuile).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-options-affichage]")).toHaveCount(0);
+    await attendreLecteur(page);
+  }
   await attendreCompteur(page, /^\d+ \/ \d+$/);
 }
 

@@ -47,17 +47,15 @@ export function ConfirmerSuppression({
   );
 }
 
-/** Confirmation de rétablissement de l'original (adaptation de la setlist ou ma version). */
+/** Confirmation de rétablissement de l'original (adaptation de la setlist). */
 export function ConfirmerRetablir({
   open,
   onOpenChange,
-  editMine,
   savingLine,
   onConfirmer,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  editMine: boolean;
   savingLine: boolean;
   onConfirmer: () => void;
 }) {
@@ -67,14 +65,10 @@ export function ConfirmerRetablir({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {editMine
-              ? t("setlists.myVersion.revert")
-              : t("setlists.contentEdit.revert", { defaultValue: "Rétablir l'original" })}
+            {t("setlists.contentEdit.revert", { defaultValue: "Rétablir l'original" })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {editMine
-              ? t("setlists.myVersion.revertConfirm")
-              : t("setlists.contentEdit.revertConfirm", {
+            {t("setlists.contentEdit.revertConfirm", {
                   defaultValue:
                     "Toutes les modifications d'accords et de paroles de ce chant pour cette setlist seront perdues.",
                 })}

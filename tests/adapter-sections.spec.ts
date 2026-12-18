@@ -6,7 +6,7 @@ import { parseChordPro } from "../src/lib/chordpro/parser";
 import { materializeSectionCopy } from "../src/lib/chordpro/editSource";
 import { buildDefaultStructure, resolveStructureOverride } from "../src/lib/chordpro/structure";
 import { repairCopyIds } from "../src/lib/setlist/sectionOrigins";
-import { basculerMode, choisirDestination } from "./helpers/menuSetlist";
+import { basculerMode } from "./helpers/menuSetlist";
 
 // Crayon, « Pour tout le culte » (ex-mode Adapter) : modifier une ligne d'une section qui passe deux fois copie la
 // section en fin de source et fait pointer cette occurrence vers la copie. Du
@@ -66,8 +66,8 @@ async function ouvrir(page: Page, doc: Record<string, unknown>, extra: Record<st
 }
 
 /** Touche la n-ième ligne (1, 2…) qui contient `texte`, change l'accord `de`
- *  en `vers` (fondamentale, ♮, maj), valide, puis choisit où l'enregistrer (MP-3 : l'auteur règle le culte). */
-async function changerAccord(page: Page, texte: string, n: number, de: string, vers: string, portee?: string, destination: "moi" | "culte" = "culte") {
+ *  en `vers` (fondamentale, ♮, maj) et valide : la retouche va à tout le culte, sans question (lot BC, BC-6). */
+async function changerAccord(page: Page, texte: string, n: number, de: string, vers: string, portee?: string) {
   await song(page).getByRole("button").filter({ hasText: texte }).nth(n - 1).click();
   const feuille = page.getByRole("dialog");
   if (portee) await feuille.getByRole("button", { name: portee }).click();
@@ -77,7 +77,7 @@ async function changerAccord(page: Page, texte: string, n: number, de: string, v
   await feuille.getByRole("button", { name: "maj", exact: true }).click();
   await feuille.getByRole("button", { name: "Valider l'accord" }).click();
   await feuille.getByRole("button", { name: "Valider", exact: true }).click();
-  await choisirDestination(page, destination);
+  await expect(page.locator("[data-choix-destination]")).toHaveCount(0);
   await expect(feuille).toHaveCount(0);
 }
 
@@ -132,20 +132,13 @@ test("setlist déjà cassée (copie à l'id de son original) : le passage réapp
   await expect(sections(page).nth(7).locator(".font-chord", { hasText: /^C$/ })).toHaveCount(1);
 });
 
-test("Crayon › Pour moi › Seulement ce passage, moi-et-ma-maison : le passage modifié reste", async ({ page }) => {
-  test.slow(); // deux chargements de la page
+test("BC-6 : sur le site, « Seulement ce passage » va au culte, jamais dans ma partition (moi-et-ma-maison)", async ({ page }) => {
   const db = await ouvrir(page, setlist([item({ songSlug: "moi-et-ma-maison", position: 1, structureOverride: MAISON })]));
   await basculerMode(page);
-  await changerAccord(page, "Dans chaque lie", 2, "A", "C", "Seulement ce passage", "moi");
+  await changerAccord(page, "Dans chaque lie", 2, "A", "C", "Seulement ce passage");
   await expect(sections(page)).toHaveCount(MAISON.length);
-  const doc = `partitions/${AUTRICE.uid}__moi-et-ma-maison`;
-  await expect.poll(() => String(db.doc(doc)?.content ?? "")).toContain("[C]");
-  const mien = db.doc(doc)! as { content: string; structure: string[]; sectionOrigins?: Record<string, string> };
-  expect(Object.keys(mien.sectionOrigins ?? {}), "une copie de ce seul passage").toHaveLength(1);
-  expect(resolveStructureOverride(parseChordPro(mien.content).sections, mien.structure)).toHaveLength(MAISON.length);
-  await page.reload();
-  await ouvrirPartitions(page);
-  await expect(sections(page)).toHaveCount(MAISON.length);
+  await expect.poll(() => contentOverride(db)).toContain("[C]");
+  expect(db.writes.filter((w) => w.path.startsWith("partitions")), "« Pour moi » est dans GCC Louange (tests/app-musiciens-retouche.spec.ts)").toEqual([]);
 });
 
 test("corpus (sans navigateur) : une copie d'Adapter ne perd aucune section, sur tous les chants", async () => {

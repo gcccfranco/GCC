@@ -160,28 +160,20 @@ const SETLIST = {
   }],
 };
 
-test("Essayer dans Ma version : la carte d'un passage s'applique à ce passage, et à lui seul", async ({ page }) => {
+test("BC-6 : la carte d'un passage ne s'essaie plus dans Ma version sur le site (Crayon ouvert), rien ne s'écrit", async ({ page }) => {
   await routeSheet(page);
   const db = await signInAs(page, AMBROISE, { [SETLIST_DOC]: SETLIST }, `/setlists/${SETLIST_ID}`);
   await ouvrirPartitions(page);
-  await basculerMode(page, "Ma version");
+  await basculerMode(page);
   await page.getByRole("button", { name: "Harmonie", exact: true }).first().click();
   await expect(page.locator("[data-idees-harmonie]")).toBeVisible();
 
   const maj7 = await carte(page, COUPLET_2, "couleurs/maj7");
   await maj7.scrollIntoViewIfNeeded();
   await capture(page, "essayer-passage");
-  await maj7.getByRole("button", { name: "Essayer dans Ma version", exact: true }).click();
-  await expect.poll(() => db.writes.filter((w) => w.path === VERSION_DOC).length).toBeGreaterThan(0);
-  const dernier = db.writes.filter((w) => w.path === VERSION_DOC).pop()!;
-  const contenu = String(dernier.data.content);
-  const entre = (a: string, b: string) => contenu.slice(contenu.indexOf(a), contenu.indexOf(b));
-  expect(entre("{start_of_verse: Couplet 2}", "{start_of_chorus"), "Couplet 2 prend Gmaj7").toContain("[Gmaj7]");
-  expect(entre("{start_of_verse: Couplet 1}", "{start_of_verse: Interlude}"), "Couplet 1 reste tel quel").not.toContain("[Gmaj7]");
-  expect(
-    db.writes.filter((w) => w.path === SETLIST_DOC || w.path.startsWith(`${SETLIST_DOC}/history`)),
-    "la setlist de la présidence ne bouge pas",
-  ).toHaveLength(0);
+  await expect(maj7.getByRole("button", { name: "Montrer" }).or(maj7.getByRole("button", { name: "Écouter" })).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Essayer dans Ma version/ })).toHaveCount(0);
+  expect(db.writes.filter((w) => w.path === VERSION_DOC || w.path === SETLIST_DOC)).toHaveLength(0);
 });
 
 test("chant chinois, interface en 中文 : la feuille « 这首歌的和声 » a un bloc par passage et des cartes avec « 指出位置 »", async ({ page }) => {

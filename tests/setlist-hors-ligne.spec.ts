@@ -320,7 +320,9 @@ test("copie de plus de 14 jours : balayée à la prochaine écriture, localStora
 const MY_ABBA = readFileSync("content/songs/abba-pere.cho", "utf8").replace("planait sur la", "flottait sur la");
 const lyricLine = (page: Page, text: string) => page.locator("[data-copy-line]", { hasText: text });
 
-test("« Ma version » est rangée dans la copie et servie hors ligne", async ({ page }) => {
+// Lot BC, BC-6 (docs/spec-ma-version-gcc-louange.md) : le site lit la version du culte, en ligne comme hors ligne. « Ma
+// version » reste rangée dans la copie (rien n'est supprimé), où GCC Louange la relit.
+test("« Ma version » reste rangée dans la copie ; hors ligne comme en ligne, le site lit la version du culte", async ({ page }) => {
   await signInAsPuisCopie(page, {
     docs: {
       [`setlists/${SETLIST_ID}/versions/${MUSICIEN.uid}`]: {
@@ -332,15 +334,16 @@ test("« Ma version » est rangée dans la copie et servie hors ligne", async ({
     },
   });
   await ouvrirPartitions(page);
-  await expect(lyricLine(page, "flottait")).toHaveCount(1);
+  await expect(lyricLine(page, "planait")).toHaveCount(1);
+  await expect(lyricLine(page, "flottait")).toHaveCount(0);
   await expect.poll(() => texteDesCopies(page)).toContain("flottait");
 
   await page.route(/firestore\.googleapis\.com/, (route) => route.abort("internetdisconnected"));
   await page.reload();
   await expect(page.getByText(COPIE)).toBeVisible();
   await ouvrirPartitions(page);
-  await expect(lyricLine(page, "flottait")).toHaveCount(1);
-  await expect(lyricLine(page, "planait")).toHaveCount(0);
+  await expect(lyricLine(page, "planait")).toHaveCount(1);
+  await expect(lyricLine(page, "flottait")).toHaveCount(0);
 });
 
 // ─── A3 bis, point 6 : annotations ──────────────────────────────────────────────

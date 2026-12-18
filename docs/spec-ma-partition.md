@@ -1,5 +1,10 @@
 # Spec : Ma partition (demande AP, chantier 1)
 
+> **18/12/2026, lot BC (`spec-ma-version-gcc-louange.md`)** : ma partition, le menu « Je lis », « Pour moi » du Crayon et
+> le partage ne sont plus sur le site GCC ; ils vivent dans GCC Louange (Crayon › Modifier accords et paroles, Options
+> d'affichage › Version lue). Le site lit toujours la version du culte. Ce document reste l'histoire du lot et la
+> description des données (`partitions/`), qui n'ont pas changé.
+
 **Statut : spec écrite le 11/11/2026, après le « go » de Timothée sur la planche (piste A et les neuf recommandations).
 Rien de codé : le go de code vient lot par lot, après lecture de cette spec.**
 Cadrage : `docs/spec-pupitre-musicien.md` (§ Chantiers proposés, ligne 1 ; § Ordre recommandé, point 3).

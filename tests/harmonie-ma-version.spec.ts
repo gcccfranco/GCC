@@ -5,12 +5,10 @@ import { signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { attendreMiseEnPage } from "./helpers/louange";
 import { ouvrirPartitions } from "./helpers/setlist";
 
-// Lot 9, tranche MV (docs/spec-harmonie.md) : au Crayon, pour moi (MP-3 : ma partition), une retouche
-// d'une section répétée vaut pour « Toutes les répétitions » (comme avant) ou
-// pour « Seulement ce passage » — copie de section du mode Adapter. Une version
-// partagée s'affiche « au même endroit » chez quelqu'un dont la structure
-// diffère : la dernière occurrence reste la dernière, les autres se repèrent
-// par leur rang depuis le début.
+// Lot 9, tranche MV (docs/spec-harmonie.md) : au Crayon, une retouche d'une section répétée vaut pour « Toutes les
+// répétitions » ou pour « Seulement ce passage » (copie de section). Lot BC, BC-6 (docs/spec-ma-version-gcc-louange.md) :
+// sur le site le Crayon est celui de qui règle la setlist et la retouche va à tout le culte ; le même choix « pour moi »
+// se teste dans GCC Louange (tests/app-musiciens-retouche.spec.ts). Une ancienne version à moi ne se lit plus sur le site.
 
 const RUTH: FakeProfile = {
   uid: "uid-musicien",
@@ -47,7 +45,8 @@ const setlist = (structure: string[] = DEUX_REFRAINS, zhStructure: string[] = ZH
   date: "2026-09-28",
   language: "mixed",
   notes: "",
-  ownerId: "uid-owner",
+  // Ruth a créé la setlist : elle la règle (le Crayon du site lui est réservé).
+  ownerId: RUTH.uid,
   isPrivate: false,
   items: [
     item({ songSlug: "abba-pere", position: 1, structureOverride: structure }),
@@ -125,14 +124,10 @@ async function editLyrics(page: Page, uid: string, text: string, next: string, s
   await page.getByRole("button", { name: "Valider" }).click();
 }
 
-/** Mes partitions écrites (MP-3 : `partitions/{uid}__{slug}` ; `versions/{uid}` n'est plus écrit), par chant. */
-const myItems = (db: Awaited<ReturnType<typeof openPartitions>>) =>
-  Object.fromEntries(
-    ["abba-pere", "一生爱你"].flatMap((slug) => {
-      const d = db.doc(`partitions/${RUTH.uid}__${slug}`);
-      return d ? [[slug, d]] : [];
-    }),
-  ) as Record<string, { content: string | null; structure: string[] | null; sectionOrigins?: Record<string, string> }>;
+/** L'item d'Abba Père (ou du chant chinois) tel qu'écrit dans la setlist. */
+type Ecrit = { contentOverride?: string; structureOverride?: string[]; sectionOrigins?: Record<string, string> };
+const ecrit = (db: Awaited<ReturnType<typeof openPartitions>>, rang = 0) => (db.doc(SETLIST_DOC)!.items as Ecrit[])[rang];
+const partitionsEcrites = (db: Awaited<ReturnType<typeof openPartitions>>) => db.writes.filter((w) => w.path.startsWith("partitions") || w.path.includes("/versions/"));
 
 test("le choix de portée n'apparaît que dans une section répétée", async ({ page }) => {
   await openPartitions(page);
@@ -154,9 +149,10 @@ test("« Toutes les répétitions », choisi explicitement, retouche les deux re
   await editLyrics(page, "chorus-3-3", "Abba", LIGNE_PAPA, "Toutes les répétitions");
 
   await expect(lyricLine(page, "Papa"), "les deux refrains changent").toHaveCount(2);
-  const items = myItems(db);
-  expect(items["abba-pere"].structure, "ma structure ne bouge pas").toBeNull();
-  expect(items["abba-pere"].sectionOrigins).toBeUndefined();
+  await expect.poll(() => ecrit(db).contentOverride ?? "").toContain("Papa");
+  expect(ecrit(db).structureOverride, "la structure ne bouge pas").toEqual(DEUX_REFRAINS);
+  expect(ecrit(db).sectionOrigins ?? {}).toEqual({});
+  expect(partitionsEcrites(db), "rien pour moi : « pour moi » est dans GCC Louange").toEqual([]);
 });
 
 test("« Seulement ce passage » ne retouche que le refrain touché", async ({ page }) => {
@@ -167,22 +163,26 @@ test("« Seulement ce passage » ne retouche que le refrain touché", async ({ p
   await expect(lyricLine(page, "Papa")).toHaveCount(1);
   await expect(bodySections(page, 1).nth(1), "le premier refrain est intact").not.toContainText("Papa");
   await expect(bodySections(page, 1).nth(3)).toContainText("Papa");
-  await expect(song(page, 1).locator('[data-marque="moi"]').first()).toBeVisible();
+  await expect(song(page, 1).locator('[data-marque="moi"]')).toHaveCount(0);
   await capture(page, "mv-seulement-ce-passage");
 
-  const items = myItems(db);
-  expect(items["abba-pere"].structure).toEqual(["verse-2-0", "chorus-3-1", "verse-5-2", "chorus-7-3"]);
-  expect(items["abba-pere"].sectionOrigins).toEqual({ "chorus-7": "chorus-3" });
-  expect(items["abba-pere"].content).toContain("Abba [D]Papa");
-  expect(db.writes.filter((w) => w.path === SETLIST_DOC), "la setlist ne bouge pas").toHaveLength(0);
+  await expect.poll(() => ecrit(db).contentOverride ?? "").toContain("Abba [D]Papa");
+  expect(ecrit(db).structureOverride).toEqual(["verse-2-0", "chorus-3-1", "verse-5-2", "chorus-7-3"]);
+  expect(ecrit(db).sectionOrigins).toEqual({ "chorus-7": "chorus-3" });
+  expect(partitionsEcrites(db), "rien pour moi").toEqual([]);
 });
 
-test("le mode louange joue le passage retouché seul", async ({ page }) => {
-  await openPartitions(page, { [RUTH_DOC]: ruthDoc({ "abba-pere": passageItem(["chorus-3-0", "chorus-7-1"]) }) });
+test("le mode louange joue le passage du culte retouché seul ; une ancienne version à moi, d'une autre structure, ne se lit plus sur le site", async ({ page }) => {
+  const culte = setlist();
+  culte.items[0] = item({ songSlug: "abba-pere", position: 1, structureOverride: ["verse-2-0", "chorus-3-1", "verse-5-2", "chorus-7-3"], contentOverride: ABBA_PASSAGE, sectionOrigins: { "chorus-7": "chorus-3" } });
+  await openPartitions(page, { [RUTH_DOC]: ruthDoc({ "abba-pere": passageItem(["chorus-3-0", "chorus-7-1"]) }) }, RUTH, culte);
+  await expect(bodySections(page, 1), "la structure du culte, pas la mienne").toHaveCount(4);
   await expect(lyricLine(page, "Papa")).toHaveCount(1);
 
   await page.getByRole("button", { name: /Mode Louange/ }).click();
   await attendreMiseEnPage(page);
+  // Le passage retouché est le dernier des quatre : on tourne les pages jusqu'à lui.
+  for (let k = 0; k < 8 && !(await onStage(page, "Papa").count()); k++) await page.keyboard.press("ArrowRight");
   await expect(onStage(page, "Papa")).toHaveCount(1);
   await capture(page, "mv-mode-louange");
 });
@@ -205,7 +205,7 @@ test("chant chinois : « Seulement ce passage » garde le pinyin de l'autre refr
   await song(page, 2).scrollIntoViewIfNeeded();
   await capture(page, "mv-zh-seulement-ce-passage");
 
-  const items = myItems(db);
-  expect(items["一生爱你"].structure).toEqual(["verse-2-0", "chorus-3-1", "chorus-4-2"]);
-  expect(items["一生爱你"].sectionOrigins).toEqual({ "chorus-4": "chorus-3" });
+  await expect.poll(() => ecrit(db, 1).structureOverride).toEqual(["verse-2-0", "chorus-3-1", "chorus-4-2"]);
+  expect(ecrit(db, 1).sectionOrigins).toEqual({ "chorus-4": "chorus-3" });
+  expect(partitionsEcrites(db), "rien pour moi").toEqual([]);
 });

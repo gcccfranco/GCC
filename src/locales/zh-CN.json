@@ -605,8 +605,6 @@
       "modifiedHidden": "简谱已覆盖修改内容"
     },
     "myVersion": {
-      "revert": "恢复主领版本",
-      "revertConfirm": "你对这首诗歌的版本将会丢失。主领的敬拜单不受影响。",
       "sections": "段落",
       "sectionsHint": "选择你要看的段落及其顺序，仅对你自己有效。结构条和列表仍显示主领的结构。",
       "sectionsHintSeul": "选择你要看的段落及其顺序，仅对你自己有效。",
@@ -1279,15 +1277,15 @@
       },
       "maVersion": {
         "title": "我的版本",
-        "for": "所有能看到歌单的人",
-        "body": "在乐谱视图中，你可以为这个歌单做一首诗歌的**我的版本**：选择段落和顺序、修改和弦与歌词。别人看到的不会改变。",
+        "for": "乐手，在 GCC Louange 中",
+        "body": "一首诗歌的**我的版本**在 **GCC Louange** 应用中制作和阅读：修改和弦与歌词、排列段落。别人看到的不会改变。网站始终显示**聚会版本**。",
         "points": [
-          "「**段落**」：保留并排列你需要的段落。",
-          "点一行即可修改它的和弦或歌词。",
-          "「**分享我的版本**」会以你的名字提供给其他人；每个人自己选择跟随哪个版本。",
-          "敬拜模式会跟随你选择的版本。"
+          "「**铅笔**」，再点「**修改和弦与歌词**」：点一行即可修改。",
+          "诗歌菜单中的「**我的段落顺序**」：保留并排列你需要的段落。",
+          "「**显示选项 › 阅读版本**」：我的版本、聚会版本、原始版本，或别人分享给你的版本。",
+          "「**分享我的乐谱…**」会提供给你的团队；「**保留一份副本**」把别人的版本变成你的。"
         ],
-        "tip": "结构条、PDF 和演示链接仍然使用主领的版本。"
+        "tip": "要为所有人修改一首诗歌，请在网站上操作：歌单的「**铅笔**」，由负责歌单的人使用。"
       },
       "taches": {
         "title": "团队任务",
@@ -2766,18 +2764,13 @@
       "note": "{{nom}} · {{rang}}",
       "retouche": "{{nom}} · {{rang}}，单独修改"
     },
-    "jeLis": "我在看",
     "mienne": "我的乐谱",
     "culte": "聚会的乐谱",
     "partageePar": "{{nom}} 的乐谱",
     "origine": "原曲",
-    "dansLaSetlist": "本次歌单中的版本",
     "maVersion": "我的版本",
     "versionDe": "{{nom}} 的版本",
     "quelquUn": "某位弟兄姐妹",
-    "retouchee": "我的乐谱 · 修改于 {{date}}",
-    "retoucheeSansDate": "我的乐谱",
-    "enAttente": " · 等待同步",
     "conflit": "此处的诗歌已有更新",
     "garderLaMienne": "保留我的",
     "prendreCelleDuChant": "采用诗歌的版本",
@@ -2798,21 +2791,12 @@
     },
     "crayon": {
       "bouton": "铅笔",
-      "aide": "铅笔：点一下和弦或字词即可修改。",
+      "aide": "铅笔：点一下和弦或字词即可修改。修改适用于整场聚会，所有人都会看到。",
       "barre": "铅笔工具",
       "accord": "和弦",
       "paroles": "歌词",
-      "ordre": "顺序",
       "termine": "完成",
-      "choixTitre": "保存修改",
-      "pourMoi": "仅我自己",
-      "pourMoiAide": "只有你能看到，适用于你所有的聚会。",
-      "pourLeCulte": "整场聚会（{{date}}）",
-      "pourLeCulteAide": "所有人都会看到。",
-      "enregistrer": "保存",
-      "passerAuCulte": "用于聚会",
-      "pasDansLeCulte": "聚会版本中没有这一行，请只为自己保存。",
-      "passagePasDansLeCulte": "聚会版本中没有这一处，请只为自己保存，或选择“所有重复”。"
+      "passerAuCulte": "用于聚会"
     }
   },
   "moi": {
@@ -3577,7 +3561,6 @@
     "remettre": "恢复这个建议",
     "toutesRepetitions": "所有重复",
     "seulementCePassage": "仅此处",
-    "reporterJianpu": "请在简谱上改为：{{quoi}}",
     "bandeauModulation": "{{section}}：升到 {{ton}}",
     "nouveau": "新",
     "endroits_one": "{{count}} 处",

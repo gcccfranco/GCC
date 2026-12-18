@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type BrowserContextOptions, type Page } from "@playwright/test";
 import { parseChordPro } from "../src/lib/chordpro/parser";
-import { signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
+import { musicien, signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
+import { ouvrirApp } from "./helpers/musiciens";
 import { attendreMiseEnPage, basculerAnnoter, onStage } from "./helpers/louange";
 import { APPUI_ANNEAU_MS, APPUI_CRAYON_MS, classerAppui } from "../src/lib/performance/gestes";
 import { FOND_CLAIR, FOND_SOMBRE, contraste, garderContraste } from "../src/lib/performance/couleurIcones";
@@ -1105,10 +1106,10 @@ test("(ae) une partition partagée avec « Inclure mes traits » montre le tampo
     [PARTITION]: { ownerUid: ODILE.uid, ownerName: ODILE.planningName, base: null, content: null, structure: null, key: null, traits: [stamp, texte], sharedWith: [BASTIEN.uid], sharedTraits: true, updatedAt: new Date("2026-11-02T10:00:00Z") },
     [`partitions/${BASTIEN.uid}__choix`]: { choices: { "abba-pere": ODILE.uid }, partageTout: [] },
   };
-  await page.addInitScript(() => { localStorage.setItem("perf-role-preset", "pianiste"); localStorage.setItem("accords-aide-vue", "1"); localStorage.setItem("perf-theme", "light"); });
+  // Lot BC, BC-6 : une partition partagée ne se lit plus que dans GCC Louange (le lecteur du site lit la version du culte).
+  await page.addInitScript(() => { localStorage.setItem("accords-aide-vue", "1"); localStorage.setItem("perf-theme", "light"); localStorage.setItem("perf-retouche-aide-vue", "1"); });
   await page.route(/docs\.google\.com\/spreadsheets/, (route) => route.fulfill({ status: 200, contentType: "text/csv", body: "" }));
-  const db = await signInAs(page, BASTIEN, docs, `/setlists/${SL}`);
-  await ouvrirMode(page);
+  const db = await ouvrirApp(page, { ...BASTIEN, ...musicien("guitare") }, docs, `/musiciens/setlists/${SL}?chant=1`);
   await expect.poll(() => signesAffiches(page), { timeout: 10_000 }).toEqual(["\u{1D191}\u{1D191}", "Reprise douce"]);
   expect(await couleursDessinees(page)).toEqual(["#2563eb", "#dc2626"]);
   await page.waitForTimeout(500);

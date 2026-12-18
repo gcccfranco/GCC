@@ -5,13 +5,12 @@ import { TOUCHER_44 } from "@/lib/toucher44";
 
 export type CibleCrayon = "accord" | "paroles";
 
-/** Barre basse du Crayon (docs/spec-ma-partition.md, « Le Crayon ») : Accord · Paroles · Ordre · Terminé. Fixe, opaque,
- *  sans mouvement au-delà d'un fondu de 120 ms (aucun sous `prefers-reduced-motion`). « Ordre » absent : la page n'a pas
- *  d'éditeur de structure. Le Trait arrive en MP-5. */
-export function BarreCrayon({ cible, onCible, onOrdre, onTermine, deuxVolets }: {
+/** Barre basse du Crayon (docs/spec-ma-partition.md, « Le Crayon ») : Accord · Paroles · Terminé, sur la page de setlist du site, pour qui
+ *  règle le culte (lot BC, BC-6 : « Ordre », ma structure, est dans GCC Louange). Fixe, opaque, sans mouvement au-delà
+ *  d'un fondu de 120 ms (aucun sous `prefers-reduced-motion`). */
+export function BarreCrayon({ cible, onCible, onTermine, deuxVolets }: {
   cible: CibleCrayon;
   onCible: (c: CibleCrayon) => void;
-  onOrdre?: () => void;
   onTermine: () => void;
   /** Sans barre d'onglets en bas (ordinateur, tablette en paysage) : la barre se pose au bord de la fenêtre. */
   deuxVolets: boolean;
@@ -39,11 +38,6 @@ export function BarreCrayon({ cible, onCible, onOrdre, onTermine, deuxVolets }: 
     >
       {choix("accord")}
       {choix("paroles")}
-      {onOrdre && (
-        <button type="button" onClick={onOrdre} className={`${bouton} bg-secondary text-muted-foreground hover:text-foreground`}>
-          {t("maPartition.crayon.ordre")}
-        </button>
-      )}
       <button type="button" onClick={onTermine} className={`${bouton} border border-border bg-background text-foreground hover:bg-secondary`}>
         {t("maPartition.crayon.termine")}
       </button>

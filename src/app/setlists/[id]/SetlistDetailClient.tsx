@@ -75,12 +75,10 @@ import {
   type SongVersionView,
 } from "@/lib/setlist/versionChoice";
 import { useMesPartitions } from "@/lib/partition/useMesPartitions";
-import { lire, resoudreConflit, type Lecture } from "@/lib/partition/lecture";
-import { passerAuCulte, rangDansLaCourante } from "@/lib/partition/fusion";
+import { lire, type Lecture } from "@/lib/partition/lecture";
 import type { PartitionDeChant } from "@/lib/firebase/partitions";
 import type { ElementTrait } from "@/types/partition";
 import { BarreCrayon, type CibleCrayon } from "@/components/partition/BarreCrayon";
-import { ChoixDestination, type Destination } from "@/components/partition/ChoixDestination";
 import { adresseVue, lireAdresse, poser, surLaSetlist } from "@/lib/setlist/adresseVue";
 import { demanderPrecache, urlsAGarder } from "@/lib/setlist/gardeServices";
 import { jianpuPngDataUrl, loadJianpuCadrage, loadJianpuChords, loadJianpuManifest, scansAbsentsDuCache, useJianpuManifest } from "@/lib/jianpu/images";
@@ -111,7 +109,6 @@ import {
   materializeSectionCopy,
 } from "@/lib/chordpro/editSource";
 import { structUidAt, revertSectionOrigins, idDeSection } from "@/lib/setlist/sectionOrigins";
-import { memePassage } from "@/lib/setlist/memePassage";
 import { pastillesDuPlan, type PastillePassage } from "@/lib/setlist/passages";
 import { TOUCHER_44 } from "@/lib/toucher44";
 import { Retour } from "@/components/layout/EnTetePage";
@@ -147,6 +144,11 @@ const SOUS_LA_BASCULE = 12;
 
 /** Réseau qui traîne : la copie hors ligne du même compte s'affiche après ce délai si la lecture n'a pas abouti. */
 const COPIE_APRES_MS = 3000;
+
+/** Où s'écrit une retouche : ma partition (GCC Louange) ou la setlist, pour tout le culte (le site). */
+type Destination = "moi" | "culte";
+/** Le site ne lit aucune ancienne « Ma version » de la setlist (BC-6). */
+const SANS_VERSIONS: Record<string, SetlistVersions> = {};
 
 type EditBase = {
   source: string;
@@ -352,14 +354,12 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   const [essaiEnCours, setEssaiEnCours] = useState(false);
   const [essaiEchoue, setEssaiEchoue] = useState(false);
   const boutonReessayerRef = useRef<HTMLButtonElement>(null);
-  // Crayon (docs/spec-ma-partition.md) : un seul mode de retouche, pour moi ou, pour qui règle le culte, pour tout le culte.
+  // Crayon du site (lot BC, BC-6) : la retouche de qui règle le culte, pour tout le culte. « Pour moi » est dans GCC Louange.
   const [crayon, setCrayon] = useState(false);
   const [viseeCrayon, setViseeCrayon] = useState<CibleCrayon>("accord");
-  /** « Enregistrer » d'un responsable : la retouche en attente, jusqu'au choix Pour moi / Pour tout le culte. */
-  const [aChoisir, setAChoisir] = useState<{ action: (d: Destination) => void; reprendre?: () => void } | null>(null);
   const [editTarget, setEditTarget] = useState<LineEditState | null>(null);
   const [savingLine, setSavingLine] = useState(false);
-  const [confirmRevert, setConfirmRevert] = useState<{ itemIndex: number; destination: Destination } | null>(null);
+  const [confirmRevert, setConfirmRevert] = useState<number | null>(null);
   // Versions perso des chants (docs/spec-version-perso.md) : un document par
   // personne, chargé avec la setlist. La mienne remplace les accords et
   // paroles de la présidence dans la vue partitions, le sommaire et le mode
@@ -381,18 +381,22 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     [setlist],
   );
   const mesPartitions = useMesPartitions(user?.uid, slugsPartitions);
+  // Le site lit toujours la version du culte (lot BC, BC-6, Timothée 18/12/2026) : ni ma partition, ni une partition
+  // partagée, ni une ancienne « Ma version » de la setlist ; elles se lisent dans GCC Louange. Rien n'est supprimé.
+  const versionsVues = app ? versions : SANS_VERSIONS;
   /** Mes retouches de structure et de calque 简谱 : mes partitions d'abord, puis les anciennes « Ma version » (`versions/{uid}`). */
   const myItems = useMemo(() => {
+    if (!app) return undefined;
     const anciennes = user ? versions[user.uid]?.items : undefined;
     const neuves = Object.fromEntries(
       Object.values(mesPartitions.mes).map((p) => [p.slug, { content: p.content, structure: p.structure, shared: false, sectionOrigins: p.sectionOrigins, jianpuChords: p.jianpuChords } as VersionItem]),
     );
     return anciennes || Object.keys(neuves).length ? { ...anciennes, ...neuves } : undefined;
-  }, [user, versions, mesPartitions.mes]);
+  }, [app, user, versions, mesPartitions.mes]);
   /** Ancienne version perso de la setlist affichée pour un chant (`versions/{uid}`). */
   function ancienneVue(item: SetlistItem): SongVersionView | undefined {
     return user
-      ? songVersionView(item.songSlug, user.uid, versions, {
+      ? songVersionView(item.songSlug, user.uid, versionsVues, {
           structure: item.structureOverride,
           sectionIds: contents[item.songSlug]?.ast.sections.map((s) => s.id),
         })
@@ -409,9 +413,9 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       out[item.songSlug] = lire({
         origine,
         culte: item.contentOverride ?? null,
-        mienne: mesPartitions.mes[item.songSlug] ?? null,
-        partagees: mesPartitions.partagees.filter((p) => p.slug === item.songSlug),
-        choix: mesPartitions.choix[item.songSlug],
+        mienne: app ? mesPartitions.mes[item.songSlug] ?? null : null,
+        partagees: app ? mesPartitions.partagees.filter((p) => p.slug === item.songSlug) : [],
+        choix: app ? mesPartitions.choix[item.songSlug] : undefined,
         anciennes: v.options
           .filter((o) => o.kind !== "presidence")
           .map((o) => ({ valeur: o.value, nom: o.kind === "mine" ? undefined : o.name || t("maPartition.quelquUn") })),
@@ -420,7 +424,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, setlist, contents, versions, mesPartitions.mes, mesPartitions.partagees, mesPartitions.choix, t]);
+  }, [app, user, setlist, contents, versions, mesPartitions.mes, mesPartitions.partagees, mesPartitions.choix, t]);
   /** Traits du Crayon par chant (MP-5) : les miens, toujours ; ceux de la partition partagée que je lis, si son auteur les partage. */
   const traitsParChant = useMemo(() => {
     const out: Record<string, { miens: ElementTrait[]; autres: ElementTrait[] }> = {};
@@ -491,16 +495,6 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     const p = mesPartitions.partagees.find((x) => x.slug === slug && x.ownerUid === lectures[slug]?.valeur);
     if (p) mesPartitions.garderUneCopie(p, historyAuthor(profile)?.name ?? "").catch(() => flashFeedback(t("maPartition.erreurEnregistrement")));
   }
-  /** « Garder la mienne » / « Prendre celle du chant » : ma partition réécrite, base = la couche du dessous. */
-  async function reglerConflit(itemIndex: number, index: number, choix: "mienne" | "chant") {
-    const l = lectures[setlist!.items[itemIndex].songSlug];
-    if (!l?.modifiable) return;
-    try {
-      await mesPartitions.enregistrer(resoudreConflit(l, index, choix));
-    } catch {
-      flashFeedback(t("maPartition.erreurEnregistrement"));
-    }
-  }
   /** Pour le sommaire et le mode louange : ma structure remplace aussi celle
    *  de la présidence, sans ses notes, nuances et transitions d'occurrence
    *  (elles restent dans le bandeau de la vue partitions). */
@@ -545,7 +539,6 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   const toggleCrayon = () => {
     setCrayon(!crayon);
     setEditTarget(null);
-    setAChoisir(null);
     if (!crayon && !affichePartitions) versPartitions(current ?? undefined);
   };
   // Le réglage 简谱 n'apparaît que si un chant de la setlist a un scan.
@@ -1258,16 +1251,11 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     return viewOf(item)?.bodyStructure ?? item.structureOverride ?? null;
   }
 
-  /** « Enregistrer » : un responsable choisit Pour moi / Pour tout le culte ; sans le droit, Pour moi directement.
-   *  La feuille de la ligne se ferme avant le choix (décision déléguée, session MP-3, 12/11) : empilées, les deux
-   *  feuilles se recouvraient ; la retouche est déjà dans `action`. « Annuler » revient à la feuille (`reprendre`,
-   *  BC-5, 18/12/2026) : avant, la retouche était perdue sans un mot. */
-  function demanderDestination(action: (d: Destination) => void, reprendre?: () => void) {
-    // GCC Louange (lot BC) : la retouche est toujours pour moi ; « Pour tout le culte » reste sur le site (« Adapter »).
-    if (canEdit && !app) {
-      setEditTarget(null);
-      setAChoisir({ action, reprendre });
-    } else action("moi");
+  /** Où va la retouche : dans GCC Louange, toujours pour moi (lot BC) ; sur le site, toujours pour tout le culte
+   *  (BC-6), et seulement pour qui règle la setlist. Plus de question « Pour moi / Pour tout le culte ». */
+  function demanderDestination(action: (d: Destination) => void) {
+    if (app) action("moi");
+    else if (canEdit) action("culte");
   }
 
   /** `lecteur` (lot BC) : la ligne est touchée dans le lecteur de GCC Louange, qui dit son outil et son ordre. */
@@ -1679,48 +1667,12 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     };
   }
 
-  /** La ligne touchée, vue de la couche du culte : sa source et ses rangs ; `null` si elle n'y a pas d'équivalent. */
-  function ligneDuCulte(item: SetlistItem, ligne: LineEditState): LineEditState | null {
-    const source = sourceDuCulte(item);
-    if (!source) return null;
-    if (source === sourceForItem(item)) return ligne;
-    const f = lectures[item.songSlug]?.fusion;
-    if (!f) return null;
-    const rang = (n?: number) => (n === undefined ? undefined : rangDansLaCourante(f, n));
-    const [srcLine, pinyinSrcLine, jianpuSrcLine] = [rang(ligne.srcLine), rang(ligne.pinyinSrcLine), rang(ligne.jianpuSrcLine)];
-    if (srcLine == null || pinyinSrcLine === null || jianpuSrcLine === null) return null;
-    return { ...ligne, srcLine, pinyinSrcLine, jianpuSrcLine };
-  }
-
-  /** Base d'une édition de ligne : pour le culte, la couche du culte, qui copie l'occurrence tapée avec « Seulement ce
-   *  passage » ; pour moi, ma source, « Seulement ce passage » seulement si la retouche ne vise que lui.
-   *  Décision déléguée (session MP-3, 12/11) : le choix affiché vaut quelle que soit la destination. */
+  /** Base d'une édition de ligne : pour le culte (le site, qui lit la version du culte : la ligne touchée est la sienne,
+   *  dans sa structure), « Seulement ce passage » copie l'occurrence touchée ; pour moi (GCC Louange), ma source,
+   *  « Seulement ce passage » seulement si la retouche ne vise que lui. */
   function editBase(item: SetlistItem, ligne: LineEditState, dest: Destination): EditBase | null {
     if (dest === "culte") {
-      const l = ligneDuCulte(item, ligne);
-      if (!l) {
-        flashFeedback(t("maPartition.crayon.pasDansLeCulte"));
-        return null;
-      }
-      const tout = { ...l, repeatedSectionId: undefined };
-      if (repeatScope === "all" || l.repeatedSectionId === undefined || l.structIndex === undefined) return materializeIfRepeated(item, sourceDuCulte(item)!, tout);
-      // Je lis une autre structure que celle du culte (la mienne) : le passage touché s'y retrouve par sa section et son
-      // rang parmi les répétitions (S2, docs/spec-corrections-app-installee.md).
-      const lue = structureLue(item);
-      const culte = item.structureOverride ?? null;
-      if (!lue || lue === culte) return materializeIfRepeated(item, sourceDuCulte(item)!, l);
-      const ids = contents[item.songSlug]?.ast.sections.map((s) => s.id) ?? [];
-      const passage = culte && memePassage(
-        { structure: lue, origines: { ...item.sectionOrigins, ...viewOf(item)?.sectionOrigins }, ids }, l.structIndex,
-        { structure: culte, origines: item.sectionOrigins, ids },
-      );
-      // Sans structure du culte, chaque section n'y est jouée qu'une fois : rien à copier.
-      if (!culte) return materializeIfRepeated(item, sourceDuCulte(item)!, tout);
-      if (!passage) {
-        flashFeedback(t("maPartition.crayon.passagePasDansLeCulte"));
-        return null;
-      }
-      return materializeIfRepeated(item, sourceDuCulte(item)!, passage.repete ? { ...l, repeatedSectionId: passage.sectionId, structIndex: passage.index } : tout);
+      return materializeIfRepeated(item, sourceDuCulte(item)!, repeatScope === "all" ? { ...ligne, repeatedSectionId: undefined } : ligne);
     }
     const source = sourceForItem(item)!;
     const one = repeatScope === "one" ? materializeMine(item, source, ligne) : null;
@@ -1734,10 +1686,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     );
   }
 
-  /** Une retouche de la ligne touchée : `fabriquer` rend le nouveau source depuis la base ; le choix du lieu se fait ici.
-   *  `brouillon` : la ligne retouchée, que la feuille reprend si la question du lieu est annulée (une suppression
-   *  annulée garde celui d'avant) ; `apres` : la ligne instrumentale qu'on ajoutait, reprise de même. */
-  function retoucherLigne(fabriquer: (m: EditBase) => string, brouillon?: string, apres?: string) {
+  /** Une retouche de la ligne touchée : `fabriquer` rend le nouveau source depuis la base ; le lieu se décide ici. */
+  function retoucherLigne(fabriquer: (m: EditBase) => string) {
     if (!setlist || !editTarget) return;
     const cibleLigne = editTarget;
     const item = setlist.items[cibleLigne.itemIndex];
@@ -1745,7 +1695,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       const m = editBase(item, cibleLigne, dest);
       if (!m) return;
       await applyNewSource(cibleLigne.itemIndex, fabriquer(m), m.extra, m.mine, dest);
-    }, () => setEditTarget({ ...cibleLigne, brouillon: brouillon ?? cibleLigne.brouillon, apres }));
+    });
   }
 
   function handleSaveLine(newRaw: string) {
@@ -1762,11 +1712,11 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       // Le pinyin est désormais inline dans la ligne → la ligne séparée disparaît.
       if (m.pinyinSrcLine !== undefined) next = deleteSourceLines(next, [m.pinyinSrcLine]);
       return next;
-    }, newRaw);
+    });
   }
 
   function handleInsertAfter(newRaw: string) {
-    retoucherLigne((m) => insertSourceLineAfter(m.source, Math.max(m.srcLine, m.pinyinSrcLine ?? -1), newRaw), undefined, newRaw);
+    retoucherLigne((m) => insertSourceLineAfter(m.source, Math.max(m.srcLine, m.pinyinSrcLine ?? -1), newRaw));
   }
 
   function handleDeleteLine() {
@@ -1785,14 +1735,9 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     await ecrireMaPartition(item, { structure });
   }
 
-  async function handleRevert(itemIndex: number, destination: Destination) {
+  async function handleRevert(itemIndex: number) {
     setConfirmRevert(null);
     if (!setlist) return;
-    if (destination === "moi") {
-      // Mes passages retouchés seuls disparaissent avec mon contenu.
-      await ecrireMaPartition(setlist.items[itemIndex], { content: null, structure: null, sectionOrigins: undefined, jianpuChords: undefined }, "cmd.chant.retablir");
-      return;
-    }
     // Les sections matérialisées disparaissent avec le contenu adapté : la
     // structure doit repointer vers les sections d'origine, sinon les
     // occurrences modifiées sortent de la setlist. Les retouches du scan
@@ -1801,29 +1746,6 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       ...revertSectionOrigins(setlist.items[itemIndex]),
       jianpuChords: {},
     })) compter("cmd.chant.retablir");
-  }
-
-  /** « Passer au culte » : ma ligne prend la place de celle du culte (par `persistOverride`, historique compris), puis ma
-   *  partition est réécrite sur la nouvelle couche du culte : la ligne n'est plus « moi », mes autres retouches restent. */
-  async function handlePasserAuCulte(itemIndex: number, srcLine: number) {
-    if (!setlist || !canEdit) return;
-    const item = setlist.items[itemIndex];
-    const l = lectures[item.songSlug];
-    const courante = sourceDuCulte(item);
-    const nouvelle = l?.fusion && courante ? passerAuCulte(l.fusion, courante, srcLine) : null;
-    if (nouvelle === null || !courante) return;
-    const original = contents[item.songSlug]?.source;
-    if (!(await persistOverride(itemIndex, nouvelle === original ? undefined : nouvelle))) return;
-    compter("cmd.chant.adapter");
-    const prev = mesPartitions.mes[item.songSlug];
-    if (!user || !prev) return;
-    // La fusion rendue (mes lignes et celles du culte), relue contre la nouvelle couche du culte.
-    const lue = l.fusion!.source;
-    try {
-      await mesPartitions.enregistrer({ ...prev, base: nouvelle, content: lue === nouvelle ? null : lue });
-    } catch {
-      flashFeedback(t("maPartition.erreurEnregistrement"));
-    }
   }
 
   // Repli (B7) : on repart de 0 quand la barre ou son contenu change, puis on replie un bouton de plus tant que ça déborde ou que le titre est coupé.
@@ -1925,7 +1847,9 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   let reste = replies;
   const prendre = (present: boolean) => present && reste > 0 && (reste--, true);
   const droitsReplie = prendre(aDroits);
-  const crayonReplie = prendre(!horsLigne);
+  const crayonReplie = prendre(canEdit);
+  // Le Crayon ne reste pas ouvert si le droit de régler la setlist tombe (déconnexion, droits retirés, copie hors ligne).
+  const crayonOuvert = crayon && canEdit;
   const accordsReplie = prendre(true);
   const presentationHref = setlist.presentationUrl ? parsePresentationUrl(setlist.presentationUrl) : null;
   // « Copier toutes les paroles » (question 6) : seulement si chaque chant suit la
@@ -2104,7 +2028,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   }
   const partitions = (
     <>
-      {crayon && (
+      {crayonOuvert && (
         <p className="mb-4 text-xs text-foreground bg-secondary rounded-lg px-3 py-2 print:hidden">
           {t("maPartition.crayon.aide")}
         </p>
@@ -2124,25 +2048,15 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
         disposition={disposition}
         jianpuPref={jianpuPrefVu}
         layout={layout}
-        editMode={crayon}
+        editMode={crayonOuvert}
         versions={versionViews}
-        retouches={(itemIndex) => {
+        retouchesDuCulte={(itemIndex) => {
           const brut = setlist.items[itemIndex];
-          const p = mesPartitions.mes[brut.songSlug];
-          return {
-            moi: !!p && (p.content !== null || p.structure !== null || aDesRetouches(p.jianpuChords)),
-            culte: canEdit && (!!brut.contentOverride || aDesRetouches(brut.jianpuChords)),
-          };
+          return canEdit && (!!brut.contentOverride || aDesRetouches(brut.jianpuChords));
         }}
         onSelectLine={handleSelectLine}
-        onRevert={(itemIndex, destination) => setConfirmRevert({ itemIndex, destination })}
-        onPasserAuCulte={canEdit ? handlePasserAuCulte : undefined}
+        onRevert={setConfirmRevert}
         lectures={lectures}
-        onChoisirLecture={choisirLecture}
-        partage={user ? (_i, slug) => ({ slug, uid: user.uid, setlistId: id, mp: mesPartitions }) : undefined}
-        onGarderCopie={garderCopie}
-        onConflit={reglerConflit}
-        enAttente={mesPartitions.enAttente}
         onEditJianpu={handleEditJianpu}
         onRetryChant={rechargerUnChant}
         titres={Object.fromEntries(Object.entries(songsMap).map(([slug, e]) => [slug, e.title]))}
@@ -2169,7 +2083,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       />
       </div>
       {/* La barre basse du Crayon ne cache pas la fin du dernier chant. */}
-      {crayon && <div aria-hidden className="h-16 print:hidden" />}
+      {crayonOuvert && <div aria-hidden className="h-16 print:hidden" />}
     </>
   );
   // Bandeau de la copie hors ligne (A3, décision C2) : dans l'en-tête collant sur grand écran (il compte dans
@@ -2233,15 +2147,10 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       items={setlist.items}
       contents={contents}
       songsMap={songsMap}
-      editMine={crayon}
       canEdit={canEdit}
       instrument={instrumentHarmonie}
-      jianpuManifest={jianpuManifest}
-      jianpuPref={jianpuPrefVu}
-      withMine={withChosen}
-      sourceForItem={crayon ? sourceForItem : sourceDuCulte}
-      applyNewSource={(i, next, extra) => applyNewSource(i, next, extra, undefined, crayon ? "moi" : "culte")}
-      flashFeedback={flashFeedback}
+      sourceForItem={sourceDuCulte}
+      applyNewSource={(i, next, extra) => applyNewSource(i, next, extra, undefined, "culte")}
       setIdeesTarget={(i) => { setIdeesTarget(i); setPassageIci(undefined); }}
       setIdeesChant={setIdeesChant}
     />
@@ -2282,9 +2191,9 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       <span className="hidden md:inline">{t("songs.detail.chords")}</span>
     </button>
   );
-  // Crayon : retoucher le chant, pour moi ou pour tout le culte
-  const boutonCrayon = !horsLigne && !crayonReplie && (
-    <button aria-label={t("maPartition.crayon.bouton")} aria-pressed={crayon} onClick={toggleCrayon} className={formeLecture(crayon)}>
+  // Crayon : retoucher le chant pour tout le culte (qui règle la setlist ; « Pour moi » est dans GCC Louange, BC-6)
+  const boutonCrayon = canEdit && !crayonReplie && (
+    <button aria-label={t("maPartition.crayon.bouton")} aria-pressed={crayonOuvert} onClick={toggleCrayon} className={formeLecture(crayonOuvert)}>
       <PenLine className="h-3.5 w-3.5" />
       <span className="hidden md:inline">{t("maPartition.crayon.bouton")}</span>
     </button>
@@ -2347,7 +2256,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
         </DropdownMenuCheckboxItem>
       )}
       {crayonReplie && (
-        <DropdownMenuCheckboxItem className="gap-2" checked={crayon} onCheckedChange={toggleCrayon}>
+        <DropdownMenuCheckboxItem className="gap-2" checked={crayonOuvert} onCheckedChange={toggleCrayon}>
           <PenLine aria-hidden className="h-3.5 w-3.5 text-muted-foreground" />
           {t("maPartition.crayon.bouton")}
         </DropdownMenuCheckboxItem>
@@ -2732,22 +2641,11 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
         surLecteur={!!app && performanceMode}
       />
 
-      {/* « Enregistrer » d'un responsable : Pour moi / Pour tout le culte */}
-      {aChoisir && (
-        <ChoixDestination
-          open
-          dateCourte={setlist.date ? new Intl.DateTimeFormat(i18n.language === "zh-CN" ? "zh-CN" : "fr-FR", { day: "numeric", month: "short" }).format(new Date(`${setlist.date}T12:00:00`)) : ""}
-          onChoisir={(d) => { const { action } = aChoisir; setAChoisir(null); action(d); }}
-          onClose={() => { const { reprendre } = aChoisir; setAChoisir(null); reprendre?.(); }}
-        />
-      )}
-
       {/* Barre basse du Crayon */}
-      {crayon && (
+      {crayonOuvert && (
         <BarreCrayon
           cible={viseeCrayon}
           onCible={setViseeCrayon}
-          onOrdre={() => ouvrirOrdre()}
           onTermine={toggleCrayon}
           deuxVolets={deuxVolets}
         />
@@ -2757,9 +2655,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       <ConfirmerRetablir
         open={confirmRevert !== null}
         onOpenChange={(o) => !o && setConfirmRevert(null)}
-        editMine={confirmRevert?.destination === "moi"}
         savingLine={savingLine}
-        onConfirmer={() => confirmRevert !== null && handleRevert(confirmRevert.itemIndex, confirmRevert.destination)}
+        onConfirmer={() => confirmRevert !== null && handleRevert(confirmRevert)}
       />
 
       {/* Mode Louange */}
@@ -2812,10 +2709,11 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
           rolePlanning={rolePlanning}
           chantInitial={chantInitial}
           lectures={lectures}
-          onChoisirLecture={(slug, valeur) => {
+          // « Version lue » : dans GCC Louange seulement ; le lecteur du site lit la version du culte (BC-6).
+          onChoisirLecture={app ? (slug, valeur) => {
             const i = setlist.items.findIndex((it) => it.songSlug === slug);
             if (i >= 0) void choisirLecture(i, valeur);
-          }}
+          } : undefined}
           onChangerEquipe={canEdit ? (slug, k) => {
             const i = setlist.items.findIndex((it) => it.songSlug === slug);
             if (i >= 0) void changerPourLEquipe(i, k);

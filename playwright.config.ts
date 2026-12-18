@@ -45,6 +45,8 @@ const SPECS_GRAND_ECRAN = [
   /app-musiciens-retouche\.spec\.ts/,
   // BC-3 : la feuille de partage, du bas à toutes les tailles, au-dessus du lecteur.
   /app-musiciens-partage\.spec\.ts/,
+  // BC-6 : ce qui est retiré du site (Crayon dans la barre ou dans « ⋯ », menu « Je lis », partage) et la version du culte, Navigation 2.0.
+  /site-version-du-culte\.spec\.ts/,
   // Lot AS, T5 (docs/spec-reserver-unique-fetes.md) : la carte de la fête dans Évènements et la fête passée dans « Passés ».
   /evenements-fete\.spec\.ts/,
   // Lot AS, T6 : l'évènement épinglé en grand (une ou plusieurs cartes, rangée qui défile, avec ou sans image).
@@ -103,11 +105,11 @@ const SPECS_GRAND_ECRAN = [
   /louange-tous-les-chants\.spec\.ts/,
   // Comptage d'usage, T4 (docs/spec-comptage-usage.md) : l'écran de lecture /back-office/usage (tableau trié) sur les quatre dispositions.
   /usage-lecture\.spec\.ts/,
-  // Ma partition, MP-2 (docs/spec-ma-partition.md) : menu « Je lis », filets et mention de conflit sur les quatre dispositions.
+  // Ma partition, MP-2 (docs/spec-ma-partition.md), depuis BC-6 : le site lit la version du culte (filet « culte ») ; les signes de mes lignes dans GCC Louange.
   /ma-partition-lecture\.spec\.ts/,
-  // Ma partition, MP-3 (docs/spec-ma-partition.md) : la barre basse du Crayon et la feuille « Pour moi / Pour tout le culte » sur les quatre dispositions.
+  // Ma partition, MP-3 (docs/spec-ma-partition.md), depuis BC-6 : la barre basse du Crayon du site, pour qui règle la setlist, sur les quatre dispositions.
   /ma-partition-crayon\.spec\.ts/,
-  // Ma partition, MP-4 (docs/spec-ma-partition.md) : la feuille « Partager ma partition » (feuille du bas au téléphone, popover de 380 px ailleurs) sur les quatre dispositions.
+  // Ma partition, MP-4 (docs/spec-ma-partition.md), depuis BC-6 : la feuille « Partager ma partition » dans GCC Louange (feuille du bas à toutes les tailles).
   /ma-partition-partage\.spec\.ts/,
   // Ma partition, MP-5 (docs/spec-ma-partition.md) : traits accrochés au texte du mode louange, qui suivent le mot quand la page se recompose (quatre dispositions), rubrique « Partition » de « Je joue ».
   /ma-partition-traits\.spec\.ts/,

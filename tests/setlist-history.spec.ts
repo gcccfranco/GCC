@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { attendreEditeur, champNoteDuChant, champNotes, champPresidence, choisirTonalite, fermerFeuille, ligneSection, reglerElement, retirerChant, retirerSection } from "./helpers/editeurSetlist";
 import { ligneHistorique, ouvrirPartitions } from "./helpers/setlist";
-import { basculerMode, choisirDestination } from "./helpers/menuSetlist";
+import { basculerMode } from "./helpers/menuSetlist";
 
 // Chantier Setlist, lot 2 (docs/spec-setlist.md) : historique des
 // modifications, une entrée par passage, lu depuis la page de la setlist.
@@ -220,7 +220,6 @@ test("vue partitions : adapter une ligne puis rétablir l'original ne laisse pas
   await page.getByRole("button").filter({ hasText: "planait" }).first().click();
   await page.getByRole("button", { name: "Supprimer la ligne" }).click();
   await page.getByRole("button", { name: "Supprimer", exact: true }).click();
-  await choisirDestination(page, "culte");
   await expect((await ligneHistorique(page, /Modifiée par Ruth K\./))).toBeVisible();
 
   await page.getByRole("button", { name: "Rétablir l'original" }).click();
@@ -506,11 +505,10 @@ test("H1 — mode Adapter, copie d'une section répétée : pas de phrase de str
   await basculerMode(page);
   // Ligne du 2e Couplet 1 : l'édition matérialise une copie de la section.
   await page.getByRole("button").filter({ hasText: "planait" }).last().click();
-  // MP-3 : la copie suit le choix « Seulement ce passage », pour le culte comme pour moi.
+  // La copie suit le choix « Seulement ce passage ».
   await page.getByRole("button", { name: "Seulement ce passage" }).click();
   await page.getByRole("button", { name: "Supprimer la ligne" }).click();
   await page.getByRole("button", { name: "Supprimer", exact: true }).click();
-  await choisirDestination(page, "culte");
   const structure = () => (db.doc(`setlists/${SETLIST_ID}`)?.items as { structureOverride: string[] }[])[0].structureOverride;
   await expect.poll(() => structure()[2], "la copie a bien été faite").not.toBe("verse-2-2");
 

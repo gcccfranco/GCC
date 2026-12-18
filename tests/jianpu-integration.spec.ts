@@ -1,5 +1,5 @@
 import { createHash } from "crypto";
-import { basculerMode, choisirDestination } from "./helpers/menuSetlist";
+import { basculerMode } from "./helpers/menuSetlist";
 import { readFileSync, existsSync } from "fs";
 import { inflateSync } from "zlib";
 import { expect, test, type Page } from "@playwright/test";
@@ -289,8 +289,7 @@ test("11 Adapter : toucher une écriture ouvre le pavé sur la bonne étiquette,
   const feuille = page.getByRole("dialog");
   await feuille.getByRole("button", { name: "A", exact: true }).click();
   await feuille.getByRole("button", { name: "Valider l'accord" }).click();
-  // MP-3 : la créatrice de la setlist règle le culte, « Enregistrer » lui demande où.
-  await choisirDestination(page, "culte");
+  // La créatrice de la setlist règle le culte : la retouche va à tout le culte, sans question (BC-6).
 
   const retouche = page.locator('[data-jianpu-retouche="1"]');
   await expect(retouche).toHaveText("A7");

@@ -1,33 +1,26 @@
 import type { CSSProperties } from "react";
-import { useTranslation } from "react-i18next";
 import { HarmonieDuChant } from "@/components/harmonie/HarmonieDuChant";
 import { AccordsProvider } from "@/components/accords/AccordsProvider";
 import { appliquerDansLaSource } from "@/lib/harmonie/appliquer";
 import { semitonesTo } from "@/lib/transpose";
 import { itemAst } from "@/lib/chordpro/itemContent";
-import { sheetEnabled, type JianpuPref } from "@/lib/jianpu/preference";
-import type { JianpuManifest } from "@/lib/jianpu/images";
 import type { SongContent } from "@/lib/api/songs";
 import type { SongIndexEntry } from "@/types/song";
 import type { SetlistItem } from "@/types/setList";
 import type { Instrument } from "@/types/harmonie";
 
-/** Idées d'harmonie du chant (lot 9). */
+/** Idées d'harmonie du chant (lot 9). Sur le site, elles se lisent et, pour qui règle le culte, une modulation s'applique à
+ *  la setlist ; « Essayer dans Ma version » est parti avec « Pour moi » (lot BC, BC-6). */
 export function IdeesDuChant({
   ideesTarget,
   ideesChant,
   items,
   contents,
   songsMap,
-  editMine,
   canEdit,
   instrument,
-  jianpuManifest,
-  jianpuPref,
-  withMine,
   sourceForItem,
   applyNewSource,
-  flashFeedback,
   setIdeesTarget,
   setIdeesChant,
   disposition,
@@ -40,15 +33,10 @@ export function IdeesDuChant({
   items: SetlistItem[];
   contents: Record<string, SongContent>;
   songsMap: Record<string, SongIndexEntry>;
-  editMine: boolean;
   canEdit: boolean;
   instrument: Instrument;
-  jianpuManifest: JianpuManifest | undefined;
-  jianpuPref: JianpuPref;
-  withMine: (item: SetlistItem) => SetlistItem;
   sourceForItem: (item: SetlistItem) => string | null;
   applyNewSource: (itemIndex: number, next: string, extra?: Partial<SetlistItem>) => Promise<void>;
-  flashFeedback: (msg: string) => void;
   setIdeesTarget: (index: number | null) => void;
   setIdeesChant: (slug: string | null) => void;
   disposition?: "feuille" | "colonne";
@@ -58,7 +46,6 @@ export function IdeesDuChant({
   /** H5-2 « Ici » : le passage à montrer dans la porte 2. */
   passage?: { uid: string; cle: number; idee?: string };
 }) {
-  const { t } = useTranslation();
   const item = items[ideesTarget];
   if (!item) return null;
   // Fusion : les idées du chant touché, dans sa tonalité et sa version
@@ -68,7 +55,7 @@ export function IdeesDuChant({
   const slug = chantFusion?.songSlug ?? item.songSlug;
   const ast = chantFusion
     ? itemAst(chantFusion, contents[slug])
-    : itemAst(editMine ? withMine(item) : item, contents[item.songSlug]);
+    : itemAst(item, contents[item.songSlug]);
   if (!ast) return null;
   const tonalite = (chantFusion ?? item).keyOverride ?? ast.metadata.key;
   // Le chant suivant, pour la transition : les fusions et les items sans
@@ -85,7 +72,7 @@ export function IdeesDuChant({
         }
       : undefined;
   return (
-    // Les accords proposés s'ouvrent au toucher, même en « Ma version » (DA-3, Q13).
+    // Les accords proposés s'ouvrent au toucher (DA-3, Q13).
     <AccordsProvider chant={{ slug, titre: songsMap[slug]?.title ?? slug }}>
     <HarmonieDuChant
       open
@@ -105,7 +92,7 @@ export function IdeesDuChant({
       portee={`[data-outline-item="${item.position}"]${chantFusion ? ` [data-chant-slug="${CSS.escape(slug)}"]` : ""}`}
       suivant={item.type === "fusion" ? undefined : suivant}
       onModuler={
-        canEdit && !editMine && item.type !== "fusion"
+        canEdit && item.type !== "fusion"
           ? (_m, prop) => {
               // Le 升调 existant porte la montée ; l'accord d'approche se
               // pose à la fin de la section d'avant, dans le chant adapté.
@@ -123,36 +110,6 @@ export function IdeesDuChant({
                   : source;
               void applyNewSource(ideesTarget, next ?? "", { sectionKeys });
               setIdeesTarget(null);
-            }
-          : undefined
-      }
-      onEssayer={
-        editMine && !chantFusion
-          ? (s, changements, sectionNom) => {
-              const source = sourceForItem(item);
-              if (!source || !changements.length) return;
-              const demiTons = semitonesTo(ast.metadata.key, tonalite);
-              // Du dernier au premier : les accords en trop d'un
-              // remplacement décalent les index des suivants d'une ligne.
-              void applyNewSource(
-                ideesTarget,
-                changements.slice().reverse().reduce(
-                  (src, c) => appliquerDansLaSource(src, c.endroit, c.apres, demiTons, ast.metadata.key),
-                  source,
-                ),
-              );
-              // Chant affiché en scan 简谱 : la retouche va bien dans la
-              // version texte, mais elle ne se verra pas sur l'image —
-              // on le dit, avec le changement à reporter à la main.
-              if (jianpuManifest?.[item.songSlug] && sheetEnabled(jianpuPref)) {
-                flashFeedback(
-                  t("harmonie.reporterJianpu", {
-                    quoi: `${sectionNom} : ${changements[0].endroit.accords.join(" – ")} → ${changements[0].apres.join(" – ")}`,
-                  }),
-                );
-              }
-              // Feuille : elle se ferme ; colonne : elle reste, comme pour « Montrer ».
-              if (disposition !== "colonne") setIdeesTarget(null);
             }
           : undefined
       }

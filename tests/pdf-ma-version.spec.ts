@@ -6,8 +6,8 @@ import { parseChordPro } from "../src/lib/chordpro/parser";
 import { SetlistFullPDF } from "../src/components/pdf/SetlistFullPDF";
 import { JianpuPDFPage } from "../src/components/pdf/SongPDF";
 
-// « Quel PDF ? » d'une setlist : imprimer sa version des chants plutôt que celle
-// de la présidence (docs/spec-version-perso.md, docs/spec-export-pdf.md).
+// « Quel PDF ? » d'une setlist (docs/spec-export-pdf.md). Le choix « Ma version » (docs/spec-version-perso.md) n'est plus
+// offert sur le site depuis le lot BC, BC-6 : il lit et imprime la version du culte.
 
 const BERNARD: FakeProfile = {
   uid: "uid-bernard",
@@ -108,45 +108,16 @@ test("sans version différente : la fenêtre n'a pas le groupe « Version »", a
   await expect(sheet.getByRole("radio")).toHaveCount((await enDeuxVolets(page)) ? 4 : 3);
 });
 
-test("avec ma version : le groupe « Version » apparaît, « Ma version » coché, masqué sur « Liste »", async ({ page }) => {
-  await ouvrir(page, BERNARD, { [VERSION_BERNARD]: DOC_PERSO });
+test("BC-6 : avec ma version et ma partition dans la base, pas de groupe « Version » : le PDF du site est celui de la présidence", async ({ page }) => {
+  // Le site lit toujours la version du culte (docs/spec-ma-version-gcc-louange.md, 18/12/2026) : rien d'autre à imprimer.
+  const partition = { ownerUid: BERNARD.uid, ownerName: "Bernard L.", base: readFileSync("content/songs/abba-pere.cho", "utf8"), content: MY_ABBA, structure: null, key: null, traits: [], sharedWith: [], sharedTraits: false };
+  await ouvrir(page, BERNARD, { [VERSION_BERNARD]: DOC_PERSO, [`partitions/${BERNARD.uid}__abba-pere`]: partition });
+  await expect(page.locator("[data-copy-line]", { hasText: "planait sur la" })).toHaveCount(1);
   const sheet = await quelPdf(page);
-  const groupe = sheet.getByRole("radiogroup", { name: "Version" });
-  await expect(groupe).toBeVisible();
-  await expect(groupe.getByRole("radio")).toHaveCount(2);
-  await expect(groupe.getByRole("radio", { name: /Ma version/ })).toHaveAttribute("aria-checked", "true");
-  await expect(groupe.getByRole("radio", { name: /Version de la présidence/ })).toHaveAttribute("aria-checked", "false");
-  if (await enDeuxVolets(page)) {
-    await sheet.getByRole("radio", { name: /^Liste/ }).click();
-    await expect(groupe).toHaveCount(0);
-    await sheet.getByRole("radio", { name: /^Classique/ }).click();
-    await expect(groupe).toBeVisible();
-  }
-});
-
-test("le choix de version n'est pas mémorisé : « Ma version » revient présélectionnée", async ({ page }) => {
-  await ouvrir(page, BERNARD, { [VERSION_BERNARD]: DOC_PERSO });
-  let sheet = await quelPdf(page);
-  await sheet.getByRole("radio", { name: /Version de la présidence/ }).click();
-  await telecharger(page, sheet);
-  await expect(sheet).toHaveCount(0);
-  sheet = await quelPdf(page);
-  await expect(sheet.getByRole("radio", { name: /Ma version/ })).toHaveAttribute("aria-checked", "true");
-});
-
-test("le PDF « Ma version » diffère de celui de la présidence", async ({ page }) => {
-  await ouvrir(page, BERNARD, { [VERSION_BERNARD]: DOC_PERSO });
-  let sheet = await quelPdf(page);
-  const mien = await telecharger(page, sheet);
-  await expect(sheet).toHaveCount(0);
-  sheet = await quelPdf(page);
-  await sheet.getByRole("radio", { name: /Version de la présidence/ }).click();
-  const presidence = await telecharger(page, sheet);
-  expect(mien.length).toBeGreaterThan(1000);
-  expect(presidence.length).toBeGreaterThan(1000);
-  expect(mien.equals(presidence), "deux versions, deux fichiers").toBe(false);
-  // Ma structure est plus courte (trois sections au lieu de la structure complète).
-  expect(mien.length).not.toBe(presidence.length);
+  await expect(sheet.getByRole("radiogroup", { name: "Version" })).toHaveCount(0);
+  await expect(sheet.getByRole("radio", { name: /Ma version/ })).toHaveCount(0);
+  const fichier = await telecharger(page, sheet);
+  expect(fichier.length).toBeGreaterThan(1000);
 });
 
 test("une version partagée non choisie ne change rien : pas de groupe « Version »", async ({ page }) => {

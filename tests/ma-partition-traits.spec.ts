@@ -2,13 +2,15 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { parseChordPro } from "../src/lib/chordpro/parser";
 import { ancrer, decouper, projeter, traitsValides } from "../src/lib/annotations/ancres";
-import { signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
+import { musicien, signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
 import { attendreMiseEnPage, basculerAnnoter, ouvrirJeJoue, onStage, toucherCentre } from "./helpers/louange";
+import { ouvrirApp } from "./helpers/musiciens";
 
 // Ma partition, tranche MP-5 (docs/spec-ma-partition.md, « Traits accrochés au texte ») : les traits du Crayon au mode
 // louange s'accrochent au texte (section, ligne, caractère), suivent le mot quand la page se recompose, s'écrivent dans
-// ma partition, se retrouvent dans une autre setlist ; la rubrique « Partition » de « Je joue ». Base simulée, comptes
-// fictifs. Agencement : dans SPECS_GRAND_ECRAN.
+// ma partition, se retrouvent dans une autre setlist. Lot BC, BC-6 : le lecteur encore servi par le site lit la version
+// du culte, sans « Version lue » ; il garde les traits du Crayon. Base simulée, comptes fictifs. Agencement : dans
+// SPECS_GRAND_ECRAN.
 
 const IRIS: FakeProfile = {
   uid: "uid-iris", email: "iris.valmont@example.invalid", firstName: "Iris", lastName: "Valmont", planningName: "Iris V.",
@@ -221,35 +223,40 @@ test.describe("(f) partition partagée", () => {
     },
     [`partitions/${THEO.uid}__choix`]: { choices: { "abba-pere": IRIS.uid }, partageTout: [] },
   });
+  // BC-6 : une partition partagée ne se lit plus que dans GCC Louange ; ses traits y suivent `sharedTraits`.
   for (const [partage, attendu] of [[false, 0], [true, 1]] as const) {
-    test(`un destinataire ${partage ? "voit" : "ne voit pas"} les traits (sharedTraits ${partage})`, async ({ page }) => {
-      await ouvrirLouange(page, THEO, docs(partage));
+    test(`dans GCC Louange, un destinataire ${partage ? "voit" : "ne voit pas"} les traits (sharedTraits ${partage})`, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem("perf-retouche-aide-vue", "1"));
+      await ouvrirApp(page, { ...THEO, ...musicien("guitare") }, { ...DOCS, ...docs(partage) }, `/musiciens/setlists/${SL}?chant=1`);
       await expect(onStage(page, "[data-section]").first()).toBeVisible();
       await expect(lu(page, "flottait").first(), "il lit bien la partition partagée").toBeVisible();
       await page.waitForTimeout(500);
       expect((await boitesTraits(page)).length).toBe(attendu);
     });
   }
+  test("BC-6, lecteur du site : le destinataire lit la version du culte, sans les traits de l'autre", async ({ page }) => {
+    await ouvrirLouange(page, THEO, docs(true));
+    await expect(onStage(page, "[data-section]").first()).toBeVisible();
+    await expect(lu(page, "planait").first()).toBeVisible();
+    await expect(lu(page, "flottait")).toHaveCount(0);
+    await page.waitForTimeout(500);
+    expect((await boitesTraits(page)).length).toBe(0);
+  });
 });
 
-test("(g) « Partition » dans « Je joue » change la partition lue", async ({ page }) => {
+test("(g) BC-6, lecteur du site : plus de « Version lue » dans les options, la version du culte se lit même avec ma partition retouchée", async ({ page }) => {
   const db = await ouvrirLouange(page, IRIS, {
     [`partitions/${IRIS.uid}__abba-pere`]: {
       ownerUid: IRIS.uid, ownerName: IRIS.planningName, base: ABBA, content: MON_ABBA, structure: null, key: null,
       traits: [], sharedWith: [], sharedTraits: false, updatedAt: new Date("2026-11-02T10:00:00Z"),
     },
   });
-  await expect(lu(page, "flottait").first(), "ma partition par défaut").toBeVisible();
-  const menu = await ouvrirJeJoue(page);
-  const groupe = menu.getByRole("radiogroup", { name: "Version lue" }); // « Partition » jusqu'au 17/12/2026 (F2 n° 8)
-  await expect(groupe.getByRole("radio", { name: "Ma partition" })).toHaveAttribute("aria-checked", "true");
-  // BC-5 : le panneau dit « Retenu sur cet appareil » pour ses réglages ; ce choix-ci suit le compte, et le dit.
-  await expect(menu.locator("[data-mention-compte]")).toHaveText("Retenu sur ton compte");
-  await groupe.getByRole("radio", { name: "Le chant d'origine" }).click();
-  await expect.poll(() => db.doc(`partitions/${IRIS.uid}__choix`)).toMatchObject({ choices: { "abba-pere": "origine" } });
-  await page.keyboard.press("Escape");
-  await expect(lu(page, "planait").first()).toBeVisible();
+  await expect(lu(page, "planait").first(), "la version du culte").toBeVisible();
   await expect(lu(page, "flottait")).toHaveCount(0);
+  const menu = await ouvrirJeJoue(page);
+  await expect(menu.getByRole("radiogroup", { name: "Version lue" })).toHaveCount(0);
+  await expect(page.locator("[data-je-joue-partition], [data-partager-partition], [data-garder-copie]")).toHaveCount(0);
+  expect(db.writes.filter((w) => w.path.startsWith("partitions/"))).toEqual([]);
 });
 
 test("(h) aucune animation à l'entrée du Crayon", async ({ page }) => {
@@ -304,8 +311,13 @@ test("lecture de ma partition lente : pas de Crayon pendant la lecture, puis le 
     if (!(await barre.isVisible())) await toucherCentre(page);
     await expect(barre.getByRole("button", { name: "Crayon", exact: true }), "pas de Crayon tant que ma partition n'est pas lue").toHaveCount(0);
   }
+  // BC-6 : le site lit la version du culte ; une fois ma partition lue, le Crayon revient et ses traits s'y écrivent sans
+  // rien perdre de mon texte ni de mon partage.
+  const lue = page.waitForResponse((r) => r.request().method() === "GET" && decodeURIComponent(r.url()).includes(doc), { timeout: 15_000 });
   liberer();
-  await expect(lu(page, "flottait").first(), "ma partition arrive").toBeVisible({ timeout: 15_000 });
+  await lue;
+  await expect(lu(page, "planait").first()).toBeVisible();
+  await page.waitForTimeout(500); // la partition lue arrive à la page
   await basculerAnnoter(page);
   await tracerSurLeMot(page, (await boiteMot(page, MOT))!);
   await expect.poll(() => ecritesPartitions(db).length, { timeout: 10_000 }).toBeGreaterThan(0);

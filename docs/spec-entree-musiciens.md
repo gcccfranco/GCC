@@ -18,7 +18,7 @@ reste gelé.
 
 Déjà décidé, sur quoi la planche construit : piste A « Pupitre » de la vue Partitions (`spec-exemples-usage.md`,
 tranches T1 à T5 en cours) ; mode louange sans aucune animation ; « Ma partition » (menu « Je lis » en tête de chaque
-chant, `spec-ma-partition.md`) ; chiffres et idées d'harmonie en mode louange (`spec-harmonie-accords.md`, décisions
+chant, `spec-ma-partition.md` ; dans GCC Louange seulement depuis le lot BC, 18/12/2026) ; chiffres et idées d'harmonie en mode louange (`spec-harmonie-accords.md`, décisions
 3 et 4, lots H5 et H6 qui attendent cette planche pour la place de la bascule).
 
 ## Ce que le code montre (tête de branche du 11/11/2026, `33b1cd4`)

@@ -1,12 +1,15 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { fusionner, resoudre } from "../src/lib/partition/fusion";
-import { signInAs, type FakeProfile } from "./helpers/fakeSession";
+import { musicien, signInAs, type FakeProfile } from "./helpers/fakeSession";
+import { onStage } from "./helpers/louange";
+import { ouvrirApp } from "./helpers/musiciens";
 import { ouvrirPartitions } from "./helpers/setlist";
 
 // Ma partition, tranche MP-2 (docs/spec-ma-partition.md, « Lecture » et « Signes ») : la fusion à trois sources (sans
-// navigateur), puis le menu « Je lis », les signes et la tonalité dans la page, sur base simulée. Agencement : dans
-// SPECS_GRAND_ECRAN. Noms fictifs.
+// navigateur), puis la lecture, sur base simulée. Lot BC, BC-6 (docs/spec-ma-version-gcc-louange.md) : le site n'a plus
+// le menu « Je lis » et lit toujours la version du culte, avec son signe ; ma partition, ses signes et la partition
+// qu'on m'a partagée se lisent dans GCC Louange. Agencement : dans SPECS_GRAND_ECRAN. Noms fictifs.
 
 /** Change de tonalité par l'armure (RU-1) : un toucher l'ouvre, un second choisit. */
 async function choisirTonalite(page: Page, nom: string) {
@@ -117,7 +120,7 @@ const docPartition = (slug: string, base: string | null, content: string | null,
 const song = (page: Page, position: number) => page.locator(`[data-outline-item="${position}"]`);
 const marque = (page: Page, position: number, marque: string, texte: string) =>
   song(page, position).locator(`[data-marque="${marque}"]`, { hasText: texte });
-const menu = (page: Page, position: number) => song(page, position).getByRole("button", { name: /^Je lis : / });
+const menu = (page: Page) => page.getByRole("button", { name: /^Je lis/ });
 const enParoles = (page: Page) => page.addInitScript(() => localStorage.setItem("jianpu-sheet-pref", "never"));
 const capture = (page: Page, info: TestInfo, nom: string) => page.screenshot({ path: info.outputPath(`${nom}.png`) });
 
@@ -130,126 +133,125 @@ async function ouvrir(page: Page, docs: Record<string, Record<string, unknown>> 
   return db;
 }
 
-test.describe("Ma partition : lecture dans la setlist", () => {
-  test("chant FR : « Je lis : Ma partition », ligne retouchée marquée, retour au chant d'origine écrit dans __choix", async ({ page }, info) => {
+test.describe("BC-6 : sur le site, la setlist se lit dans la version du culte", () => {
+  test("chant FR : ma partition dans la base, ni menu « Je lis », ni ligne « moi », le texte du chant", async ({ page }, info) => {
     const [chemin, doc] = docPartition("abba-pere", ABBA, MA_LIGNE);
     const db = await ouvrir(page, { [chemin]: doc });
-    await expect(menu(page, 1)).toHaveAccessibleName("Je lis : Ma partition");
-    await expect(marque(page, 1, "moi", "Rempli par")).toHaveCount(1);
-    await expect(song(page, 1).getByText("Saisi par")).toHaveCount(0);
-    await expect(song(page, 1).locator("[data-ma-partition-ligne]")).toHaveText("Ma partition · retouchée le 2 nov.");
-    await capture(page, info, "ma-partition-fr");
-
-    await menu(page, 1).click();
-    await page.getByRole("menuitemradio", { name: "Le chant d'origine", exact: true }).click();
     await expect(song(page, 1).getByText("Saisi par")).toHaveCount(1);
-    await expect(song(page, 1).locator('[data-marque="moi"]')).toHaveCount(0);
-    await expect(menu(page, 1)).toHaveAccessibleName("Je lis : Le chant d'origine");
-    const ecrit = db.writes.filter((w) => w.path === `partitions/${ELODIE.uid}__choix`).pop()!;
-    expect(ecrit.data.choices).toEqual({ "abba-pere": "origine" });
+    await expect(song(page, 1).getByText("Rempli par")).toHaveCount(0);
+    await expect(menu(page)).toHaveCount(0);
+    await expect(page.locator('[data-marque="moi"], [data-ma-partition-ligne]')).toHaveCount(0);
+    await capture(page, info, "site-culte-fr");
+    expect(db.writes.filter((w) => w.path.startsWith("partitions/")), "ni choix ni partition écrits").toEqual([]);
   });
 
-  test("chant FR : un accord retouché porte data-retouche « accords »", async ({ page }) => {
-    const [chemin, doc] = docPartition("abba-pere", ABBA, MES_ACCORDS);
-    await ouvrir(page, { [chemin]: doc });
-    await expect(song(page, 1).locator('[data-marque="moi"][data-retouche="accords"]')).toHaveCount(1);
-  });
-
-  test("chant ZH : parole retouchée, le trait passe sous le pinyin affiché, sous les caractères sans pinyin", async ({ page }) => {
+  test("chant ZH : ma partition dans la base, le site lit le chant, caractères et pinyin", async ({ page }, info) => {
     const [chemin, doc] = docPartition("一生爱你", ZH, MON_ZH);
     await ouvrir(page, { [chemin]: doc });
-    const ligne = song(page, 2).locator('[data-marque="moi"][data-retouche="paroles"]').first();
-    const trait = (sel: string) => ligne.locator(sel).first().evaluate((e) => getComputedStyle(e).textDecorationLine);
-    await expect.poll(() => trait("[data-car]")).toBe("none");
-    expect(await trait('[data-ligne="pinyin"]')).toBe("underline");
-  });
-
-  test("chant ZH : pinyin masqué, le trait reste sous les caractères retouchés", async ({ page }) => {
-    const [chemin, doc] = docPartition("一生爱你", ZH, MON_ZH);
-    await ouvrir(page, { [chemin]: doc }, setlist([item({ songSlug: "abba-pere", position: 1 }), item({ songSlug: "一生爱你", position: 2, showPinyin: false })]));
-    const ligne = song(page, 2).locator('[data-marque="moi"][data-retouche="paroles"]').first();
-    await expect(ligne.locator('[data-ligne="pinyin"]')).toHaveCount(0);
-    await expect.poll(() => ligne.locator("[data-car]").first().evaluate((e) => getComputedStyle(e).textDecorationLine)).toBe("underline");
-  });
-
-  test("chant ZH : ma partition, ligne retouchée marquée", async ({ page }, info) => {
-    const [chemin, doc] = docPartition("一生爱你", ZH, MON_ZH);
-    await ouvrir(page, { [chemin]: doc });
-    await expect(menu(page, 2)).toHaveAccessibleName("Je lis : Ma partition");
-    await expect(marque(page, 2, "moi", "寶")).toHaveCount(1);
+    await expect(song(page, 2).locator("[data-copy-line]", { hasText: "宝" }).first()).toBeVisible();
+    await expect(song(page, 2).locator("[data-copy-line]", { hasText: "寶" })).toHaveCount(0);
+    await expect(song(page, 2).locator('[data-ligne="pinyin"]').first()).toBeVisible();
+    await expect(page.locator('[data-marque="moi"]')).toHaveCount(0);
+    await expect(menu(page)).toHaveCount(0);
     await song(page, 2).scrollIntoViewIfNeeded();
-    await capture(page, info, "ma-partition-zh");
+    await capture(page, info, "site-culte-zh");
   });
 
-  test("retouches du culte : « Celle du culte », ligne marquée « culte » ; ma partition garde la sienne par-dessus", async ({ page }, info) => {
+  test("retouches du culte : la ligne se lit marquée « culte » ; ma partition ne passe plus par-dessus", async ({ page }, info) => {
     const [chemin, doc] = docPartition("abba-pere", ABBA, MA_LIGNE);
     await ouvrir(page, { [chemin]: doc }, setlist([item({ songSlug: "abba-pere", position: 1, contentOverride: CULTE })]));
-    // Ma partition (défaut) : la ligne du culte, que je n'ai pas touchée, suit le culte ; la mienne reste la mienne.
     await expect(marque(page, 1, "culte", "glissait sur la")).toHaveCount(1);
-    await expect(marque(page, 1, "moi", "Rempli par")).toHaveCount(1);
-    await capture(page, info, "ma-partition-culte");
-    await menu(page, 1).click();
-    await page.getByRole("menuitemradio", { name: "Celle du culte", exact: true }).click();
     await expect(song(page, 1).getByText("Saisi par")).toHaveCount(1);
-    await expect(marque(page, 1, "culte", "glissait sur la")).toHaveCount(1);
     await expect(song(page, 1).locator('[data-marque="moi"]')).toHaveCount(0);
+    await expect(menu(page)).toHaveCount(0);
+    await capture(page, info, "site-culte-signe");
   });
 
-  test("conflit : deux versions sous « Le chant a changé ici » ; « Garder la mienne » réécrit la partition", async ({ page }, info) => {
+  test("ma ligne et celle du culte se contredisent : pas de « Le chant a changé ici » sur le site, la ligne du culte se lit, ma partition n'est pas réécrite", async ({ page }) => {
     const [chemin, doc] = docPartition("abba-pere", ABBA, MON_CONFLIT);
     const db = await ouvrir(page, { [chemin]: doc }, setlist([item({ songSlug: "abba-pere", position: 1, contentOverride: CULTE })]));
-    await expect(song(page, 1).getByText("Le chant a changé ici")).toHaveCount(1);
-    await expect(song(page, 1).locator('[data-marque="conflit"]', { hasText: "flottait sur la" })).toHaveCount(1);
-    await expect(song(page, 1).locator('[data-marque="conflit"]', { hasText: "glissait sur la" })).toHaveCount(1);
-    await capture(page, info, "ma-partition-conflit");
-    await song(page, 1).getByRole("button", { name: "Garder la mienne" }).click();
+    await expect(marque(page, 1, "culte", "glissait sur la")).toHaveCount(1);
     await expect(song(page, 1).getByText("Le chant a changé ici")).toHaveCount(0);
-    await expect(marque(page, 1, "moi", "flottait sur la")).toHaveCount(1);
-    await expect(song(page, 1).getByText("glissait sur la")).toHaveCount(0);
-    const ecrit = db.writes.filter((w) => w.path === `partitions/${ELODIE.uid}__abba-pere`).pop()!;
-    expect(ecrit.data.content).toContain("flottait sur la");
-    expect(ecrit.data.content).not.toContain("glissait");
-    expect(ecrit.data.base).toContain("glissait sur la");
+    await expect(song(page, 1).getByText("flottait sur la")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Garder la mienne|Prendre celle du chant/ })).toHaveCount(0);
+    expect(db.writes.filter((w) => w.path.startsWith("partitions/"))).toEqual([]);
   });
 
-  test("une partition partagée avec moi s'ajoute au menu", async ({ page }) => {
+  test("une partition partagée avec moi : rien de plus sur le site", async ({ page }) => {
     const [chemin, doc] = docPartition("abba-pere", ABBA, MA_LIGNE, { sharedWith: [ELODIE.uid] }, { uid: MATHIS.uid, name: MATHIS.name });
     await ouvrir(page, { [chemin]: doc });
-    await menu(page, 1).click();
-    await page.getByRole("menuitemradio", { name: `Partition de ${MATHIS.name}`, exact: true }).click();
-    await expect(song(page, 1).getByText("Rempli par")).toHaveCount(1);
-  });
-
-  test("sans partition ni retouche : pas de menu", async ({ page }) => {
-    await ouvrir(page);
-    await expect(menu(page, 1)).toHaveCount(0);
+    await expect(song(page, 1).getByText("Saisi par")).toHaveCount(1);
+    await expect(menu(page)).toHaveCount(0);
+    await expect(page.getByText(`Partition de ${MATHIS.name}`)).toHaveCount(0);
   });
 });
 
-test.describe("Ma partition : lecture sur la page d'un chant", () => {
+test.describe("BC-6 : sur le site, la page d'un chant se lit sans ma partition", () => {
   const ouvrirChant = async (page: Page, docs: Record<string, Record<string, unknown>>, url = "/songs/abba-pere") => {
     await page.route(/docs\.google\.com\/spreadsheets/, (route) => route.fulfill({ status: 200, contentType: "text/csv", body: "" }));
     return signInAs(page, ELODIE, docs, url);
   };
 
-  test("menu « Je lis » et tonalité de ma partition par défaut ; changer la tonalité l'enregistre", async ({ page }, info) => {
+  test("ma partition (texte et tonalité) dans la base : ni menu, ni ma ligne, ni ma tonalité ; changer la tonalité n'écrit rien", async ({ page }, info) => {
     const [chemin, doc] = docPartition("abba-pere", ABBA, MA_LIGNE, { key: "G" });
     const db = await ouvrirChant(page, { [chemin]: doc });
-    await expect(page.getByRole("button", { name: "Je lis : Ma partition" })).toBeVisible();
-    await expect(page.locator('[data-marque="moi"]', { hasText: "Rempli par" })).toHaveCount(1);
-    await expect(page.getByTestId("armure")).toHaveText("G");
-    await capture(page, info, "ma-partition-page-chant");
-    await choisirTonalite(page, "C");
-    await expect.poll(() => db.writes.filter((w) => w.path === `partitions/${ELODIE.uid}__abba-pere`).pop()?.data.key).toBe("C");
-    expect(db.doc(`partitions/${ELODIE.uid}__abba-pere`)?.content).toBe(MA_LIGNE);
-  });
-
-  test("sans partition : pas de menu, et changer la tonalité ne crée pas de partition", async ({ page }) => {
-    const db = await ouvrirChant(page, {});
-    await expect(page.getByTestId("armure")).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Je lis : / })).toHaveCount(0);
+    await expect(page.locator("[data-copy-line]", { hasText: "Saisi par" }).first()).toBeVisible();
+    await expect(page.locator("[data-copy-line]", { hasText: "Rempli par" })).toHaveCount(0);
+    await expect(menu(page)).toHaveCount(0);
+    await expect(page.locator('[data-marque="moi"]')).toHaveCount(0);
+    await expect(page.getByTestId("armure"), "la tonalité du chant, pas celle de ma partition").not.toHaveText("G");
+    await capture(page, info, "site-page-chant");
     await choisirTonalite(page, "C");
     await expect(page.getByTestId("armure")).toHaveText("C");
+    await page.waitForTimeout(1200); // l'ancien code écrivait la tonalité dans ma partition 800 ms plus tard
     expect(db.writes.filter((w) => w.path.startsWith("partitions/"))).toEqual([]);
+    expect(db.doc(`partitions/${ELODIE.uid}__abba-pere`)).toMatchObject({ key: "G", content: MA_LIGNE });
+  });
+
+  test("ouverte depuis une setlist adaptée : la version du culte, sa ligne marquée « culte »", async ({ page }) => {
+    const [chemin, doc] = docPartition("abba-pere", ABBA, MA_LIGNE);
+    const docs = { [SETLIST_DOC]: setlist([item({ songSlug: "abba-pere", position: 1, contentOverride: CULTE })]), [chemin]: doc };
+    await ouvrirChant(page, docs, `/songs/abba-pere?setlist=${encodeURIComponent(JSON.stringify(SETLIST_ID))}&item=1`);
+    await expect(page.locator('[data-marque="culte"]', { hasText: "glissait sur la" })).toHaveCount(1);
+    await expect(page.locator("[data-copy-line]", { hasText: "Rempli par" })).toHaveCount(0);
+    await expect(page.locator('[data-marque="moi"]')).toHaveCount(0);
+  });
+});
+
+// Les signes d'une ligne retouchée par moi (filet, souligné) : le site ne lit plus ma partition, ils se voient dans le
+// lecteur de GCC Louange, qui rend les lignes par le même composant.
+test.describe("Ma partition : les signes de mes lignes, dans GCC Louange", () => {
+  const MUSICIENNE: FakeProfile = { ...ELODIE, ...musicien("piano") };
+  /** Ouvre la setlist dans l'app au chant `n` et tourne les pages jusqu'à la ligne marquée « moi ». */
+  async function ouvrirSurMaLigne(page: Page, n: number, docs: Record<string, Record<string, unknown>>, items = SETLIST) {
+    await enParoles(page);
+    await page.addInitScript(() => localStorage.setItem("perf-retouche-aide-vue", "1"));
+    await ouvrirApp(page, MUSICIENNE, { [SETLIST_DOC]: items, ...docs }, `/musiciens/setlists/${SETLIST_ID}?chant=${n}`);
+    const ligne = onStage(page, '[data-marque="moi"]');
+    for (let k = 0; k < 12 && !(await ligne.count()); k++) await page.keyboard.press("ArrowRight");
+    await expect(ligne.first()).toBeVisible();
+    return ligne.first();
+  }
+
+  test("chant FR : un accord retouché porte data-retouche « accords »", async ({ page }) => {
+    const [chemin, doc] = docPartition("abba-pere", ABBA, MES_ACCORDS);
+    const ligne = await ouvrirSurMaLigne(page, 1, { [chemin]: doc });
+    await expect(ligne).toHaveAttribute("data-retouche", "accords");
+  });
+
+  test("chant ZH : parole retouchée, le trait passe sous le pinyin affiché, pas sous les caractères", async ({ page }) => {
+    const [chemin, doc] = docPartition("一生爱你", ZH, MON_ZH);
+    const ligne = await ouvrirSurMaLigne(page, 2, { [chemin]: doc });
+    await expect(ligne).toHaveAttribute("data-retouche", "paroles");
+    const trait = (sel: string) => ligne.locator(sel).first().evaluate((e) => getComputedStyle(e).textDecorationLine);
+    await expect.poll(() => trait("[data-car]")).toBe("none");
+    expect(await trait('[data-ligne="pinyin"]')).toBe("underline");
+  });
+
+  test("chant ZH : pinyin masqué par la setlist, le trait reste sous les caractères retouchés", async ({ page }) => {
+    const [chemin, doc] = docPartition("一生爱你", ZH, MON_ZH);
+    const ligne = await ouvrirSurMaLigne(page, 2, { [chemin]: doc }, setlist([item({ songSlug: "abba-pere", position: 1 }), item({ songSlug: "一生爱你", position: 2, showPinyin: false })]));
+    await expect(ligne.locator('[data-ligne="pinyin"]')).toHaveCount(0);
+    await expect.poll(() => ligne.locator("[data-car]").first().evaluate((e) => getComputedStyle(e).textDecorationLine)).toBe("underline");
   });
 });

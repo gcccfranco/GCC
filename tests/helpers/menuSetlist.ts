@@ -6,8 +6,9 @@ export async function cliquerMenuSetlist(page: Page, nom: string | RegExp) {
   await page.getByRole("menuitem", { name: nom }).click();
 }
 
-/** Le « Crayon » de la page d'une setlist (MP-3 : il remplace « Adapter » et « Ma version »), dans la barre ou, quand la
- *  place manque (B7 : il se replie après Modifier), dans le menu « ⋯ ». Les anciens noms sont acceptés : ils visent le Crayon. */
+/** Le « Crayon » de la page d'une setlist, pour qui la règle (lot BC, BC-6 : il retouche pour tout le culte, sans
+ *  question ; « Pour moi » est dans GCC Louange), dans la barre ou, quand la place manque (B7 : il se replie après
+ *  Modifier), dans le menu « ⋯ ». Les anciens noms sont acceptés : ils visent le Crayon. */
 export type NomMode = "Crayon" | "Adapter" | "Ma version";
 /** Où est le Crayon : le bouton de la barre, ou l'entrée du ⋯ (replié). Attend que la barre soit posée. */
 async function crayonDansLaBarre(page: Page) {
@@ -40,13 +41,4 @@ export async function verifierMode(page: Page, _nom: NomMode = "Crayon", actif?:
   await expect(entree).toBeVisible();
   if (actif !== undefined) await expect(entree).toHaveAttribute("aria-checked", String(actif));
   await page.keyboard.press("Escape");
-}
-
-/** Qui règle le culte (`canEditSetlist`) choisit, à « Enregistrer », Pour moi ou Pour tout le culte : on choisit, puis on enregistre. */
-export async function choisirDestination(page: Page, destination: "moi" | "culte") {
-  const feuille = page.locator("[data-choix-destination]");
-  await expect(feuille).toBeVisible();
-  await feuille.getByRole("radio", { name: destination === "moi" ? /^Pour moi/ : /^Pour tout le culte/ }).check();
-  await feuille.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(feuille).toBeHidden();
 }

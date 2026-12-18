@@ -2,12 +2,15 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { canEcrirePartition, canLirePartition } from "../src/lib/access";
-import { signInAs } from "./helpers/fakeSession";
+import { musicien, type FakeProfile } from "./helpers/fakeSession";
+import { onStage } from "./helpers/louange";
+import { ouvrirApp } from "./helpers/musiciens";
 
 // Ma partition, tranche MP-1 (docs/spec-ma-partition.md, « Rangement ») : droits, module REST, enregistrement fiable.
 // Pas d'agencement : trois appareils, pas dans SPECS_GRAND_ECRAN. Noms fictifs. Les règles Firestore ne tournent pas
 // ici (pas d'émulateur) : on lit leur texte. MP-3 : l'accès de test `window.__gccPartitions` est retiré ; le module
-// (écrire, relire, refus, file hors ligne) se teste par une retouche au Crayon sur la page d'un chant.
+// (écrire, relire, refus, file hors ligne) se teste par une retouche au Crayon. Lot BC, BC-6 : ce Crayon « pour moi »
+// n'est plus sur le site (tests/site-version-du-culte.spec.ts) ; les mêmes tests passent par le chant seul de GCC Louange.
 
 const regles = readFileSync(path.resolve(__dirname, "..", "firestore.rules"), "utf8");
 
@@ -24,8 +27,8 @@ function bloc(debut: string): string {
 }
 const sansEspaces = (t: string) => t.replace(/\s+/g, " ");
 
-const SOLENE = { uid: "uid-solene", email: "solene.varin@example.invalid", firstName: "Solène", lastName: "Varin" };
-const ILYES = { uid: "uid-ilyes", email: "ilyes.marchal@example.invalid", firstName: "Ilyès", lastName: "Marchal" };
+const SOLENE: FakeProfile = { uid: "uid-solene", email: "solene.varin@example.invalid", firstName: "Solène", lastName: "Varin", planningName: "Solène V.", ...musicien("piano") };
+const ILYES: FakeProfile = { uid: "uid-ilyes", email: "ilyes.marchal@example.invalid", firstName: "Ilyès", lastName: "Marchal", planningName: "Ilyès M.", ...musicien("guitare") };
 
 test.describe("Ma partition : droits et règles (sans page)", () => {
   const p = { ownerUid: SOLENE.uid, sharedWith: [ILYES.uid] };
@@ -74,40 +77,54 @@ const PANNE = (route: { fulfill(o: object): Promise<void> }) =>
 const COUPURE = (route: { abort(): Promise<void> }) => route.abort();
 const PARTITIONS = /firestore\.googleapis\.com.*partitions/;
 
-// La bulle « Touche un accord… » (une fois par appareil) recouvre la barre basse du Crayon : déjà vue, comme dans les autres specs.
-const ouvrirChant = async (page: Page, profil: typeof SOLENE, docs: Record<string, Record<string, unknown>> = {}) => {
-  await page.addInitScript(() => localStorage.setItem("accords-aide-vue", "1"));
-  return signInAs(page, profil, docs, "/songs/abba-pere");
+/** Le chant seul de GCC Louange, en paroles, l'aide de la première retouche déjà vue. */
+const ouvrirChant = async (page: Page, profil: FakeProfile, docs: Record<string, Record<string, unknown>> = {}) => {
+  await page.addInitScript(() => { localStorage.setItem("jianpu-sheet-pref", "never"); localStorage.setItem("perf-retouche-aide-vue", "1"); });
+  const db = await ouvrirApp(page, profil, docs, "/musiciens/chants/abba-pere");
+  await expect(lu(page, "sur la").first()).toBeVisible({ timeout: 20_000 });
+  return db;
 };
+const lu = (page: Page, mot: string) => onStage(page, "[data-copy-line]").filter({ hasText: mot });
+const feuille = (page: Page) => page.locator("[data-vaul-drawer][role=dialog]");
 
-/** Une retouche au Crayon sur la page d'un chant : « Paroles », la ligne touchée, ses paroles changées, « Valider ». */
+/** Une retouche au Crayon de l'app : « Modifier accords et paroles », « Paroles », la ligne touchée, ses paroles changées, « Valider ». */
 async function retoucher(page: Page, de: string, vers: string) {
-  const crayon = page.getByRole("button", { name: "Crayon", exact: true }).filter({ visible: true }).first();
-  if ((await crayon.getAttribute("aria-pressed")) !== "true") await crayon.click();
-  await page.getByRole("button", { name: "Paroles", exact: true }).click();
-  await page.getByRole("button").filter({ hasText: de }).first().click();
-  const feuille = page.getByRole("dialog").first();
-  const champ = feuille.locator("textarea");
+  if (!(await page.locator("[data-crayon-barre]").count())) {
+    const annoter = page.locator('[data-ilot-bouton="annoter"]');
+    if (await annoter.count()) await annoter.click();
+    else {
+      await page.locator('[data-ilot-bouton="outils"]').click();
+      await page.locator('[data-outil="annoter"]').click();
+    }
+    await expect(page.locator("[data-crayon-barre]").first()).toBeVisible();
+  }
+  const paroles = page.locator('[data-outil-retouche="paroles"]');
+  if (!(await paroles.count())) await page.locator("[data-retouche-bascule] button").click();
+  await paroles.click();
+  await onStage(page, "[data-ligne-crayon]").filter({ hasText: de }).first().click();
+  const champ = feuille(page).locator("textarea");
   await champ.fill((await champ.inputValue()).replace(de, vers));
-  await feuille.getByRole("button", { name: "Valider", exact: true }).click();
-  await feuille.getByRole("button", { name: "Valider", exact: true }).click();
+  await feuille(page).getByRole("button", { name: "Valider", exact: true }).click();
+  await feuille(page).getByRole("button", { name: "Valider", exact: true }).click();
 }
-const enAttente = (page: Page) => page.locator("[data-ma-partition-ligne]", { hasText: "En attente" });
+/** La file d'attente de ce compte, sur l'appareil. */
+const file = (page: Page, uid: string) => page.evaluate((k) => localStorage.getItem(k), cleFile(uid));
 
 // Couverture de MP-1, par l'interface : écrire et relire (« écrire une partition… »), refus de lecture hors `sharedWith`
 // (« lire celles qu'on m'a partagées »), refus de lecture remonté, file hors ligne rejouée, refus d'écriture remonté,
-// rejeu lent. L'effacement de la file à la déconnexion passe par le bouton « Déconnexion ».
-test.describe("Ma partition : le module, par une retouche au Crayon", () => {
+// rejeu lent. L'effacement de la file à la déconnexion passe par le bouton « Déconnexion » du site (même appareil).
+test.describe("Ma partition : le module, par une retouche au Crayon de GCC Louange (chant seul)", () => {
   test("écrire une partition puis la relire", async ({ page }) => {
     const db = await ouvrirChant(page, SOLENE);
     await retoucher(page, "planait", "flottait");
-    await expect(page.locator('[data-marque="moi"]', { hasText: "flottait" })).toHaveCount(1);
+    await expect(onStage(page, '[data-marque="moi"]').filter({ hasText: "flottait" })).toHaveCount(1);
+    await expect.poll(() => db.doc(PARTITION)).toBeTruthy();
     expect(db.doc(PARTITION)).toMatchObject({ ownerUid: SOLENE.uid, base: ABBA });
     expect(String(db.doc(PARTITION)!.content)).toContain("flottait");
     expect(db.doc(PARTITION)!.updatedAt).toBeTruthy();
     // Relue à l'ouverture suivante.
     await page.reload();
-    await expect(page.locator('[data-marque="moi"]', { hasText: "flottait" })).toHaveCount(1);
+    await expect(onStage(page, '[data-marque="moi"]').filter({ hasText: "flottait" })).toHaveCount(1, { timeout: 30_000 });
     expect(db.doc(`partitions/${SOLENE.uid}__absente`)).toBeUndefined();
   });
 
@@ -120,9 +137,11 @@ test.describe("Ma partition : le module, par une retouche au Crayon", () => {
       "partitions/uid-tiers__abba-pere": doc("uid-tiers", "Tiers Fictif", ["uid-autre"]),
       [`partitions/${SOLENE.uid}__choix`]: { choices: {}, partageTout: [] },
     });
-    await page.getByRole("button", { name: /Je lis/ }).filter({ visible: true }).first().click();
-    await expect(page.getByText("Partition de Solène Varin")).toBeVisible();
-    await expect(page.getByText("Partition de Tiers Fictif")).toHaveCount(0);
+    await page.locator('[data-ilot-bouton="options"]').click();
+    await page.locator('[data-options-affichage] [data-option="lecture"]').click();
+    const versions = page.locator("[data-je-joue-partition]");
+    await expect(versions.getByRole("radio", { name: "Partition de Solène Varin" })).toBeVisible();
+    await expect(versions.getByText("Partition de Tiers Fictif")).toHaveCount(0);
   });
 
   test("un refus de lecture (403) : le chant d'origine reste affiché et rien ne s'écrit", async ({ page }) => {
@@ -130,9 +149,9 @@ test.describe("Ma partition : le module, par une retouche au Crayon", () => {
       [`partitions/${ILYES.uid}__abba-pere`]: { ownerUid: ILYES.uid, ownerName: "Ilyès M.", base: ABBA, content: ABBA.replace("planait", "flottait"), structure: null, key: null, traits: [], sharedWith: [], sharedTraits: false },
     });
     await page.route(PARTITIONS, (route) => (route.request().method() === "GET" ? REFUS(route) : route.fallback()));
-    await page.goto("/songs/abba-pere");
-    await expect(page.locator("[data-copy-line]", { hasText: "planait" })).toHaveCount(1);
-    await expect(page.locator("[data-copy-line]", { hasText: "flottait" })).toHaveCount(0);
+    await page.reload();
+    await expect(lu(page, "planait").first()).toBeVisible({ timeout: 30_000 });
+    await expect(lu(page, "flottait")).toHaveCount(0);
     expect(db.writes.filter((w) => w.path.startsWith("partitions/"))).toEqual([]);
   });
 
@@ -140,16 +159,16 @@ test.describe("Ma partition : le module, par une retouche au Crayon", () => {
     await ouvrirChant(page, SOLENE);
     await page.route(PARTITIONS, REFUS);
     await retoucher(page, "planait", "flottait");
-    await expect(page.getByRole("alert")).toContainText("Échec de l'enregistrement");
-    expect(await page.evaluate((k) => localStorage.getItem(k), cleFile(SOLENE.uid))).toBeNull();
+    await expect(page.locator("[data-retour-chant]")).toContainText("Échec de l'enregistrement");
+    expect(await file(page, SOLENE.uid)).toBeNull();
   });
 
   test("réseau coupé : « En attente », rejeu au retour du réseau, puis effacement à la déconnexion", async ({ page }) => {
     const db = await ouvrirChant(page, SOLENE);
     await page.route(PARTITIONS, COUPURE);
     await retoucher(page, "planait", "flottait");
-    await expect(enAttente(page)).toBeVisible();
-    expect(await page.evaluate((k) => localStorage.getItem(k), cleFile(SOLENE.uid))).toContain("abba-pere");
+    await expect(onStage(page, '[data-marque="moi"]').filter({ hasText: "flottait" })).toHaveCount(1);
+    expect(await file(page, SOLENE.uid)).toContain("abba-pere");
     expect(db.doc(PARTITION)).toBeUndefined();
 
     // Retour du réseau : la file se rejoue à l'évènement `online`.
@@ -169,7 +188,7 @@ test.describe("Ma partition : le module, par une retouche au Crayon", () => {
     const db = await ouvrirChant(page, SOLENE);
     await page.route(PARTITIONS, PANNE);
     await retoucher(page, "planait", "flottait");
-    await expect(enAttente(page)).toBeVisible();
+    await expect.poll(() => file(page, SOLENE.uid)).toContain("abba-pere");
     await page.unroute(PARTITIONS, PANNE);
     // Les droits ont changé entre-temps : le rejeu est refusé, l'entrée ne passera jamais et ne reste pas en file.
     await page.route(PARTITIONS, REFUS);
@@ -182,7 +201,8 @@ test.describe("Ma partition : le module, par une retouche au Crayon", () => {
     const db = await ouvrirChant(page, SOLENE);
     await page.route(PARTITIONS, COUPURE);
     await retoucher(page, "planait", "flottait");
-    await expect(enAttente(page)).toBeVisible();
+    await expect.poll(() => file(page, SOLENE.uid)).toContain("abba-pere");
+    await expect(feuille(page)).toBeHidden();
     await page.unroute(PARTITIONS, COUPURE);
     // Réseau qui traîne : chaque écriture met trois secondes à revenir ; une seconde retouche part pendant le rejeu.
     await page.route(PARTITIONS, async (route) => {

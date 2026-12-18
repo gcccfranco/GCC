@@ -1,7 +1,8 @@
 # Ma version dans GCC Louange (BC)
 
-Statut : **spec complète écrite le 18/12/2026, en attente du go de Timothée**. Rien n'est codé. Le cadrage du 17/12
-(ci-dessous) reste valable ; la spec complète commence à « Spec du 18/12/2026 ».
+Statut : **BC-1 à BC-6 faites le 18/12/2026** (table d'Avancement en fin de document). Reste le regard de Timothée sur
+son Mac pour BC-6, ce qui est à décider (« Reste à décider ») et la mise en ligne, sur un ordre à part. Le cadrage du
+17/12 (ci-dessous) reste valable ; la spec complète commence à « Spec du 18/12/2026 ».
 
 ## Demande (Timothée, 17/12/2026, mots gardés)
 
@@ -23,6 +24,15 @@ Statut : **spec complète écrite le 18/12/2026, en attente du go de Timothée**
 - **Ordre** : d'abord construire dans l'app, puis le faire vérifier sur le Mac, et seulement ensuite retirer du site.
   La fonction n'est jamais absente des deux apps à la fois.
 - **Données** : les deux apps lisent la même base. Rien n'est à migrer : les versions faites et partagées restent.
+
+## Décidé le 18/12/2026
+
+- **Le site affiche toujours la version du culte** (Timothée, 18/12/2026, avec le go de BC-6). Sans le menu « Je lis »,
+  le site lit celle de la setlist, jamais une partition personnelle ou partagée ; celles-ci ne se lisent que dans GCC
+  Louange. Raison : le site garde la préparation officielle, et quelqu'un sans accès à GCC Louange (la présidence) ne
+  doit pas rester bloqué sur une ancienne version « Pour moi » sans menu pour en sortir.
+- **Rien n'est supprimé dans la base** : partitions, partages, choix et anciennes « Ma version » restent.
+- Cela vaut pour la vue Partitions de la setlist, la page du chant et tout lecteur encore servi par le site.
 
 ## Proposé, à confirmer dans la spec
 
@@ -260,6 +270,79 @@ deux apps à la fois.
     (non reproduit en deux essais) ; `louange-tous-les-chants:159` est rouge sur téléphone, autant sur le commit
     d'avant le lot (copie à part, 3 sur 3) : le test rouvre le menu Setlist pendant qu'il se ferme.
 
+### BC-6 : le retrait du site (18/12/2026), décisions déléguées
+
+Go de Timothée pour BC-6 seule, avec la décision du 18/12 (« Décidé le 18/12/2026 », plus haut).
+
+- **Là où un musicien sans droit sur la setlist avait « Pour moi » : rien** (décision déléguée, 18/12). Pas de bouton
+  Crayon, pas de renvoi. Raisons : un renvoi mènerait à une porte fermée pour qui n'a pas l'app ; la barre est mesurée
+  au pixel (repli B7) et un bouton de plus y coûte de la place au téléphone ; une fois le retrait du mode louange en
+  place (`NEXT_PUBLIC_APP_MUSICIENS`), « Jouer dans GCC Louange » est dans la même barre pour les musiciens, et c'est là
+  que le Crayon vit. **Limite, relevée à la relecture** : tant que cet interrupteur est éteint (son état par défaut),
+  ce bouton n'existe pas, et un musicien n'a sur la setlist ni Crayon ni chemin vers l'app (il reste Profil › GCC
+  Louange). À regarder par Timothée avant toute mise en ligne ; se défait en ajoutant un lien. Sur la page d'un chant,
+  le Crayon n'existe plus pour personne.
+- **Le Crayon du site garde son nom et sa place**, pour qui règle la setlist (`canEditSetlist`) seulement. Sa retouche
+  va **à tout le culte, sans question** : la feuille « Pour moi / Pour tout le culte » n'avait plus qu'une réponse. La
+  ligne d'aide du Crayon le dit : « La retouche vaut pour tout le culte : tout le monde la lit. » (铅笔：… 修改适用于
+  整场聚会，所有人都会看到。). Avant, « Pour moi » était coché d'avance : un « Enregistrer » rapide ne touchait que
+  soi ; maintenant il touche tout le monde, d'où la phrase. « Rétablir l'original » et l'historique marchent comme avant.
+- **Le site lit la version du culte partout** : vue Partitions, sommaire, liste, PDF, page du chant (ouverte d'une
+  setlist : sa version ; seule : le chant), lecteur du site (`?louange=1`, tant que le retrait du mode louange n'est pas
+  en place). Ni ma partition, ni une partition partagée, ni une ancienne « Ma version » (`versions/{uid}`), ni mon
+  choix « Je lis » n'y changent quoi que ce soit ; le signe des lignes changées par le culte reste. Fait à la source
+  (`lectures`, `myItems`, `ancienneVue` de `SetlistDetailClient`, selon `app`) : le code partagé de l'app n'a pas bougé.
+- **Le lecteur du site garde les traits du Crayon** (ils s'écrivent dans ma partition sans toucher à mon texte ni à mon
+  partage) : ils ne sont pas dans les trois retraits. Les traits d'une partition partagée ne s'y voient plus.
+- **Parti avec « Pour moi », et absent des deux apps** (à trancher par Timothée, voir « Reste à décider » plus bas) : ces gestes
+  n'existaient que sur le site et supposaient d'y lire ma version. Les données restent dans la base et se lisent dans
+  l'app ; ce sont les gestes qui manquent.
+  1. « Essayer dans Ma version » d'Harmonie (une idée d'accords posée dans ma version, Crayon ouvert).
+  2. Retoucher pour moi les accords du **calque 简谱** (l'app les affiche, ne les modifie pas : hors lot, BC-1).
+  3. Régler un conflit (« Garder la mienne / Prendre celle du chant ») : l'app montre le conflit, sans les deux boutons.
+  4. « Passer au culte » (ma ligne devient celle du culte) et « Revenir à la présidence » (effacer mes retouches d'un
+     chant ; dans l'app on lit la version du culte par « Version lue », sans effacer la sienne).
+  5. La tonalité retenue dans ma partition sur la page du chant, et le PDF « Ma version » de la setlist.
+- **Code retiré** : `ChoixDestination.tsx`, les composants `MenuJeLis`, `LigneMaPartition`, `LignePartagee` (le fichier
+  garde `libelleLecture`, que l'app utilise), « Ordre » de `BarreCrayon`, le Crayon de `SongDetailClient` et
+  d'`ActionsChant`, `reglerConflit`, `handlePasserAuCulte`, `ligneDuCulte`, « Essayer » d'`IdeesDuChant`. Libellés
+  retirés (FR et 中文) : `maPartition.jeLis`, `dansLaSetlist`, `retouchee`, `retoucheeSansDate`, `enAttente`,
+  `maPartition.crayon.ordre`, `choixTitre`, `pourMoi`, `pourMoiAide`, `pourLeCulte`, `pourLeCulteAide`, `enregistrer`,
+  `pasDansLeCulte`, `passagePasDansLeCulte`, `setlists.myVersion.revert`, `revertConfirm`. Aucun caractère chinois
+  nouveau (`npm run validate` vert), `scripts/build-fonts.py` n'avait rien à refaire.
+- **Code devenu mort, laissé et signalé** (partagé avec l'app, ou hors de la tranche) : dans `SongView`, `onConflit`
+  et `onPasserAuCulte` (plus personne ne les passe) avec leurs libellés (`conflit`… restent affichés par l'app) ;
+  `onEssayer` de `HarmonieDuChant` et `harmonie.essayer*` ; le mode popover (`children`) de `PartagerMaPartition` ;
+  `brouillon` et `apres` d'`EditLineSheet` (reprise après « Annuler » de la question, BC-5) ; le groupe « Version » de
+  la fenêtre « Quel PDF ? » (`aMaVersion` vaut toujours faux) ; `passerAuCulte`, `rangDansLaCourante` (`fusion.ts`) et
+  `avecMesCopies` (`memePassage.ts`), encore couverts par leurs tests de fonctions pures ; `resoudreConflit`
+  (`lecture.ts`), sans appelant. Le libellé `harmonie.reporterJianpu` (rappel après « Essayer » sur un scan) est retiré.
+- **Le Crayon ne reste pas ouvert quand le droit tombe** (relecture) : déconnexion, droits retirés ou copie hors ligne
+  pendant qu'il est ouvert, la barre, l'aide et les lignes touchables partent avec le bouton (`crayonOuvert`).
+- **`/guide`** : la section « Ma version d'un chant » décrit GCC Louange (Crayon › Modifier accords et paroles, Ordre de
+  mes sections, Version lue, Partager, Garder une copie) et dit que le site montre la version du culte.
+- **Permissions** : aucun changement dans `src/lib/access.ts` ni dans `firestore.rules` (rien à publier).
+
+### Reste à décider (Timothée)
+
+BC-6 laisse des gestes « pour moi » qui n'existent plus dans aucune des deux apps (liste sous « BC-6 », point « Parti
+avec “Pour moi” »). La règle du 17/12 dit qu'une fonction n'est jamais absente des deux apps à la fois ; la décision du
+18/12 (le site ne lit que la version du culte) les emporte pourtant, parce qu'ils supposaient de lire sa version sur le
+site. Trois réponses possibles, par geste :
+
+1. **Le construire dans GCC Louange avant la mise en ligne** (un lot BC-7) : régler un conflit (« Garder la mienne /
+   Prendre celle du chant »), effacer mes retouches d'un chant, retoucher pour moi les accords du calque 简谱.
+   Proposition : oui pour ces trois-là, ce sont des gestes d'entretien de sa propre version.
+2. **Le rendre à qui règle le culte, sur le site** : « Essayer » une idée d'harmonie, pour tout le culte, Crayon ouvert.
+   Proposition : à voir avec l'usage ; « Essayer dans Ma version » revient plutôt à l'app si Harmonie y entre un jour
+   (aujourd'hui « jamais en mode louange »).
+3. **L'abandonner** : « Passer au culte » (une ligne à moi qui devient celle du culte), la tonalité retenue dans ma
+   partition sur la page du chant, le PDF « Ma version ». Proposition : abandon, la tonalité par appareil et le PDF du
+   culte suffisent.
+
+Autre point : tant que `NEXT_PUBLIC_APP_MUSICIENS` est éteint, la setlist du site n'a pas de bouton vers GCC Louange
+(voir la première décision de BC-6).
+
 ### Hors du lot
 
 - Ouvrir GCC Louange à la présidence (question ouverte ci-dessous) ; modifier pour tout le culte depuis l'app ;
@@ -297,3 +380,4 @@ deux apps à la fois.
 | 18/12/2026 | Relecture du lot (une fois) | `99a4fd0` | Aucun bloquant ; corrigé : écriture avant lecture de ma partition, trait en route perdu par une retouche, ordre des choix de « Version lue », Entrée tenue, cibles de 44 px, libellé de suppression. 9 tests ajoutés (7 vus rouges ; 2 couvrent des gardes déjà justes, vus rouges en cassant le code). `app-musiciens-partage` rejoint `SPECS_GRAND_ECRAN`. |
 | 18/12/2026 | Passe finale, cinq dispositions | (ce commit) | 3 787 tests (`app-musiciens-*`, `ma-partition-*`, `louange-*`, `setlist-version`, `annotations-forscore`, `mode-louange-forscore`, `agencement-groupes`) : 3 623 réussis, 146 propres à un appareil, 18 échecs. 14 sont ceux de 4 tests déjà rouges avant le lot (`setlist-version:245`, `louange-role-regle:83` et `:173`, `louange-sections-uniques:301`) ; 4 passent relancés seuls (`annotations-forscore:959`, `app-musiciens-transitions:144`, `louange-barre-titre:137`, `louange-role-planning:489`). Vu sur capture et corrigé : l'anneau de focus du champ des paroles, rogné en haut de la feuille. Reste BC-5 (Timothée, simulateur) et BC-6. |
 | 18/12/2026 | BC-5 : vérification au simulateur et corrections | (ce commit) | iPhone 18 Pro et iPad Air 11 pouces (iOS 27.2), app installée, Safari en contre-essai ; rien d'enregistré dans la base. Corrigé, détail dans « Corrections après la vérification au simulateur » : cadres des lignes, marge des feuilles et pavé d'accord, « Annuler » de la question, position de la page après le clavier (`usePositionRendue`), flou de l'iPad et largeur au retour de « Ouvrir GCC » (rechargement), hors lot compris (Timothée : « Corrige tout même ce qui est hors lot »). Relecture une fois, quatre constats corrigés (signe de marge effacé par le filet, deux lignes d'accords voisines, position relue à chaque feuille, brouillon perdu à « Annuler »). Passe finale sur cinq dispositions : 4 102 réussis, 169 ignorés, 17 échecs, soit 14 fois les quatre rouges d'avant le lot (`setlist-version:245`, `louange-role-regle:83` et `:173`, `louange-sections-uniques:301`), deux verts relancés seuls, et `louange-tous-les-chants:159` (téléphone, rouge aussi sur le commit d'avant) ; puis `app-installee-cadre`, `app-musiciens-porte`, `ma-partition-traits` : 128 réussis. Pas vu : stylet, VoiceOver, survol et clavier matériel de l'iPad, la partition d'un autre dans le simulateur ; thème sombre, vue Plan et enchaînement vus par tests seulement (réglages suivis sur le compte). Captures : `GCCLouange-captures/bc5-simulateur-18-12/` et `bc5-apres-corrections-18-12/`. Reste BC-6 sur un go à part. |
+| 18/12/2026 | BC-6 : retrait du site | (ce commit) | Go de Timothée pour cette tranche, avec la décision du 18/12 (le site lit toujours la version du culte). Retirés du site : « Pour moi » du Crayon (page du chant, page de la setlist), le menu « Je lis », le partage ; restent « Adapter » (le Crayon de qui règle la setlist), pour tout le culte, sans question. Décisions déléguées et code laissé mort : « BC-6 : le retrait du site ». **Session cloud : ni Mac ni simulateur, rien vu sur iPhone ni iPad.** Tests : `tests/site-version-du-culte.spec.ts` (10 tests, Navigation 2.0 : un par chose retirée, absente du site et présente dans l'app ; la décision du 18/12 en FR et ZH), vue rouge sur le code d'avant (10 sur 10) puis verte ; les specs du site « pour moi » (`ma-partition-*`, `setlist-version`, `harmonie-ma-version`, `-setlist`, `-regroupees`, `-jianpu`, `adapter-sections`, `pdf-ma-version`, `barre-chant`, `setlist-hors-ligne`) deviennent des tests d'absence ou du Crayon du culte ; ce que l'app sait faire y est porté (`ma-partition-rangement`, `-partage`, signes de `-lecture`, `louange-passage-unique`, traits partagés). Relecture une fois : aucun bloquant, six points corrigés (absences ancrées sur la lecture de la partition, Crayon fermé quand le droit tombe, rubrique « Reste à décider »). Passe finale sur cinq dispositions : 4 496 tests, 17 échecs, soit 11 fois les trois rouges d'avant le lot (`louange-role-regle:83` et `:173`, `louange-sections-uniques:301`), 4 fois un test des traits partagés lancé dans sa version d'avant son passage à l'app (vert ensuite, 5 sur 5), et 2 verts relancés seuls (`annotations-forscore:959`, `jianpu-integration:99`). `setlist-version:245`, rouge avant, a été réécrit avec le fichier et passe. Rouges d'avant relevés en plus, vérifiés sur le code d'avant : `page-chant-a6:110` (téléphone), `look-louange:327` (tablette, FR et ZH). Reste : le regard de Timothée sur son Mac, « Reste à décider », la mise en ligne. |

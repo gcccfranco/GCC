@@ -141,7 +141,8 @@ libellés.
   Signaler une erreur).
 - Liste pleine largeur, tonalité dans une pastille neutre, index A–Z superposé au bord droit (masqué en 中文).
 - Fiche d'un chant : bouton de tonalité (touché = changer la tonalité, avec capo conseillé), rangée Jouer · Affichage ·
-  Accords · Harmonie · Annoter, choix de version (« Je lis : Celle du culte ▾ »), partition, ligne Historique (« Joué
+  Accords · Harmonie · Annoter, partition (toujours la version du culte sur le site ; le choix de version est dans GCC
+  Louange depuis le lot BC, 18/12/2026), ligne Historique (« Joué
   5 fois · dernière fois le 1er nov. »).
 - Menu « … » du chant : Vidéo, Mes annotations, Copier les paroles, Statistiques, PDF, Signaler une erreur.
 - Affichage (feuille) : afficher les accords, notation Lettres / Chiffres, ordre des sections (Tout le chant · Une fois

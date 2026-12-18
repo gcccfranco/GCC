@@ -115,7 +115,7 @@ sépia) : à trancher un par un (§ 6).
 | Fonction | État | Preuve | Ce qui existe, ce qui manque | Priorité |
 | --- | --- | --- | --- | --- |
 | **Annotations gardées sur la partition du chant** | oui ✔ | `docs/spec-ma-partition.md:69-87` ; `src/lib/firebase/partitions.ts` | Un document par personne et par chant (`partitions/{uid}__{songSlug}`) | fait |
-| **Elles apparaissent quand le chant est dans une setlist** | oui ✔ | `docs/spec-ma-partition.md:104-109` | Menu « Je lis : ma partition » sur la page du chant, la page de setlist et le mode louange | fait |
+| **Elles apparaissent quand le chant est dans une setlist** | oui ✔ | `docs/spec-ma-partition.md:104-109` | Menu « Je lis : ma partition » sur la page du chant, la page de setlist et le mode louange ; depuis le lot BC (BC-6, 18/12/2026), « Version lue » dans GCC Louange seulement, le site lit la version du culte | fait |
 | Elles suivent la mise en page de chaque écran | oui ✔ | `src/lib/annotations/ancres.ts:1-3` | Traits accrochés à la ligne : en em pour le texte, en fraction de largeur pour un scan | fait |
 | Stylo, surligneur | oui ✔ | `src/lib/annotations/strokes.ts:13` | | fait |
 | Texte | oui ✔ | `src/types/partition.ts:24` | | fait |

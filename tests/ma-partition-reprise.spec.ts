@@ -7,8 +7,9 @@ import { attendreMiseEnPage, ouvrirJeJoue, toucherCentre } from "./helpers/louan
 import { ouvrirPartitions } from "./helpers/setlist";
 
 // Ma partition, tranche MP-6 (docs/spec-ma-partition.md, « Questions ouvertes ») : reprise de l'existant. Les anciennes
-// « Ma version » restent lisibles dans leur setlist (leur structure suit la lecture) ; celles des autres ne sont plus
-// proposées ; les anciennes annotations se recopient dans ma partition. Base simulée, comptes fictifs.
+// « Ma version » ne se lisent plus sur le site (lot BC, BC-6 : il lit la version du culte) et restent dans la base ;
+// celles des autres ne sont plus proposées ; les anciennes annotations se recopient dans ma partition. Base simulée,
+// comptes fictifs.
 
 const LISE: FakeProfile = {
   uid: "uid-lise", email: "lise.fontaine@example.invalid", firstName: "Lise", lastName: "Fontaine", planningName: "Lise F.",
@@ -43,10 +44,10 @@ async function ouvrir(page: Page, qui: FakeProfile, docs: Record<string, Record<
 }
 
 const song = (page: Page, position: number) => page.locator(`[data-outline-item="${position}"]`);
-const menuJeLis = (page: Page) => song(page, 1).getByRole("button", { name: /^Je lis : / });
+const menuJeLis = (page: Page) => page.getByRole("button", { name: /^Je lis/ });
 
-test("une ancienne « Ma version » avec structure, à côté d'une partition neuve : la choisir montre sa structure", async ({ page }) => {
-  await ouvrir(page, LISE, {
+test("BC-6 : une ancienne « Ma version » avec structure, à côté d'une partition neuve, ne se lit plus sur le site (version du culte, sans menu)", async ({ page }) => {
+  const db = await ouvrir(page, LISE, {
     [`partitions/${LISE.uid}__abba-pere`]: partition("abba-pere"),
     [`setlists/${SL}/versions/${LISE.uid}`]: ancienne(LISE, {
       "abba-pere": { content: SOURCES["abba-pere"].replace("je [E]suis à To[F#m]i", "je [E]reste à To[F#m]i"), structure: ["chorus-3"], shared: false },
@@ -54,13 +55,11 @@ test("une ancienne « Ma version » avec structure, à côté d'une partition ne
   });
   await ouvrirPartitions(page);
   const sections = song(page, 1).locator("[data-section]");
-  await expect(menuJeLis(page)).toHaveAccessibleName("Je lis : Ma partition");
-  await expect.poll(() => sections.count(), { message: "ma partition neuve : toutes les sections" }).toBeGreaterThan(1);
-  await menuJeLis(page).click();
-  await page.getByRole("menuitemradio", { name: "Ma version", exact: true }).click();
-  await expect(sections).toHaveCount(1);
-  await expect(sections.first()).toContainText("Refrain");
-  await expect(song(page, 1).locator("[data-copy-line]", { hasText: "reste" })).toHaveCount(1);
+  await expect.poll(() => sections.count(), { message: "toutes les sections du culte, pas le refrain seul" }).toBeGreaterThan(1);
+  await expect(menuJeLis(page)).toHaveCount(0);
+  await expect(song(page, 1).locator("[data-copy-line]", { hasText: "reste" })).toHaveCount(0);
+  expect(db.writes.filter((w) => w.path.startsWith("partitions/") || w.path.includes("/versions/")), "rien n'est écrit ni supprimé").toEqual([]);
+  expect(db.doc(`setlists/${SL}/versions/${LISE.uid}`), "l'ancienne version reste dans la base").toBeTruthy();
 });
 
 test("l'ancienne version partagée d'un autre compte n'est plus proposée", async ({ page }) => {
