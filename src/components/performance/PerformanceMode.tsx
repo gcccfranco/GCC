@@ -105,6 +105,8 @@ import { compter } from "@/lib/usage";
 
 /** Marque de la pastille cochée dans la palette de couleur : double anneau, le même pour les sept. */
 const PASTILLE_CHOISIE = "ring-2 ring-foreground ring-offset-2 ring-offset-background";
+/** Lot BC, BC-4 : la ligne d'aide des outils Accord et Paroles a déjà été montrée sur cet appareil. */
+const CLE_AIDE_RETOUCHE = "perf-retouche-aide-vue";
 
 // ─── TransitionBanner (local copy — same style as PartitionView) ──────────────
 
@@ -607,6 +609,7 @@ export function PerformanceMode({
   const [annotateMode, setAnnotateMode] = useState(false);
   // Lot BC : outil de retouche pris dans la barre du Crayon (Accord ou Paroles) ; `null` : on trace.
   const [outilRetouche, setOutilRetouche] = useState<CibleCrayon | null>(null);
+  const [aideRetouche, setAideRetouche] = useState(false);
   const outilRetoucheRef = useRef(outilRetouche);
   useInsertionEffect(() => { outilRetoucheRef.current = outilRetouche; });
   const dernierOutilRetouche = useRef<CibleCrayon>("accord");
@@ -1822,12 +1825,18 @@ export function PerformanceMode({
     setEntreeStylet(false);
     setContactInitial(null);
     setOutilRetouche(null);
+    setAideRetouche(false);
     setAnnotateMode((v) => !v);
   };
   /** Lot BC : prendre Accord ou Paroles (les lignes deviennent touchables), ou revenir aux traits (`null`). La loupe
    *  revient à 100 % : sans le canvas, rien ne la déplacerait. */
   const prendreOutilRetouche = (o: CibleCrayon | null) => {
     if (o) { dernierOutilRetouche.current = o; setAnnotZoom(1); setAnnotPan({ x: 0, y: 0 }); }
+    // BC-4 : la première fois sur cet appareil, une ligne dit ce que font Accord et Paroles.
+    try {
+      if (o && !localStorage.getItem(CLE_AIDE_RETOUCHE)) { localStorage.setItem(CLE_AIDE_RETOUCHE, "1"); setAideRetouche(true); }
+    } catch { /* stockage refusé : pas d'aide */ }
+    if (!o) setAideRetouche(false);
     setOutilRetouche(o);
   };
   // AN-2 : entrée par le stylet (premier trait repris par le canvas, sortie automatique), réglage « le doigt ne dessine pas »
@@ -2455,8 +2464,10 @@ export function PerformanceMode({
   const noteRetouche = ((): { texte: string; action: string; agir: () => void } | null => {
     if (blocagePage === "scan") return { texte: t("performance.retouche.scan"), action: t("performance.retouche.afficherParoles"), agir: () => onJianpuPrefChange(prefDepuisInterrupteur(false)) };
     if (blocagePage === "plan") return { texte: t("performance.retouche.plan"), action: t("performance.retouche.afficherParoles"), agir: () => changeAffichage("played") };
+    // BC-4 : rien ne bloque, c'est la première fois : ce que font les deux outils.
+    if (!blocagePage) return aideRetouche && outilRetouche ? { texte: t("performance.retouche.aide"), action: t("performance.retouche.compris"), agir: () => setAideRetouche(false) } : null;
     const l = lectures?.[slugAnnote ?? ""];
-    if (!blocagePage || !slugAnnote || !l) return null;
+    if (!slugAnnote || !l) return null;
     if (blocagePage === "autre") return { texte: t("performance.retouche.autre"), action: t("performance.retouche.lireLaMienne"), agir: () => onChoisirLecture?.(slugAnnote, "mienne") };
     return {
       texte: t("performance.retouche.partagee", { nom: l.options.find((o) => o.valeur === l.valeur)?.nom || t("maPartition.quelquUn") }),
@@ -2643,15 +2654,20 @@ export function PerformanceMode({
           );
         })}
       </div>}
-      {peutChoisirLecture && peutPartager && (
-        <button type="button" data-partager-partition onClick={() => { compter("cmd.chant.partagerPartition"); setOptionsApp(false); onPartager?.(slugAnnote); }} className={classeActionPartition}>
-          {t("maPartition.partage.entree")}
-        </button>
-      )}
-      {peutChoisirLecture && peutGarderCopie && (
-        <button type="button" data-garder-copie onClick={() => { setOptionsApp(false); void garderCopieLue(slugAnnote); }} className={classeActionPartition}>
-          {t("maPartition.partage.garderCopie")}
-        </button>
+      {peutChoisirLecture && (peutPartager || peutGarderCopie) && (
+        // Deux actions, pas deux versions : un filet les sépare de la liste.
+        <div className="flex flex-col border-t border-border pt-1">
+          {peutPartager && (
+            <button type="button" data-partager-partition onClick={() => { compter("cmd.chant.partagerPartition"); setOptionsApp(false); onPartager?.(slugAnnote); }} className={classeActionPartition}>
+              {t("maPartition.partage.entree")}
+            </button>
+          )}
+          {peutGarderCopie && (
+            <button type="button" data-garder-copie onClick={() => { setOptionsApp(false); void garderCopieLue(slugAnnote); }} className={classeActionPartition}>
+              {t("maPartition.partage.garderCopie")}
+            </button>
+          )}
+        </div>
       )}
       {peutRecopier && (
         <div className="space-y-1">
@@ -2781,7 +2797,7 @@ export function PerformanceMode({
       data-cle-page={currentPageKey}
       data-passes-pagination={passesPagination}
       // En annotation, les repères de section et les lettres de Scène passent au-dessus de l'encre et ne répondent plus au toucher.
-      className={`fixed inset-0 z-[9999] bg-background overflow-hidden select-none [-webkit-touch-callout:none] [&[data-annotation]_[data-repere-pastille]]:pointer-events-none [&[data-annotation]_[data-scene-bouton]]:pointer-events-none [&_[data-ligne-crayon]]:my-0 [&_[data-ligne-crayon]]:border-0 [&_[data-ligne-crayon]]:outline-dashed [&_[data-ligne-crayon]]:outline-1 [&_[data-ligne-crayon]]:outline-primary/40 [&_[data-ligne-crayon]:hover]:outline-primary/70${glissement}`}
+      className={`fixed inset-0 z-[9999] bg-background overflow-hidden select-none [-webkit-touch-callout:none] [&[data-annotation]_[data-repere-pastille]]:pointer-events-none [&[data-annotation]_[data-scene-bouton]]:pointer-events-none [&_[data-ligne-crayon]]:my-0 [&_[data-ligne-crayon]]:border-0 [&_[data-ligne-crayon]]:outline-dashed [&_[data-ligne-crayon]]:outline-1 [&_[data-ligne-crayon]]:-outline-offset-2 [&_[data-ligne-crayon]]:outline-primary/40 [&_[data-ligne-crayon]:hover]:outline-primary/70${glissement}`}
       style={{
         ...variablesRacine,
         ...(reserveD ? { right: reserveD } : {}),
@@ -2938,8 +2954,10 @@ export function PerformanceMode({
                   if (position === null) return undefined;
                   const jouee = block.keyChange ?? block.songKey;
                   const cle = block.capo ? getTransposedKey(jouee, -block.capo) : jouee;
-                  return (ligne: ChordProLine, sectionUid?: string) =>
+                  return (ligne: ChordProLine, sectionUid?: string) => {
+                    setAideRetouche(false);
                     retouche.onLigne({ slug: block.songSlug!, position, sectionUid, unique: affichageVu === "unique", cible: outilRetouche, cle }, ligne);
+                  };
                 })()}
                 tranche={tranche && block.kind === "jianpu-sheet" ? { ...tranche, ...bornesX(block.entry.pages[block.pageIndex]?.w ?? 0, jianpuMarges?.[block.songSlug]?.[block.pageIndex]) } : undefined}
               />
@@ -3295,10 +3313,10 @@ export function PerformanceMode({
           <circle ref={remplirAnneau} cx="22" cy="22" r="19" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeDasharray={CIRCONFERENCE_ANNEAU} strokeDashoffset={CIRCONFERENCE_ANNEAU} transform="rotate(-90 22 22)" />
         </svg>
       )}
-      {/* Lot BC : pourquoi Accord et Paroles ne répondent pas sur cette page, et ce qui les rend. Sous la barre du haut ; au téléphone, au-dessus de celle du bas. */}
+      {/* Lot BC : pourquoi Accord et Paroles ne répondent pas sur cette page, et ce qui les rend ; ou, la première fois, ce qu'ils font. Sous la barre du haut ; au téléphone, au-dessus de celle du bas. */}
       {annotateMode && noteRetouche && (
         <div
-          data-note-retouche={blocagePage}
+          data-note-retouche={blocagePage ?? "aide"}
           className="pointer-events-none absolute inset-x-2 flex justify-center"
           style={{ zIndex: 30, ...(telephone ? { bottom: `${barres.bas + 8}px` } : { top: `${barres.haut + 8}px` }) }}
         >

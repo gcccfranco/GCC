@@ -38,6 +38,13 @@ const feuille = (page: Page) => page.locator('[data-testid="partage-feuille"]');
 const lu = (page: Page, mot: string) => onStage(page, "[data-copy-line]").filter({ hasText: mot }).first();
 const enParoles = (page: Page) => page.addInitScript(() => localStorage.setItem("jianpu-sheet-pref", "never"));
 
+/** Capture à regarder à l'œil (PW_CAPTURES=<dossier>), une par appareil. */
+async function capture(page: Page, nom: string) {
+  const dir = process.env.PW_CAPTURES;
+  if (!dir) return;
+  await page.waitForTimeout(600); // la feuille finit de monter
+  await page.screenshot({ path: `${dir}/${nom}-${test.info().project.name}.png` });
+}
 async function ouvrirVersionLue(page: Page) {
   await montrerIlots(page);
   await page.locator('[data-ilot-bouton="options"]').click();
@@ -64,6 +71,7 @@ test.describe("GCC Louange, BC-3 : partager depuis l'app", () => {
     await expect(lu(page, "flottait")).toBeVisible({ timeout: 20_000 });
     await ouvrirVersionLue(page);
     await expect(garder(page), "je lis la mienne : rien à copier").toHaveCount(0);
+    await capture(page, "bc3-version-lue");
     await partager(page).click();
     await expect(feuille(page)).toBeVisible();
     await expect(page.locator("[data-options-affichage]"), "les Options laissent la place à la feuille").toHaveCount(0);
@@ -75,6 +83,7 @@ test.describe("GCC Louange, BC-3 : partager depuis l'app", () => {
     await feuille(page).getByRole("searchbox").fill("Gaspard");
     await feuille(page).getByRole("checkbox", { name: "Gaspard V.", exact: true }).click();
     await expect.poll(() => db.doc(chemin(A, FR))?.sharedWith).toEqual([B.uid]);
+    await capture(page, "bc3-partage");
     expect(db.writes.filter((w) => w.path.startsWith("setlists")), "aucune écriture de setlist").toEqual([]);
     await page.keyboard.press("Escape");
     await expect(feuille(page)).toBeHidden();
@@ -89,6 +98,7 @@ test.describe("GCC Louange, BC-3 : partager depuis l'app", () => {
       await expect(garder(b.page), "je lis le chant d'origine : rien à copier").toHaveCount(0);
       await versions(b.page).getByRole("radio", { name: "Partition de Clothilde M." }).click();
       await expect(lu(b.page, "flottait")).toBeVisible();
+      await capture(b.page, "bc3-garder-copie");
       await garder(b.page).click();
       await expect.poll(() => db.doc(chemin(B, FR))).toMatchObject({ ownerUid: B.uid, content: MA_ABBA, sharedWith: [] });
       await expect.poll(() => db.doc(`partitions/${B.uid}__choix`)).toMatchObject({ choices: { [FR]: "mienne" } });

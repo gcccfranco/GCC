@@ -161,6 +161,20 @@ deux apps à la fois.
 - **La feuille de partage est la feuille du bas à toutes les tailles dans l'app** (décision déléguée, 18/12, BC-3) : sur
   le site c'est un popover ancré au menu « Je lis », qui n'existe pas dans le lecteur. En chant seul, l'équipe proposée
   est celle du prochain culte qui joue ce chant (ce que fait déjà la page du chant).
+- **La ligne d'aide se montre quand on prend Accord ou Paroles pour la première fois** (décision déléguée, 18/12,
+  BC-4) : à l'ouverture du Crayon les deux outils ne sont pas encore à l'écran. « Accord et Paroles modifient ta version
+  du chant, pour toi seul. Touche une ligne. » ; « Compris » ou un toucher sur une ligne la range ; retenue sur
+  l'appareil (`perf-retouche-aide-vue`), comme l'aide des accords.
+- **Clavier de la feuille** (décision déléguée, 18/12, BC-4) : Entrée fait le bouton principal de l'étape (valider
+  l'accord, valider les paroles, puis enregistrer la ligne) ; Suppr et ⌫ retirent l'accord choisi, l'un comme l'autre,
+  et rien d'autre (supprimer une ligne reste derrière son bouton et sa confirmation) ; un champ de texte garde Suppr et
+  ⌫, une saisie chinoise en cours garde Entrée ; un bouton atteint par Tab garde Entrée ; Échap ferme la feuille sans
+  quitter le Crayon. La feuille étant celle du site, le Crayon du site en profite aussi.
+- **iPhone** (décision déléguée, 18/12, BC-4) : le bas de la feuille compte la zone sûre (`--sab`) ; la touche Entrée du
+  clavier dit « OK » (`enterKeyHint`) et valide, pour ne pas chercher le bouton sous le clavier. Le déplacement de la
+  feuille par le clavier d'iOS n'est pas touché (réglage du tiroir déjà tranché) : à regarder dans le simulateur.
+- **Polices chinoises** (18/12, BC-4) : aucun caractère nouveau dans les libellés ajoutés (comparé au jeu d'avant le
+  lot) ; `scripts/build-fonts.py` n'avait rien à refaire.
 
 ### Hors du lot
 
@@ -195,3 +209,4 @@ deux apps à la fois.
 | 18/12/2026 | BC-1 : retouche dans une setlist de GCC Louange | (ce commit) | Go de Timothée pour BC-1 à BC-4. Crayon › « Modifier accords et paroles » › Accord ou Paroles, chaque ligne s'ouvre dans `EditLineSheet` au-dessus du lecteur, toujours pour moi (`partitions/`, jamais `setlists/`). `tests/app-musiciens-retouche.spec.ts` : 9 tests, FR et ZH, vus rouges d'abord, verts sur téléphone et tablette. |
 | 18/12/2026 | BC-2 : chant seul, lire et retoucher ma version | (ce commit) | `useRetoucheChant` (`src/components/musiciens/`) : `LecteurChantSeul` lit ma partition, « Version lue » dans les Options, Crayon › Accord et Paroles, « Ma version » dans le menu du chant, traits enregistrés. `tests/app-musiciens-chant-seul.spec.ts` : 7 tests, FR et ZH, vus rouges d'abord, verts sur téléphone et tablette. |
 | 18/12/2026 | BC-3 : partager depuis l'app | (ce commit) | Options › Version lue : « Partager ma partition… » ouvre `PartagerMaPartition` au-dessus du lecteur (setlist et chant seul), « Garder une copie » sur la version d'un autre. Mêmes écritures que sur le site, aucune règle changée. `tests/app-musiciens-partage.spec.ts` : 3 tests (deux sessions, FR et ZH), vus rouges d'abord, verts sur téléphone et tablette. |
+| 18/12/2026 | BC-4 : libellés et soin | (ce commit) | « Ma version » du menu du chant et du panneau Outils devient « Ordre de mes sections » (我的段落顺序) ; ligne d'aide à la première prise d'Accord ou Paroles ; clavier de la feuille (Entrée, Échap, Suppr et ⌫) ; zone sûre. 6 tests ajoutés aux specs `-retouche` et `-chant-seul`, FR et ZH, vus rouges d'abord. Reste BC-5 (vérification de Timothée, simulateur iPhone et iPad) puis BC-6 sur un go à part. |

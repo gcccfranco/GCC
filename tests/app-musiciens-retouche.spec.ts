@@ -41,11 +41,13 @@ async function capture(page: Page, nom: string) {
 }
 
 /** Ouvre la setlist dans l'app au chant `n`, en paroles (les scans 简谱 s'affichent par défaut) sauf `scan`. */
-async function ouvrir(page: Page, n = 1, o: { scan?: boolean; docs?: Record<string, Record<string, unknown>>; zh?: boolean } = {}): Promise<FakeDb> {
-  await page.addInitScript(([scan, zh]) => {
+async function ouvrir(page: Page, n = 1, o: { scan?: boolean; docs?: Record<string, Record<string, unknown>>; zh?: boolean; aide?: boolean } = {}): Promise<FakeDb> {
+  await page.addInitScript(([scan, zh, aide]) => {
     if (!scan) localStorage.setItem("jianpu-sheet-pref", "never");
     if (zh) localStorage.setItem("i18nextLng", "zh-CN");
-  }, [!!o.scan, !!o.zh]);
+    // La ligne d'aide de la première ouverture (BC-4) : déjà vue, sauf dans son test.
+    if (!aide) localStorage.setItem("perf-retouche-aide-vue", "1");
+  }, [!!o.scan, !!o.zh, !!o.aide]);
   return ouvrirApp(page, MOI, { ...docs, ...o.docs }, `/musiciens/setlists/${ID}?chant=${n}`);
 }
 /** Tourne les pages jusqu'à celle qui montre ce passage (le nombre de pages dépend de l'appareil). */
@@ -208,6 +210,76 @@ test.describe("GCC Louange, BC-1 : retoucher une ligne dans une setlist", () => 
     expect(ecrituresSetlist(db)).toEqual([]);
   });
 
+  test("BC-4, clavier : Échap ferme sans rien écrire, Suppr et ⌫ retirent l'accord choisi, Entrée valide l'accord puis enregistre", async ({ page }) => {
+    const db = await ouvrir(page);
+    await entrerCrayon(page);
+    await bascule(page).click();
+    const ligne = lignes(page).filter({ hasText: "planait" }).first();
+    const f = feuille(page);
+    const puce = (nom: string) => f.getByRole("button", { name: nom, exact: true });
+    await ligne.click();
+    await expect(f).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(f).toBeHidden();
+    await expect(outil(page, "accord"), "le Crayon garde son outil").toHaveAttribute("aria-pressed", "true");
+    expect(db.writes.filter((w) => w.path.startsWith("partitions"))).toEqual([]);
+
+    await ligne.click();
+    await puce("F#m").first().click();
+    await expect(f.getByRole("button", { name: "Valider l'accord" })).toBeVisible();
+    await page.keyboard.press("Delete");
+    await expect(puce("F#m"), "Suppr retire l'accord choisi").toHaveCount(0);
+    await puce("D").first().click();
+    await expect(f.getByRole("button", { name: "Valider l'accord" })).toBeVisible();
+    await page.keyboard.press("Backspace");
+    await expect(puce("D"), "⌫ fait la même chose").toHaveCount(0);
+    await puce("A").first().click();
+    await puce("G").click();
+    await page.keyboard.press("Enter");
+    await expect(f.getByRole("button", { name: "Valider l'accord" }), "Entrée valide l'accord").toHaveCount(0);
+    await expect(f).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(f, "Entrée enregistre la ligne").toBeHidden();
+    await expect.poll(() => String(db.doc(MA_PARTITION(FR))?.content ?? "")).toContain("Bien avant l'Esprit qui planait sur la [G]terre,");
+  });
+
+  test("BC-4, clavier des paroles : Entrée dans le champ valide les paroles sans retour à la ligne, Entrée encore enregistre ; Suppr y efface du texte", async ({ page }) => {
+    const db = await ouvrir(page);
+    await entrerCrayon(page);
+    await bascule(page).click();
+    await outil(page, "paroles").click();
+    await lignes(page).filter({ hasText: "planait" }).first().click();
+    const f = feuille(page);
+    const champ = f.locator("textarea");
+    await expect(champ).toBeFocused();
+    await expect(champ).toHaveAttribute("enterkeyhint", "done");
+    const paroles = (await champ.inputValue()).replace("planait", "flottait");
+    await champ.fill(`${paroles}X`);
+    await page.keyboard.press("Backspace");
+    await expect(champ, "⌫ dans le champ efface une lettre, rien d'autre").toHaveValue(paroles);
+    await page.keyboard.press("Enter");
+    await expect(champ, "Entrée valide les paroles").toHaveCount(0);
+    await expect(f).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(f).toBeHidden();
+    await expect.poll(() => String(db.doc(MA_PARTITION(FR))?.content ?? "")).toContain("Bien a[F#m]vant l'Esprit qui [D]flottait sur la [A]terre,");
+    expect(String(db.doc(MA_PARTITION(FR))!.content).split("\n")).toHaveLength(ABBA.split("\n").length);
+  });
+
+  test("BC-4, zone sûre : les boutons de la feuille restent au-dessus de la barre d'accueil (simulée, 34 px)", async ({ page }) => {
+    await ouvrir(page);
+    await page.evaluate(() => document.documentElement.style.setProperty("--sab-retenue", "34px"));
+    await entrerCrayon(page);
+    await bascule(page).click();
+    await lignes(page).filter({ hasText: "planait" }).first().click();
+    const f = feuille(page);
+    const valider = f.getByRole("button", { name: "Valider", exact: true });
+    await expect(valider).toBeVisible();
+    await page.waitForTimeout(500); // la feuille finit de monter avant la mesure
+    const b = (await valider.boundingBox())!;
+    expect(page.viewportSize()!.height - (b.y + b.height), "marge sous « Valider »").toBeGreaterThanOrEqual(34 + 16);
+  });
+
   test("réseau coupé : la retouche attend dans la file (« En attente ») et part au retour du réseau", async ({ page }) => {
     const db = await ouvrir(page);
     await entrerCrayon(page);
@@ -233,6 +305,35 @@ test.describe("GCC Louange, BC-1 : retoucher une ligne dans une setlist", () => 
   });
 
   for (const langue of ["fr", "zh"] as const) {
+    test(`BC-4, première ouverture (${langue.toUpperCase()}) : une ligne d'aide dit que Accord et Paroles modifient ma version ; elle se range et ne revient pas`, async ({ page }) => {
+      const zh = langue === "zh";
+      await ouvrir(page, zh ? 2 : 1, { zh, aide: true });
+      await entrerCrayon(page);
+      await expect(page.locator("[data-note-retouche]"), "rien tant qu'on trace").toHaveCount(0);
+      await bascule(page).click();
+      const aide = page.locator('[data-note-retouche="aide"]');
+      await expect(aide.getByRole("status")).toHaveText(zh ? "「和弦」和「歌词」只修改你自己的版本，别人看不到。点一行来修改。" : "Accord et Paroles modifient ta version du chant, pour toi seul. Touche une ligne.");
+      const b = (await aide.locator("> div").boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width).toBeLessThanOrEqual(page.viewportSize()!.width + 0.5);
+      const compris = aide.getByRole("button", { name: zh ? "知道了" : "Compris" });
+      expect((await compris.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await capture(page, `bc4-aide-${langue}`);
+      if (zh) {
+        // Toucher une ligne la range aussi.
+        await lignes(page).last().click();
+        await expect(feuille(page)).toBeVisible();
+        await page.keyboard.press("Escape");
+      } else await compris.click();
+      await expect(page.locator("[data-note-retouche]")).toHaveCount(0);
+      // Revenir aux traits puis reprendre l'outil : elle ne revient pas, ni après un rechargement.
+      await bascule(page).click();
+      await bascule(page).click();
+      await expect(lignes(page).first()).toBeVisible();
+      await expect(page.locator("[data-note-retouche]")).toHaveCount(0);
+      expect(await page.evaluate(() => localStorage.getItem("perf-retouche-aide-vue"))).toBe("1");
+    });
+
     test(`agencement (${langue.toUpperCase()}) : la barre tient avec ses deux outils (44 px), la mise en page ne bouge pas, la feuille tient dans l'écran au-dessus du lecteur`, async ({ page }) => {
       const zh = langue === "zh";
       await ouvrir(page, zh ? 2 : 1, { zh });

@@ -91,7 +91,7 @@ export function PanneauOutils({ epingle, onAnnoter, onMaVersion, idees, onMetron
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1">
         {(onAnnoter || onMaVersion || idees) && groupe(t("appMusiciens.outils.ceChant"), [
           onAnnoter && ligne("annoter", t("appMusiciens.ilots.annoter"), "标注", { onClick: () => { onFermer(); onAnnoter(); }, data: "annoter" }),
-          onMaVersion && ligne("maVersion", t("appMusiciens.menuChant.maVersion"), "我的版本", { onClick: () => { onFermer(); onMaVersion(); }, data: "maVersion" }),
+          onMaVersion && ligne("maVersion", t("appMusiciens.menuChant.maVersion"), "我的段落顺序", { onClick: () => { onFermer(); onMaVersion(); }, data: "maVersion" }),
           idees && ligne("idee", t("appMusiciens.outils.idees"), "和声建议", {
             onClick: () => idees.set(!idees.allume),
             data: "idees",

@@ -876,7 +876,9 @@
       "afficherParoles": "显示歌词",
       "partagee": "你在看{{nom}}的谱：先保存一份才能修改。",
       "autre": "你看的不是自己的谱：先打开自己的谱再修改。",
-      "lireLaMienne": "看我的谱"
+      "lireLaMienne": "看我的谱",
+      "aide": "「和弦」和「歌词」只修改你自己的版本，别人看不到。点一行来修改。",
+      "compris": "知道了"
     },
     "partition": "阅读版本",
     "recopier": "将旧批注复制到我的乐谱",
@@ -3290,7 +3292,7 @@
     },
     "menuChant": {
       "tonaliteCapo": "调性与变调夹",
-      "maVersion": "我的版本",
+      "maVersion": "我的段落顺序",
       "marquer": "标记此页",
       "demarquer": "移除此页书签",
       "ajouterA": "加入「{{titre}}」",

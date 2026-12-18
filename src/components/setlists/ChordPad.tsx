@@ -192,7 +192,7 @@ export function ChordPad({
         <Button variant="outline" className="flex-1 h-11" onClick={onCancel}>
           {t("common.cancel", { defaultValue: "Annuler" })}
         </Button>
-        <Button className="flex-1 h-11" onClick={() => onSubmit(chord)}>
+        <Button data-action-principale className="flex-1 h-11" onClick={() => onSubmit(chord)}>
           {t("setlists.contentEdit.confirmChord", { defaultValue: "Valider l'accord" })}
         </Button>
       </div>

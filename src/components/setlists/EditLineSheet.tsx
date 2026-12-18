@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus, ChevronLeft, ChevronRight, Trash2, Pencil, Music } from "lucide-react";
 import {
@@ -347,6 +347,39 @@ function SheetBody({
   const [instrPad, setInstrPad] = useState<number | null>(null); // -1 = ajout
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  // Clavier (lot BC, BC-4) : Entrée fait le bouton principal de l'étape (l'accord, les paroles, puis la ligne) ; Suppr et
+  // ⌫ retirent l'accord choisi, l'un comme l'autre. Un bouton atteint au clavier (Tab) garde Entrée, un champ garde Suppr
+  // et ⌫, une saisie en cours (拼音) garde tout. Échap ferme la feuille (le tiroir s'en charge).
+  const corps = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let focusAuClavier = false;
+    const pointeur = () => { focusAuClavier = false; };
+    const touche = (e: KeyboardEvent) => {
+      if (e.key === "Tab") { focusAuClavier = true; return; }
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.metaKey || e.ctrlKey || e.altKey) return;
+      const racine = corps.current;
+      const cible = e.target instanceof HTMLElement ? e.target : null;
+      // Une autre fenêtre par-dessus (confirmation) garde ses touches.
+      if (!racine || (cible && cible !== document.body && !cible.closest("[data-vaul-drawer]"))) return;
+      if (e.key === "Enter" && !e.shiftKey) {
+        if (focusAuClavier && cible?.closest("button, a[href], [role=button]")) return;
+        const principal = racine.querySelector<HTMLButtonElement>("[data-action-principale]");
+        // Devant « Supprimer cette ligne ? », Entrée ne décide rien.
+        if (!principal || racine.querySelector("[data-confirmation-suppression]")) return;
+        e.preventDefault();
+        if (!principal.disabled) principal.click();
+      } else if ((e.key === "Delete" || e.key === "Backspace") && !cible?.closest("input, textarea, select, [contenteditable]")) {
+        const retirer = racine.querySelector<HTMLButtonElement>("[data-retirer-accord]");
+        if (!retirer) return;
+        e.preventDefault();
+        retirer.click();
+      }
+    };
+    document.addEventListener("pointerdown", pointeur, true);
+    document.addEventListener("keydown", touche);
+    return () => { document.removeEventListener("pointerdown", pointeur, true); document.removeEventListener("keydown", touche); };
+  }, []);
+
   const toSourceKey = (line: EditableLine): EditableLine =>
     transposeLine(line, -target.semitones, target.originalKey);
 
@@ -417,7 +450,8 @@ function SheetBody({
         </DrawerTitle>
       </DrawerHeader>
 
-      <div className="px-4 pb-6 overflow-y-auto">
+      {/* Zone sûre (BC-4) : les boutons restent au-dessus de la barre d'accueil de l'iPhone. */}
+      <div ref={corps} className="px-4 pb-[calc(1.5rem+var(--sab,0px))] overflow-y-auto">
         {/* Section répétée en « Ma version » : à qui profite la retouche. */}
         {repeatScope && (
           <div className="flex items-center gap-0.5 rounded-full bg-secondary p-0.5 mb-3 w-fit">
@@ -486,12 +520,13 @@ function SheetBody({
               onChange={(e) => setLyricsDraft(e.target.value)}
               rows={2}
               className="text-base"
+              enterKeyHint="done"
               autoFocus
             />
             {target.language === "zh" && (
               <label className="block">
                 <span className="text-xs text-muted-foreground">Pinyin</span>
-                <Input value={pinyinDraft} onChange={(e) => setPinyinDraft(e.target.value)} className="mt-1" />
+                <Input value={pinyinDraft} onChange={(e) => setPinyinDraft(e.target.value)} className="mt-1" enterKeyHint="done" />
               </label>
             )}
             {!lyricsDraft.trim() && (
@@ -516,6 +551,7 @@ function SheetBody({
                 {t("common.cancel", { defaultValue: "Annuler" })}
               </Button>
               <Button
+                data-action-principale
                 className="flex-1 h-11"
                 disabled={!lyricsDraft.trim()}
                 onClick={() => {
@@ -578,6 +614,7 @@ function SheetBody({
                   <div className="flex justify-end mb-2">
                     <button
                       type="button"
+                      data-retirer-accord
                       className="text-xs text-destructive flex items-center gap-1"
                       onClick={() => {
                         setInstrChords((cs) => cs.filter((_, i) => i !== instrPad));
@@ -618,7 +655,7 @@ function SheetBody({
               >
                 {t("common.cancel", { defaultValue: "Annuler" })}
               </Button>
-              <Button className="flex-1 h-11" disabled={instrChords.length === 0 || saving || sansPassage} onClick={handleValidate}>
+              <Button data-action-principale className="flex-1 h-11" disabled={instrChords.length === 0 || saving || sansPassage} onClick={handleValidate}>
                 {saving ? "…" : t("common.confirm", { defaultValue: "Valider" })}
               </Button>
             </div>
@@ -670,6 +707,7 @@ function SheetBody({
                     </div>
                     <button
                       type="button"
+                      data-retirer-accord
                       className="text-xs text-destructive flex items-center gap-1"
                       onClick={() => {
                         setDraft((d) => removeChord(d, padTarget.index));
@@ -740,7 +778,7 @@ function SheetBody({
                   <Button variant="outline" className="flex-1 h-11" onClick={onClose}>
                     {t("common.cancel", { defaultValue: "Annuler" })}
                   </Button>
-                  <Button className="flex-1 h-11" disabled={saving || sansPassage} onClick={handleValidate}>
+                  <Button data-action-principale className="flex-1 h-11" disabled={saving || sansPassage} onClick={handleValidate}>
                     {saving ? "…" : t("common.confirm", { defaultValue: "Valider" })}
                   </Button>
                 </div>
@@ -751,7 +789,7 @@ function SheetBody({
 
         {/* Confirmation de suppression de ligne */}
         {confirmDelete && (
-          <div className="mt-3 border border-destructive/40 bg-destructive/5 rounded-xl p-3 space-y-2">
+          <div data-confirmation-suppression className="mt-3 border border-destructive/40 bg-destructive/5 rounded-xl p-3 space-y-2">
             <p className="text-sm text-foreground">
               {t("setlists.contentEdit.deleteLineConfirm", {
                 defaultValue: "Supprimer cette ligne de la version de la setlist ?",

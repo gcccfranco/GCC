@@ -26,8 +26,13 @@ const lignes = (page: Page, dans = "") => onStage(page, `${dans} [data-ligne-cra
 const versions = (page: Page) => page.locator("[data-je-joue-partition]");
 
 /** Ouvre le chant seul dans l'app, en paroles (les scans 简谱 s'affichent par défaut). */
-async function ouvrir(page: Page, slug = FR, docs: Record<string, Record<string, unknown>> = {}): Promise<FakeDb> {
-  await page.addInitScript(() => localStorage.setItem("jianpu-sheet-pref", "never"));
+async function ouvrir(page: Page, slug = FR, docs: Record<string, Record<string, unknown>> = {}, zh = false): Promise<FakeDb> {
+  await page.addInitScript((z) => {
+    localStorage.setItem("jianpu-sheet-pref", "never");
+    // La ligne d'aide de la première ouverture (BC-4) a son test dans app-musiciens-retouche.
+    localStorage.setItem("perf-retouche-aide-vue", "1");
+    if (z) localStorage.setItem("i18nextLng", "zh-CN");
+  }, zh);
   return ouvrirApp(page, MOI, docs, `/musiciens/chants/${encodeURIComponent(slug)}`);
 }
 async function entrerCrayon(page: Page) {
@@ -152,11 +157,20 @@ test.describe("GCC Louange, BC-2 : chant seul, lire et retoucher ma version", ()
     expect(String(ecrite.content).match(/Papa \[D\]Père/g), "un seul refrain retouché").toHaveLength(1);
   });
 
-  test("« Ma version » du menu du chant : l'ordre de mes sections s'enregistre dans ma partition et le lecteur le suit", async ({ page }) => {
+  test("BC-4, libellé (中文) : le menu du chant dit 我的段落顺序", async ({ page }) => {
+    await ouvrir(page, ZH, {}, true);
+    await expect(onStage(page, "[data-copy-line]").first()).toBeVisible({ timeout: 20_000 });
+    await montrerIlots(page);
+    await page.locator('[data-ilot-bouton="menuChant"]').click();
+    await expect(page.locator('[data-popover-ilot="menu-chant"] [data-entree="maVersion"]')).toHaveText("我的段落顺序");
+  });
+
+  test("« Ordre de mes sections » du menu du chant : il s'enregistre dans ma partition et le lecteur le suit", async ({ page }) => {
     const db = await ouvrir(page);
     await expect(onStage(page, "[data-copy-line]").first()).toBeVisible({ timeout: 20_000 });
     await montrerIlots(page);
     await page.locator('[data-ilot-bouton="menuChant"]').click();
+    await expect(page.locator('[data-popover-ilot="menu-chant"] [data-entree="maVersion"]'), "BC-4 : le nom dit ce que l'entrée ouvre").toHaveText("Ordre de mes sections");
     await page.locator('[data-popover-ilot="menu-chant"] [data-entree="maVersion"]').click();
     const sheet = page.getByRole("dialog", { name: "Sections" });
     await expect(sheet).toBeVisible();

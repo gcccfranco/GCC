@@ -881,7 +881,9 @@
       "afficherParoles": "Afficher les paroles",
       "partagee": "Tu lis la partition de {{nom}} : garde une copie pour la modifier.",
       "autre": "Tu ne lis pas ta partition : rouvre-la pour la modifier.",
-      "lireLaMienne": "Lire ma partition"
+      "lireLaMienne": "Lire ma partition",
+      "aide": "Accord et Paroles modifient ta version du chant, pour toi seul. Touche une ligne.",
+      "compris": "Compris"
     },
     "partition": "Version lue",
     "recopier": "Recopier mes anciennes annotations dans ma partition",
@@ -3331,7 +3333,7 @@
     },
     "menuChant": {
       "tonaliteCapo": "Tonalité et capo",
-      "maVersion": "Ma version",
+      "maVersion": "Ordre de mes sections",
       "marquer": "Marquer la page",
       "demarquer": "Retirer le repère de la page",
       "ajouterA": "Ajouter à « {{titre}} »",
