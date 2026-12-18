@@ -1097,6 +1097,9 @@ export function SectionView({ section, language, showChords, showPinyin, useJian
                 tabIndex={0}
                 data-marque={m?.marque}
                 data-retouche={m?.retouche}
+                // Lot BC : le lecteur de GCC Louange y accroche son cadre (sans changer la hauteur de la ligne) et y garde les traits.
+                data-ligne-crayon
+                {...repere}
                 onClick={() => onLineSelect!(line, section.uid)}
                 onKeyDown={(e) => e.key === "Enter" && onLineSelect!(line, section.uid)}
                 className="cursor-pointer rounded-md -mx-1.5 px-1.5 border border-dashed border-primary/25 hover:border-primary/60 hover:bg-primary/5 active:bg-primary/10 transition-colors my-0.5 print:border-transparent print:bg-transparent print:mx-0 print:px-0 print:my-0"

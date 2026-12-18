@@ -873,6 +873,16 @@
     "outilsReglages": "Réglages",
     "outilsActions": "Actions",
     "crayonIndispo": "Partition indisponible pour le moment",
+    "retouche": {
+      "bouton": "Modifier accords et paroles",
+      "tracer": "Revenir aux traits",
+      "scan": "Passe en Paroles pour modifier.",
+      "plan": "Affiche les paroles pour modifier.",
+      "afficherParoles": "Afficher les paroles",
+      "partagee": "Tu lis la partition de {{nom}} : garde une copie pour la modifier.",
+      "autre": "Tu ne lis pas ta partition : rouvre-la pour la modifier.",
+      "lireLaMienne": "Lire ma partition"
+    },
     "partition": "Version lue",
     "recopier": "Recopier mes anciennes annotations dans ma partition",
     "recopierAide": "Elles se posent sur la première ligne de la page ; les anciennes ne s'afficheront plus.",

@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as PointerReact, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { Eraser, GripVertical, Highlighter, Pencil, ChevronLeft, ChevronRight, MoreHorizontal, Redo2, Shapes, Trash2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { Eraser, GripVertical, Highlighter, Pencil, ChevronLeft, ChevronRight, MoreHorizontal, Redo2, Shapes, SquarePen, Trash2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import type { CibleCrayon } from "@/components/partition/BarreCrayon";
 import { styleTrait } from "@/lib/annotations/strokes";
 import { SIGNES, glyphesTampon, polylignes, texteTampon } from "@/lib/annotations/tampons";
 import { BORNES, INDICES_TELEPHONE, TEINTES_PRETES, type Prereglage } from "@/lib/annotations/prereglages";
@@ -75,6 +76,11 @@ export function BarreAnnotation(p: {
   doigtLibre: boolean;
   onDoigtLibre: (v: boolean) => void;
   etat: EtatTraits;
+  /** Lot BC (docs/spec-ma-version-gcc-louange.md) : retoucher les accords et les paroles de ma partition. Un bouton
+   *  échange les outils de trait contre « Accord » et « Paroles » : la barre n'a pas la place des trois ensemble
+   *  (24 px libres au téléphone, 29 sur tablette, mesurés le 18/12/2026). `outil` : celui qui est pris, `null` quand on
+   *  trace ; « dernier » reprend le dernier pris ; `bloque` : la page ne se retouche pas (le lecteur dit pourquoi). */
+  retouche?: { outil: CibleCrayon | null; onOutil: (o: CibleCrayon | null | "dernier") => void; bloque: boolean };
 }) {
   const { t } = useTranslation();
   const { barreRef, barreBasRef } = p;
@@ -347,6 +353,37 @@ export function BarreAnnotation(p: {
     </div>
   );
 
+  // Lot BC : le bouton qui passe des traits à la retouche (et en revient), et les deux outils qui remplacent alors ceux du trait.
+  const r = p.retouche;
+  // Même place dans les deux états ; l'icône dit où le bouton mène (retoucher, ou revenir aux traits) : seul l'outil pris est plein.
+  const bascule = r && (
+    <span data-retouche-bascule className="inline-flex">
+      <Btn label={t(r.outil ? "performance.retouche.tracer" : "performance.retouche.bouton")} sousBulle={sous ?? true} onClick={() => { setOuvert(null); r.onOutil(r.outil ? null : "dernier"); }}>
+        {r.outil ? <Pencil className="h-5 w-5" /> : <SquarePen className="h-5 w-5" />}
+      </Btn>
+    </span>
+  );
+  const outilsRetouche = r?.outil && (
+    <div role="group" aria-label={t("performance.retouche.bouton")} data-outils-retouche className={`flex items-center gap-0.5 ${colonne ? "flex-col" : ""}`}>
+      {(["accord", "paroles"] as const).map((o) => (
+        <button
+          key={o}
+          type="button"
+          data-outil-retouche={o}
+          aria-pressed={r.outil === o}
+          disabled={r.bloque}
+          onClick={() => r.onOutil(o)}
+          className={`flex h-11 min-w-11 items-center justify-center rounded-lg font-semibold disabled:opacity-40 ${colonne ? "px-0 text-[11px]" : "px-3 text-sm"} ${
+            r.outil === o ? "bg-[color:var(--couleur-icones)] text-background" : `text-[color:var(--couleur-icones)] ${r.bloque ? "" : "hover:bg-muted/60 active:bg-muted"}`
+          }`}
+        >
+          {t(`maPartition.crayon.${o}`)}
+        </button>
+      ))}
+    </div>
+  );
+  const outilsTrait = outilsRetouche || <>{menuPrereglages}{menuGomme}{menuSignes}</>;
+
   const poignee = (
     <span data-poignee className="inline-flex touch-none" onPointerDown={glisser} onClick={(e) => { if (e.detail === 0) poser({ accroche: accrocheSuivante(position.accroche, tel) }); }} onDoubleClick={() => poser({ accroche: "attachee" })}>
       <Btn label={t("performance.tools.deplacerBarre")} aide={t("performance.tools.deplacerBarreAide")} glisse={glisse !== null} onClick={() => {}} sousBulle={sous ?? !tel}>
@@ -392,7 +429,7 @@ export function BarreAnnotation(p: {
           style={{ paddingTop: "calc(0.75rem + var(--sat, 0px))", paddingLeft: "calc(0.5rem + var(--sal, 0px))", paddingRight: "calc(0.5rem + var(--sar, 0px))" }}
           {...evtsBarre}
         >
-          <div className="flex items-center gap-0.5">{annuler}{retablir}</div>
+          <div className="flex items-center gap-0.5">{annuler}{retablir}{bascule}</div>
           <div className="flex items-center">
             {precedent}
             <span data-page-courte className="whitespace-nowrap px-1 text-sm font-semibold tabular-nums text-[color:var(--couleur-icones)]">
@@ -411,14 +448,12 @@ export function BarreAnnotation(p: {
             {...evtsBarre}
           >
             {poignee}
-            {menuPrereglages}
-            {menuGomme}
-            {menuSignes}
+            {outilsTrait}
             {menuPlus}
             <span className="ml-auto">{etat}</span>
           </div>
         ))}
-        {!attachee && capsule(<>{poignee}{menuPrereglages}{menuGomme}{menuSignes}{menuPlus}<span className={colonne ? "" : "ml-1"}>{etat}</span></>)}
+        {!attachee && capsule(<>{poignee}{outilsTrait}{menuPlus}<span className={colonne ? "" : "ml-1"}>{etat}</span></>)}
       </>
     );
   }
@@ -430,11 +465,11 @@ export function BarreAnnotation(p: {
       {suivant}
       {annuler}
       {retablir}
-      <Separateur colonne={colonne} />
-      {menuPrereglages}
-      {menuGomme}
-      {menuSignes}
-      {p.disposition === "large" && !colonne && loupe(false)}
+      {/* Tablette debout : le séparateur cède sa place au bouton de retouche (la rangée est pleine à 810 px). */}
+      {!(r && p.disposition === "tablette" && !colonne) && <Separateur colonne={colonne} />}
+      {bascule}
+      {outilsTrait}
+      {p.disposition === "large" && !colonne && !r?.outil && loupe(false)}
       {menuPlus}
       {colonne ? <>{termine}{etat}</> : <div className="ml-auto flex items-center gap-1">{etat}{termine}</div>}
     </>
@@ -445,7 +480,7 @@ export function BarreAnnotation(p: {
         <div
           data-crayon-barre="haut"
           data-accroche={accAffichee}
-          className={`${pointeurs} material-chrome material-steady shadow-[0_1px_0_hsl(var(--border))] py-3 [--marge-barre:1rem]`}
+          className={`${pointeurs} material-chrome material-steady shadow-[0_1px_0_hsl(var(--border))] py-3 ${r && p.disposition === "tablette" ? "[--marge-barre:0.75rem]" : "[--marge-barre:1rem]"}`}
           style={{ paddingTop: "calc(0.75rem + var(--sat, 0px))", paddingLeft: "calc(var(--marge-barre) + var(--sal, 0px))", paddingRight: "calc(var(--marge-barre) + var(--sar, 0px))" }}
           {...evtsBarre}
         >

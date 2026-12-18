@@ -1259,13 +1259,15 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
    *  La feuille de la ligne se ferme avant le choix (décision déléguée, session MP-3, 12/11) : empilées, les deux
    *  feuilles se recouvraient ; la retouche est déjà dans `action`, « Annuler » la laisse de côté. */
   function demanderDestination(action: (d: Destination) => void) {
-    if (canEdit) {
+    // GCC Louange (lot BC) : la retouche est toujours pour moi ; « Pour tout le culte » reste sur le site (« Adapter »).
+    if (canEdit && !app) {
       setEditTarget(null);
       setAChoisir(() => action);
     } else action("moi");
   }
 
-  function handleSelectLine(itemIndex: number, line: ChordProLine, sectionUid?: string) {
+  /** `lecteur` (lot BC) : la ligne est touchée dans le lecteur de GCC Louange, qui dit son outil et son ordre. */
+  function handleSelectLine(itemIndex: number, line: ChordProLine, sectionUid?: string, lecteur?: { cible: CibleCrayon; unique: boolean; cle: string }) {
     if (!setlist || line.srcLine === undefined) return;
     const item = setlist.items[itemIndex];
     const source = sourceForItem(item);
@@ -1298,7 +1300,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
             repeatedSectionId = sec.id;
             structIndex = j;
             // Chaque section n'étant montrée qu'une fois, on ne voit pas quel passage on touche : la feuille le demande.
-            if (layout === "unique") {
+            if (lecteur ? lecteur.unique : layout === "unique") {
               plan = pastillesDuPlan(struct, baseAst.sections, { ...item.sectionOrigins, ...viewOf(item)?.sectionOrigins }, sec.id, t);
               structIndex = undefined;
             }
@@ -1316,7 +1318,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     const sectionKey = sectionUid
       ? item.sectionKeys?.[sectionUid] ?? item.sectionKeys?.[idDeSection(sectionUid)]
       : undefined;
-    const displayKey =
+    // Dans le lecteur, la tonalité affichée est la sienne (tonalité du compte, capo).
+    const displayKey = lecteur?.cle ??
       (sectionKey && personalKey ? getTransposedKey(sectionKey, semitonesTo(equipeKey, personalKey)) : sectionKey) ??
       personalKey ??
       equipeKey;
@@ -1336,7 +1339,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       repeatedSectionId,
       structIndex,
       plan,
-      cible: viseeCrayon,
+      cible: lecteur?.cible ?? viseeCrayon,
     });
   }
 
@@ -2689,7 +2692,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
 
       {/* Retour visuel du partage (lien copié / setlist privée) */}
       {shareFeedback && (
-        <div className="fixed bottom-[calc(1.5rem+var(--sab))] left-[calc(50%+var(--barre-laterale)/2)] -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-foreground text-background text-sm shadow-lg">
+        <div role="status" data-retour-setlist className={`fixed bottom-[calc(1.5rem+var(--sab))] left-[calc(50%+var(--barre-laterale)/2)] -translate-x-1/2 ${app ? "z-[10020]" : "z-50"} px-4 py-2 rounded-full bg-foreground text-background text-sm shadow-lg`}>
           {shareFeedback}
         </div>
       )}
@@ -2710,6 +2713,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
         onSaveLine={handleSaveLine}
         onInsertAfter={handleInsertAfter}
         onDeleteLine={handleDeleteLine}
+        surLecteur={!!app && performanceMode}
       />
 
       {/* Feuille « Ordre » du Crayon : ma structure */}
@@ -2823,6 +2827,17 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
             ecrireDerniereSetlist({ id, titre: setlist.title });
           } : (position) => { joue.current = { ouvert: joue.current?.ouvert ?? position, n: position }; }}
           onMaVersion={app && user && !horsLigne ? (slug) => ouvrirOrdre(slug) : undefined}
+          // Lot BC : le Crayon du lecteur retouche ma partition (la feuille de la vue Partitions, destination « moi »).
+          retouche={app && user && !horsLigne ? {
+            onLigne: (ou, ligne) => {
+              const i = setlist.items.findIndex((it) => it.songSlug === ou.slug && it.position === ou.position);
+              if (i >= 0) handleSelectLine(i, ligne, ou.sectionUid, ou);
+            },
+            onGarderCopie: (slug) => {
+              const i = setlist.items.findIndex((it) => it.songSlug === slug);
+              if (i >= 0) garderCopie(i);
+            },
+          } : undefined}
           onOuvrirSetlist={(autre) => router.push(app ? `/musiciens/setlists/${autre}` : `/setlists/${autre}?louange=1`)}
           onClose={() => fermerLouange()}
         />

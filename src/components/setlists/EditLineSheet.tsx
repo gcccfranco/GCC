@@ -265,13 +265,15 @@ type SheetProps = {
   passages?: PastillePassage[];
   passage?: number | "all" | null;
   onPassage?: (passage: number | "all") => void;
+  /** Lot BC : ouverte depuis le lecteur de GCC Louange (plein écran, z 9999) : la feuille et son voile passent au-dessus. */
+  surLecteur?: boolean;
 };
 
-export function EditLineSheet({ target, saving, onClose, onSaveLine, onInsertAfter, onDeleteLine, repeatScope, onRepeatScope, passages, passage, onPassage }: SheetProps) {
+export function EditLineSheet({ target, saving, onClose, onSaveLine, onInsertAfter, onDeleteLine, repeatScope, onRepeatScope, passages, passage, onPassage, surLecteur }: SheetProps) {
   useStandaloneScrollLock(!!target);
   return (
     <Drawer open={!!target} onOpenChange={(o) => !o && onClose()}>
-      <DrawerContent className="max-h-[88vh] md:max-w-3xl md:mx-auto">
+      <DrawerContent className={`max-h-[88vh] md:max-w-3xl md:mx-auto ${surLecteur ? "z-[10011]" : ""}`} overlayClassName={surLecteur ? "z-[10010]" : undefined}>
         {target && (
           <SheetBody
             // Remonte le corps à chaque changement de ligne → états réinitialisés

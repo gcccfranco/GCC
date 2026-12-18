@@ -125,6 +125,26 @@ deux apps à la fois.
 - **Je lis la version d'un autre** : la retouche suit la règle du site (`lecture.modifiable`) : il faut d'abord « Garder
   une copie », la barre le propose.
 - **« Ordre de mes sections »** comme nouveau nom : à confirmer à l'œil par Timothée en BC-5.
+- **Un bouton de la barre échange les outils** (décision déléguée, 18/12, BC-1) : la barre du Crayon n'a pas la place
+  de deux outils de plus (mesuré : 24 px libres sur téléphone, 29 px sur tablette). Un bouton « Modifier accords et
+  paroles » remplace donc les outils de trait (stylos, gomme, signes) par « Accord » et « Paroles », et « Revenir aux
+  traits » les rend ; sur téléphone ce bouton est dans la barre du haut, à côté d'Annuler et Rétablir. Les traits déjà
+  posés restent affichés pendant la retouche. Se défait en déplaçant un bouton.
+- **Le cadre des lignes est un contour, pas une bordure** (décision déléguée, 18/12, BC-1) : la hauteur des lignes ne
+  change pas quand on prend un outil, donc ni la mise en page ni les traits ne bougent.
+- **Un toucher ne tourne jamais la page pendant la retouche** (décision déléguée, 18/12, BC-1) : il vise une ligne ;
+  le balayage, les onglets de bord et les flèches de la barre tournent toujours la page. La loupe revient à 100 %.
+- **Je lis la version du culte ou l'originale alors que j'ai ma partition** (décision déléguée, 18/12, BC-1) : la
+  retouche est grisée, avec « Tu ne lis pas ta partition : rouvre-la pour la modifier » et le bouton « Lire ma
+  partition ». Sinon la retouche écraserait ma partition par le texte lu. Sans partition à moi, la retouche crée la
+  mienne à partir de ce que je lis.
+- **La vue « Structure seule »** (décision déléguée, 18/12, BC-1) : pas de ligne à toucher, les deux outils sont
+  grisés avec « Affiche les paroles pour modifier » et son bouton.
+- **La feuille montre les accords comme le lecteur** (décision déléguée, 18/12, BC-1) : dans la tonalité affichée, capo
+  et tonalité de mon compte compris ; l'accord s'enregistre ramené à la tonalité du chant.
+- **Setlist ouverte depuis sa copie hors ligne** (décision déléguée, 18/12, BC-1) : comme sur le site et comme « Ordre
+  de mes sections », la retouche n'est pas proposée (les partitions ne sont pas chargées), le Crayon garde ses traits.
+  Réseau coupé après l'ouverture : la retouche attend dans la file et part au retour du réseau (critère 5).
 
 ### Hors du lot
 
@@ -156,3 +176,4 @@ deux apps à la fois.
 |---|---|---|---|
 | 17/12/2026 | Demande notée | (ce commit) | Spec de cadrage seulement ; planche et spec complète à faire après le diagnostic de S2. |
 | 18/12/2026 | Spec complète | (ce commit) | Timothée : « je veux aussi que tu fasses ça ». Six tranches, décisions déléguées notées. Code sur go. |
+| 18/12/2026 | BC-1 : retouche dans une setlist de GCC Louange | (ce commit) | Go de Timothée pour BC-1 à BC-4. Crayon › « Modifier accords et paroles » › Accord ou Paroles, chaque ligne s'ouvre dans `EditLineSheet` au-dessus du lecteur, toujours pour moi (`partitions/`, jamais `setlists/`). `tests/app-musiciens-retouche.spec.ts` : 9 tests, FR et ZH, vus rouges d'abord, verts sur téléphone et tablette. |

@@ -20,6 +20,8 @@ import { ajouterChantASetlist } from "@/lib/musiciens/ajoutSetlist";
 import { OptionsAffichage, type ThemeLecteur } from "@/components/musiciens/OptionsAffichage";
 import { ecrirePageDernier, lireDerniereSetlist, lirePageDernier, noterRecent } from "@/lib/musiciens/memoire";
 import { BarreAnnotation } from "./BarreAnnotation";
+import type { CibleCrayon } from "@/components/partition/BarreCrayon";
+import type { ChordProLine } from "@/types/chordPro";
 import { MenuLouange, type MenuId } from "./MenuLouange";
 import { LigneFeuilleDeRoute } from "./FeuilleDeRoute";
 import { OngletsSetlist, ContenuTousLesChants } from "./TousLesChants";
@@ -68,7 +70,7 @@ import { getDispositionPref, setDispositionPref, type Disposition } from "@/lib/
 import { ChoixDisposition } from "@/components/song/ChoixDisposition";
 import { ChoixCouleurAccords } from "@/components/song/ChoixCouleurAccords";
 import { getPersonalKeys, setPersonalKey } from "@/lib/setlist/personalKeys";
-import { noteToIndex } from "@/lib/transpose";
+import { getTransposedKey, noteToIndex } from "@/lib/transpose";
 import { Armure, CarreTonalite, FenetreTonalite } from "@/components/song/Armure";
 import { MargeAffichage, usePlace } from "@/components/song/MargeAffichage";
 import { Switch } from "@/components/ui/switch";
@@ -148,6 +150,7 @@ function BlockRenderer({
   tempoChant,
   tranche,
   marques,
+  onLigne,
 }: {
   block: PerformanceBlock;
   showChordsGlobal: boolean;
@@ -175,6 +178,8 @@ function BlockRenderer({
   tranche?: TrancheFenetre;
   /** Ma partition : signes des lignes du chant (MP-2), comme sur la page de setlist. */
   marques?: Marques;
+  /** Lot BC : Crayon, outil Accord ou Paroles : chaque ligne devient touchable (jamais dans la copie de mesure). */
+  onLigne?: (ligne: ChordProLine, sectionUid?: string) => void;
 }) {
   const { t } = useTranslation();
   if (block.kind === "song-header") {
@@ -228,6 +233,7 @@ function BlockRenderer({
       // Lot CV : les exceptions de mots chinois du chant (motsChinois.ts) s'appliquent au pupitre comme sur la page du chant.
       slug={block.songSlug}
       marques={marques}
+      onLineSelect={onLigne}
       libelle={block.retouche ? t("maPartition.passage.note", { nom: formatSectionName(block.retouche.origine, t), rang: rangLibelle(block.retouche.rang, t) }) : undefined}
     />
     </NomsTouchables>
@@ -459,6 +465,9 @@ interface PerformanceModeProps {
   /** Ma partition (docs/spec-ma-partition.md) : quelle partition se lit, par chant ; sert aux signes et à la rubrique « Partition » de « Je joue ». */
   lectures?: Record<string, Lecture>;
   onChoisirLecture?: (slug: string, valeur: string) => void;
+  /** Lot BC : le Crayon retouche aussi les accords et les paroles, dans ma partition (outils Accord et Paroles de sa
+   *  barre). Absent : la barre n'a pas ces outils. */
+  retouche?: RetoucheLecteur;
   /** « Changer pour toute l'équipe » (armure) : la tonalité de la setlist change pour ce chant ; absent = pas de bouton (seuls les éditeurs l'ont). */
   onChangerEquipe?: (slug: string, k: string) => void;
   /** Traits accrochés au texte, par chant : les miens, et ceux de la partition partagée que je lis (si son auteur les partage). */
@@ -485,6 +494,15 @@ interface PerformanceModeProps {
   choixScan?: Record<string, boolean>;
   onClose: () => void;
 }
+
+/** Lot BC (docs/spec-ma-version-gcc-louange.md) : une ligne touchée avec l'outil Accord ou Paroles du Crayon. `position` :
+ *  celle de l'item du chant ; `unique` : chaque section n'est montrée qu'une fois (le passage se demande dans la feuille). */
+export type LigneTouchee = { slug: string; position: number; sectionUid?: string; unique: boolean; cible: CibleCrayon; /** Tonalité des accords affichés (capo et modulation compris). */ cle: string };
+export type RetoucheLecteur = {
+  onLigne: (ou: LigneTouchee, ligne: ChordProLine) => void;
+  /** Je lis la partition d'un autre : en garder une copie, qui devient la mienne (elle seule se retouche). */
+  onGarderCopie: (slug: string) => void;
+};
 
 /** Hauteur / largeur de la page de scan d'un bloc 简谱 (C8, scan couché au téléphone). */
 function rapportPage(b: PerformanceBlock | undefined): number | undefined {
@@ -524,6 +542,7 @@ export function PerformanceMode({
   onMaVersion,
   lectures,
   onChoisirLecture,
+  retouche,
   onChangerEquipe,
   traits,
   onTraitsChange,
@@ -583,6 +602,11 @@ export function PerformanceMode({
   });
   // « Crayon » (ex-« Annoter ») : l'état garde son nom, il porte les traits accrochés au texte (MP-5).
   const [annotateMode, setAnnotateMode] = useState(false);
+  // Lot BC : outil de retouche pris dans la barre du Crayon (Accord ou Paroles) ; `null` : on trace.
+  const [outilRetouche, setOutilRetouche] = useState<CibleCrayon | null>(null);
+  const outilRetoucheRef = useRef(outilRetouche);
+  useInsertionEffect(() => { outilRetoucheRef.current = outilRetouche; });
+  const dernierOutilRetouche = useRef<CibleCrayon>("accord");
   const marquesDe = (b: PerformanceBlock) => (b.kind === "section" ? lectures?.[b.songSlug ?? ""]?.marques : undefined);
   // Loupe du mode annotation : grossissement (≠ taille du texte, ne re-pagine pas)
   // + déplacement. Possédée ici car elle agrandit aussi le texte (transform CSS).
@@ -1794,7 +1818,14 @@ export function PerformanceMode({
     setDemi(false);
     setEntreeStylet(false);
     setContactInitial(null);
+    setOutilRetouche(null);
     setAnnotateMode((v) => !v);
+  };
+  /** Lot BC : prendre Accord ou Paroles (les lignes deviennent touchables), ou revenir aux traits (`null`). La loupe
+   *  revient à 100 % : sans le canvas, rien ne la déplacerait. */
+  const prendreOutilRetouche = (o: CibleCrayon | null) => {
+    if (o) { dernierOutilRetouche.current = o; setAnnotZoom(1); setAnnotPan({ x: 0, y: 0 }); }
+    setOutilRetouche(o);
   };
   // AN-2 : entrée par le stylet (premier trait repris par le canvas, sortie automatique), réglage « le doigt ne dessine pas »
   // (par appareil : absent = le doigt dessine, "1" allumé, "0" éteint à la main), appui long, avis.
@@ -1825,7 +1856,8 @@ export function PerformanceMode({
   const sortieAuto = useEffectEvent(() => basculerAnnotation());
   // Entré au stylet : 8 s sans aucun toucher, on sort comme par Terminé.
   useEffect(() => {
-    if (!annotateMode || !entreeStylet) return;
+    // Lot BC : pas de sortie pendant une retouche (la feuille d'une ligne s'ouvre hors du lecteur).
+    if (!annotateMode || !entreeStylet || outilRetouche) return;
     // Pas de sortie tant qu'un pointeur est posé (trait en cours) ni qu'une boîte de confirmation est ouverte.
     let t: ReturnType<typeof setTimeout> | undefined;
     const poses = new Set<number>();
@@ -1842,7 +1874,7 @@ export function PerformanceMode({
     for (const n of evts) document.addEventListener(n, evt, true);
     obs.observe(document.body, { childList: true, subtree: true });
     return () => { clearTimeout(t); obs.disconnect(); for (const n of evts) document.removeEventListener(n, evt, true); };
-  }, [annotateMode, entreeStylet]);
+  }, [annotateMode, entreeStylet, outilRetouche]);
   // Appui long (hors Crayon) : anneau à 200 ms, Crayon à 500 ms.
   const appui = useRef<{ id: number; x: number; y: number; t0: number; minuteries: ReturnType<typeof setTimeout>[] } | null>(null);
   const [anneau, setAnneau] = useState<{ x: number; y: number } | null>(null);
@@ -1948,7 +1980,7 @@ export function PerformanceMode({
       // Champs de texte : toutes les touches leur reviennent. Le curseur de page (range) garde Échap.
       if (cible instanceof HTMLTextAreaElement || (cible instanceof HTMLInputElement && cible.type !== "range")) return;
       // Crayon : ⌘Z / Ctrl+Z annule, ⇧⌘Z / Ctrl+Y rétablit (les deux combinaisons partout).
-      if (annotateMode && !cible?.closest("[role=alertdialog]") && (e.metaKey || e.ctrlKey) && !e.altKey && (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y")) {
+      if (annotateMode && !cible?.closest("[role=alertdialog], [role=dialog]") && (e.metaKey || e.ctrlKey) && !e.altKey && (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y")) {
         e.preventDefault();
         defaireCrayon(e.key.toLowerCase() === "z" && !e.shiftKey ? "annuler" : "retablir");
         return;
@@ -2103,12 +2135,14 @@ export function PerformanceMode({
     if (geste === null || (geste === "toucher" && departPastille)) return;
     // En Crayon, seul un doigt qui ne dessine pas arrive ici (le canvas arrête les autres) : il tourne la page par les côtés
     // et le balayage, mais le centre ne cache pas la barre.
-    if (annotateModeRef.current && !doigtLibreRef.current) return;
+    // Lot BC : avec Accord ou Paroles il n'y a pas de canvas ; un balayage tourne la page, un toucher vise une ligne.
+    if (annotateModeRef.current && !doigtLibreRef.current && !outilRetoucheRef.current) return;
     if (geste !== "toucher") {
       // Un balayage tourne la page et ne bascule jamais la barre.
       tourner(geste === "balayage-gauche" ? 1 : -1);
       return;
     }
+    if (annotateModeRef.current && outilRetoucheRef.current) return;
     // CL-4 : un accord (réglage « Toucher un accord », allumé par défaut) ouvre son panneau par son click, bandes latérales comprises : ni page tournée ni barre basculée.
     if ((e.target as HTMLElement).closest("[data-accord-touchable]")) return;
     let grossier = false;
@@ -2396,6 +2430,42 @@ export function PerformanceMode({
   // dépendrait de la page affichée et les hauteurs mesurées bougeraient à
   // chaque passage sur une partition.
   const fitPage = layout[currentPage]?.fit ?? false;
+  // Lot BC : ce qui empêche de retoucher un chant avec Accord ou Paroles. Le scan 简谱 et le plan n'ont pas de ligne ;
+  // la partition d'un autre se copie d'abord ; ma partition, si j'en lis une autre, se rouvre d'abord (la retouche
+  // partirait du texte lu et remplacerait la mienne).
+  const blocageRetouche = (slug: string | undefined): null | "scan" | "plan" | "partagee" | "autre" => {
+    if (structureMode) return "plan";
+    const l = lectures?.[slug ?? ""];
+    const lu = l?.options.find((o) => o.valeur === l.valeur)?.type;
+    if (lu === "partagee") return "partagee";
+    if ((lu === "culte" || lu === "origine") && l!.options.some((o) => o.type === "mienne")) return "autre";
+    return null;
+  };
+  const blocagePage = !retouche || !outilRetouche ? null : fitPage ? "scan" : blocageRetouche(slugAnnote);
+  const noteRetouche = ((): { texte: string; action: string; agir: () => void } | null => {
+    if (blocagePage === "scan") return { texte: t("performance.retouche.scan"), action: t("performance.retouche.afficherParoles"), agir: () => onJianpuPrefChange(prefDepuisInterrupteur(false)) };
+    if (blocagePage === "plan") return { texte: t("performance.retouche.plan"), action: t("performance.retouche.afficherParoles"), agir: () => changeAffichage("played") };
+    const l = lectures?.[slugAnnote ?? ""];
+    if (!blocagePage || !slugAnnote || !l) return null;
+    if (blocagePage === "autre") return { texte: t("performance.retouche.autre"), action: t("performance.retouche.lireLaMienne"), agir: () => onChoisirLecture?.(slugAnnote, "mienne") };
+    return {
+      texte: t("performance.retouche.partagee", { nom: l.options.find((o) => o.valeur === l.valeur)?.nom || t("maPartition.quelquUn") }),
+      action: t("maPartition.partage.garderCopie"),
+      // J'ai déjà une partition de ce chant : la copie la remplace, on le demande (comme sur le site).
+      agir: async () => {
+        if (l.options.some((o) => o.type === "mienne") && !(await confirmer({ titre: t("maPartition.partage.remplacerTitre"), texte: t("maPartition.partage.remplacerTexte"), action: t("maPartition.partage.garderCopie") }))) return;
+        retouche?.onGarderCopie(slugAnnote);
+      },
+    };
+  })();
+  /** Position de l'item du chant d'un bloc de section (son en-tête le précède) ; `null` pour un chant d'une fusion. */
+  const positionDuChant = (i: number, slug: string | undefined): number | null => {
+    for (let k = i; k >= 0; k--) {
+      const b = blocks[k];
+      if (b?.kind === "song-header") return slug && b.songSlug === slug ? b.position : null;
+    }
+    return null;
+  };
   // C8 (docs/spec-corrections-app-installee.md, B6) : téléphone couché, une page de scan entière ne prend qu'un cinquième
   // de la largeur. Elle prend la largeur de l'écran et se lit en défilant vers le bas (`PageScan`, `defile`). Pas en
   // annotation ni en demi-page : les traits et la coupe sont posés sur la page entière.
@@ -2689,7 +2759,7 @@ export function PerformanceMode({
       data-cle-page={currentPageKey}
       data-passes-pagination={passesPagination}
       // En annotation, les repères de section et les lettres de Scène passent au-dessus de l'encre et ne répondent plus au toucher.
-      className={`fixed inset-0 z-[9999] bg-background overflow-hidden select-none [-webkit-touch-callout:none] [&[data-annotation]_[data-repere-pastille]]:pointer-events-none [&[data-annotation]_[data-scene-bouton]]:pointer-events-none${glissement}`}
+      className={`fixed inset-0 z-[9999] bg-background overflow-hidden select-none [-webkit-touch-callout:none] [&[data-annotation]_[data-repere-pastille]]:pointer-events-none [&[data-annotation]_[data-scene-bouton]]:pointer-events-none [&_[data-ligne-crayon]]:my-0 [&_[data-ligne-crayon]]:border-0 [&_[data-ligne-crayon]]:outline-dashed [&_[data-ligne-crayon]]:outline-1 [&_[data-ligne-crayon]]:outline-primary/40 [&_[data-ligne-crayon]:hover]:outline-primary/70${glissement}`}
       style={{
         ...variablesRacine,
         ...(reserveD ? { right: reserveD } : {}),
@@ -2840,6 +2910,15 @@ export function PerformanceMode({
                 transitionApres={structureMode ? transitionApres(i) : undefined}
                 tempoChant={structureMode ? tempoDuChant(i) : undefined}
                 marques={marquesDe(block)}
+                onLigne={(() => {
+                  if (!annotateMode || !outilRetouche || !retouche || block.kind !== "section" || blocageRetouche(block.songSlug)) return undefined;
+                  const position = positionDuChant(i, block.songSlug);
+                  if (position === null) return undefined;
+                  const jouee = block.keyChange ?? block.songKey;
+                  const cle = block.capo ? getTransposedKey(jouee, -block.capo) : jouee;
+                  return (ligne: ChordProLine, sectionUid?: string) =>
+                    retouche.onLigne({ slug: block.songSlug!, position, sectionUid, unique: affichageVu === "unique", cible: outilRetouche, cle }, ligne);
+                })()}
                 tranche={tranche && block.kind === "jianpu-sheet" ? { ...tranche, ...bornesX(block.entry.pages[block.pageIndex]?.w ?? 0, jianpuMarges?.[block.songSlug]?.[block.pageIndex]) } : undefined}
               />
             );
@@ -3152,7 +3231,9 @@ export function PerformanceMode({
       {annotateMode && showAnnotations && annotZoom === 1 && tracesAutres.length > 0 && (
         <StrokesLayer data={donneesAutres} clipPath={clipEncre} fond={fondTrait} />
       )}
-      {annotateMode && (
+      {/* Lot BC : avec Accord ou Paroles on ne trace plus ; mes traits restent visibles, les lignes reçoivent le toucher. */}
+      {annotateMode && outilRetouche && <StrokesLayer data={donneesMiens} clipPath={clipEncre} fond={fondTrait} />}
+      {annotateMode && !outilRetouche && (
         <AnnotationCanvas
           data={donneesMiens}
          
@@ -3179,7 +3260,7 @@ export function PerformanceMode({
       )}
 
       {/* Doigt qui dessine : deux onglets de 44 px aux bords tournent la page (le stylet n'y tourne rien) ; sinon les zones latérales. */}
-      {annotateMode && !doigtLibre && (["prec", "suiv"] as const).map((sens) => (
+      {annotateMode && (!doigtLibre || outilRetouche) && (["prec", "suiv"] as const).map((sens) => (
         <OngletPage
           key={sens}
           sens={sens}
@@ -3191,6 +3272,25 @@ export function PerformanceMode({
         <svg data-anneau-appui aria-hidden="true" viewBox="0 0 44 44" className="pointer-events-none absolute h-11 w-11" style={{ left: anneau.x - 22, top: anneau.y - 22, zIndex: 30, color: "var(--couleur-icones)" }}>
           <circle ref={remplirAnneau} cx="22" cy="22" r="19" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeDasharray={CIRCONFERENCE_ANNEAU} strokeDashoffset={CIRCONFERENCE_ANNEAU} transform="rotate(-90 22 22)" />
         </svg>
+      )}
+      {/* Lot BC : pourquoi Accord et Paroles ne répondent pas sur cette page, et ce qui les rend. Sous la barre du haut ; au téléphone, au-dessus de celle du bas. */}
+      {annotateMode && noteRetouche && (
+        <div
+          data-note-retouche={blocagePage}
+          className="pointer-events-none absolute inset-x-2 flex justify-center"
+          style={{ zIndex: 30, ...(telephone ? { bottom: `${barres.bas + 8}px` } : { top: `${barres.haut + 8}px` }) }}
+        >
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
+            className="pointer-events-auto material-panel flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl px-4 py-2 text-sm text-foreground [box-shadow:var(--shadow-flottant)]"
+          >
+            <span role="status">{noteRetouche.texte}</span>
+            <button type="button" onClick={noteRetouche.agir} className="min-h-11 rounded-lg px-2 font-semibold text-[color:var(--couleur-icones)] underline underline-offset-2 hover:bg-muted/60">
+              {noteRetouche.action}
+            </button>
+          </div>
+        </div>
       )}
       {/* Conteneur live toujours présent : son texte change à l'affichage, les lecteurs d'écran l'annoncent. */}
       <div role="status" data-avis-doigt className="pointer-events-none absolute left-1/2 -translate-x-1/2" style={{ zIndex: 30, bottom: "calc(5rem + var(--sab, 0px))" }}>
@@ -3264,6 +3364,7 @@ export function PerformanceMode({
             doigtLibre={doigtLibre}
             onDoigtLibre={reglerDoigtLibre}
             etat={etatTraits}
+            retouche={retouche ? { outil: outilRetouche, onOutil: (o) => prendreOutilRetouche(o === "dernier" ? dernierOutilRetouche.current : o), bloque: !!blocagePage } : undefined}
           />
         ) : app ? (
           <Ilots

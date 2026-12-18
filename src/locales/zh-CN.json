@@ -868,6 +868,16 @@
     "outilsReglages": "设置",
     "outilsActions": "操作",
     "crayonIndispo": "乐谱暂时无法使用",
+    "retouche": {
+      "bouton": "修改和弦与歌词",
+      "tracer": "回到画笔",
+      "scan": "切换到歌词才能修改。",
+      "plan": "显示歌词才能修改。",
+      "afficherParoles": "显示歌词",
+      "partagee": "你在看{{nom}}的谱：先保存一份才能修改。",
+      "autre": "你看的不是自己的谱：先打开自己的谱再修改。",
+      "lireLaMienne": "看我的谱"
+    },
     "partition": "阅读版本",
     "recopier": "将旧批注复制到我的乐谱",
     "recopierAide": "它们会放在本页第一行上，旧批注将不再显示。",
