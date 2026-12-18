@@ -3517,7 +3517,7 @@ export function PerformanceMode({
               onChangerEquipe={onChangerEquipe ? (k) => onChangerEquipe(entreeSlug!, k) : undefined}
             />
           ) : undefined}
-          onMaVersion={onMaVersion && entreeSlug && dansSetlistLue ? () => onMaVersion(entreeSlug) : undefined}
+          onMaVersion={onMaVersion && entreeSlug && (dansSetlistLue || app?.chantSeul) ? () => onMaVersion(entreeSlug) : undefined}
           marquee={songStartPage >= 0 && marquesChant.includes(currentPage - songStartPage)}
           onMarquer={basculerMarque}
           ajout={ajoutMenu}
@@ -3531,7 +3531,7 @@ export function PerformanceMode({
         <PanneauOutils
           epingle={false}
           onAnnoter={user && !horsLigne && (crayonPret || crayonIndispo) ? (crayonIndispo ? signalerCrayonIndispo : basculerAnnotation) : undefined}
-          onMaVersion={onMaVersion && entreeSlug && dansSetlistLue ? () => onMaVersion(entreeSlug) : undefined}
+          onMaVersion={onMaVersion && entreeSlug && (dansSetlistLue || app?.chantSeul) ? () => onMaVersion(entreeSlug) : undefined}
           idees={peutHarmonie ? { allume: reglageIdees, set: (v) => { ecrireReglageIdees(uid, v); setReglageIdees(v); } } : undefined}
           onMetronome={() => { choisirOngletMetro("metronome"); setMenuApp("metronome"); }}
           onDiapason={() => { choisirOngletMetro("diapason"); setMenuApp("metronome"); }}

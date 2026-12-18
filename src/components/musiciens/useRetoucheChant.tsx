@@ -1,0 +1,297 @@
+"use client";
+
+import { useEffect, useInsertionEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { EditLineSheet, type EditLineTarget } from "@/components/setlists/EditLineSheet";
+import { MyStructureSheet, type MyStructureTarget } from "@/components/setlists/MyStructureSheet";
+import type { LigneTouchee, RetoucheLecteur } from "@/components/performance/PerformanceMode";
+import type { TraitsParChant } from "@/components/performance/hooks/useTraitsAncres";
+import type { SongContent } from "@/lib/api/songs";
+import { deleteSourceLines, insertSourceLineAfter, materializeSectionCopy, replaceSourceLine } from "@/lib/chordpro/editSource";
+import { parseChordPro } from "@/lib/chordpro/parser";
+import type { PartitionDeChant } from "@/lib/firebase/partitions";
+import { historyAuthor } from "@/lib/firebase/setlistHistory";
+import type { UserProfile } from "@/types/user";
+import { aDesRetouches } from "@/lib/jianpu/retouches";
+import { lire, type Lecture } from "@/lib/partition/lecture";
+import { useMesPartitions } from "@/lib/partition/useMesPartitions";
+import { pastillesDuPlan, type PastillePassage } from "@/lib/setlist/passages";
+import { idDeSection, structUidAt } from "@/lib/setlist/sectionOrigins";
+import { semitonesTo } from "@/lib/transpose";
+import { compter } from "@/lib/usage";
+import type { ChordProLine } from "@/types/chordPro";
+import type { ElementTrait } from "@/types/partition";
+import type { SetlistItem } from "@/types/setList";
+
+type Cible = EditLineTarget & {
+  srcLine: number;
+  pinyinSrcLine?: number;
+  jianpuSrcLine?: number;
+  /** Section jouée plusieurs fois par ma structure, et le rang du passage touché. */
+  repeatedSectionId?: string;
+  structIndex?: number;
+  plan?: PastillePassage[];
+};
+
+/** Ma partition d'un chant joué seul dans GCC Louange (lot BC, BC-2) : ce qui se lit, « Version lue », la retouche d'une
+ *  ligne par le Crayon, l'ordre de mes sections et mes traits. Il n'y a pas de setlist, donc pas de couche du culte :
+ *  la couche du dessous est le chant d'origine. Sans compte ou sans chant, tout est vide. */
+export function useRetoucheChant(slug: string, contenu: SongContent | null | undefined, uid: string | undefined, profile: UserProfile | null) {
+  const { t } = useTranslation();
+  const slugs = useMemo(() => [slug], [slug]);
+  const mp = useMesPartitions(uid, slugs);
+  const origine = contenu?.source;
+  const mienne = mp.mes[slug] ?? null;
+  const lecture: Lecture | undefined = useMemo(
+    () => (uid && origine !== undefined
+      ? lire({ origine, culte: null, mienne, partagees: mp.partagees.filter((p) => p.slug === slug), choix: mp.choix[slug] })
+      : undefined),
+    [uid, origine, slug, mienne, mp.partagees, mp.choix],
+  );
+  /** Le texte lu (`undefined` : le chant n'est pas chargé). */
+  const sourceLue = lecture?.source ?? origine;
+  const ast = useMemo(
+    () => (contenu && sourceLue !== undefined ? (sourceLue === contenu.source ? contenu.ast : parseChordPro(sourceLue)) : undefined),
+    [contenu, sourceLue],
+  );
+  /** Ma structure, quand je lis ma partition ; sinon l'ordre du chant. */
+  const structure = lecture?.valeur === "mienne" && mienne?.structure?.length ? mienne.structure : null;
+  const lectures = useMemo(() => (lecture ? { [slug]: lecture } : undefined), [slug, lecture]);
+  /** Ce que ma partition change à l'item du lecteur. */
+  const surItem: Pick<SetlistItem, "structureOverride"> & Partial<SetlistItem> = {
+    ...(lecture?.source ? { contentOverride: lecture.source } : {}),
+    structureOverride: structure,
+    ...(structure && mienne?.sectionOrigins ? { sectionOrigins: mienne.sectionOrigins } : {}),
+    ...(aDesRetouches(mienne?.jianpuChords) ? { jianpuChords: mienne!.jianpuChords } : {}),
+  };
+
+  const [cible, setCible] = useState<Cible | null>(null);
+  const [portee, setPortee] = useState<"all" | "one">("one");
+  const [ordre, setOrdre] = useState<MyStructureTarget | null>(null);
+  const [enregistrement, setEnregistrement] = useState(false);
+  const [retour, setRetour] = useState<string | null>(null);
+  const minuterieRetour = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const dire = (texte: string) => {
+    clearTimeout(minuterieRetour.current);
+    setRetour(texte);
+    minuterieRetour.current = setTimeout(() => setRetour(null), 2500);
+  };
+  useEffect(() => () => clearTimeout(minuterieRetour.current), []);
+
+  /** Réécrit ma partition (créée au besoin), puis je la lis. `base` = le chant d'origine quand le texte change. */
+  async function ecrire(patch: Partial<Pick<PartitionDeChant, "content" | "structure" | "sectionOrigins">>): Promise<boolean> {
+    if (!uid || origine === undefined) return false;
+    const prev = mp.mes[slug];
+    setEnregistrement(true);
+    try {
+      await mp.enregistrer({
+        slug,
+        ownerUid: uid,
+        ownerName: historyAuthor(profile)?.name ?? "",
+        base: "content" in patch ? origine : prev?.base ?? origine,
+        content: prev?.content ?? null,
+        structure: prev?.structure ?? null,
+        sectionOrigins: prev?.sectionOrigins,
+        jianpuChords: prev?.jianpuChords,
+        key: prev?.key ?? null,
+        traits: prev?.traits ?? [],
+        sharedWith: prev?.sharedWith ?? [],
+        sharedTraits: prev?.sharedTraits ?? false,
+        ...patch,
+      });
+      // Un choix posé sur autre chose que ma partition cacherait ma retouche : je la lis.
+      const choisi = mp.choix[slug];
+      if (choisi && choisi !== "mienne") mp.choisir(slug, "mienne");
+      setCible(null);
+      setOrdre(null);
+      compter("cmd.chant.maVersion");
+      return true;
+    } catch {
+      dire(t("maPartition.erreurEnregistrement"));
+      return false;
+    } finally {
+      setEnregistrement(false);
+    }
+  }
+
+  /** Une ligne touchée avec l'outil Accord ou Paroles du Crayon. */
+  function toucher(ou: LigneTouchee, ligne: ChordProLine) {
+    if (!ast || sourceLue === undefined || ligne.srcLine === undefined) return;
+    // Section jouée plusieurs fois par ma structure : la feuille propose « Seulement ce passage ».
+    let repeatedSectionId: string | undefined;
+    let structIndex: number | undefined;
+    let plan: PastillePassage[] | undefined;
+    const sec = structure && ou.sectionUid ? ast.sections.find((s) => s.lines.some((l) => l.srcLine === ligne.srcLine)) : undefined;
+    if (structure && sec && structure.filter((ov) => ov === sec.id || idDeSection(ov) === sec.id).length > 1) {
+      const j = structure.findIndex((ov, k) => structUidAt(ov, k) === ou.sectionUid);
+      if (j !== -1) {
+        repeatedSectionId = sec.id;
+        structIndex = j;
+        // « Une fois chacune » : on ne voit pas quel passage on touche, la feuille montre le plan et le demande.
+        if (ou.unique) {
+          plan = pastillesDuPlan(structure, ast.sections, mienne?.sectionOrigins, sec.id, t);
+          structIndex = undefined;
+        }
+      }
+    }
+    setPortee("one");
+    const originalKey = ast.metadata.key;
+    setCible({
+      itemIndex: 0,
+      raw: sourceLue.split("\n")[ligne.srcLine] ?? "",
+      pinyin: ligne.pinyin ?? null,
+      language: ast.metadata.language === "zh" ? "zh" : "fr",
+      semitones: semitonesTo(originalKey, ou.cle),
+      targetKey: ou.cle,
+      originalKey,
+      srcLine: ligne.srcLine,
+      pinyinSrcLine: ligne.pinyinSrcLine,
+      jianpuSrcLine: ligne.jianpuSrcLine,
+      repeatedSectionId,
+      structIndex,
+      plan,
+      cible: ou.cible,
+    });
+  }
+
+  /** La retouche de la ligne touchée : `fabriquer` rend le nouveau texte. « Seulement ce passage » copie d'abord la
+   *  section dans mon texte et fait pointer ce passage de ma structure vers la copie. */
+  function retoucher(fabriquer: (source: string, c: Cible) => string) {
+    if (!cible || sourceLue === undefined) return;
+    const mat = portee === "one" && structure && cible.repeatedSectionId !== undefined && cible.structIndex !== undefined
+      ? materializeSectionCopy(sourceLue, cible.repeatedSectionId) : null;
+    const decale = (n?: number) => (n === undefined || !mat ? n : n + mat.lineOffset);
+    const c: Cible = mat ? { ...cible, srcLine: cible.srcLine + mat.lineOffset, pinyinSrcLine: decale(cible.pinyinSrcLine), jianpuSrcLine: decale(cible.jianpuSrcLine) } : cible;
+    const prochain = fabriquer(mat?.source ?? sourceLue, c);
+    if (prochain === sourceLue) {
+      setCible(null);
+      return;
+    }
+    void ecrire({
+      content: prochain === origine ? null : prochain,
+      ...(mat ? {
+        structure: structure!.map((ov, k) => (k === cible.structIndex ? `${mat.newSectionId}-${k}` : ov)),
+        sectionOrigins: { ...mienne?.sectionOrigins, [mat.newSectionId]: cible.repeatedSectionId! },
+      } : {}),
+    });
+  }
+
+  // Traits du Crayon (MP-5) : les miens, toujours ; ceux de la partition partagée que je lis, si son auteur les partage.
+  const traits: TraitsParChant = useMemo(() => {
+    const partagee = mp.partagees.find((p) => p.slug === slug && p.ownerUid === lecture?.valeur);
+    return { [slug]: { miens: mienne?.traits ?? [], autres: partagee?.sharedTraits ? partagee.traits : [] } };
+  }, [slug, lecture?.valeur, mienne, mp.partagees]);
+  // Écritures regroupées (≈ 800 ms), comme dans une setlist : un trait par tracé ferait une écriture par tracé.
+  const enAttente = useRef<{ traits: ElementTrait[]; minuterie: ReturnType<typeof setTimeout> } | null>(null);
+  const [echecTraits, setEchecTraits] = useState(0);
+  const enregistrerTraitsRef = useRef<(l: ElementTrait[]) => Promise<boolean>>(async () => false);
+  useInsertionEffect(() => {
+    enregistrerTraitsRef.current = async (l) => {
+      // Lecture de ma partition pas aboutie : on ne réécrit rien (le document existant perdrait son texte et son partage).
+      const rate = () => { dire(t("maPartition.erreurEnregistrement")); setEchecTraits((n) => n + 1); return false; };
+      if (!uid || origine === undefined || !mp.charges[slug]) return rate();
+      const prev = mp.lireLocale(slug);
+      try {
+        await mp.enregistrer({
+          slug,
+          ownerUid: uid,
+          ownerName: prev?.ownerName ?? historyAuthor(profile)?.name ?? "",
+          base: prev?.base ?? origine,
+          content: prev?.content ?? null,
+          structure: prev?.structure ?? null,
+          sectionOrigins: prev?.sectionOrigins,
+          jianpuChords: prev?.jianpuChords,
+          key: prev?.key ?? null,
+          traits: l,
+          sharedWith: prev?.sharedWith ?? [],
+          sharedTraits: prev?.sharedTraits ?? false,
+        });
+        return true;
+      } catch {
+        return rate();
+      }
+    };
+  });
+  const envoyerTraits = useRef(() => {
+    const en = enAttente.current;
+    if (!en) return;
+    clearTimeout(en.minuterie);
+    enAttente.current = null;
+    void enregistrerTraitsRef.current(en.traits);
+  });
+  useEffect(() => {
+    // Sortie de la page, de l'onglet ou du lecteur : pas d'attente des 800 ms.
+    const envoyer = envoyerTraits.current;
+    const cache = () => { if (document.visibilityState === "hidden") envoyer(); };
+    window.addEventListener("pagehide", envoyer);
+    document.addEventListener("visibilitychange", cache);
+    return () => { window.removeEventListener("pagehide", envoyer); document.removeEventListener("visibilitychange", cache); envoyer(); };
+  }, []);
+  function traitsChanges(_slug: string, l: ElementTrait[], immediat?: boolean): Promise<boolean> | void {
+    if (enAttente.current) clearTimeout(enAttente.current.minuterie);
+    enAttente.current = null;
+    if (immediat) return enregistrerTraitsRef.current(l);
+    enAttente.current = { traits: l, minuterie: setTimeout(() => { enAttente.current = null; void enregistrerTraitsRef.current(l); }, 800) };
+  }
+
+  const retouche: RetoucheLecteur = {
+    onLigne: toucher,
+    /** « Garder une copie » : la partition partagée que je lis devient la mienne. */
+    onGarderCopie: () => {
+      const p = mp.partagees.find((x) => x.slug === slug && x.ownerUid === lecture?.valeur);
+      if (p) mp.garderUneCopie(p, historyAuthor(profile)?.name ?? "").catch(() => dire(t("maPartition.erreurEnregistrement")));
+    },
+  };
+
+  const feuilles = (
+    <>
+      {retour && (
+        <div role="status" data-retour-chant className="fixed bottom-[calc(1.5rem+var(--sab))] left-1/2 z-[10020] -translate-x-1/2 rounded-full bg-foreground px-4 py-2 text-sm text-background shadow-lg">
+          {retour}
+        </div>
+      )}
+      <EditLineSheet
+        target={cible}
+        saving={enregistrement}
+        repeatScope={cible?.repeatedSectionId !== undefined && !cible.plan ? portee : undefined}
+        onRepeatScope={setPortee}
+        passages={cible?.plan}
+        passage={cible?.plan ? (portee === "all" ? "all" : cible.structIndex ?? null) : undefined}
+        onPassage={(p) => {
+          setPortee(p === "all" ? "all" : "one");
+          if (p !== "all") setCible((cur) => (cur ? { ...cur, structIndex: p } : cur));
+        }}
+        onClose={() => setCible(null)}
+        onSaveLine={(newRaw) => {
+          // Ligne inchangée (y compris pinyin encore sur sa ligne séparée) : rien à écrire.
+          if (cible && newRaw === sourceLue?.split("\n")[cible.srcLine]) return setCible(null);
+          retoucher((source, c) => {
+            const next = replaceSourceLine(source, c.srcLine, newRaw);
+            // Le pinyin est désormais dans la ligne : sa ligne séparée disparaît.
+            return c.pinyinSrcLine !== undefined ? deleteSourceLines(next, [c.pinyinSrcLine]) : next;
+          });
+        }}
+        onInsertAfter={(newRaw) => retoucher((source, c) => insertSourceLineAfter(source, Math.max(c.srcLine, c.pinyinSrcLine ?? -1), newRaw))}
+        onDeleteLine={() => retoucher((source, c) => deleteSourceLines(source, [c.srcLine, ...(c.pinyinSrcLine !== undefined ? [c.pinyinSrcLine] : []), ...(c.jianpuSrcLine !== undefined ? [c.jianpuSrcLine] : [])]))}
+        surLecteur
+      />
+      <MyStructureSheet target={ordre} saving={enregistrement} onClose={() => setOrdre(null)} onSave={(s) => void ecrire({ structure: s })} surLecteur />
+    </>
+  );
+
+  return {
+    surItem,
+    lectures,
+    choisirLecture: (_slug: string, valeur: string) => mp.choisir(slug, valeur),
+    retouche,
+    /** « Ma version » du menu du chant : l'ordre de mes sections. */
+    ouvrirOrdre: () => { if (ast) setOrdre({ ast, structure: mienne?.structure ?? null, presidency: null }); },
+    traits,
+    traitsChanges,
+    echecTraits,
+    chantsCharges: { [slug]: !!mp.charges[slug] },
+    partitionsEnEchec: mp.echecs,
+    traitsEnAttente: mp.enAttente,
+    feuilles,
+  };
+}

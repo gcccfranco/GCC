@@ -12,10 +12,11 @@ import { vueMusicien } from "@/lib/planning/rolePlanning";
 import { ecrireDernier } from "@/lib/musiciens/memoire";
 import { LISTE_APP, OubliDernier } from "./OubliDernier";
 import { SignalPret } from "./contexteCoquille";
+import { useRetoucheChant } from "./useRetoucheChant";
 import type { SetlistItem } from "@/types/setList";
 
 /** Un chant joué seul dans l'app Musiciens (D12) : le lecteur sur une setlist d'un seul chant, qui n'existe pas en base.
- *  Tonalité recommandée par défaut (CLAUDE.md, « Tonalité recommandée »). */
+ *  Tonalité recommandée par défaut (CLAUDE.md, « Tonalité recommandée »). Il lit ma partition et la retouche (lot BC). */
 export function LecteurChantSeul({ slug }: { slug: string }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -29,6 +30,7 @@ export function LecteurChantSeul({ slug }: { slug: string }) {
     return () => { vivant = false; };
   }, [slug]);
   useEffect(() => { if (contenu) ecrireDernier({ slug }); }, [contenu, slug]);
+  const mienne = useRetoucheChant(slug, contenu, user?.uid, profile);
 
   // Couche cachée pendant ce temps (Coquille).
   if (contenu === undefined) return null;
@@ -42,9 +44,10 @@ export function LecteurChantSeul({ slug }: { slug: string }) {
   );
   const item: SetlistItem = {
     songSlug: slug, position: 1, keyOverride: contenu.ast.metadata.recommendedKey ?? null, showChords: true, showPinyin: true,
-    useJianpu: false, jianpuSheet: false, structureOverride: null, sectionNotes: {}, notes: "",
+    useJianpu: false, jianpuSheet: false, sectionNotes: {}, notes: "", ...mienne.surItem,
   };
   return (
+    <>
     <PerformanceMode
       uid={user?.uid ?? null}
       items={[item]}
@@ -58,8 +61,23 @@ export function LecteurChantSeul({ slug }: { slug: string }) {
       // F2 n° 3 : la vue part quand le profil est connu ; avant, le lecteur garde ses choix.
       // Profil illisible (hors ligne) : vue inconnue, rien ne s'applique (relecture de F2, 17/12/2026).
       app={{ chantSeul: true, vue: loading || echec ? undefined : vueMusicien(null, profile?.joue) }}
+      // Lot BC : ma partition de ce chant (version lue, retouche par le Crayon, ordre de mes sections, traits).
+      {...(user ? {
+        lectures: mienne.lectures,
+        onChoisirLecture: mienne.choisirLecture,
+        retouche: mienne.retouche,
+        onMaVersion: mienne.ouvrirOrdre,
+        traits: mienne.traits,
+        onTraitsChange: mienne.traitsChanges,
+        echecTraits: mienne.echecTraits,
+        chantsCharges: mienne.chantsCharges,
+        partitionsEnEchec: mienne.partitionsEnEchec,
+        traitsEnAttente: mienne.traitsEnAttente,
+      } : {})}
       onOuvrirSetlist={(id) => router.push(`/musiciens/setlists/${id}`)}
       onClose={() => router.push("/musiciens?liste=1")}
     />
+    {mienne.feuilles}
+    </>
   );
 }

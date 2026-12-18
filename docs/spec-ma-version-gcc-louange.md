@@ -145,6 +145,15 @@ deux apps à la fois.
 - **Setlist ouverte depuis sa copie hors ligne** (décision déléguée, 18/12, BC-1) : comme sur le site et comme « Ordre
   de mes sections », la retouche n'est pas proposée (les partitions ne sont pas chargées), le Crayon garde ses traits.
   Réseau coupé après l'ouverture : la retouche attend dans la file et part au retour du réseau (critère 5).
+- **Chant seul : la couche du dessous est le chant d'origine** (décision déléguée, 18/12, BC-2) : sans setlist il n'y a
+  pas de version du culte ; « Version lue » propose la mienne, celles qu'on m'a partagées et le chant d'origine. Une
+  partition retouchée dans une setlist se relit dans le chant seul par la même fusion que sur la page du chant.
+- **Chant seul : « Seulement ce passage » quand ma structure rejoue la section** (décision déléguée, 18/12, BC-2) : dans
+  l'ordre du chant, chaque section n'est jouée qu'une fois et le choix ne se pose pas. Une partition partagée se lit
+  dans l'ordre du chant, comme sur la page du chant du site.
+- **Chant seul : les traits du Crayon s'enregistrent dans ma partition** (décision déléguée, 18/12, BC-2) : avant le
+  lot, le chant seul ne branchait pas l'enregistrement des traits ; lire ma partition les amène (MP-5), avec la même
+  file d'attente hors ligne.
 
 ### Hors du lot
 
@@ -177,3 +186,4 @@ deux apps à la fois.
 | 17/12/2026 | Demande notée | (ce commit) | Spec de cadrage seulement ; planche et spec complète à faire après le diagnostic de S2. |
 | 18/12/2026 | Spec complète | (ce commit) | Timothée : « je veux aussi que tu fasses ça ». Six tranches, décisions déléguées notées. Code sur go. |
 | 18/12/2026 | BC-1 : retouche dans une setlist de GCC Louange | (ce commit) | Go de Timothée pour BC-1 à BC-4. Crayon › « Modifier accords et paroles » › Accord ou Paroles, chaque ligne s'ouvre dans `EditLineSheet` au-dessus du lecteur, toujours pour moi (`partitions/`, jamais `setlists/`). `tests/app-musiciens-retouche.spec.ts` : 9 tests, FR et ZH, vus rouges d'abord, verts sur téléphone et tablette. |
+| 18/12/2026 | BC-2 : chant seul, lire et retoucher ma version | (ce commit) | `useRetoucheChant` (`src/components/musiciens/`) : `LecteurChantSeul` lit ma partition, « Version lue » dans les Options, Crayon › Accord et Paroles, « Ma version » dans le menu du chant, traits enregistrés. `tests/app-musiciens-chant-seul.spec.ts` : 7 tests, FR et ZH, vus rouges d'abord, verts sur téléphone et tablette. |

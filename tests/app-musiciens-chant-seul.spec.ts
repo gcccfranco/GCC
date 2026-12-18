@@ -1,0 +1,215 @@
+import { readFileSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+import { musicien, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
+import { onStage } from "./helpers/louange";
+import { montrerIlots, ouvrirApp } from "./helpers/musiciens";
+
+// Lot BC, BC-2 (docs/spec-ma-version-gcc-louange.md) : un chant joué seul dans GCC Louange lit ma partition, propose
+// « Version lue » dans les Options, et son Crayon a les outils Accord et Paroles ; « Ma version » (l'ordre de mes
+// sections) est dans le menu du chant ; les traits du Crayon s'enregistrent. Base simulée, noms fictifs.
+
+const MOI: FakeProfile = { uid: "uid-chant-seul", email: "chant-seul@example.com", firstName: "Maëlys", lastName: "T.", planningName: "Maëlys T.", ...musicien("piano") };
+const AUTRE: FakeProfile = { uid: "uid-chant-seul-autre", email: "chant-seul-autre@example.com", firstName: "Anselme", lastName: "R.", planningName: "Anselme R.", ...musicien("guitare") };
+const FR = "abba-pere";
+const ZH = "一切歌颂赞美";
+const ABBA = readFileSync("content/songs/abba-pere.cho", "utf8");
+const MA_PARTITION = (slug: string) => `partitions/${MOI.uid}__${slug}`;
+const CHOIX = `partitions/${MOI.uid}__choix`;
+const PARTITIONS = /firestore\.googleapis\.com.*partitions/;
+const partition = (qui: FakeProfile, slug: string, p: Record<string, unknown>) =>
+  ({ slug, ownerUid: qui.uid, ownerName: qui.planningName, base: ABBA, content: null, structure: null, key: null, traits: [], sharedWith: [], sharedTraits: false, updatedAt: new Date("2026-11-02T10:00:00Z"), ...p });
+
+const feuille = (page: Page) => page.locator("[data-vaul-drawer][role=dialog]");
+const bascule = (page: Page) => page.locator("[data-retouche-bascule] button");
+const outil = (page: Page, o: "accord" | "paroles") => page.locator(`[data-outil-retouche="${o}"]`);
+const lignes = (page: Page, dans = "") => onStage(page, `${dans} [data-ligne-crayon]`);
+const versions = (page: Page) => page.locator("[data-je-joue-partition]");
+
+/** Ouvre le chant seul dans l'app, en paroles (les scans 简谱 s'affichent par défaut). */
+async function ouvrir(page: Page, slug = FR, docs: Record<string, Record<string, unknown>> = {}): Promise<FakeDb> {
+  await page.addInitScript(() => localStorage.setItem("jianpu-sheet-pref", "never"));
+  return ouvrirApp(page, MOI, docs, `/musiciens/chants/${encodeURIComponent(slug)}`);
+}
+async function entrerCrayon(page: Page) {
+  const annoter = page.locator('[data-ilot-bouton="annoter"]');
+  if (await annoter.count()) await annoter.click();
+  else {
+    await page.locator('[data-ilot-bouton="outils"]').click();
+    await page.locator('[data-outil="annoter"]').click();
+  }
+  await expect(page.locator("[data-crayon-barre]").first()).toBeVisible();
+}
+const termine = (page: Page) => page.locator("[data-crayon-barre]").getByRole("button", { name: /^(Terminé|完成)$/ }).click();
+async function ouvrirVersionLue(page: Page) {
+  await montrerIlots(page);
+  await page.locator('[data-ilot-bouton="options"]').click();
+  await page.locator('[data-options-affichage] [data-option="lecture"]').click();
+  await expect(versions(page)).toBeVisible();
+}
+/** Tourne les pages jusqu'à celle qui montre ce passage. */
+async function allerAuPassage(page: Page, uid: string) {
+  const passage = onStage(page, `[data-section-uids~="${uid}"]`);
+  for (let k = 0; k < 12 && !(await passage.count()); k++) await page.keyboard.press("ArrowRight");
+  await expect(passage.first()).toBeVisible();
+}
+
+test.describe("GCC Louange, BC-2 : chant seul, lire et retoucher ma version", () => {
+  test("chant FR, Accord : la retouche s'écrit dans ma partition, « Version lue » la propose, elle se relit en rouvrant le chant", async ({ page }) => {
+    const db = await ouvrir(page);
+    await expect(onStage(page, "[data-copy-line]").filter({ hasText: "planait" }).first()).toBeVisible({ timeout: 20_000 });
+    await entrerCrayon(page);
+    await bascule(page).click();
+    await expect(outil(page, "accord")).toHaveAttribute("aria-pressed", "true");
+    await lignes(page).filter({ hasText: "planait" }).first().click();
+    const f = feuille(page);
+    await expect(f).toBeVisible();
+    // Chaque section n'est jouée qu'une fois : pas de choix de passage.
+    await expect(f.getByRole("button", { name: "Seulement ce passage" })).toHaveCount(0);
+    await f.getByRole("button", { name: "F#m", exact: true }).first().click();
+    await f.getByRole("button", { name: "G", exact: true }).click();
+    await f.getByRole("button", { name: "Valider l'accord" }).click();
+    await f.getByRole("button", { name: "Valider", exact: true }).click();
+    await expect(f).toBeHidden();
+
+    await expect.poll(() => db.doc(MA_PARTITION(FR))).toBeTruthy();
+    const ecrite = db.doc(MA_PARTITION(FR))!;
+    expect(ecrite).toMatchObject({ ownerUid: MOI.uid, base: ABBA });
+    expect(ecrite.structure ?? null).toBeNull();
+    expect(String(ecrite.content)).not.toBe(ABBA);
+    expect(String(ecrite.content).split("\n").filter((l, i) => l !== ABBA.split("\n")[i]), "une seule ligne changée").toHaveLength(1);
+    await expect(onStage(page, '[data-marque="moi"]')).toHaveCount(1);
+    await termine(page);
+    await ouvrirVersionLue(page);
+    await expect(versions(page).getByRole("radio")).toHaveText(["Ma partition", "Le chant d'origine"]);
+    await expect(versions(page).getByRole("radio", { name: "Ma partition" })).toHaveAttribute("aria-checked", "true");
+
+    // Rouvert (un autre appareil lit la même base) : ma retouche est là.
+    await page.reload();
+    await expect(onStage(page, '[data-marque="moi"]')).toHaveCount(1, { timeout: 20_000 });
+  });
+
+  test("une partition écrite ailleurs se lit dans le chant seul ; « Version lue » passe à l'originale ou à celle qu'on m'a partagée, et le retient", async ({ page }) => {
+    const db = await ouvrir(page, FR, {
+      [MA_PARTITION(FR)]: partition(MOI, FR, { content: ABBA.replace("planait", "voguait") }),
+      [`partitions/${AUTRE.uid}__${FR}`]: partition(AUTRE, FR, { content: ABBA.replace("planait", "naviguait"), sharedWith: [MOI.uid] }),
+    });
+    const ligne = (mot: string) => onStage(page, "[data-copy-line]").filter({ hasText: mot }).first();
+    await expect(ligne("voguait"), "ma partition se lit d'office").toBeVisible({ timeout: 20_000 });
+    await ouvrirVersionLue(page);
+    await expect(versions(page).getByRole("radio")).toHaveText(["Ma partition", "Partition de Anselme R.", "Le chant d'origine"]);
+    await versions(page).getByRole("radio", { name: "Le chant d'origine" }).click();
+    await expect(ligne("planait")).toBeVisible();
+    await expect.poll(() => (db.doc(CHOIX)?.choices as Record<string, string> | undefined)?.[FR]).toBe("origine");
+    await versions(page).getByRole("radio", { name: "Partition de Anselme R." }).click();
+    await expect(ligne("naviguait")).toBeVisible();
+    await expect.poll(() => (db.doc(CHOIX)?.choices as Record<string, string> | undefined)?.[FR]).toBe(AUTRE.uid);
+    expect(db.doc(MA_PARTITION(FR))!.content, "ma partition n'est pas touchée").toBe(ABBA.replace("planait", "voguait"));
+  });
+
+  test("chant ZH, Paroles : les caractères changent, le pinyin est gardé", async ({ page }) => {
+    const db = await ouvrir(page, ZH);
+    await expect(onStage(page, "[data-copy-line]").first()).toBeVisible({ timeout: 20_000 });
+    await entrerCrayon(page);
+    await bascule(page).click();
+    await outil(page, "paroles").click();
+    await lignes(page).first().click();
+    const f = feuille(page);
+    const champ = f.locator("textarea");
+    await expect(champ).toHaveValue(/我的神/);
+    await champ.fill((await champ.inputValue()).replace("我的神", "我的主"));
+    const pinyin = f.getByLabel("Pinyin");
+    await pinyin.fill((await pinyin.inputValue()).replace("wǒ de shén", "wǒ de zhǔ"));
+    await f.getByRole("button", { name: "Valider", exact: true }).click();
+    await f.getByRole("button", { name: "Valider", exact: true }).click();
+    await expect(f).toBeHidden();
+    await expect.poll(() => db.doc(MA_PARTITION(ZH))).toBeTruthy();
+    const contenu = String(db.doc(MA_PARTITION(ZH))!.content);
+    expect(contenu).toContain("我的[E]主");
+    expect(contenu).toContain("wǒ de zhǔ");
+    expect(contenu, "les autres lignes gardent leur pinyin").toContain("nǐ shì pèi dé gē sòng yǔ zàn měi");
+    await expect(onStage(page, '[data-marque="moi"]')).toHaveCount(1);
+  });
+
+  test("ma structure joue le refrain deux fois : « Seulement ce passage » est choisi d'avance et la copie se range dans ma structure", async ({ page }) => {
+    const structure = ["intro-1-0", "verse-2-1", "chorus-3-2", "verse-5-3", "chorus-3-4"];
+    const db = await ouvrir(page, FR, { [MA_PARTITION(FR)]: partition(MOI, FR, { structure }) });
+    await allerAuPassage(page, "chorus-3-4");
+    await entrerCrayon(page);
+    await bascule(page).click();
+    await outil(page, "paroles").click();
+    await lignes(page, '[data-section-uids~="chorus-3-4"]').first().click();
+    const f = feuille(page);
+    await expect(f.getByRole("button", { name: "Seulement ce passage" })).toHaveAttribute("aria-pressed", "true");
+    const champ = f.locator("textarea");
+    await champ.fill((await champ.inputValue()).replace("Abba", "Papa"));
+    await f.getByRole("button", { name: "Valider", exact: true }).click();
+    await f.getByRole("button", { name: "Valider", exact: true }).click();
+    await expect(f).toBeHidden();
+    await expect.poll(() => String(db.doc(MA_PARTITION(FR))?.content ?? "")).toContain("Papa [D]Père");
+    const ecrite = db.doc(MA_PARTITION(FR))!;
+    expect(ecrite.structure).toEqual([...structure.slice(0, 4), expect.stringMatching(/^chorus-\d+-4$/)]);
+    expect(Object.values(ecrite.sectionOrigins as Record<string, string>)).toEqual(["chorus-3"]);
+    expect(String(ecrite.content).match(/Papa \[D\]Père/g), "un seul refrain retouché").toHaveLength(1);
+  });
+
+  test("« Ma version » du menu du chant : l'ordre de mes sections s'enregistre dans ma partition et le lecteur le suit", async ({ page }) => {
+    const db = await ouvrir(page);
+    await expect(onStage(page, "[data-copy-line]").first()).toBeVisible({ timeout: 20_000 });
+    await montrerIlots(page);
+    await page.locator('[data-ilot-bouton="menuChant"]').click();
+    await page.locator('[data-popover-ilot="menu-chant"] [data-entree="maVersion"]').click();
+    const sheet = page.getByRole("dialog", { name: "Sections" });
+    await expect(sheet).toBeVisible();
+    // Retirer « Interlude » : dernier bouton de sa ligne (corbeille).
+    await sheet.locator("span", { hasText: /^Interlude$/ }).locator("..").locator("button").last().click();
+    await sheet.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(sheet).toBeHidden();
+    await expect.poll(() => db.doc(MA_PARTITION(FR))?.structure).toEqual(["intro-1", "verse-2", "chorus-3", "verse-5", "bridge-6"]);
+    expect(db.doc(MA_PARTITION(FR))!.content).toBeNull();
+    // Le lecteur suit : plus d'interlude, sur aucune page.
+    await page.keyboard.press("Home");
+    for (let k = 0; k < 8; k++) {
+      await expect(onStage(page, '[data-section-uids*="interlude"]')).toHaveCount(0);
+      await page.keyboard.press("ArrowRight");
+    }
+  });
+
+  test("un trait du Crayon s'enregistre dans ma partition, sans toucher à mes accords et paroles", async ({ page }) => {
+    const db = await ouvrir(page, FR, { [MA_PARTITION(FR)]: partition(MOI, FR, { content: ABBA.replace("planait", "voguait") }) });
+    const ligne = onStage(page, "[data-copy-line]").filter({ hasText: "voguait" }).first();
+    await expect(ligne).toBeVisible({ timeout: 20_000 });
+    await entrerCrayon(page);
+    const b = (await ligne.boundingBox())!;
+    const y = b.y + b.height / 2;
+    await page.mouse.move(b.x + 20, y);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 60, y + 2, { steps: 5 });
+    await page.mouse.move(b.x + 100, y, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(() => (db.doc(MA_PARTITION(FR))?.traits as unknown[] | undefined)?.length ?? 0, { timeout: 10_000 }).toBe(1);
+    expect(db.doc(MA_PARTITION(FR))!.content).toBe(ABBA.replace("planait", "voguait"));
+  });
+
+  test("réseau coupé : la retouche du chant seul attend dans la file et part au retour du réseau", async ({ page }) => {
+    const db = await ouvrir(page);
+    await expect(onStage(page, "[data-copy-line]").filter({ hasText: "planait" }).first()).toBeVisible({ timeout: 20_000 });
+    await entrerCrayon(page);
+    await bascule(page).click();
+    await outil(page, "paroles").click();
+    const coupure = (route: { abort(): Promise<void> }) => route.abort();
+    await page.route(PARTITIONS, coupure);
+    await lignes(page).filter({ hasText: "planait" }).first().click();
+    const f = feuille(page);
+    const champ = f.locator("textarea");
+    await champ.fill((await champ.inputValue()).replace("planait", "flottait"));
+    await f.getByRole("button", { name: "Valider", exact: true }).click();
+    await f.getByRole("button", { name: "Valider", exact: true }).click();
+    await expect(f).toBeHidden();
+    await expect(onStage(page, '[data-marque="moi"]').filter({ hasText: "flottait" })).toHaveCount(1);
+    expect(await page.evaluate((k) => localStorage.getItem(k), `gcc-partitions-en-attente:${MOI.uid}`)).toContain(FR);
+    expect(db.doc(MA_PARTITION(FR))).toBeUndefined();
+    await page.unroute(PARTITIONS, coupure);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect.poll(() => String(db.doc(MA_PARTITION(FR))?.content ?? "")).toContain("flottait");
+  });
+});
