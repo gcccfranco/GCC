@@ -154,6 +154,13 @@ deux apps à la fois.
 - **Chant seul : les traits du Crayon s'enregistrent dans ma partition** (décision déléguée, 18/12, BC-2) : avant le
   lot, le chant seul ne branchait pas l'enregistrement des traits ; lire ma partition les amène (MP-5), avec la même
   file d'attente hors ligne.
+- **Partage : deux boutons sous la liste de « Version lue »** (décision déléguée, 18/12, BC-3) : « Partager ma
+  partition… » dès que j'ai une partition de ce chant (la règle et les mots du menu « Je lis » du site), « Garder une
+  copie » quand la version lue est celle d'un autre (confirmation si j'en ai déjà une). Les Options se ferment d'abord :
+  la feuille de partage et la confirmation s'ouvrent sur le lecteur.
+- **La feuille de partage est la feuille du bas à toutes les tailles dans l'app** (décision déléguée, 18/12, BC-3) : sur
+  le site c'est un popover ancré au menu « Je lis », qui n'existe pas dans le lecteur. En chant seul, l'équipe proposée
+  est celle du prochain culte qui joue ce chant (ce que fait déjà la page du chant).
 
 ### Hors du lot
 
@@ -187,3 +194,4 @@ deux apps à la fois.
 | 18/12/2026 | Spec complète | (ce commit) | Timothée : « je veux aussi que tu fasses ça ». Six tranches, décisions déléguées notées. Code sur go. |
 | 18/12/2026 | BC-1 : retouche dans une setlist de GCC Louange | (ce commit) | Go de Timothée pour BC-1 à BC-4. Crayon › « Modifier accords et paroles » › Accord ou Paroles, chaque ligne s'ouvre dans `EditLineSheet` au-dessus du lecteur, toujours pour moi (`partitions/`, jamais `setlists/`). `tests/app-musiciens-retouche.spec.ts` : 9 tests, FR et ZH, vus rouges d'abord, verts sur téléphone et tablette. |
 | 18/12/2026 | BC-2 : chant seul, lire et retoucher ma version | (ce commit) | `useRetoucheChant` (`src/components/musiciens/`) : `LecteurChantSeul` lit ma partition, « Version lue » dans les Options, Crayon › Accord et Paroles, « Ma version » dans le menu du chant, traits enregistrés. `tests/app-musiciens-chant-seul.spec.ts` : 7 tests, FR et ZH, vus rouges d'abord, verts sur téléphone et tablette. |
+| 18/12/2026 | BC-3 : partager depuis l'app | (ce commit) | Options › Version lue : « Partager ma partition… » ouvre `PartagerMaPartition` au-dessus du lecteur (setlist et chant seul), « Garder une copie » sur la version d'un autre. Mêmes écritures que sur le site, aucune règle changée. `tests/app-musiciens-partage.spec.ts` : 3 tests (deux sessions, FR et ZH), vus rouges d'abord, verts sur téléphone et tablette. |

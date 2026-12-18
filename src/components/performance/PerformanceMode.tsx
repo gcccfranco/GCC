@@ -468,6 +468,8 @@ interface PerformanceModeProps {
   /** Lot BC : le Crayon retouche aussi les accords et les paroles, dans ma partition (outils Accord et Paroles de sa
    *  barre). Absent : la barre n'a pas ces outils. */
   retouche?: RetoucheLecteur;
+  /** GCC Louange (lot BC, BC-3) : « Partager ma partition… » d'Options › Version lue ; la page ouvre la feuille de partage. */
+  onPartager?: (slug: string) => void;
   /** « Changer pour toute l'équipe » (armure) : la tonalité de la setlist change pour ce chant ; absent = pas de bouton (seuls les éditeurs l'ont). */
   onChangerEquipe?: (slug: string, k: string) => void;
   /** Traits accrochés au texte, par chant : les miens, et ceux de la partition partagée que je lis (si son auteur les partage). */
@@ -543,6 +545,7 @@ export function PerformanceMode({
   lectures,
   onChoisirLecture,
   retouche,
+  onPartager,
   onChangerEquipe,
   traits,
   onTraitsChange,
@@ -2442,6 +2445,13 @@ export function PerformanceMode({
     return null;
   };
   const blocagePage = !retouche || !outilRetouche ? null : fitPage ? "scan" : blocageRetouche(slugAnnote);
+  /** « Garder une copie » de la partition partagée que je lis. J'en ai déjà une : la copie la remplace, on le demande. */
+  const garderCopieLue = async (slug: string) => {
+    const l = lectures?.[slug];
+    if (!l) return;
+    if (l.options.some((o) => o.type === "mienne") && !(await confirmer({ titre: t("maPartition.partage.remplacerTitre"), texte: t("maPartition.partage.remplacerTexte"), action: t("maPartition.partage.garderCopie") }))) return;
+    retouche?.onGarderCopie(slug);
+  };
   const noteRetouche = ((): { texte: string; action: string; agir: () => void } | null => {
     if (blocagePage === "scan") return { texte: t("performance.retouche.scan"), action: t("performance.retouche.afficherParoles"), agir: () => onJianpuPrefChange(prefDepuisInterrupteur(false)) };
     if (blocagePage === "plan") return { texte: t("performance.retouche.plan"), action: t("performance.retouche.afficherParoles"), agir: () => changeAffichage("played") };
@@ -2451,11 +2461,7 @@ export function PerformanceMode({
     return {
       texte: t("performance.retouche.partagee", { nom: l.options.find((o) => o.valeur === l.valeur)?.nom || t("maPartition.quelquUn") }),
       action: t("maPartition.partage.garderCopie"),
-      // J'ai déjà une partition de ce chant : la copie la remplace, on le demande (comme sur le site).
-      agir: async () => {
-        if (l.options.some((o) => o.type === "mienne") && !(await confirmer({ titre: t("maPartition.partage.remplacerTitre"), texte: t("maPartition.partage.remplacerTexte"), action: t("maPartition.partage.garderCopie") }))) return;
-        retouche?.onGarderCopie(slugAnnote);
-      },
+      agir: () => void garderCopieLue(slugAnnote),
     };
   })();
   /** Position de l'item du chant d'un bloc de section (son en-tête le précède) ; `null` pour un chant d'une fusion. */
@@ -2609,6 +2615,12 @@ export function PerformanceMode({
       </div>
     </div>
   );
+  // GCC Louange (BC-3) : partager la mienne, garder une copie de celle d'un autre. Les Options se ferment d'abord : la
+  // feuille de partage et la confirmation s'ouvrent sur le lecteur, pas sous leur voile.
+  const lectureAnnotee = lectures?.[slugAnnote ?? ""];
+  const peutPartager = !!app && !!onPartager && !!lectureAnnotee?.options.some((o) => o.type === "mienne");
+  const peutGarderCopie = !!app && !!retouche && lectureAnnotee?.options.find((o) => o.valeur === lectureAnnotee.valeur)?.type === "partagee";
+  const classeActionPartition = "flex min-h-11 w-full items-center rounded-lg px-2 py-2 text-left text-base font-medium text-[color:var(--couleur-icones)] transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-muted";
   const choixPartition = user && !horsLigne && slugAnnote && (peutChoisirLecture || peutRecopier) ? (
     <div className="space-y-2 border-t border-border pt-3">
       <div className="px-1"><TitreRubrique id="perf-partition">{t("performance.partition")}</TitreRubrique></div>
@@ -2631,6 +2643,16 @@ export function PerformanceMode({
           );
         })}
       </div>}
+      {peutChoisirLecture && peutPartager && (
+        <button type="button" data-partager-partition onClick={() => { compter("cmd.chant.partagerPartition"); setOptionsApp(false); onPartager?.(slugAnnote); }} className={classeActionPartition}>
+          {t("maPartition.partage.entree")}
+        </button>
+      )}
+      {peutChoisirLecture && peutGarderCopie && (
+        <button type="button" data-garder-copie onClick={() => { setOptionsApp(false); void garderCopieLue(slugAnnote); }} className={classeActionPartition}>
+          {t("maPartition.partage.garderCopie")}
+        </button>
+      )}
       {peutRecopier && (
         <div className="space-y-1">
           <button

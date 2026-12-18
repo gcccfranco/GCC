@@ -67,6 +67,7 @@ export function LecteurChantSeul({ slug }: { slug: string }) {
         onChoisirLecture: mienne.choisirLecture,
         retouche: mienne.retouche,
         onMaVersion: mienne.ouvrirOrdre,
+        onPartager: mienne.ouvrirPartage,
         traits: mienne.traits,
         onTraitsChange: mienne.traitsChanges,
         echecTraits: mienne.echecTraits,

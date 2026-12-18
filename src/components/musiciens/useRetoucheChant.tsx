@@ -4,6 +4,7 @@ import { useEffect, useInsertionEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next";
 import { EditLineSheet, type EditLineTarget } from "@/components/setlists/EditLineSheet";
 import { MyStructureSheet, type MyStructureTarget } from "@/components/setlists/MyStructureSheet";
+import { PartagerMaPartition } from "@/components/partition/PartagerMaPartition";
 import type { LigneTouchee, RetoucheLecteur } from "@/components/performance/PerformanceMode";
 import type { TraitsParChant } from "@/components/performance/hooks/useTraitsAncres";
 import type { SongContent } from "@/lib/api/songs";
@@ -68,6 +69,7 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
   const [cible, setCible] = useState<Cible | null>(null);
   const [portee, setPortee] = useState<"all" | "one">("one");
   const [ordre, setOrdre] = useState<MyStructureTarget | null>(null);
+  const [partage, setPartage] = useState(false);
   const [enregistrement, setEnregistrement] = useState(false);
   const [retour, setRetour] = useState<string | null>(null);
   const minuterieRetour = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -276,6 +278,8 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
         surLecteur
       />
       <MyStructureSheet target={ordre} saving={enregistrement} onClose={() => setOrdre(null)} onSave={(s) => void ecrire({ structure: s })} surLecteur />
+      {/* BC-3 : « Partager ma partition… » d'Options › Version lue. Sans setlist, l'équipe proposée est celle du prochain culte qui joue ce chant. */}
+      {uid && <PartagerMaPartition surLecteur ouvert={partage} onOpenChange={setPartage} slug={slug} uid={uid} setlistId={null} mp={mp} />}
     </>
   );
 
@@ -286,6 +290,7 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
     retouche,
     /** « Ma version » du menu du chant : l'ordre de mes sections. */
     ouvrirOrdre: () => { if (ast) setOrdre({ ast, structure: mienne?.structure ?? null, presidency: null }); },
+    ouvrirPartage: () => setPartage(true),
     traits,
     traitsChanges,
     echecTraits,

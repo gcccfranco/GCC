@@ -66,6 +66,7 @@ import { continuePass, historyAuthor, recordHistory, type HistoryPass } from "@/
 import { getSetlistVersions, saveSetlistVersions } from "@/lib/firebase/setlistVersions";
 import type { SetlistVersions, VersionItem } from "@/types/setlistVersions";
 import { MyStructureSheet, type MyStructureTarget } from "@/components/setlists/MyStructureSheet";
+import { PartagerMaPartition } from "@/components/partition/PartagerMaPartition";
 import {
   songVersionView,
   withChosenItem,
@@ -510,6 +511,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   }
   // Feuille « Ordre » du Crayon : chant en cours de réglage.
   const [structureTarget, setStructureTarget] = useState<(MyStructureTarget & { itemIndex: number }) | null>(null);
+  // GCC Louange (lot BC, BC-3) : le chant dont la feuille de partage est ouverte sur le lecteur.
+  const [partageDe, setPartageDe] = useState<{ slug: string; ouvert: boolean } | null>(null);
 
   useEffect(() => {
     const saved = sessionStorage.getItem("lastListPath");
@@ -2838,9 +2841,14 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
               if (i >= 0) garderCopie(i);
             },
           } : undefined}
+          onPartager={app && user && !horsLigne ? (slug) => setPartageDe({ slug, ouvert: true }) : undefined}
           onOuvrirSetlist={(autre) => router.push(app ? `/musiciens/setlists/${autre}` : `/setlists/${autre}?louange=1`)}
           onClose={() => fermerLouange()}
         />
+      )}
+      {/* GCC Louange (BC-3) : la feuille de partage d'Options › Version lue, au-dessus du lecteur. */}
+      {app && user && partageDe && (
+        <PartagerMaPartition surLecteur ouvert={partageDe.ouvert} onOpenChange={(o) => setPartageDe((p) => (p ? { ...p, ouvert: o } : p))} slug={partageDe.slug} uid={user.uid} setlistId={id} mp={mesPartitions} />
       )}
     </div>
   );

@@ -143,14 +143,18 @@ function Contenu({ slug, uid, setlistId, mp }: PartageProps) {
   );
 }
 
-/** `children` : le menu « Je lis », qui sert d'ancre au popover. */
-export function PartagerMaPartition({ ouvert, onOpenChange, children, ...partage }: PartageProps & {
+/** `children` : le menu « Je lis », qui sert d'ancre au popover.
+ *  `surLecteur` (GCC Louange, lot BC) : ouverte d'Options › Version lue, sans ancre : la feuille du bas à toutes les
+ *  tailles, au-dessus du lecteur plein écran. */
+export function PartagerMaPartition({ ouvert, onOpenChange, children, surLecteur, ...partage }: PartageProps & {
   ouvert: boolean;
   onOpenChange: (ouvert: boolean) => void;
-  children: ReactNode;
+  children?: ReactNode;
+  surLecteur?: boolean;
 }) {
   const { t } = useTranslation();
-  const telephone = useDisposition() === "telephone";
+  const disposition = useDisposition();
+  const telephone = surLecteur || disposition === "telephone";
   useStandaloneScrollLock(ouvert && telephone);
   const titre = t("maPartition.partage.titre");
   const entete = (
@@ -168,7 +172,7 @@ export function PartagerMaPartition({ ouvert, onOpenChange, children, ...partage
     <>
       {children}
       <Drawer open={ouvert} onOpenChange={onOpenChange}>
-        <DrawerContent data-testid="partage-feuille" className="max-h-[88vh] md:mx-auto md:max-w-3xl">
+        <DrawerContent data-testid="partage-feuille" className={`max-h-[88vh] md:mx-auto md:max-w-3xl ${surLecteur ? "z-[10011]" : ""}`} overlayClassName={surLecteur ? "z-[10010]" : undefined}>
           <DrawerTitle className="sr-only">{titre}</DrawerTitle>
           <DrawerDescription className="sr-only">{titre}</DrawerDescription>
           <div className="pt-2">{entete}</div>
