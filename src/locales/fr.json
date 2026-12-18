@@ -583,6 +583,7 @@
       "editLyrics": "Modifier les paroles",
       "addInstrumental": "+ Ligne instrumentale après",
       "deleteLine": "Supprimer la ligne",
+      "deleteLineConfirmMoi": "Supprimer cette ligne de ta version ?",
       "deleteLineConfirm": "Supprimer cette ligne de la version de la setlist ?",
       "deleteLineYes": "Supprimer",
       "lyricsRequired": "Les paroles ne peuvent pas être vides.",
@@ -883,7 +884,8 @@
       "autre": "Tu ne lis pas ta partition : rouvre-la pour la modifier.",
       "lireLaMienne": "Lire ma partition",
       "aide": "Accord et Paroles modifient ta version du chant, pour toi seul. Touche une ligne.",
-      "compris": "Compris"
+      "compris": "Compris",
+      "pasIci": "Cette page ne se modifie pas ici."
     },
     "partition": "Version lue",
     "recopier": "Recopier mes anciennes annotations dans ma partition",

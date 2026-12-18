@@ -289,6 +289,7 @@ export function EditLineSheet({ target, saving, onClose, onSaveLine, onInsertAft
             passages={passages}
             passage={passage}
             onPassage={onPassage}
+            surLecteur={surLecteur}
           />
         )}
       </DrawerContent>
@@ -308,6 +309,7 @@ function SheetBody({
   passages,
   passage,
   onPassage,
+  surLecteur,
 }: SheetProps & { target: EditLineTarget }) {
   const { t } = useTranslation();
   // Plan montré : tant que le passage n'est pas choisi, rien ne s'enregistre.
@@ -356,7 +358,8 @@ function SheetBody({
     const pointeur = () => { focusAuClavier = false; };
     const touche = (e: KeyboardEvent) => {
       if (e.key === "Tab") { focusAuClavier = true; return; }
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.metaKey || e.ctrlKey || e.altKey) return;
+      // Une touche tenue ne compte qu'une fois : sinon Entrée validerait l'accord puis enregistrerait la ligne dans la foulée.
+      if (e.defaultPrevented || e.repeat || e.isComposing || e.keyCode === 229 || e.metaKey || e.ctrlKey || e.altKey) return;
       const racine = corps.current;
       const cible = e.target instanceof HTMLElement ? e.target : null;
       // Une autre fenêtre par-dessus (confirmation) garde ses touches.
@@ -461,7 +464,7 @@ function SheetBody({
                 type="button"
                 aria-pressed={repeatScope === scope}
                 onClick={() => onRepeatScope?.(scope)}
-                className={`h-8 px-3 rounded-full text-sm font-semibold transition-colors ${
+                className={`h-8 px-3 rounded-full text-sm font-semibold transition-colors ${TOUCHER_44} ${
                   repeatScope === scope
                     ? "bg-card text-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
@@ -615,7 +618,7 @@ function SheetBody({
                     <button
                       type="button"
                       data-retirer-accord
-                      className="text-xs text-destructive flex items-center gap-1"
+                      className="text-xs text-destructive flex min-h-11 items-center gap-1 px-1"
                       onClick={() => {
                         setInstrChords((cs) => cs.filter((_, i) => i !== instrPad));
                         setInstrPad(null);
@@ -691,7 +694,7 @@ function SheetBody({
                       <button
                         type="button"
                         aria-label="◀"
-                        className="h-9 w-9 rounded-sm border border-border flex items-center justify-center text-muted-foreground hover:text-foreground"
+                        className="h-11 w-11 rounded-sm border border-border flex items-center justify-center text-muted-foreground hover:text-foreground"
                         onClick={() => nudge(-1)}
                       >
                         <ChevronLeft className="h-4 w-4" />
@@ -699,7 +702,7 @@ function SheetBody({
                       <button
                         type="button"
                         aria-label="▶"
-                        className="h-9 w-9 rounded-sm border border-border flex items-center justify-center text-muted-foreground hover:text-foreground"
+                        className="h-11 w-11 rounded-sm border border-border flex items-center justify-center text-muted-foreground hover:text-foreground"
                         onClick={() => nudge(1)}
                       >
                         <ChevronRight className="h-4 w-4" />
@@ -708,7 +711,7 @@ function SheetBody({
                     <button
                       type="button"
                       data-retirer-accord
-                      className="text-xs text-destructive flex items-center gap-1"
+                      className="text-xs text-destructive flex min-h-11 items-center gap-1 px-1"
                       onClick={() => {
                         setDraft((d) => removeChord(d, padTarget.index));
                         setPadTarget(null);
@@ -791,9 +794,10 @@ function SheetBody({
         {confirmDelete && (
           <div data-confirmation-suppression className="mt-3 border border-destructive/40 bg-destructive/5 rounded-xl p-3 space-y-2">
             <p className="text-sm text-foreground">
-              {t("setlists.contentEdit.deleteLineConfirm", {
-                defaultValue: "Supprimer cette ligne de la version de la setlist ?",
-              })}
+              {/* Dans l'app (lot BC) la retouche est toujours pour moi, et il n'y a pas toujours de setlist. */}
+              {surLecteur
+                ? t("setlists.contentEdit.deleteLineConfirmMoi")
+                : t("setlists.contentEdit.deleteLineConfirm", { defaultValue: "Supprimer cette ligne de la version de la setlist ?" })}
             </p>
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1 h-10" onClick={() => setConfirmDelete(false)}>

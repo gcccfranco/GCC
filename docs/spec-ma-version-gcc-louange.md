@@ -175,6 +175,25 @@ deux apps à la fois.
   feuille par le clavier d'iOS n'est pas touché (réglage du tiroir déjà tranché) : à regarder dans le simulateur.
 - **Polices chinoises** (18/12, BC-4) : aucun caractère nouveau dans les libellés ajoutés (comparé au jeu d'avant le
   lot) ; `scripts/build-fonts.py` n'avait rien à refaire.
+- **Technique de BC-1, telle que codée** (18/12) : le lecteur ne reçoit pas `onLineSelect(itemIndex, …)` mais une prop
+  `retouche` (`RetoucheLecteur` : `onLigne(LigneTouchee, ligne)`, `onGarderCopie(slug)`) ; `LigneTouchee` porte le chant,
+  sa position, le passage, l'outil et la tonalité affichée. La setlist et le chant seul y branchent chacun leur retouche.
+- **Suite de la relecture** (décisions déléguées, 18/12) :
+  - une partition pas encore lue (lecture en cours ou refusée) ne se réécrit jamais : Accord et Paroles sont grisés avec
+    « Partition indisponible pour le moment », « Ordre de mes sections » et « Garder une copie » ne sont pas offerts, et
+    l'écriture du chant seul refuse ;
+  - une retouche part de ma partition telle qu'elle est, écritures en route comprises (`lireLocale`) : un trait tout
+    juste tracé n'est plus perdu sur réseau lent ;
+  - je lis une ancienne « Ma version » de la setlist alors que j'ai ma partition : même blocage que pour le culte ou
+    l'origine ; une page sans chant à moi (enchaînement) : « Cette page ne se modifie pas ici » ;
+  - `choisir` (`useMesPartitions`) écrit les choix l'un après l'autre : deux choix rapprochés s'écrivaient dans le
+    désordre (défaut d'avant le lot, sur le site aussi) ;
+  - feuille : Entrée tenue ne compte qu'une fois ; flèches et « Supprimer l'accord » à 44 px, « Seulement ce passage /
+    Toutes les répétitions » avec sa zone de 44 px au toucher ; dans l'app la question dit « Supprimer cette ligne de ta
+    version ? » ;
+  - laissé tel quel et signalé : les touches du pavé d'accord (40 px), `role="status"` monté avec son texte, un conflit
+    de fusion figé par une retouche (comme sur le site), les quatre copies de l'objet « ma partition réécrite », et
+    `ecrireMaPartition` du site qui n'attend pas la lecture (d'avant le lot).
 
 ### Hors du lot
 
@@ -210,3 +229,4 @@ deux apps à la fois.
 | 18/12/2026 | BC-2 : chant seul, lire et retoucher ma version | (ce commit) | `useRetoucheChant` (`src/components/musiciens/`) : `LecteurChantSeul` lit ma partition, « Version lue » dans les Options, Crayon › Accord et Paroles, « Ma version » dans le menu du chant, traits enregistrés. `tests/app-musiciens-chant-seul.spec.ts` : 7 tests, FR et ZH, vus rouges d'abord, verts sur téléphone et tablette. |
 | 18/12/2026 | BC-3 : partager depuis l'app | (ce commit) | Options › Version lue : « Partager ma partition… » ouvre `PartagerMaPartition` au-dessus du lecteur (setlist et chant seul), « Garder une copie » sur la version d'un autre. Mêmes écritures que sur le site, aucune règle changée. `tests/app-musiciens-partage.spec.ts` : 3 tests (deux sessions, FR et ZH), vus rouges d'abord, verts sur téléphone et tablette. |
 | 18/12/2026 | BC-4 : libellés et soin | (ce commit) | « Ma version » du menu du chant et du panneau Outils devient « Ordre de mes sections » (我的段落顺序) ; ligne d'aide à la première prise d'Accord ou Paroles ; clavier de la feuille (Entrée, Échap, Suppr et ⌫) ; zone sûre. 6 tests ajoutés aux specs `-retouche` et `-chant-seul`, FR et ZH, vus rouges d'abord. Reste BC-5 (vérification de Timothée, simulateur iPhone et iPad) puis BC-6 sur un go à part. |
+| 18/12/2026 | Relecture du lot (une fois) | (ce commit) | Aucun bloquant ; corrigé : écriture avant lecture de ma partition, trait en route perdu par une retouche, ordre des choix de « Version lue », Entrée tenue, cibles de 44 px, libellé de suppression. 9 tests ajoutés (7 vus rouges ; 2 couvrent des gardes déjà justes, vus rouges en cassant le code). `app-musiciens-partage` rejoint `SPECS_GRAND_ECRAN`. |

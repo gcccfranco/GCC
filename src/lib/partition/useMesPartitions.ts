@@ -18,6 +18,7 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
   const essais = useRef(0);
   // Miroir de `mes` tenu à jour à chaque écriture, sans attendre le rendu (cases cochées vite, « toutes mes partitions »).
   const mesRef = useRef<Record<string, PartitionDeChant>>({});
+  const fileChoix = useRef<Promise<unknown>>(Promise.resolve());
 
   // Retour du réseau : auth.ts rejoue la file ; ici « En attente » se relit à la fin d'un rejeu (la file passe en série, celui-ci suit).
   useEffect(() => {
@@ -93,7 +94,10 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
     setChoix((c) => ({ ...c, choices: { ...c.choices, [slug]: valeur } }));
     // Relu juste avant d'écrire : le document entier est réécrit, et une lecture ratée au chargement (ou un autre
     // appareil) ne doit pas effacer les choix des autres chants ni `partageTout`. Lecture ratée : on n'écrit pas.
-    lireChoix(uid)
+    // L'un après l'autre : deux choix rapprochés (deux chants, ou « Garder une copie » juste après un choix) s'écrivaient
+    // sinon dans le désordre, le premier parti effaçant le dernier.
+    fileChoix.current = fileChoix.current
+      .then(() => lireChoix(uid))
       .then((lu) => {
         const base = lu ?? { choices: {}, partageTout: [] };
         return enregistrerChoix(uid, { ...base, choices: { ...base.choices, [slug]: valeur } });

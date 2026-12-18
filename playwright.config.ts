@@ -43,6 +43,8 @@ const SPECS_GRAND_ECRAN = [
   /app-musiciens-transitions\.spec\.ts/,
   // Lot BC, BC-1 (docs/spec-ma-version-gcc-louange.md) : la barre du Crayon avec Accord et Paroles, la feuille d'une ligne au-dessus du lecteur.
   /app-musiciens-retouche\.spec\.ts/,
+  // BC-3 : la feuille de partage, du bas à toutes les tailles, au-dessus du lecteur.
+  /app-musiciens-partage\.spec\.ts/,
   // Lot AS, T5 (docs/spec-reserver-unique-fetes.md) : la carte de la fête dans Évènements et la fête passée dans « Passés ».
   /evenements-fete\.spec\.ts/,
   // Lot AS, T6 : l'évènement épinglé en grand (une ou plusieurs cartes, rangée qui défile, avec ou sans image).

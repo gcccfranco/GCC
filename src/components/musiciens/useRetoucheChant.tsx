@@ -83,7 +83,10 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
   /** Réécrit ma partition (créée au besoin), puis je la lis. `base` = le chant d'origine quand le texte change. */
   async function ecrire(patch: Partial<Pick<PartitionDeChant, "content" | "structure" | "sectionOrigins">>): Promise<boolean> {
     if (!uid || origine === undefined) return false;
-    const prev = mp.mes[slug];
+    // Lecture de ma partition pas aboutie : on ne réécrit rien (le document existant perdrait son texte, ses traits et son partage).
+    if (!mp.charges[slug]) { dire(t("maPartition.erreurEnregistrement")); return false; }
+    // Telle qu'elle est maintenant, écritures en route comprises (un trait tout juste tracé).
+    const prev = mp.lireLocale(slug);
     setEnregistrement(true);
     try {
       await mp.enregistrer({

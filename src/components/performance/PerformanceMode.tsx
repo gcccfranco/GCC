@@ -2445,12 +2445,17 @@ export function PerformanceMode({
   // Lot BC : ce qui empêche de retoucher un chant avec Accord ou Paroles. Le scan 简谱 et le plan n'ont pas de ligne ;
   // la partition d'un autre se copie d'abord ; ma partition, si j'en lis une autre, se rouvre d'abord (la retouche
   // partirait du texte lu et remplacerait la mienne).
-  const blocageRetouche = (slug: string | undefined): null | "scan" | "plan" | "partagee" | "autre" => {
+  const blocageRetouche = (slug: string | undefined): null | "scan" | "plan" | "partagee" | "autre" | "indispo" | "pasIci" => {
     if (structureMode) return "plan";
-    const l = lectures?.[slug ?? ""];
+    // Un enchaînement de chants (fusion) n'a pas de partition à moi.
+    if (!slug) return "pasIci";
+    // Ma partition de ce chant n'est pas lue (en cours, ou refusée) : une retouche l'écraserait.
+    if (chantsCharges?.[slug] === false) return "indispo";
+    const l = lectures?.[slug];
     const lu = l?.options.find((o) => o.valeur === l.valeur)?.type;
     if (lu === "partagee") return "partagee";
-    if ((lu === "culte" || lu === "origine") && l!.options.some((o) => o.type === "mienne")) return "autre";
+    // Je lis autre chose que ma partition (culte, origine, ancienne version) alors que j'en ai une : le texte lu l'écraserait.
+    if (lu && lu !== "mienne" && l!.options.some((o) => o.type === "mienne")) return "autre";
     return null;
   };
   const blocagePage = !retouche || !outilRetouche ? null : fitPage ? "scan" : blocageRetouche(slugAnnote);
@@ -2461,7 +2466,9 @@ export function PerformanceMode({
     if (l.options.some((o) => o.type === "mienne") && !(await confirmer({ titre: t("maPartition.partage.remplacerTitre"), texte: t("maPartition.partage.remplacerTexte"), action: t("maPartition.partage.garderCopie") }))) return;
     retouche?.onGarderCopie(slug);
   };
-  const noteRetouche = ((): { texte: string; action: string; agir: () => void } | null => {
+  const noteRetouche = ((): { texte: string; action?: string; agir?: () => void } | null => {
+    if (blocagePage === "indispo") return { texte: t("performance.crayonIndispo") };
+    if (blocagePage === "pasIci") return { texte: t("performance.retouche.pasIci") };
     if (blocagePage === "scan") return { texte: t("performance.retouche.scan"), action: t("performance.retouche.afficherParoles"), agir: () => onJianpuPrefChange(prefDepuisInterrupteur(false)) };
     if (blocagePage === "plan") return { texte: t("performance.retouche.plan"), action: t("performance.retouche.afficherParoles"), agir: () => changeAffichage("played") };
     // BC-4 : rien ne bloque, c'est la première fois : ce que font les deux outils.
@@ -2630,7 +2637,8 @@ export function PerformanceMode({
   // feuille de partage et la confirmation s'ouvrent sur le lecteur, pas sous leur voile.
   const lectureAnnotee = lectures?.[slugAnnote ?? ""];
   const peutPartager = !!app && !!onPartager && !!lectureAnnotee?.options.some((o) => o.type === "mienne");
-  const peutGarderCopie = !!app && !!retouche && lectureAnnotee?.options.find((o) => o.valeur === lectureAnnotee.valeur)?.type === "partagee";
+  // Ma partition pas encore lue : « Garder une copie » l'écraserait sans le demander.
+  const peutGarderCopie = !!app && !!retouche && chantsCharges?.[slugAnnote ?? ""] !== false && lectureAnnotee?.options.find((o) => o.valeur === lectureAnnotee.valeur)?.type === "partagee";
   const classeActionPartition = "flex min-h-11 w-full items-center rounded-lg px-2 py-2 text-left text-base font-medium text-[color:var(--couleur-icones)] transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-muted";
   const choixPartition = user && !horsLigne && slugAnnote && (peutChoisirLecture || peutRecopier) ? (
     <div className="space-y-2 border-t border-border pt-3">
@@ -3325,10 +3333,12 @@ export function PerformanceMode({
             onPointerUp={(e) => e.stopPropagation()}
             className="pointer-events-auto material-panel flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl px-4 py-2 text-sm text-foreground [box-shadow:var(--shadow-flottant)]"
           >
-            <span role="status">{noteRetouche.texte}</span>
-            <button type="button" onClick={noteRetouche.agir} className="min-h-11 rounded-lg px-2 font-semibold text-[color:var(--couleur-icones)] underline underline-offset-2 hover:bg-muted/60">
-              {noteRetouche.action}
-            </button>
+            <span role="status" className={noteRetouche.action ? "" : "flex min-h-11 items-center"}>{noteRetouche.texte}</span>
+            {noteRetouche.action && (
+              <button type="button" onClick={noteRetouche.agir} className="min-h-11 rounded-lg px-2 font-semibold text-[color:var(--couleur-icones)] underline underline-offset-2 hover:bg-muted/60">
+                {noteRetouche.action}
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -3557,7 +3567,7 @@ export function PerformanceMode({
               onChangerEquipe={onChangerEquipe ? (k) => onChangerEquipe(entreeSlug!, k) : undefined}
             />
           ) : undefined}
-          onMaVersion={onMaVersion && entreeSlug && (dansSetlistLue || app?.chantSeul) ? () => onMaVersion(entreeSlug) : undefined}
+          onMaVersion={onMaVersion && entreeSlug && (dansSetlistLue || app?.chantSeul) && chantsCharges?.[entreeSlug] !== false ? () => onMaVersion(entreeSlug) : undefined}
           marquee={songStartPage >= 0 && marquesChant.includes(currentPage - songStartPage)}
           onMarquer={basculerMarque}
           ajout={ajoutMenu}
@@ -3571,7 +3581,7 @@ export function PerformanceMode({
         <PanneauOutils
           epingle={false}
           onAnnoter={user && !horsLigne && (crayonPret || crayonIndispo) ? (crayonIndispo ? signalerCrayonIndispo : basculerAnnotation) : undefined}
-          onMaVersion={onMaVersion && entreeSlug && (dansSetlistLue || app?.chantSeul) ? () => onMaVersion(entreeSlug) : undefined}
+          onMaVersion={onMaVersion && entreeSlug && (dansSetlistLue || app?.chantSeul) && chantsCharges?.[entreeSlug] !== false ? () => onMaVersion(entreeSlug) : undefined}
           idees={peutHarmonie ? { allume: reglageIdees, set: (v) => { ecrireReglageIdees(uid, v); setReglageIdees(v); } } : undefined}
           onMetronome={() => { choisirOngletMetro("metronome"); setMenuApp("metronome"); }}
           onDiapason={() => { choisirOngletMetro("diapason"); setMenuApp("metronome"); }}

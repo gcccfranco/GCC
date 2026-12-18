@@ -1510,7 +1510,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     if (!user) return false;
     const slug = item.songSlug;
     const courante = sourceDuCulte(item);
-    const prev = mesPartitions.mes[slug];
+    // Telle qu'elle est maintenant, écritures en route comprises : dans le lecteur de l'app, un trait tout juste tracé (lot BC).
+    const prev = mesPartitions.lireLocale(slug) ?? mesPartitions.mes[slug];
     const p: PartitionDeChant = {
       slug,
       ownerUid: user.uid,

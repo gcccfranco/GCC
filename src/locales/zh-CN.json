@@ -579,6 +579,7 @@
       "editLyrics": "修改歌词",
       "addInstrumental": "+ 在此行后加间奏行",
       "deleteLine": "删除此行",
+      "deleteLineConfirmMoi": "从你的版本中删除这一行？",
       "deleteLineConfirm": "从这份敬拜单的版本中删除此行？",
       "deleteLineYes": "删除",
       "lyricsRequired": "歌词不能为空。",
@@ -878,7 +879,8 @@
       "autre": "你看的不是自己的谱：先打开自己的谱再修改。",
       "lireLaMienne": "看我的谱",
       "aide": "「和弦」和「歌词」只修改你自己的版本，别人看不到。点一行来修改。",
-      "compris": "知道了"
+      "compris": "知道了",
+      "pasIci": "这一页不能在这里修改。"
     },
     "partition": "阅读版本",
     "recopier": "将旧批注复制到我的乐谱",

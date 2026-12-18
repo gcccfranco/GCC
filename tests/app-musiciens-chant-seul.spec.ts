@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { musicien, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
 import { onStage } from "./helpers/louange";
-import { montrerIlots, ouvrirApp } from "./helpers/musiciens";
+import { attendreLecteur, montrerIlots, ouvrirApp } from "./helpers/musiciens";
 
 // Lot BC, BC-2 (docs/spec-ma-version-gcc-louange.md) : un chant joué seul dans GCC Louange lit ma partition, propose
 // « Version lue » dans les Options, et son Crayon a les outils Accord et Paroles ; « Ma version » (l'ordre de mes
@@ -202,6 +202,87 @@ test.describe("GCC Louange, BC-2 : chant seul, lire et retoucher ma version", ()
     await page.mouse.up();
     await expect.poll(() => (db.doc(MA_PARTITION(FR))?.traits as unknown[] | undefined)?.length ?? 0, { timeout: 10_000 }).toBe(1);
     expect(db.doc(MA_PARTITION(FR))!.content).toBe(ABBA.replace("planait", "voguait"));
+  });
+
+  test("relecture, réseau lent : un trait encore en route n'est pas perdu par la retouche qui suit", async ({ page }) => {
+    const db = await ouvrir(page);
+    const ligne = onStage(page, "[data-copy-line]").filter({ hasText: "planait" }).first();
+    await expect(ligne).toBeVisible({ timeout: 20_000 });
+    await entrerCrayon(page);
+    await page.route(PARTITIONS, async (route) => {
+      if (route.request().method() !== "GET") await new Promise((r) => setTimeout(r, 3000));
+      await route.fallback();
+    });
+    const b = (await ligne.boundingBox())!;
+    await page.mouse.move(b.x + 20, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 60, b.y + b.height / 2 + 2, { steps: 5 });
+    await page.mouse.move(b.x + 100, b.y + b.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(1200); // l'écriture du trait est partie (800 ms) et n'est pas revenue
+    await bascule(page).click();
+    await outil(page, "paroles").click();
+    await lignes(page).filter({ hasText: "planait" }).first().click();
+    const f = feuille(page);
+    const champ = f.locator("textarea");
+    await champ.fill((await champ.inputValue()).replace("planait", "flottait"));
+    await f.getByRole("button", { name: "Valider", exact: true }).click();
+    await f.getByRole("button", { name: "Valider", exact: true }).click();
+    await expect.poll(() => String(db.doc(MA_PARTITION(FR))?.content ?? ""), { timeout: 20_000 }).toContain("flottait");
+    expect((db.doc(MA_PARTITION(FR))!.traits as unknown[]).length, "le trait est toujours dans ma partition").toBe(1);
+  });
+
+  test("relecture, ma partition n'a pas pu être lue : « Ordre de mes sections » n'est pas offert (il l'écraserait)", async ({ page }) => {
+    const db = await ouvrir(page, FR, { [MA_PARTITION(FR)]: partition(MOI, FR, { content: ABBA.replace("planait", "voguait") }) });
+    await page.route(PARTITIONS, (route) => (route.request().method() === "GET" && decodeURIComponent(route.request().url()).includes(`__${FR}`)
+      ? route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: 403, message: "refus" } }) })
+      : route.fallback()));
+    await page.reload();
+    await attendreLecteur(page);
+    await expect(onStage(page, "[data-copy-line]").filter({ hasText: "planait" }).first(), "sans ma partition, le chant d'origine").toBeVisible({ timeout: 20_000 });
+    await montrerIlots(page);
+    await page.locator('[data-ilot-bouton="menuChant"]').click();
+    await expect(page.locator('[data-popover-ilot="menu-chant"]')).toBeVisible();
+    await expect(page.locator('[data-popover-ilot="menu-chant"] [data-entree="maVersion"]')).toHaveCount(0);
+    expect(db.writes.filter((w) => w.path.startsWith("partitions"))).toEqual([]);
+  });
+
+  test("relecture, deux choix de « Version lue » coup sur coup : le dernier touché est celui qui reste enregistré", async ({ page }) => {
+    const db = await ouvrir(page, FR, {
+      [MA_PARTITION(FR)]: partition(MOI, FR, { content: ABBA.replace("planait", "voguait") }),
+      [`partitions/${AUTRE.uid}__${FR}`]: partition(AUTRE, FR, { content: ABBA.replace("planait", "naviguait"), sharedWith: [MOI.uid] }),
+    });
+    await expect(onStage(page, "[data-copy-line]").filter({ hasText: "voguait" }).first()).toBeVisible({ timeout: 20_000 });
+    // La première lecture du document des choix traîne : sans file, la première écriture arrivait après la seconde.
+    let premiere = true;
+    await page.route(/partitions\/[^/?]*__choix/, async (route) => {
+      if (route.request().method() === "GET" && premiere) { premiere = false; await new Promise((r) => setTimeout(r, 1500)); }
+      await route.fallback();
+    });
+    await ouvrirVersionLue(page);
+    await versions(page).getByRole("radio", { name: "Le chant d'origine" }).click();
+    await versions(page).getByRole("radio", { name: "Partition de Anselme R." }).click();
+    await page.waitForTimeout(3000);
+    expect((db.doc(CHOIX)?.choices as Record<string, string> | undefined)?.[FR]).toBe(AUTRE.uid);
+  });
+
+  test("relecture, supprimer une ligne dans le chant seul : la question parle de ma version, Entrée ne décide pas, « Supprimer » retire la ligne", async ({ page }) => {
+    const db = await ouvrir(page);
+    await expect(onStage(page, "[data-copy-line]").filter({ hasText: "planait" }).first()).toBeVisible({ timeout: 20_000 });
+    await entrerCrayon(page);
+    await bascule(page).click();
+    await lignes(page).filter({ hasText: "planait" }).first().click();
+    const f = feuille(page);
+    await f.getByRole("button", { name: "Supprimer la ligne" }).click();
+    await expect(f.locator("[data-confirmation-suppression]")).toContainText("Supprimer cette ligne de ta version ?");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(300);
+    await expect(f, "Entrée ne supprime ni n'enregistre").toBeVisible();
+    expect(db.doc(MA_PARTITION(FR))).toBeUndefined();
+    await f.locator("[data-confirmation-suppression]").getByRole("button", { name: "Supprimer", exact: true }).click();
+    await expect(f).toBeHidden();
+    await expect.poll(() => db.doc(MA_PARTITION(FR))).toBeTruthy();
+    expect(String(db.doc(MA_PARTITION(FR))!.content)).not.toContain("planait");
   });
 
   test("réseau coupé : la retouche du chant seul attend dans la file et part au retour du réseau", async ({ page }) => {
