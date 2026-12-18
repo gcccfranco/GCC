@@ -800,6 +800,13 @@
 /* Niveau 0, dès 768 px : les boutons de lecture gardent leur mot (B6) mais perdent 4 px de chaque côté, comme
    « Harmonie » ; sans ça, un chant 中文 avec vidéo et Crayon débordait de 12 px du volet du chant à 1 280 px. */
 @media (min-width: 768px) { .rangee-chant[data-libelles="0"] .bouton-lecture { padding-inline: 0.5rem; } }
+/* « ‹ Chants » ne touche plus la première action (Timothée, 18/12/2026 : « Harmonie » se lisait comme la suite du retour) :
+   8 px de plus tant que des libellés sont affichés. La mesure en tient compte : si ça ne tient plus, un libellé tombe.
+   Au niveau 0, rien de plus : la rangée la plus serrée (téléphone) ne bouge pas, et ailleurs la place libérée sépare. */
+.rangee-chant:not([data-libelles="0"]) .retour-chant { margin-right: 0.5rem; }
+/* Rangée qui déborde même au niveau 0 (`data-serree`, posé par la mesure) : le mot du retour est masqué à l'œil, pas
+   aux lecteurs d'écran ; la flèche garde sa zone de toucher. */
+.rangee-chant[data-serree] .mot-retour { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Pas de libellé sous 620 px de rangée. */
 @container (min-width: 620px) { .rangee-chant:is([data-libelles="2"], [data-libelles="3"]) .libelle-chant { display: inline; } }
 .actions-chant { display: flex; }
@@ -1201,6 +1208,12 @@
 /* Marge « Affichage » (RU-2) : ressort sans rebond sur transform et width ; aucun mouvement au mode louange ;
    mouvement réduit : fondu d'opacité de 150 ms seulement. */
 .marge-aff { visibility: hidden; }
+/* Colonne « Affichage » d'une page (dès 1 024 px) : sa fin reste lisible au-dessus de la barre d'onglets, là où il y
+   en a une (tablette en portrait ; mêmes conditions que `.hide-on-desktop`). Timothée, 18/12/2026. */
+.marge-aff[data-mode="page"][data-place="colonne"] { --marge-bas: calc(var(--tabbar-bottom) + 64px); }
+@media screen and (pointer: fine) and (min-width: 1024px), screen and (pointer: coarse) and (orientation: landscape) and (min-width: 1024px) {
+  .marge-aff[data-mode="page"][data-place="colonne"] { --marge-bas: var(--sab); }
+}
 .marge-aff[data-ouvert="true"] { visibility: visible; }
 .marge-aff[data-mode="page"] { transition: transform 300ms cubic-bezier(0.32, 0.72, 0, 1), width 300ms cubic-bezier(0.32, 0.72, 0, 1), height 300ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 300ms; }
 .marge-aff[data-mode="page"][data-ouvert="true"] { transition: transform 300ms cubic-bezier(0.32, 0.72, 0, 1), width 300ms cubic-bezier(0.32, 0.72, 0, 1), height 300ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s; }

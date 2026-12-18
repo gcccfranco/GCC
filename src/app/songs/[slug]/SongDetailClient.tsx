@@ -568,10 +568,14 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
     let apres = "";
     const ajuster = () => {
       // La bascule Lettres / Chiffres (H7-1) tient tant que les libellés ne perdent qu'un cran ; ensuite elle passe au menu ⋯.
+      delete el.dataset.serree;
       for (const niveau of ["3", "2", "1", "0"]) {
         el.dataset.libelles = niveau;
         if (tient()) break;
       }
+      // Même sans libellé la rangée déborde (téléphone, chant 中文 avec vidéo, pianiste) : le retour garde sa flèche
+      // seule, son mot reste lu par les lecteurs d'écran (globals.css, `data-serree`). Timothée, 18/12/2026.
+      if (!tient()) el.dataset.serree = "";
       apres = signature();
     };
     ajuster();
@@ -609,6 +613,9 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
           <FondDeBarre sousNavbar />
           {/* `rangee-chant` : les libellés suivent la place de la rangée (`data-libelles`, plus haut),
               donc celle du volet en deux volets. */}
+          {/* Une colonne ouverte à droite (marge « Affichage », Harmonie) pousse le chant : la rangée garde sa place
+              au-dessus de lui au lieu de rester centrée sur tout l'écran (Timothée, 18/12/2026). */}
+          <div data-cale-colonne style={{ paddingRight: margeRetire || (harmonieVue && grandEcran && colonneOuverte ? 400 + 24 : 0) }}>
           <div ref={rangeeRef} className="rangee-chant max-w-2xl mx-auto w-full flex flex-nowrap gap-1 items-center py-2 px-4">
             {/* Deux volets : le Retour n'est montré que vers une setlist (`data-vers-setlist`,
                 globals.css) ; la liste des chants est déjà à gauche. */}
@@ -617,7 +624,7 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
               className="retour-chant shrink-0 self-center"
               data-vers-setlist={setlistDOrigine || (origineNav2 && !origineNav2.href.startsWith("/songs")) ? "" : undefined}
             >
-              {t(setlistDOrigine ? "common.header.setlists" : origineNav2 ? origineNav2.libelle : backPath.startsWith("/setlists") ? "common.header.setlists" : "common.header.songs")}
+              <span className="mot-retour">{t(setlistDOrigine ? "common.header.setlists" : origineNav2 ? origineNav2.libelle : backPath.startsWith("/setlists") ? "common.header.setlists" : "common.header.songs")}</span>
             </Retour>
             {/* Harmonie · Vidéo · Crayon · Affichage · ⋯ : une seule ligne à toutes les tailles (RU-3) ;
                 les libellés suivent la place de la rangée (globals.css, `.actions-chant`). */}
@@ -684,6 +691,7 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
                 </Button>
               </ActionsChant>
             </div>
+          </div>
           </div>
 
           {/* Embed YouTube */}
