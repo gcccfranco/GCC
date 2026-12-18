@@ -672,3 +672,38 @@ Navigation par la sonde et par de vrais touchers ; chaque point regardé sur une
   n° 9 sur l'iPad ; B7 dans la vraie app GCC sur l'iPhone 17e et l'iPad mini (non rallumés) ; une vraie ancienne
   annotation de Timothée (la collection ne se liste pas) ; le navigateur du Mac.
 
+### Page d'un chant sur iPad : barre du haut, « Chants » collé, fin de la marge (18/12/2026, nuit)
+
+Timothée, sur deux captures de l'iPad Pro en portrait : « Y'a des problèmes là sur les captures d'écrans (…) genre la
+barre en haut », puis « Oui corrige ». Trois défauts, plus un quatrième trouvé en vérifiant sur l'iPhone :
+
+| Défaut | Correction |
+|---|---|
+| Marge « Affichage » ou colonne Harmonie ouverte : le chant est poussé à gauche, la barre du chant restait centrée sur tout l'écran, « Affichage » et « ⋯ » au-dessus de la marge | La rangée est calée de la largeur de la colonne ouverte (`data-cale-colonne`, `SongDetailClient.tsx`) : elle reste au-dessus du chant |
+| « ‹ Chants » touchait « Harmonie » (4 px) : les deux se lisaient comme un seul bouton | 8 px de plus tant que des libellés sont affichés (`globals.css`) ; la mesure en tient compte, un libellé tombe si ça ne tient plus |
+| La barre d'onglets couvrait la fin de la marge en colonne (« Couleurs d'origine », « Retenu sur cet appareil ») | Le bas de la colonne garde la hauteur de la barre d'onglets là où il y en a une (`--marge-bas`) |
+| iPhone, chant chinois avec vidéo, pianiste : la rangée débordait de 7 px même sans libellé | Le retour ne garde que sa flèche (`data-serree`) ; son mot reste lu par les lecteurs d'écran |
+
+- **Conséquence** (décision déléguée, 18/12) : sur un chant chinois avec vidéo, pour qui a « Harmonie », la rangée de
+  672 px était pleine au pixel près. Avec l'écart, « Vidéo » y perd son mot (icône seule) et « Chants » se retrouve bien
+  à l'écart. À défaire en retirant la règle CSS.
+- **Bonne version** : Timothée, sur deux captures du navigateur de test : « t'es pas sur la bonne version de GCC là ».
+  Le serveur de test par défaut tourne sans la Navigation 2.0. Le test vit donc dans
+  `tests/navigation-2-chant-barre.spec.ts` (quatrième serveur, navigation 2), à 1 032 × 1 376 tactile et à 402 × 812,
+  FR et ZH, vu rouge avant.
+- **Vu au simulateur** (navigation 2, relais, rien d'écrit) : iPad Pro, app GCC, chant chinois et chant français, marge
+  ouverte puis colonne Harmonie ouverte ; iPhone 18 Pro, app GCC, les deux chants. Captures dans
+  `captures-verif-18-12/ipad-barre/` et `iphone-barre/`.
+- **Tests** (Chrome du Mac, téléphone et tablette) : `tsc` et lint propres ; `navigation-2-chant-barre` 8 sur 8 ; les
+  44 specs qui touchent la barre du chant, la marge ou la colonne Harmonie : 997 réussis, 36 échecs. Les 36 échouent
+  aussi sur le code d'avant (contre-épreuve : `src/` remis d'avant, mêmes tests) : `pdf-droits` 16, `transpose-alternatives`
+  6, `barre-rappelee` 4, `coupure-vers` 2, `lignes-accords` 2, `look-louange` 2, `page-chant-a6` 1, `retouches-usage-t5` 1,
+  et `look-fondations` 2 (« harmonie : blanc en clair », instable : passé une fois dans le fichier entier, échoue seul,
+  avant comme après). Cause non cherchée ; piste : le Chrome du Mac à la place du Chromium de Playwright.
+- **Pas vu** : GCC Louange (la page d'un chant du site n'y existe pas), l'iPad en paysage, l'ordinateur à l'œil, les
+  cinq dispositions (fin de lot).
+- **Constaté, pas corrigé** : avec le Crayon allumé et la marge ouverte, la barre du Crayon (Accord, Paroles, Terminé)
+  couvre encore la fin de la marge. **`main` a trois corrections du 07/12 absentes de `sous-domaines`** (bande fixe du
+  haut contre le flou d'iOS 26/27, bande jamais plus haute que la zone sûre, ré-ancrage de la barre du bas : `1b0c9b7b`,
+  `e8a8e7d2`, `4bbf1f20`) : à reporter sur `sous-domaines` sur décision de Timothée.
+

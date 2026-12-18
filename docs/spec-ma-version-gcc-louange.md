@@ -1,7 +1,7 @@
 # Ma version dans GCC Louange (BC)
 
-Statut : **à spécifier**. Demande notée le 17/12/2026. Rien n'est codé. Le lot suit la règle du CLAUDE.md : planche,
-spec complète, puis go de Timothée, dans une session neuve.
+Statut : **spec complète écrite le 18/12/2026, en attente du go de Timothée**. Rien n'est codé. Le cadrage du 17/12
+(ci-dessous) reste valable ; la spec complète commence à « Spec du 18/12/2026 ».
 
 ## Demande (Timothée, 17/12/2026, mots gardés)
 
@@ -10,6 +10,9 @@ spec complète, puis go de Timothée, dans une session neuve.
   l'application principale »
 - Sur « Adapter » : « le président de louange aussi l'utilise mais il a pas accès à l'application des musiciens »
 - Sur la proposition résumée ci-dessous : « oui »
+
+- **18/12/2026**, après la réponse « modifier les accords et les paroles n'existe pas encore dans GCC Louange (…) dans
+  l'app, c'est le lot BC, pas commencé » : « je veux aussi que tu fasses ça ».
 
 ## Décidé le 17/12/2026
 
@@ -45,8 +48,111 @@ spec complète, puis go de Timothée, dans une session neuve.
   de louange qui n'est pas musicien n'a plus de mode louange. Le lecteur a déjà une vue « présidence ». Décision de
   Timothée, sans urgence : le lot marche sans elle.
 
+## Spec du 18/12/2026
+
+### Ce qui existe aujourd'hui (relevé dans le code le 18/12)
+
+- **Sur le site**, la retouche d'une ligne passe par le bouton Crayon, la barre `BarreCrayon` (Accord, Paroles, Terminé)
+  et la feuille `EditLineSheet` : page d'un chant (`SongDetailClient.tsx`, `toucherLigne`, `retoucher`) et page d'une
+  setlist (`SetlistDetailClient.tsx`, `editBase`, « Pour moi / Pour tout le culte »). « Pour moi » écrit ma partition
+  (`mp.enregistrer`, collection `partitions`, `{uid}__{slug}`), avec une file hors ligne.
+- **Dans GCC Louange**, le lecteur (`PerformanceMode`) ne sait pas toucher une ligne : `BlockRenderer` rend `SectionView`
+  sans `onLineSelect`. Son Crayon (`annotateMode`, `BarreAnnotation`) trace des traits ; `spec-ma-partition.md` (MP-5)
+  disait : au mode louange le Crayon trace seulement, la retouche reste sur la page de setlist. **Ce lot revient
+  là-dessus**, à la demande de Timothée.
+- « Ma version », dans le menu du chant, n'existe que dans une setlist et ouvre l'ordre de mes sections
+  (`MyStructureSheet`). Toucher un accord ouvre le dictionnaire (F1).
+- **Chant seul** (`LecteurChantSeul`) : le lecteur reçoit le chant d'origine, sans « Version lue » ni ma partition.
+- **Partage** (MP-4) : partager, choisir une version partagée et garder une copie existent sur le site seulement
+  (`PartagerMaPartition`, `MenuJeLis`). L'app lit déjà les versions partagées dans une setlist (Options › Version lue).
+
+### Ce que le lot construit
+
+Quatre tranches dans l'app, puis une vérification par Timothée, puis le retrait du site sur un go à part.
+
+**BC-1. Retoucher une ligne dans une setlist.**
+- Entrée : le Crayon du lecteur. Sa barre gagne deux outils, **Accord** et **Paroles**, à côté du stylo, du surligneur
+  et de la gomme. Avec l'un des deux, on ne trace plus : chaque ligne de texte devient touchable (cadre pointillé, comme
+  sur le site) et un toucher ouvre `EditLineSheet`, au-dessus du lecteur. « Terminé » quitte le Crayon comme aujourd'hui.
+- Hors du Crayon rien ne change : toucher un accord ouvre toujours le dictionnaire, un toucher de travers ne modifie rien.
+- La retouche est **pour moi** : elle s'écrit dans ma partition, jamais dans la setlist. Aucune question « Pour moi /
+  Pour tout le culte » dans l'app (« Adapter » reste sur le site).
+- Section jouée plusieurs fois : le choix « Toutes les répétitions / Seulement ce passage » s'affiche, « Seulement ce
+  passage » d'avance (le passage touché, retrouvé par `memePassage`, comme S2).
+- Après l'enregistrement, la version lue de ce chant passe à « la mienne » et la page se remet en place sur le passage
+  retouché. Les traits accrochés au texte suivent (MP-5).
+- La feuille garde tout ce qu'elle sait faire : remplacer, déplacer, ajouter, retirer un accord ; paroles et pinyin ;
+  ligne instrumentale ; supprimer la ligne (avec confirmation).
+- Technique : `PerformanceMode` reçoit `onLineSelect(itemIndex, ligne, sectionUid)` et le passe à `BlockRenderer` →
+  `SectionView` (qui sait déjà le faire) ; `SetlistDetailClient` y branche la retouche qu'il a déjà pour la vue
+  Partitions, destination « moi » forcée quand `app === "musiciens"`.
+
+**BC-2. Chant seul : lire et retoucher ma version.**
+- Le lecteur d'un chant seul lit ma partition si j'en ai une, et propose « Version lue » dans les Options (la mienne,
+  l'originale, celles qu'on m'a partagées), comme dans une setlist.
+- Le Crayon y a les mêmes deux outils. « Ma version » (ordre de mes sections) apparaît aussi dans le menu du chant.
+- Technique : `LecteurChantSeul` charge `useMesPartitions` et `lire(...)` ; la retouche est un crochet
+  `useRetoucheChant` écrit pour l'app. `SongDetailClient` n'est pas refait : sa retouche part avec BC-6.
+
+**BC-3. Partager depuis l'app.**
+- Options › Version lue : sur « la mienne », un bouton « Partager » ouvre la feuille de partage existante
+  (`PartagerMaPartition` : équipe du dimanche, personnes, traits, toutes mes partitions) ; sur la version d'un autre,
+  « Garder une copie ». Mêmes règles et mêmes écritures que sur le site.
+
+**BC-4. Libellés et soin.**
+- Menu du chant : « Ma version » devient « Ordre de mes sections » (c'est ce qu'elle ouvre) ; l'entrée « Sections »
+  (aller à une section) ne change pas. Une ligne d'aide dans la barre du Crayon dit, à la première ouverture, que
+  Accord et Paroles modifient « ma version ».
+- La feuille est vérifiée et soignée sur ordinateur (clavier : Entrée enregistre, Échap ferme, Suppr et ⌫ pareil) et
+  sur iPhone (clavier affiché, zone sûre).
+- FR et 中文 pour tout nouveau libellé (`python3 scripts/build-fonts.py` si un caractère manque).
+
+**BC-5. Vérification par Timothée**, sur son Mac et dans le simulateur, les deux apps installées.
+
+**BC-6. Retrait du site, sur un go à part**, après BC-5 : « Pour moi » du Crayon (pages du chant et de la setlist),
+le menu « Je lis » et le partage. « Adapter » et « Pour tout le culte » restent. La fonction n'est jamais absente des
+deux apps à la fois.
+
+### Décisions déléguées (18/12, faciles à défaire)
+
+- **Entrée par la barre du Crayon** plutôt qu'une entrée de menu : un seul Crayon pour tout ce qui change ma partition,
+  et le cadrage du 17/12 disait déjà « par le Crayon ». Si Timothée préfère une entrée « Modifier accords et paroles »
+  dans le menu du chant, c'est un bouton à déplacer.
+- **Pas de planche** : aucun nouvel écran, la feuille et la barre existent ; les deux outils ajoutés se montrent en
+  captures (iPhone, iPad, ordinateur) avant BC-5. Une planche se fera si le résultat ne convient pas.
+- **Page de scan 简谱** : les outils Accord et Paroles y sont grisés, avec la raison écrite (« Passe en Paroles pour
+  modifier ») et un bouton qui bascule la page en paroles. Modifier les accords posés sur le scan n'est pas dans ce lot.
+- **Je lis la version d'un autre** : la retouche suit la règle du site (`lecture.modifiable`) : il faut d'abord « Garder
+  une copie », la barre le propose.
+- **« Ordre de mes sections »** comme nouveau nom : à confirmer à l'œil par Timothée en BC-5.
+
+### Hors du lot
+
+- Ouvrir GCC Louange à la présidence (question ouverte ci-dessous) ; modifier pour tout le culte depuis l'app ;
+  les accords du calque 简谱 ; la planche « paroles qui remplissent la page » (iPad).
+
+### Critères de succès
+
+1. Dans une setlist de GCC Louange, Crayon › Accord, toucher un accord du deuxième refrain, le remplacer, enregistrer :
+   seul ce passage change, la version lue est « la mienne », la setlist n'est pas modifiée (aucune écriture `setlists/`).
+2. Même chose pour des paroles, sur un chant français et un chant chinois (pinyin gardé).
+3. Hors du Crayon, toucher un accord ouvre le dictionnaire, rien ne s'écrit.
+4. Chant seul : ma retouche se voit en rouvrant le chant, seul ou dans une setlist, sur un autre appareil.
+5. Hors ligne : la retouche attend dans la file et part au retour du réseau.
+6. Partage : la personne choisie voit ma version dans Options › Version lue et peut en garder une copie.
+7. Rien ne dépasse et tout se touche (44 px) sur iPhone, iPad portrait et paysage, ordinateur.
+
+### Tests
+
+- Une spec par tranche (`tests/app-musiciens-retouche.spec.ts`, `-chant-seul`, `-partage`), base simulée
+  (`ouvrirApp`, `tests/helpers/musiciens.ts`), FR et ZH, téléphone et tablette pendant le travail ; chaque test vu
+  rouge avant. Voisines à relancer : `ma-partition-*`, `app-musiciens-*`, `louange-*`.
+- Fin de lot : une passe sur les cinq dispositions, le relecteur, puis le simulateur (iPhone et iPad, les deux apps,
+  FR et ZH, captures gardées).
+
 ## Avancement
 
 | Date | Étape | Commit | Notes |
 |---|---|---|---|
 | 17/12/2026 | Demande notée | (ce commit) | Spec de cadrage seulement ; planche et spec complète à faire après le diagnostic de S2. |
+| 18/12/2026 | Spec complète | (ce commit) | Timothée : « je veux aussi que tu fasses ça ». Six tranches, décisions déléguées notées. Code sur go. |
