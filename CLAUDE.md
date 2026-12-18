@@ -28,6 +28,7 @@ Une seule suite Playwright à la fois (ports 3100 à 3103). Commandes de test ra
 - Toute modification d'interface se regarde à l'œil, une capture par disposition au moins : téléphone, tablette
   portrait, tablette paysage, ordinateur, plus 1 440 px pour une page de lecture.
 - Tester sur au moins un chant FR et un chant ZH avant de valider une étape.
+- **Bonne version** (Timothée, 18/12/2026) : ce qui se montre et se teste, c'est la Navigation 2.0 (`NEXT_PUBLIC_NAVIGATION_2=1` ; specs par `BASE_URL_NAV2`) ; le serveur de test par défaut montre l'ancienne navigation.
 - **Safari d'iPhone et d'iPad** : dans le simulateur iOS (Xcode), par le volet Simulateur de Claude Desktop, pour ce
   qui touche à l'iPhone ou à l'iPad (zones sûres, plein écran, app installée, gestes) et en fin de lot.
 
