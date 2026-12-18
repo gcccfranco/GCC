@@ -1991,8 +1991,9 @@ export function PerformanceMode({
       const cible = e.target instanceof HTMLElement ? e.target : null;
       // Champs de texte : toutes les touches leur reviennent. Le curseur de page (range) garde Échap.
       if (cible instanceof HTMLTextAreaElement || (cible instanceof HTMLInputElement && cible.type !== "range")) return;
-      // Crayon : ⌘Z / Ctrl+Z annule, ⇧⌘Z / Ctrl+Y rétablit (les deux combinaisons partout).
-      if (annotateMode && !cible?.closest("[role=alertdialog], [role=dialog]") && (e.metaKey || e.ctrlKey) && !e.altKey && (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y")) {
+      // Crayon : ⌘Z / Ctrl+Z annule, ⇧⌘Z / Ctrl+Y rétablit (les deux combinaisons partout). Pas avec l'outil Accord ou
+      // Paroles : les flèches y sont grisées, le raccourci ne défait pas un trait non plus.
+      if (annotateMode && !outilRetoucheRef.current && !cible?.closest("[role=alertdialog], [role=dialog]") && (e.metaKey || e.ctrlKey) && !e.altKey && (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y")) {
         e.preventDefault();
         defaireCrayon(e.key.toLowerCase() === "z" && !e.shiftKey ? "annuler" : "retablir");
         return;
@@ -2642,7 +2643,11 @@ export function PerformanceMode({
   const classeActionPartition = "flex min-h-11 w-full items-center rounded-lg px-2 py-2 text-left text-base font-medium text-[color:var(--couleur-icones)] transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:bg-muted";
   const choixPartition = user && !horsLigne && slugAnnote && (peutChoisirLecture || peutRecopier) ? (
     <div className="space-y-2 border-t border-border pt-3">
-      <div className="px-1"><TitreRubrique id="perf-partition">{t("performance.partition")}</TitreRubrique></div>
+      <div className="px-1">
+        <TitreRubrique id="perf-partition">{t("performance.partition")}</TitreRubrique>
+        {/* Sur le site, le groupe dit « Retenu sur cet appareil » : ce choix-ci suit le compte. L'app le dit déjà en bas de ses Options. */}
+        {!app && <p data-mention-compte className="px-1 pb-1 text-xs text-muted-foreground">{t("margeAffichage.retenuCompte")}</p>}
+      </div>
       {peutChoisirLecture && <div role="radiogroup" aria-labelledby="perf-partition" data-je-joue-partition className="flex flex-col">
         {lectures![slugAnnote].options.map((o) => {
           const actif = lectures![slugAnnote].valeur === o.valeur;
@@ -2805,7 +2810,8 @@ export function PerformanceMode({
       data-cle-page={currentPageKey}
       data-passes-pagination={passesPagination}
       // En annotation, les repères de section et les lettres de Scène passent au-dessus de l'encre et ne répondent plus au toucher.
-      className={`fixed inset-0 z-[9999] bg-background overflow-hidden select-none [-webkit-touch-callout:none] [&[data-annotation]_[data-repere-pastille]]:pointer-events-none [&[data-annotation]_[data-scene-bouton]]:pointer-events-none [&_[data-ligne-crayon]]:my-0 [&_[data-ligne-crayon]]:border-0 [&_[data-ligne-crayon]]:outline-dashed [&_[data-ligne-crayon]]:outline-1 [&_[data-ligne-crayon]]:-outline-offset-2 [&_[data-ligne-crayon]]:outline-primary/40 [&_[data-ligne-crayon]:hover]:outline-primary/70${glissement}`}
+      // `cadres-lecteur` (globals.css) : les cadres des lignes à retoucher, dessinés sans toucher à la mise en page.
+      className={`fixed inset-0 z-[9999] bg-background overflow-hidden select-none [-webkit-touch-callout:none] [&[data-annotation]_[data-repere-pastille]]:pointer-events-none [&[data-annotation]_[data-scene-bouton]]:pointer-events-none cadres-lecteur${glissement}`}
       style={{
         ...variablesRacine,
         ...(reserveD ? { right: reserveD } : {}),

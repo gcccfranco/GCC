@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 
@@ -57,6 +57,7 @@ export function ChordPad({
   const [bassRoot, setBassRoot] = useState<string | null>(init.bassRoot);
   const [bassAcc, setBassAcc] = useState(init.bassAcc);
   const [showBass, setShowBass] = useState(init.bassRoot !== null);
+  const basse = useRef<HTMLDivElement>(null);
 
   const chord = isSpacer ? (initial as string) : composeChord(root, acc, quality, bassRoot, bassAcc);
   const isKnownQuality = (QUALITIES as readonly string[]).includes(quality);
@@ -148,6 +149,8 @@ export function ChordPad({
             onClick={() =>
               pick(() => {
                 if (showBass) setBassRoot(null);
+                // Les touches de la basse s'ouvrent sous les boutons collés quand le pavé dépasse : on les amène à l'écran.
+                else requestAnimationFrame(() => basse.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
                 setShowBass((s) => !s);
               })
             }
@@ -165,7 +168,8 @@ export function ChordPad({
           </button>
         </div>
         {showBass && (
-          <div className="mt-1.5 space-y-1.5">
+          // scroll-mb : la hauteur des boutons collés, pour que le défilement s'arrête au-dessus d'eux.
+          <div ref={basse} className="mt-1.5 scroll-mb-20 space-y-1.5">
             <div className="grid grid-cols-7 gap-1.5">
               {ROOTS.map((r) => (
                 <button key={r} type="button" className={keyBtn(bassRoot === r)} onClick={() => pick(() => setBassRoot(r))}>
@@ -188,7 +192,9 @@ export function ChordPad({
         )}
       </div>
 
-      <div className="flex gap-2 pt-1">
+      {/* Collés au bas de la feuille quand le pavé dépasse (« / basse » ouvert sur iPad couché, Safari d'iPhone) : on
+          valide sans faire défiler. Au repos rien ne change : la marge négative reprend le remplissage du parent (12 px). */}
+      <div className="sticky bottom-0 z-10 -mb-3 flex gap-2 bg-background pb-3 pt-2 dark:bg-[hsl(var(--raised))]">
         <Button variant="outline" className="flex-1 h-11" onClick={onCancel}>
           {t("common.cancel", { defaultValue: "Annuler" })}
         </Button>

@@ -272,4 +272,27 @@ test.describe("app Musiciens : la porte", () => {
     expect(page2).toBeLessThanOrEqual(total);
     await expect.poll(retenue).toEqual({ cle: `${SETLIST_ID}|2`, page: 0 });
   });
+
+  // Flou d'iOS au retour de « Ouvrir GCC » (iPad, relevé au simulateur le 18/12/2026) : seul un rechargement l'ôte.
+  test("iPad, app installée : au retour d'une fenêtre ouverte par-dessus l'app, le lecteur se recharge sur son chant, pas sur le premier", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "standalone", { value: true });
+      Object.defineProperty(window.screen, "width", { get: () => 1032 });
+      Object.defineProperty(window.screen, "height", { get: () => 1376 });
+    });
+    await signInAs(page, MUSICIEN, docs, `/musiciens/setlists/${SETLIST_ID}?chant=2`);
+    await attendreLecteur(page);
+    // L'adresse a perdu « ?chant=2 » à l'entrée : un simple rechargement rouvrirait le premier chant.
+    await expect(page).toHaveURL(new RegExp(`/musiciens/setlists/${SETLIST_ID}/?$`));
+    const depart = await lireCompteur(page);
+    expect(Number(depart.split(" / ")[0])).toBeGreaterThan(1);
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("musiciens-dernier") ?? "null"))).toEqual({ setlistId: SETLIST_ID, chant: 2 });
+    await page.evaluate(() => { (window as unknown as { marque?: number }).marque = 1; });
+    const rechargee = page.waitForEvent("load");
+    await page.evaluate(() => { window.dispatchEvent(new Event("pagehide")); window.dispatchEvent(new Event("pageshow")); }).catch(() => { /* la page se recharge sous l'appel */ });
+    await rechargee;
+    await attendreLecteur(page);
+    expect(await page.evaluate(() => (window as unknown as { marque?: number }).marque ?? 0)).toBe(0);
+    expect(await lireCompteur(page)).toBe(depart);
+  });
 });

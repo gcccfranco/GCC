@@ -121,13 +121,24 @@ function lcsWordMap(oldWords: string[], newWords: string[]): Map<number, number>
 
 /** Remplace les paroles en ré-ancrant les accords : par alignement des mots
  *  inchangés (fr — ajouter/supprimer un mot ne décale pas les accords des
- *  autres mots), par index de caractère borné (zh, pas d'espaces). */
+ *  autres mots) ; en chinois (pas d'espaces), par le début et la fin restés
+ *  les mêmes : un caractère ajouté ou retiré au milieu ne décale pas les
+ *  accords posés après lui (avant le 18/12/2026 ils gardaient leur rang et
+ *  glissaient tous d'un caractère). */
 export function setLyrics(line: EditableLine, newText: string, language: string): EditableLine {
   if (language === "zh") {
-    const anchors = line.anchors.map((a) => ({
-      ...a,
-      offset: Math.min(a.offset, newText.length),
-    }));
+    const ancien = line.text;
+    const court = Math.min(ancien.length, newText.length);
+    let debut = 0;
+    while (debut < court && ancien[debut] === newText[debut]) debut++;
+    let fin = 0;
+    while (fin < court - debut && ancien[ancien.length - 1 - fin] === newText[newText.length - 1 - fin]) fin++;
+    const ecart = newText.length - ancien.length;
+    const anchors = line.anchors.map((a) => {
+      // Après la partie changée : l'accord suit son caractère. Dedans : il reste à son rang, borné à ce qui la remplace.
+      const offset = a.offset >= ancien.length - fin ? a.offset + ecart : Math.min(a.offset, newText.length - fin);
+      return { ...a, offset: Math.min(Math.max(offset, 0), newText.length) };
+    });
     return { ...line, text: newText, anchors: sorted(anchors) };
   }
 

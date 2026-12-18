@@ -584,7 +584,7 @@
       "addInstrumental": "+ Ligne instrumentale après",
       "deleteLine": "Supprimer la ligne",
       "deleteLineConfirmMoi": "Supprimer cette ligne de ta version ?",
-      "deleteLineConfirm": "Supprimer cette ligne de la version de la setlist ?",
+      "deleteLineConfirm": "Supprimer cette ligne ?",
       "deleteLineYes": "Supprimer",
       "lyricsRequired": "Les paroles ne peuvent pas être vides.",
       "annotation": "Annotation (x2, arpège, piano seul…)",
@@ -613,6 +613,7 @@
       "revertConfirm": "Ta version de ce chant sera perdue. La setlist de la présidence n'est pas touchée.",
       "sections": "Sections",
       "sectionsHint": "Choisis les sections à voir et leur ordre, pour toi seul. Le bandeau et la liste gardent la structure de la présidence.",
+      "sectionsHintSeul": "Choisis les sections à voir et leur ordre, pour toi seul.",
       "reset": "Réinitialiser",
       "save": "Enregistrer"
     }
@@ -877,7 +878,7 @@
     "retouche": {
       "bouton": "Modifier accords et paroles",
       "tracer": "Revenir aux traits",
-      "scan": "Passe en Paroles pour modifier.",
+      "scan": "La 简谱 est une image : affiche les paroles pour modifier.",
       "plan": "Affiche les paroles pour modifier.",
       "afficherParoles": "Afficher les paroles",
       "partagee": "Tu lis la partition de {{nom}} : garde une copie pour la modifier.",

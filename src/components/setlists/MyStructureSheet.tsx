@@ -29,6 +29,8 @@ export type MyStructureTarget = {
   structure: string[] | null;
   /** Structure de la présidence ; `null` = toutes les sections du chant. */
   presidency: string[] | null;
+  /** Chant ouvert seul dans GCC Louange : ni culte ni présidence, l'aide n'en parle pas. */
+  chantSeul?: boolean;
 };
 
 type Props = {
@@ -93,7 +95,7 @@ function SheetBody({ target, saving, onSave }: Omit<Props, "onClose" | "target">
     <>
       <DrawerHeader className="pb-1">
         <DrawerTitle>{t("setlists.myVersion.sections")}</DrawerTitle>
-        <DrawerDescription>{t("setlists.myVersion.sectionsHint")}</DrawerDescription>
+        <DrawerDescription>{t(target.chantSeul ? "setlists.myVersion.sectionsHintSeul" : "setlists.myVersion.sectionsHint")}</DrawerDescription>
       </DrawerHeader>
       <div className="overflow-y-auto px-1">
         <SectionStructureEditor allSections={allSections} sectionItems={items} onChange={setItems} hideNotes />

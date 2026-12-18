@@ -174,6 +174,9 @@ test.describe("GCC Louange, BC-2 : chant seul, lire et retoucher ma version", ()
     await page.locator('[data-popover-ilot="menu-chant"] [data-entree="maVersion"]').click();
     const sheet = page.getByRole("dialog", { name: "Sections" });
     await expect(sheet).toBeVisible();
+    // BC-5 : un chant seul n'a ni culte ni présidence, l'aide n'en parle pas.
+    await expect(sheet.getByText("Choisis les sections à voir et leur ordre, pour toi seul.", { exact: true })).toBeVisible();
+    await expect(sheet.getByText(/présidence/)).toHaveCount(0);
     // Retirer « Interlude » : dernier bouton de sa ligne (corbeille).
     await sheet.locator("span", { hasText: /^Interlude$/ }).locator("..").locator("button").last().click();
     await sheet.getByRole("button", { name: "Enregistrer" }).click();

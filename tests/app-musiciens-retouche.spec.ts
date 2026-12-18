@@ -4,6 +4,7 @@ import type { SetlistItem } from "../src/types/setList";
 import { musicien, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
 import { onStage } from "./helpers/louange";
 import { attendreLecteur, montrerIlots, ouvrirApp } from "./helpers/musiciens";
+import { parseEditableLine, serializeEditableLine, setLyrics } from "../src/lib/chordpro/editSource";
 
 // Lot BC, BC-1 (docs/spec-ma-version-gcc-louange.md) : dans une setlist de GCC Louange, le Crayon gagne les outils Accord
 // et Paroles ; une ligne touchée ouvre la feuille d'une ligne au-dessus du lecteur ; la retouche va dans ma partition,
@@ -68,6 +69,15 @@ async function entrerCrayon(page: Page) {
 }
 const termine = (page: Page) => page.locator("[data-crayon-barre]").getByRole("button", { name: /^(Terminé|完成)$/ }).click();
 const ecrituresSetlist = (db: FakeDb) => db.writes.filter((w) => w.path.startsWith("setlists"));
+
+test("BC-5, paroles en chinois : un caractère ajouté ou retiré ne décale pas les accords posés après lui", () => {
+  const ligne = parseEditableLine("[E]一切[B]歌颂赞美[A]都归我主", "zh");
+  const apres = (texte: string) => serializeEditableLine(setLyrics(ligne, texte, "zh"));
+  expect(apres("我一切歌颂赞美都归我主"), "ajouté au début").toBe("我[E]一切[B]歌颂赞美[A]都归我主");
+  expect(apres("一切歌赞美都归我主"), "retiré au milieu").toBe("[E]一切[B]歌赞美[A]都归我主");
+  expect(apres("一切歌颂赞美都归我主啊"), "ajouté à la fin").toBe("[E]一切[B]歌颂赞美[A]都归我主啊");
+  expect(apres("新"), "tout remplacé : les accords restent, à la suite").toBe("[E]新[B][A]");
+});
 
 test.describe("GCC Louange, BC-1 : retoucher une ligne dans une setlist", () => {
   test("chant FR, Accord : un accord du 2e refrain remplacé, seul ce passage change, je lis la mienne, la setlist n'est pas écrite", async ({ page }) => {
@@ -183,11 +193,135 @@ test.describe("GCC Louange, BC-1 : retoucher une ligne dans une setlist", () => 
     await expect(outil(page, "accord")).toBeDisabled();
     await expect(outil(page, "paroles")).toBeDisabled();
     const note = page.locator('[data-note-retouche="scan"]');
-    await expect(note).toContainText("Passe en Paroles pour modifier.");
+    // BC-5 : « Paroles » est aussi le nom de l'outil grisé à côté ; la note dit pourquoi et quoi faire.
+    await expect(note).toContainText("La 简谱 est une image : affiche les paroles pour modifier.");
     await note.getByRole("button", { name: "Afficher les paroles" }).click();
     await expect(page.locator("[data-note-retouche]")).toHaveCount(0);
     await expect(outil(page, "accord")).toBeEnabled();
     await expect(lignes(page).first()).toBeVisible();
+  });
+
+  test("BC-5, vue Plan : Accord et Paroles sont grisés, la note le dit, « Afficher les paroles » rend les lignes", async ({ page }) => {
+    await ouvrir(page);
+    await page.locator('[data-ilot-bouton="options"]').click();
+    await page.locator('[data-options-affichage] [data-option="structure"]').click();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-options-affichage]")).toHaveCount(0);
+    await entrerCrayon(page);
+    await bascule(page).click();
+    await expect(outil(page, "accord")).toBeDisabled();
+    await expect(outil(page, "paroles")).toBeDisabled();
+    const note = page.locator('[data-note-retouche="plan"]');
+    await expect(note).toContainText("Affiche les paroles pour modifier.");
+    await expect(lignes(page)).toHaveCount(0);
+    await capture(page, "bc5-vue-plan");
+    await note.getByRole("button", { name: "Afficher les paroles" }).click();
+    await expect(page.locator("[data-note-retouche]")).toHaveCount(0);
+    await expect(outil(page, "accord")).toBeEnabled();
+    await expect(lignes(page).first()).toBeVisible();
+  });
+
+  test("BC-5, enchaînement de deux chants : il n'a pas de partition à moi, les outils sont grisés et rien ne s'écrit", async ({ page }) => {
+    const fusion = {
+      type: "fusion", songSlug: "", position: 1, keyOverride: null, showChords: true, showPinyin: true, useJianpu: false, structureOverride: null, sectionNotes: {}, notes: "",
+      fusionSongs: [
+        { songSlug: FR, keyOverride: null, structureOverride: null, sectionNotes: {} },
+        { songSlug: "一生爱你", keyOverride: null, structureOverride: null, sectionNotes: {} },
+      ],
+      mixedStructure: [{ songSlug: FR, sectionId: "chorus-3" }, { songSlug: "一生爱你", sectionId: "chorus-3" }],
+    };
+    const db = await ouvrir(page, 1, { docs: { [`setlists/${ID}`]: { ...docs[`setlists/${ID}`], items: [fusion, item(ZH, 2)] } } });
+    await entrerCrayon(page);
+    await bascule(page).click();
+    await expect(outil(page, "accord")).toBeDisabled();
+    await expect(outil(page, "paroles")).toBeDisabled();
+    await expect(page.locator('[data-note-retouche="pasIci"]')).toContainText("Cette page ne se modifie pas ici.");
+    await expect(lignes(page)).toHaveCount(0);
+    await capture(page, "bc5-enchainement");
+    expect(db.writes.filter((w) => w.path.startsWith("partitions/"))).toEqual([]);
+  });
+
+  test("BC-5, thème sombre : les cadres et le pavé d'accord se lisent (capture à regarder)", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("perf-theme", "dark"));
+    await ouvrir(page);
+    await entrerCrayon(page);
+    await bascule(page).click();
+    await expect(lignes(page).first()).toBeVisible();
+    await capture(page, "bc5-sombre-cadres");
+    await lignes(page).filter({ hasText: "planait" }).first().click();
+    const f = feuille(page);
+    await f.getByRole("button", { name: "F#m", exact: true }).first().click();
+    await f.getByRole("button", { name: "/ basse" }).click();
+    const valider = f.getByRole("button", { name: "Valider l'accord" });
+    await expect(valider).toBeInViewport({ ratio: 1 });
+    // Les boutons collés ont le fond de la feuille : rien du pavé ne se lit au travers.
+    const fonds = await valider.evaluate((el) => [getComputedStyle(el.parentElement!).backgroundColor, getComputedStyle(el.closest("[data-vaul-drawer]")!).backgroundColor]);
+    expect(fonds[0], "fond des boutons collés : opaque, celui de la feuille").toMatch(/^rgb\(/);
+    expect(fonds[0]).toBe(fonds[1]);
+    await capture(page, "bc5-sombre-pave");
+  });
+
+  test("BC-5, texte agrandi (réglage de l'app) : à 140 % le filet reste dans l'interligne, le cadre autour de la section", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("perf-font-scale", "1.4"));
+    await ouvrir(page);
+    await entrerCrayon(page);
+    await bascule(page).click();
+    await expect(lignes(page).first()).toBeVisible();
+    // Le filet d'une ligne : 1 px, posé 2 px au-dessus d'elle, dans le blanc laissé sous la ligne d'avant.
+    await allerAuPassage(page, "verse-2-1"); // à 140 % le téléphone ne garde que l'Intro en première page
+    const filet = await lignes(page).filter({ hasText: "planait" }).first().evaluate((el) => { const f = getComputedStyle(el, "::after"); return [f.top, f.height, f.backgroundImage.startsWith("repeating-linear-gradient"), getComputedStyle(el.parentElement!, "::after").borderTopStyle]; });
+    expect(filet).toEqual(["-2px", "1px", true, "dashed"]);
+    await capture(page, "bc5-texte-agrandi");
+  });
+
+  test("BC-5, relecture : une ligne déjà retouchée garde son filet de marge quand l'outil est pris", async ({ page }) => {
+    const mienne = { ownerUid: MOI.uid, ownerName: MOI.planningName, base: ABBA, content: ABBA.replace("planait", "flottait"), structure: null, key: null, traits: [], sharedWith: [], sharedTraits: false };
+    await ouvrir(page, 1, { docs: { [MA_PARTITION(FR)]: mienne } });
+    await entrerCrayon(page);
+    const marquee = onStage(page, '[data-marque="moi"]').filter({ hasText: "flottait" }).first();
+    const signe = () => marquee.evaluate((el) => { const s = getComputedStyle(el, "::before"); return [s.borderLeftStyle, s.borderLeftWidth, s.left, Math.round(parseFloat(s.height)) === Math.round(el.getBoundingClientRect().height)]; });
+    await expect(marquee).toBeVisible();
+    expect(await signe(), "avec les traits").toEqual(["solid", "2px", "-8px", true]);
+    await bascule(page).click();
+    await expect(marquee).toHaveAttribute("data-ligne-crayon");
+    expect(await signe(), "outil Accord pris : le filet de marge tient toute la ligne").toEqual(["solid", "2px", "-8px", true]);
+  });
+
+  test("BC-5, relecture : deux lignes d'accords seuls qui se suivent gardent chacune leur touche", async ({ page }) => {
+    const mienne = { ownerUid: MOI.uid, ownerName: MOI.planningName, base: ABBA, content: ABBA.replace("[F#m]  [D]  [A]\n", "[F#m]  [D]  [A]\n[Bm]  [E]\n"), structure: null, key: null, traits: [], sharedWith: [], sharedTraits: false };
+    expect(mienne.content).toContain("[Bm]  [E]");
+    await ouvrir(page, 1, { docs: { [MA_PARTITION(FR)]: mienne } });
+    await entrerCrayon(page);
+    await bascule(page).click();
+    const intro = lignes(page, '[data-section-uids~="intro-1-0"]');
+    await expect(intro).toHaveCount(2);
+    const [a, b] = [(await intro.nth(0).boundingBox())!, (await intro.nth(1).boundingBox())!];
+    const texte = (y: number) => page.evaluate(([x, yy]) => document.elementFromPoint(x, yy)?.closest("[data-ligne-accords]")?.textContent ?? "", [a.x + 40, y]);
+    expect(await texte(a.y + a.height - 3), "le bas de la première ligne reste à elle").toContain("F#m");
+    expect(await texte(b.y + 3), "le haut de la seconde reste à elle").toContain("Bm");
+    await page.mouse.click(a.x + 40, a.y + a.height - 3);
+    await expect(feuille(page).getByRole("button", { name: "F#m", exact: true }).first()).toBeVisible();
+  });
+
+  test("BC-5, ligne très longue : elle passe à la ligne dans son cadre, et la feuille montre tous ses mots sans déborder", async ({ page }) => {
+    const longue = "Bien a[F#m]vant l'Esprit qui pla[D]nait sur la terre et sur les eaux, bien avant les montagnes, les [A]vallées, les fleuves et les mers, bien avant tout ce qui res[E]pire";
+    const mienne = { ownerUid: MOI.uid, ownerName: MOI.planningName, base: ABBA, content: ABBA.replace(/^.*planait.*$/m, longue), structure: null, key: null, traits: [], sharedWith: [], sharedTraits: false };
+    expect(mienne.content).toContain("tout ce qui res[E]pire");
+    await ouvrir(page, 1, { docs: { [MA_PARTITION(FR)]: mienne } });
+    await entrerCrayon(page);
+    await bascule(page).click();
+    const ligne = lignes(page).filter({ hasText: "fleuves" }).first();
+    await expect(ligne).toBeVisible();
+    const largeur = page.viewportSize()!.width;
+    const cadre = (await ligne.boundingBox())!;
+    expect(cadre.x + cadre.width, "la ligne ne sort pas de l'écran").toBeLessThanOrEqual(largeur);
+    await capture(page, "bc5-ligne-longue-lecteur");
+    await ligne.click();
+    const f = feuille(page);
+    await expect(f.getByText("fleuves")).toBeVisible();
+    await expect.poll(() => f.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), { message: "la feuille ne déborde pas en largeur" }).toBe(true);
+    await expect(f.getByRole("button", { name: "Valider", exact: true })).toBeInViewport({ ratio: 1 });
+    await capture(page, "bc5-ligne-longue-feuille");
   });
 
   test("je lis la partition d'un autre : « Garder une copie » d'abord, puis la ligne se touche", async ({ page }) => {
@@ -273,6 +407,85 @@ test.describe("GCC Louange, BC-1 : retoucher une ligne dans une setlist", () => 
     await expect(f).toBeHidden();
     await expect.poll(() => String(db.doc(MA_PARTITION(FR))?.content ?? "")).toContain("Bien a[F#m]vant l'Esprit qui [D]flottait sur la [A]terre,");
     expect(String(db.doc(MA_PARTITION(FR))!.content).split("\n")).toHaveLength(ABBA.split("\n").length);
+  });
+
+  test("BC-5, cadres : en prenant l'outil rien ne bouge, aucun trait de cadre ne passe dans une ligne, l'Intro d'accords seuls se touche sur 44 px", async ({ page }) => {
+    await ouvrir(page);
+    await entrerCrayon(page);
+    // Haut et hauteur : en largeur la ligne touchable déborde de 6 px de chaque côté depuis BC-1, le texte ne bouge pas.
+    const boites = () => onStage(page, "[data-trait-ligne]").evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.y * 10), Math.round(r.height * 10)]; }));
+    const avant = await boites();
+    await bascule(page).click();
+    await expect(lignes(page).first()).toBeVisible();
+    expect(await boites(), "les lignes gardent leur place et leur taille : les pages ne se recoupent pas").toEqual(avant);
+    const intro = lignes(page, '[data-section-uids~="intro-1-0"]').first();
+    await expect(intro).toHaveAttribute("data-ligne-accords", "");
+    const dessin = await intro.evaluate((el) => {
+      const ligne = getComputedStyle(el);
+      const cadre = getComputedStyle(el.parentElement!, "::after");
+      return { dansLaLigne: [ligne.outlineStyle, ligne.borderTopWidth], cadre: [cadre.borderTopStyle, cadre.top, cadre.bottom], hauteur: el.getBoundingClientRect().height };
+    });
+    expect(dessin.dansLaLigne, "plus de cadre tracé dans la ligne, sur le haut des accords").toEqual(["none", "0px"]);
+    expect(dessin.cadre, "le cadre de la section passe dans l'interligne, hors des lignes").toEqual(["dashed", "-3px", "-2px"]);
+    expect(dessin.hauteur, "une ligne d'accords seuls est basse").toBeLessThan(24);
+    // La cible déborde de la ligne : 44 px de haut pour une Intro d'une ligne, que rien ne borde.
+    const b = (await intro.boundingBox())!;
+    const touche = (y: number) => page.evaluate(([x, yy]) => !!document.elementFromPoint(x, yy)?.closest("[data-ligne-accords]"), [b.x + 40, y]);
+    expect(await touche(b.y - 13), "13 px au-dessus").toBe(true);
+    expect(await touche(b.y + b.height + 13), "13 px au-dessous").toBe(true);
+    expect(await intro.evaluate((el) => parseFloat(getComputedStyle(el, "::after").height)), "hauteur de la cible").toBeGreaterThanOrEqual(44);
+    expect(await touche(b.y - 20), "pas plus haut").toBe(false);
+    await capture(page, "bc5-cadres-fr");
+    await page.mouse.click(b.x + 40, b.y + b.height + 10);
+    await expect(feuille(page)).toBeVisible();
+    await expect(feuille(page).getByText("Ligne instrumentale")).toBeVisible();
+  });
+
+  test("BC-5, cadres (ZH) : un cadre par section, un filet entre deux lignes, rien dans les lignes", async ({ page }) => {
+    await ouvrir(page, 2);
+    await entrerCrayon(page);
+    await bascule(page).click();
+    const l = lignes(page);
+    await expect(l.first()).toBeVisible();
+    const dessin = await l.nth(1).evaluate((el) => [getComputedStyle(el).outlineStyle, getComputedStyle(el, "::after").top, getComputedStyle(el, "::after").height, getComputedStyle(el.parentElement!, "::after").borderTopStyle]);
+    expect(dessin).toEqual(["none", "-2px", "1px", "dashed"]);
+    await capture(page, "bc5-cadres-zh");
+  });
+
+  test("BC-5, pavé d'accord : « / basse » ouvert, « Valider l'accord » reste à l'écran ; les flèches ↶ ↷ sont grisées tant que l'outil est pris", async ({ page }) => {
+    await ouvrir(page);
+    const planait = onStage(page, "[data-copy-line]").filter({ hasText: "planait" }).first();
+    await expect(planait).toBeVisible();
+    await entrerCrayon(page);
+    // Un trait, pour que « Annuler » ait quelque chose à défaire.
+    const t = (await planait.boundingBox())!;
+    await page.mouse.move(t.x + 20, t.y + t.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(t.x + 80, t.y + t.height / 2 + 2, { steps: 6 });
+    await page.mouse.up();
+    const annuler = page.locator("[data-crayon-barre]").getByRole("button", { name: "Annuler", exact: true }).first();
+    await expect(annuler).toBeEnabled();
+    await bascule(page).click();
+    await expect(annuler, "avec l'outil Accord, la flèche ne déferait qu'un trait").toBeDisabled();
+    await bascule(page).click();
+    await expect(annuler, "de retour aux traits").toBeEnabled();
+    await bascule(page).click();
+    await lignes(page).filter({ hasText: "planait" }).first().click();
+    const f = feuille(page);
+    await f.getByRole("button", { name: "F#m", exact: true }).first().click();
+    await f.getByRole("button", { name: "/ basse" }).click();
+    const valider = f.getByRole("button", { name: "Valider l'accord" });
+    await page.waitForTimeout(500); // la feuille finit de monter avant la mesure
+    await expect(valider, "sans faire défiler la feuille").toBeInViewport({ ratio: 1 });
+    await expect(f.getByRole("button", { name: "Annuler", exact: true })).toBeInViewport({ ratio: 1 });
+    await capture(page, "bc5-pave-basse");
+    // Les touches de la basse viennent d'elles-mêmes à l'écran, au-dessus des boutons : elle se choisit sans chercher.
+    const basseE = f.getByRole("button", { name: "E", exact: true }).last();
+    await expect(basseE).toBeInViewport({ ratio: 1 });
+    expect((await basseE.boundingBox())!.y + (await basseE.boundingBox())!.height, "pas sous les boutons collés").toBeLessThanOrEqual((await valider.boundingBox())!.y);
+    await basseE.click();
+    await valider.click();
+    await expect(f.getByRole("button", { name: "F#m/E", exact: true })).toBeVisible();
   });
 
   test("BC-4, zone sûre : les boutons de la feuille restent au-dessus de la barre d'accueil (simulée, 34 px)", async ({ page }) => {
@@ -458,7 +671,8 @@ test.describe("GCC Louange, BC-1 : retoucher une ligne dans une setlist", () => 
       const apres = (await premiere.boundingBox())!;
       expect(Math.abs(apres.y - avant.y)).toBeLessThanOrEqual(0.5);
       expect(Math.abs(apres.height - avant.height)).toBeLessThanOrEqual(0.5);
-      expect(await lignes(page).first().evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("dashed");
+      // BC-5 : le cadre est celui de la section (un filet entre deux lignes), plus un contour dans chaque ligne.
+      expect(await lignes(page).first().evaluate((el) => [getComputedStyle(el).outlineStyle, getComputedStyle(el.parentElement!, "::after").borderTopStyle])).toEqual(["none", "dashed"]);
       await capture(page, `bc1-outils-${langue}`);
       await outil(page, zh ? "paroles" : "accord").click();
       await lignes(page).nth(1).click();

@@ -47,6 +47,41 @@ test("bande de l'heure sur iPad : sa couleur se fige au premier toucher, et se r
   await expect.poll(couleur).toBe("rgb(200, 0, 0)");
 });
 
+// Flou d'iOS au retour d'une fenêtre ouverte par-dessus l'app (« Ouvrir GCC ») : relevé au simulateur le 18/12/2026, iPad
+// seulement ; ce retour donne `pagehide` puis `pageshow` sans quitter la page, celui de l'écran d'accueil non.
+const ecran = (page: Page, largeur: number, hauteur: number) => page.addInitScript(([l, h]) => {
+  Object.defineProperty(window.screen, "width", { get: () => l });
+  Object.defineProperty(window.screen, "height", { get: () => h });
+}, [largeur, hauteur]);
+const marquer = (page: Page) => page.evaluate(() => { (window as unknown as { marque?: number }).marque = 1; });
+const marque = (page: Page) => page.evaluate(() => (window as unknown as { marque?: number }).marque ?? 0);
+const retourFenetre = (page: Page) => page.evaluate(() => { window.dispatchEvent(new Event("pagehide")); window.dispatchEvent(new Event("pageshow")); }).catch(() => { /* la page se recharge sous l'appel */ });
+
+test("iPad : au retour d'une fenêtre ouverte par-dessus l'app, la page se recharge ; pas au retour de l'écran d'accueil", async ({ page }) => {
+  await installee(page);
+  await ecran(page, 1032, 1376);
+  await ouvrir(page);
+  await marquer(page);
+  await page.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("pageshow")); });
+  await page.waitForTimeout(300);
+  expect(await marque(page)).toBe(1);
+  const rechargee = page.waitForEvent("load");
+  await retourFenetre(page);
+  await rechargee;
+  await page.getByRole("searchbox").waitFor();
+  expect(await marque(page)).toBe(0);
+});
+
+test("iPhone : au retour d'une fenêtre ouverte par-dessus l'app, la page reste (pas de flou à ôter)", async ({ page }) => {
+  await installee(page);
+  await ecran(page, 402, 874);
+  await ouvrir(page);
+  await marquer(page);
+  await retourFenetre(page);
+  await page.waitForTimeout(500);
+  expect(await marque(page)).toBe(1);
+});
+
 test("marge du bas : iOS la rend à 0 au retour de Safari, l'app garde celle d'avant", async ({ page }) => {
   await installee(page);
   await ouvrir(page);

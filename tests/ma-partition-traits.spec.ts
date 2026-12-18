@@ -243,6 +243,8 @@ test("(g) « Partition » dans « Je joue » change la partition lue", async ({ 
   const menu = await ouvrirJeJoue(page);
   const groupe = menu.getByRole("radiogroup", { name: "Version lue" }); // « Partition » jusqu'au 17/12/2026 (F2 n° 8)
   await expect(groupe.getByRole("radio", { name: "Ma partition" })).toHaveAttribute("aria-checked", "true");
+  // BC-5 : le panneau dit « Retenu sur cet appareil » pour ses réglages ; ce choix-ci suit le compte, et le dit.
+  await expect(menu.locator("[data-mention-compte]")).toHaveText("Retenu sur ton compte");
   await groupe.getByRole("radio", { name: "Le chant d'origine" }).click();
   await expect.poll(() => db.doc(`partitions/${IRIS.uid}__choix`)).toMatchObject({ choices: { "abba-pere": "origine" } });
   await page.keyboard.press("Escape");

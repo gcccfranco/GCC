@@ -194,6 +194,71 @@ deux apps à la fois.
   - laissé tel quel et signalé : les touches du pavé d'accord (40 px), `role="status"` monté avec son texte, un conflit
     de fusion figé par une retouche (comme sur le site), les quatre copies de l'objet « ma partition réécrite », et
     `ecrireMaPartition` du site qui n'attend pas la lecture (d'avant le lot).
+- **Corrections après la vérification au simulateur (BC-5, 18/12 ; Timothée : « Corrige tout même ce qui est hors
+  lot »)**, décisions déléguées :
+  - **cadres du lecteur** : un cadre pointillé par section et un filet entre deux lignes, posés dans l'interligne
+    (`cadres-lecteur`, `globals.css`), à la place d'un contour tracé 2 px à l'intérieur de chaque ligne, qui barrait le
+    haut des accords et faisait un cadre de la hauteur des lettres sur une Intro d'accords seuls. Toujours rien qui
+    prenne de la place : les pages ne se recoupent pas en prenant l'outil. Le filet se dessine en `::after` (un
+    fond) : `::before` porte le signe d'une ligne retouchée, qu'un filet posé là effaçait (relecture). La cible
+    d'une ligne d'accords seuls (14 px de haut) déborde : 44 px quand rien ne la borde, 6 px de plus du côté d'une
+    ligne de paroles, rien sur une autre ligne d'accords seuls (la seconde prenait le bas de la première,
+    relecture). Les 44 px ne sont pas tenables pour une ligne d'accords serrée entre deux autres lignes sans changer
+    la mise en page ;
+  - **pavé d'accord** : « Annuler » et « Valider l'accord » restent collés au bas de la feuille quand le pavé dépasse
+    (« / basse » ouvert sur iPad couché, Safari d'iPhone) ; la marge du bas et la zone sûre passent sur la feuille
+    elle-même, pour que rien ne défile sous les boutons. Vaut aussi pour la feuille d'accord du calque 简谱 (12 px de
+    sa marge du bas restent sur le pavé, que la marge négative des boutons reprend). Le titre de la feuille de la
+    ligne gagne 8 px dessous (`pb-2`), le corps défilant n'ayant plus de marge haute ;
+  - **flèches ↶ ↷** grisées (et ⌘Z sans effet) tant que l'outil Accord ou Paroles est pris : elles ne défont que des
+    traits. Défaire une retouche resterait à construire (la retouche est déjà écrite) : on rouvre la ligne ;
+  - **site, « Annuler » sur « Pour moi / Pour tout le culte »** : la feuille de la ligne se rouvre avec la retouche
+    (`brouillon`), au lieu de la perdre ; une suppression annulée garde la retouche d'avant, une ligne instrumentale
+    qu'on ajoutait se rouvre prête à valider (`apres`) ; la décision MP-3 du 12/11 (fermer la feuille avant la
+    question) tient ;
+  - **site, page derrière la feuille** (iPhone et iPad) : après le clavier, la page revient où elle était, que la
+    feuille se ferme seule ou que la question « Pour moi / Pour tout le culte » la suive (`usePositionRendue`,
+    `src/hooks/`, posé dans `EditLineSheet` et `ChoixDestination`). iOS fait défiler la page pour montrer le champ
+    des paroles au-dessus du clavier et l'y laisse. La position se lit à la première feuille seulement et se rend
+    400 ms après la dernière fermée, sauf si la page a changé entre-temps. Deux versions d'avant, jamais
+    commitées : l'une lisait la position après le verrou de l'app installée (0) et renvoyait la page en haut, vue au
+    simulateur ; l'autre la relisait à chaque feuille, donc déjà déplacée (relecture). Le test fait défiler la page
+    comme le clavier, que Chromium n'a pas ;
+  - **pavé d'accord, « / basse »** : ses touches viennent d'elles-mêmes au-dessus des boutons collés quand on
+    l'ouvre (`scrollIntoView`), au lieu de s'ouvrir cachées dessous ;
+  - **Options d'affichage rouvertes pendant qu'elles sortent** (« Garder une copie » les ferme, on y revient
+    aussitôt) : elles repartent de leur première page, pas de la sous-page quittée ;
+  - **libellés** : sur le site la suppression demande « Supprimer cette ligne ? » (le lieu se choisit après) ; la
+    note d'une page de scan dit « La 简谱 est une image : affiche les paroles pour modifier. » ; « Ordre de mes
+    sections » d'un chant seul ne parle plus de la présidence ; sous « Version lue » du mode louange du site,
+    « Retenu sur ton compte » ;
+  - **paroles en chinois** : un caractère ajouté ou retiré ne décale plus les accords posés après lui (`setLyrics`,
+    par le début et la fin restés les mêmes). Le pinyin n'est pas recalculé : il faudrait un dictionnaire de pinyin
+    dans l'app (plusieurs centaines de Ko) ; l'alerte « N mot(s) pinyin pour M caractère(s) » reste ;
+  - **hors lot** : `Coquille` ne lit plus `window` au rendu du serveur (page Connexion) ; la mesure des pastilles
+    d'iPadOS est gardée d'un évènement à l'autre et refaite au retour au premier plan ;
+  - **hors lot, flou en haut de l'iPad** (Timothée, 18/12 : « sur l'ipad il y a toujours ce flou en haut ») : net
+    au lancement, le flou d'iOS revient au retour de la fenêtre « Ouvrir GCC » et reste jusqu'à la fermeture de
+    l'app. Rien ne change alors dans la page (défilement, hauteurs, zones sûres : sondés, identiques). Essayés au
+    simulateur, sans effet : retirer puis remettre la bande de l'heure, une bande de 12 px (WebKit lit sa couleur
+    dans le style au-delà de 10 px, par une capture de pixels en dessous ; elle mord de 4 px sur les barres de
+    l'iPad, remise à 8 px), faire défiler puis revenir, une navigation sur place, la balise `viewport`. Seul un
+    rechargement l'ôte : `BandeHeure` recharge donc la page sur iPad, app installée, quand ce retour arrive (il est
+    le seul à donner `pagehide` puis `pageshow` sans quitter la page ; l'écran d'accueil ne donne que
+    `visibilitychange`). Le lecteur rouvre son chant, à sa page (mémoire de l'app, D13). Décision déléguée, 18/12 :
+    un rechargement d'une seconde vaut mieux qu'un voile sur les barres jusqu'au prochain lancement ; se défait en
+    retirant les deux écouteurs. Rien sur iPhone, où le flou ne revient pas ;
+  - **corrigé du même coup, iPadOS** : l'iPad tourné pendant que la fenêtre « Ouvrir GCC » est ouverte laissait
+    l'app à la largeur d'avant au retour (un essai sur la balise `viewport` n'avait rien changé). Le rechargement
+    au retour la remet à la bonne largeur (vu au simulateur, capture gardée) ;
+  - **relevé, non corrigé** (hors de la retouche) : à 140 % de taille de texte sur téléphone, la première page ne
+    porte que l'Intro (la pagination garde le couplet entier) ; en prenant le Crayon sur iPad, la barre plus haute
+    de 13 px renvoie le dernier bloc d'une page pleine à la page suivante (déjà vrai avec les traits, d'avant le
+    lot) ; dans la feuille d'une ligne chinoise, une virgule peut passer seule à la ligne ; la `Coquille` rend
+    sans panneau épinglé côté serveur (sondé : aucun écart d'hydratation sur la page Connexion, seule à y passer) ;
+    sur iPad, un chant d'une page s'est montré une fois en deux pages après un aller-retour à l'écran d'accueil
+    (non reproduit en deux essais) ; `louange-tous-les-chants:159` est rouge sur téléphone, autant sur le commit
+    d'avant le lot (copie à part, 3 sur 3) : le test rouvre le menu Setlist pendant qu'il se ferme.
 
 ### Hors du lot
 
@@ -231,3 +296,4 @@ deux apps à la fois.
 | 18/12/2026 | BC-4 : libellés et soin | (ce commit) | « Ma version » du menu du chant et du panneau Outils devient « Ordre de mes sections » (我的段落顺序) ; ligne d'aide à la première prise d'Accord ou Paroles ; clavier de la feuille (Entrée, Échap, Suppr et ⌫) ; zone sûre. 6 tests ajoutés aux specs `-retouche` et `-chant-seul`, FR et ZH, vus rouges d'abord. Reste BC-5 (vérification de Timothée, simulateur iPhone et iPad) puis BC-6 sur un go à part. |
 | 18/12/2026 | Relecture du lot (une fois) | `99a4fd0` | Aucun bloquant ; corrigé : écriture avant lecture de ma partition, trait en route perdu par une retouche, ordre des choix de « Version lue », Entrée tenue, cibles de 44 px, libellé de suppression. 9 tests ajoutés (7 vus rouges ; 2 couvrent des gardes déjà justes, vus rouges en cassant le code). `app-musiciens-partage` rejoint `SPECS_GRAND_ECRAN`. |
 | 18/12/2026 | Passe finale, cinq dispositions | (ce commit) | 3 787 tests (`app-musiciens-*`, `ma-partition-*`, `louange-*`, `setlist-version`, `annotations-forscore`, `mode-louange-forscore`, `agencement-groupes`) : 3 623 réussis, 146 propres à un appareil, 18 échecs. 14 sont ceux de 4 tests déjà rouges avant le lot (`setlist-version:245`, `louange-role-regle:83` et `:173`, `louange-sections-uniques:301`) ; 4 passent relancés seuls (`annotations-forscore:959`, `app-musiciens-transitions:144`, `louange-barre-titre:137`, `louange-role-planning:489`). Vu sur capture et corrigé : l'anneau de focus du champ des paroles, rogné en haut de la feuille. Reste BC-5 (Timothée, simulateur) et BC-6. |
+| 18/12/2026 | BC-5 : vérification au simulateur et corrections | (ce commit) | iPhone 18 Pro et iPad Air 11 pouces (iOS 27.2), app installée, Safari en contre-essai ; rien d'enregistré dans la base. Corrigé, détail dans « Corrections après la vérification au simulateur » : cadres des lignes, marge des feuilles et pavé d'accord, « Annuler » de la question, position de la page après le clavier (`usePositionRendue`), flou de l'iPad et largeur au retour de « Ouvrir GCC » (rechargement), hors lot compris (Timothée : « Corrige tout même ce qui est hors lot »). Relecture une fois, quatre constats corrigés (signe de marge effacé par le filet, deux lignes d'accords voisines, position relue à chaque feuille, brouillon perdu à « Annuler »). Passe finale sur cinq dispositions : 4 102 réussis, 169 ignorés, 17 échecs, soit 14 fois les quatre rouges d'avant le lot (`setlist-version:245`, `louange-role-regle:83` et `:173`, `louange-sections-uniques:301`), deux verts relancés seuls, et `louange-tous-les-chants:159` (téléphone, rouge aussi sur le commit d'avant) ; puis `app-installee-cadre`, `app-musiciens-porte`, `ma-partition-traits` : 128 réussis. Pas vu : stylet, VoiceOver, survol et clavier matériel de l'iPad, la partition d'un autre dans le simulateur ; thème sombre, vue Plan et enchaînement vus par tests seulement (réglages suivis sur le compte). Captures : `GCCLouange-captures/bc5-simulateur-18-12/` et `bc5-apres-corrections-18-12/`. Reste BC-6 sur un go à part. |

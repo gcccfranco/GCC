@@ -356,7 +356,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   const [crayon, setCrayon] = useState(false);
   const [viseeCrayon, setViseeCrayon] = useState<CibleCrayon>("accord");
   /** « Enregistrer » d'un responsable : la retouche en attente, jusqu'au choix Pour moi / Pour tout le culte. */
-  const [aChoisir, setAChoisir] = useState<((d: Destination) => void) | null>(null);
+  const [aChoisir, setAChoisir] = useState<{ action: (d: Destination) => void; reprendre?: () => void } | null>(null);
   const [editTarget, setEditTarget] = useState<LineEditState | null>(null);
   const [savingLine, setSavingLine] = useState(false);
   const [confirmRevert, setConfirmRevert] = useState<{ itemIndex: number; destination: Destination } | null>(null);
@@ -1260,12 +1260,13 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
 
   /** « Enregistrer » : un responsable choisit Pour moi / Pour tout le culte ; sans le droit, Pour moi directement.
    *  La feuille de la ligne se ferme avant le choix (décision déléguée, session MP-3, 12/11) : empilées, les deux
-   *  feuilles se recouvraient ; la retouche est déjà dans `action`, « Annuler » la laisse de côté. */
-  function demanderDestination(action: (d: Destination) => void) {
+   *  feuilles se recouvraient ; la retouche est déjà dans `action`. « Annuler » revient à la feuille (`reprendre`,
+   *  BC-5, 18/12/2026) : avant, la retouche était perdue sans un mot. */
+  function demanderDestination(action: (d: Destination) => void, reprendre?: () => void) {
     // GCC Louange (lot BC) : la retouche est toujours pour moi ; « Pour tout le culte » reste sur le site (« Adapter »).
     if (canEdit && !app) {
       setEditTarget(null);
-      setAChoisir(() => action);
+      setAChoisir({ action, reprendre });
     } else action("moi");
   }
 
@@ -1733,8 +1734,10 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     );
   }
 
-  /** Une retouche de la ligne touchée : `fabriquer` rend le nouveau source depuis la base ; le choix du lieu se fait ici. */
-  function retoucherLigne(fabriquer: (m: EditBase) => string) {
+  /** Une retouche de la ligne touchée : `fabriquer` rend le nouveau source depuis la base ; le choix du lieu se fait ici.
+   *  `brouillon` : la ligne retouchée, que la feuille reprend si la question du lieu est annulée (une suppression
+   *  annulée garde celui d'avant) ; `apres` : la ligne instrumentale qu'on ajoutait, reprise de même. */
+  function retoucherLigne(fabriquer: (m: EditBase) => string, brouillon?: string, apres?: string) {
     if (!setlist || !editTarget) return;
     const cibleLigne = editTarget;
     const item = setlist.items[cibleLigne.itemIndex];
@@ -1742,7 +1745,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       const m = editBase(item, cibleLigne, dest);
       if (!m) return;
       await applyNewSource(cibleLigne.itemIndex, fabriquer(m), m.extra, m.mine, dest);
-    });
+    }, () => setEditTarget({ ...cibleLigne, brouillon: brouillon ?? cibleLigne.brouillon, apres }));
   }
 
   function handleSaveLine(newRaw: string) {
@@ -1759,11 +1762,11 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       // Le pinyin est désormais inline dans la ligne → la ligne séparée disparaît.
       if (m.pinyinSrcLine !== undefined) next = deleteSourceLines(next, [m.pinyinSrcLine]);
       return next;
-    });
+    }, newRaw);
   }
 
   function handleInsertAfter(newRaw: string) {
-    retoucherLigne((m) => insertSourceLineAfter(m.source, Math.max(m.srcLine, m.pinyinSrcLine ?? -1), newRaw));
+    retoucherLigne((m) => insertSourceLineAfter(m.source, Math.max(m.srcLine, m.pinyinSrcLine ?? -1), newRaw), undefined, newRaw);
   }
 
   function handleDeleteLine() {
@@ -2734,8 +2737,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
         <ChoixDestination
           open
           dateCourte={setlist.date ? new Intl.DateTimeFormat(i18n.language === "zh-CN" ? "zh-CN" : "fr-FR", { day: "numeric", month: "short" }).format(new Date(`${setlist.date}T12:00:00`)) : ""}
-          onChoisir={(d) => { const action = aChoisir; setAChoisir(null); action(d); }}
-          onClose={() => setAChoisir(null)}
+          onChoisir={(d) => { const { action } = aChoisir; setAChoisir(null); action(d); }}
+          onClose={() => { const { reprendre } = aChoisir; setAChoisir(null); reprendre?.(); }}
         />
       )}
 

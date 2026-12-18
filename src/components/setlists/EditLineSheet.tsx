@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ChordPad } from "@/components/setlists/ChordPad";
 import { useStandaloneScrollLock } from "@/hooks/useStandaloneScrollLock";
+import { usePositionRendue } from "@/hooks/usePositionRendue";
 import { transposeLabel } from "@/lib/transpose";
 import { isCJK } from "@/lib/cjk";
 import {
@@ -57,6 +58,11 @@ export type EditLineTarget = {
   srcLine?: number;
   /** Crayon : « Paroles » ouvre la feuille sur les paroles, « Accord » (défaut) sur la ligne et ses accords. */
   cible?: "accord" | "paroles";
+  /** Retouche déjà faite sur cette ligne (brute, en tonalité d'origine), que la feuille reprend en s'ouvrant : le
+   *  retour de la question « Pour moi / Pour tout le culte » du site, annulée. `raw` reste la ligne d'avant. */
+  brouillon?: string;
+  /** De même, la ligne instrumentale qu'on ajoutait après celle-ci (brute, en tonalité d'origine). */
+  apres?: string;
 };
 
 type PadTarget = { kind: "add"; offset: number } | { kind: "edit"; index: number } | null;
@@ -271,9 +277,10 @@ type SheetProps = {
 
 export function EditLineSheet({ target, saving, onClose, onSaveLine, onInsertAfter, onDeleteLine, repeatScope, onRepeatScope, passages, passage, onPassage, surLecteur }: SheetProps) {
   useStandaloneScrollLock(!!target);
+  usePositionRendue(!!target);
   return (
     <Drawer open={!!target} onOpenChange={(o) => !o && onClose()}>
-      <DrawerContent className={`max-h-[88vh] md:max-w-3xl md:mx-auto ${surLecteur ? "z-[10011]" : ""}`} overlayClassName={surLecteur ? "z-[10010]" : undefined}>
+      <DrawerContent className={`max-h-[88vh] pb-[calc(1.5rem+var(--sab,0px))] md:max-w-3xl md:mx-auto ${surLecteur ? "z-[10011]" : ""}`} overlayClassName={surLecteur ? "z-[10010]" : undefined}>
         {target && (
           <SheetBody
             // Remonte le corps à chaque changement de ligne → états réinitialisés
@@ -337,15 +344,24 @@ function SheetBody({
     [initialInstr, initial]
   );
 
-  const [draft, setDraft] = useState<EditableLine>(initial);
-  const surLesParoles = target.cible === "paroles" && !initialInstr;
-  const [mode, setMode] = useState<Mode>(initialInstr ? "instr" : surLesParoles ? "lyrics" : "line");
+  // Le point de départ de la feuille : la ligne, ou la retouche reprise (`brouillon`), dans la tonalité affichée.
+  const depart = useMemo(() => (
+    target.brouillon === undefined ? initial : transposeLine(parseEditableLine(target.brouillon, target.language), target.semitones, target.targetKey)
+  ), [target, initial]);
+  const departParts = useMemo(() => {
+    if (target.apres !== undefined) return instrumentalParts(transposeLine(parseEditableLine(target.apres, target.language), target.semitones, target.targetKey));
+    return initialInstr && depart !== initial && isInstrumentalLine(depart) ? instrumentalParts(depart) : initialParts;
+  }, [target, initialInstr, depart, initial, initialParts]);
+  const [draft, setDraft] = useState<EditableLine>(depart);
+  // Une retouche reprise se montre sur la ligne entière, là où elle a été validée.
+  const surLesParoles = target.cible === "paroles" && !initialInstr && target.brouillon === undefined;
+  const [mode, setMode] = useState<Mode>(initialInstr || target.apres !== undefined ? "instr" : surLesParoles ? "lyrics" : "line");
   const [padTarget, setPadTarget] = useState<PadTarget>(null);
   const [lyricsDraft, setLyricsDraft] = useState(surLesParoles ? initial.text : "");
   const [pinyinDraft, setPinyinDraft] = useState(surLesParoles ? initial.pinyin ?? "" : "");
-  const [instrNew, setInstrNew] = useState(false);
-  const [instrAnnotation, setInstrAnnotation] = useState(initialParts.annotation);
-  const [instrChords, setInstrChords] = useState<string[]>(initialParts.chords);
+  const [instrNew, setInstrNew] = useState(target.apres !== undefined);
+  const [instrAnnotation, setInstrAnnotation] = useState(departParts.annotation);
+  const [instrChords, setInstrChords] = useState<string[]>(departParts.chords);
   const [instrPad, setInstrPad] = useState<number | null>(null); // -1 = ajout
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -439,7 +455,8 @@ function SheetBody({
 
   return (
     <>
-      <DrawerHeader className="pb-0">
+      {/* pb-2 : la ligne qui défile sous le titre s'arrête avant lui, pas contre ses lettres. */}
+      <DrawerHeader className="pb-2">
         <DrawerTitle className="flex items-center justify-between gap-2">
           <span>{title}</span>
           {target.semitones !== 0 && (
@@ -453,9 +470,11 @@ function SheetBody({
         </DrawerTitle>
       </DrawerHeader>
 
-      {/* Zone sûre (BC-4) : les boutons restent au-dessus de la barre d'accueil de l'iPhone. */}
+      {/* Zone sûre (BC-4) : les boutons restent au-dessus de la barre d'accueil de l'iPhone. Elle est réservée, avec la
+          marge du bas, par la feuille (`pb` du tiroir) et non par ce bloc qui défile : les boutons collés du pavé
+          s'arrêtent au-dessus, et rien ne défile dessous. */}
       {/* pt-1 : la place de l'anneau de focus du premier champ, que le défilement rognait en haut. */}
-      <div ref={corps} className="px-4 pt-1 pb-[calc(1.5rem+var(--sab,0px))] overflow-y-auto">
+      <div ref={corps} className="px-4 pt-1 overflow-y-auto">
         {/* Section répétée en « Ma version » : à qui profite la retouche. */}
         {repeatScope && (
           <div className="flex items-center gap-0.5 rounded-full bg-secondary p-0.5 mb-3 w-fit">
@@ -795,10 +814,11 @@ function SheetBody({
         {confirmDelete && (
           <div data-confirmation-suppression className="mt-3 border border-destructive/40 bg-destructive/5 rounded-xl p-3 space-y-2">
             <p className="text-sm text-foreground">
-              {/* Dans l'app (lot BC) la retouche est toujours pour moi, et il n'y a pas toujours de setlist. */}
+              {/* Dans l'app (lot BC) la retouche est toujours pour moi, et il n'y a pas toujours de setlist. Sur le site, la
+                  question ne dit pas où : un responsable le choisit ensuite (« Pour moi / Pour tout le culte »). */}
               {surLecteur
                 ? t("setlists.contentEdit.deleteLineConfirmMoi")
-                : t("setlists.contentEdit.deleteLineConfirm", { defaultValue: "Supprimer cette ligne de la version de la setlist ?" })}
+                : t("setlists.contentEdit.deleteLineConfirm", { defaultValue: "Supprimer cette ligne ?" })}
             </p>
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1 h-10" onClick={() => setConfirmDelete(false)}>

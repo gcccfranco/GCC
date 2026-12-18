@@ -187,13 +187,16 @@ export function BarreAnnotation(p: {
     : colonne ? `${aDroite ? "right-full mr-2" : "left-full ml-2"} ${enBas ? "bottom-0" : "top-0"}`
     : `${enBas ? "bottom-full mb-2" : "top-full mt-2"} ${aDroite ? "right-0" : "left-0"}`;
 
+  // Outil Accord ou Paroles pris (lot BC) : les flèches ne défont que des traits, pas une retouche ; elles se grisent
+  // (décision déléguée, 18/12/2026) plutôt que d'effacer un trait qu'on ne visait pas.
+  const enRetouche = !!p.retouche?.outil;
   const annuler = (
-    <Btn label={t("performance.tools.undo")} onClick={p.onAnnuler} disabled={!p.peutAnnuler} sousBulle={sous ?? true}>
+    <Btn label={t("performance.tools.undo")} onClick={p.onAnnuler} disabled={!p.peutAnnuler || enRetouche} sousBulle={sous ?? true}>
       <Undo2 className="h-5 w-5" />
     </Btn>
   );
   const retablir = (
-    <Btn label={t("performance.tools.redo")} onClick={p.onRetablir} disabled={!p.peutRetablir} sousBulle={sous ?? true}>
+    <Btn label={t("performance.tools.redo")} onClick={p.onRetablir} disabled={!p.peutRetablir || enRetouche} sousBulle={sous ?? true}>
       <Redo2 className="h-5 w-5" />
     </Btn>
   );

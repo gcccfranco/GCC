@@ -400,6 +400,10 @@ connectées.
   Une page qui était en haut y revient (`RotationEnHaut.tsx`).
 - **Marge du bas (C5)** : `MargeBasRetenue.tsx` garde la plus grande valeur vue pour cette taille de fenêtre ; toutes les
   marges du bas lisent `--sab`.
+- **Flou au retour de « Ouvrir GCC », iPad (18/12/2026)** : le flou revenait à ce retour et restait jusqu'à la fermeture
+  de l'app, la page elle-même inchangée. `BandeHeure.tsx` recharge la page à ce retour (`pagehide` puis `pageshow`),
+  ce qui remet aussi la bonne largeur quand l'iPad a tourné entre-temps. Essais et raisons :
+  `spec-ma-version-gcc-louange.md`, « Corrections après la vérification au simulateur ».
 
 ## Signalé par Timothée le 17/12/2026 au soir : à reproduire sur le Mac, sans corriger
 

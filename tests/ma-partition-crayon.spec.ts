@@ -149,6 +149,79 @@ test("un musicien sans droit retouche au Crayon : sa partition s'écrit, elle se
   await expect(lue(page, "planait")).toHaveCount(0);
 });
 
+test.describe("BC-5, iPhone et iPad : la page derrière les feuilles revient à sa place après le clavier", () => {
+  // Vu au simulateur : le clavier fait défiler la page pour montrer le champ des paroles, et l'y laisse. Chromium n'a pas
+  // ce clavier : le test fait défiler la page comme lui, feuille ouverte. Sans `usePositionRendue` la page reste
+  // déplacée ; relue à chaque feuille (première version), la position déplacée était celle rendue après la question.
+  const clavier = (page: Page) => page.evaluate(() => window.scrollTo(0, window.scrollY + 120));
+  const position = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
+  async function ouvrirLaLigne(page: Page): Promise<number> {
+    await basculerMode(page);
+    await page.getByRole("button", { name: "Paroles", exact: true }).click();
+    await ligne(page, "planait").evaluate((el) => window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - 200));
+    const y = await position(page);
+    expect(y, "la page défile jusqu'à la ligne").toBeGreaterThan(50);
+    await ligne(page, "planait").click();
+    const champ = feuille(page).locator("textarea");
+    await champ.fill((await champ.inputValue()).replace("planait", "flottait"));
+    await clavier(page);
+    expect(await position(page), "le clavier a déplacé la page").toBe(y + 120);
+    await feuille(page).getByRole("button", { name: "Valider", exact: true }).click();
+    return y;
+  }
+
+  test("la ligne, la question, « Annuler », la feuille, « Annuler » : la page est revenue, rien n'est écrit", async ({ page }) => {
+    const db = await ouvrirSetlist(page, RESPONSABLE, "crayon-a");
+    const y = await ouvrirLaLigne(page);
+    await feuille(page).getByRole("button", { name: "Valider", exact: true }).click();
+    const choix = page.locator("[data-choix-destination]");
+    await expect(choix).toBeVisible();
+    await choix.getByRole("button", { name: "Annuler", exact: true }).click();
+    await expect(feuille(page).getByText("flottait")).toBeVisible();
+    await feuille(page).getByRole("button", { name: "Annuler", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect.poll(() => position(page), { message: "feuilles fermées : la page est où elle était avant le clavier" }).toBe(y);
+    expect(db.writes.filter((w) => w.path.startsWith("setlists") || w.path.startsWith("partitions/"))).toEqual([]);
+  });
+
+  test("la question, « Enregistrer » : la page revient sur la ligne retouchée", async ({ page }) => {
+    await ouvrirSetlist(page, RESPONSABLE, "crayon-a");
+    const y = await ouvrirLaLigne(page);
+    await feuille(page).getByRole("button", { name: "Valider", exact: true }).click();
+    await choisirDestination(page, "moi");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(ligne(page, "flottait")).toBeVisible();
+    await expect.poll(() => position(page)).toBe(y);
+  });
+});
+
+test("BC-5, relecture : « Annuler » de la question garde la retouche après une suppression annulée, et reprend une ligne instrumentale ajoutée", async ({ page }) => {
+  const db = await ouvrirSetlist(page, RESPONSABLE, "crayon-a");
+  await basculerMode(page);
+  await retoucherParoles(page, "planait", (v) => v.replace("planait", "flottait"));
+  const choix = page.locator("[data-choix-destination]");
+  await choix.getByRole("button", { name: "Annuler", exact: true }).click();
+  await expect(feuille(page).getByText("flottait")).toBeVisible();
+  // Supprimer la ligne, puis renoncer à la question : la retouche d'avant est toujours dans la feuille.
+  await feuille(page).getByRole("button", { name: "Supprimer la ligne" }).click();
+  await feuille(page).locator("[data-confirmation-suppression]").getByRole("button", { name: "Supprimer", exact: true }).click();
+  await expect(choix).toBeVisible();
+  await choix.getByRole("button", { name: "Annuler", exact: true }).click();
+  await expect(feuille(page).getByText("flottait")).toBeVisible();
+  // Une ligne instrumentale ajoutée après, puis la question annulée : la feuille la reprend, prête à être validée.
+  await feuille(page).getByRole("button", { name: "+ Ligne instrumentale après" }).click();
+  await feuille(page).getByRole("button", { name: "G", exact: true }).first().click();
+  await feuille(page).getByRole("button", { name: "Valider l'accord" }).click();
+  await feuille(page).getByRole("button", { name: "Valider", exact: true }).click();
+  await expect(choix).toBeVisible();
+  await choix.getByRole("button", { name: "Annuler", exact: true }).click();
+  await expect(feuille(page).getByText("Ligne instrumentale")).toBeVisible();
+  expect(db.writes.filter((w) => w.path.startsWith("setlists") || w.path.startsWith("partitions/")), "rien d'écrit").toEqual([]);
+  await feuille(page).getByRole("button", { name: "Valider", exact: true }).click();
+  await choisirDestination(page, "moi");
+  await expect.poll(() => String(db.doc(`partitions/${RESPONSABLE.uid}__abba-pere`)?.content ?? ""), { message: "la ligne instrumentale est ajoutée après la ligne" }).toMatch(/planait sur la \[A\]terre,\n\[G\]/);
+});
+
 test("un responsable enregistre « Pour tout le culte » : l'item porte la retouche, les partitions personnelles restent intactes", async ({ page, browser }) => {
   // La partition déposée de la musicienne : une autre ligne retouchée.
   const sienne = { ownerUid: MUSICIEN.uid, ownerName: "Nadège T.", base: ABBA, content: ABBA.replace("Bien a[F#m]vant", "Bien a[F#m]vant tout"), structure: null, key: null, traits: [], sharedWith: [], sharedTraits: false };
@@ -164,6 +237,12 @@ test("un responsable enregistre « Pour tout le culte » : l'item porte la retou
   await expect(choix.getByText("Pour tout le culte du 21 sept.")).toBeVisible();
   await expect(choix.getByText("Tout le monde la lit.")).toBeVisible();
   await capture(page, "crayon-choix-destination");
+  // BC-5 : « Annuler » revient à la feuille avec la retouche (avant, elle était perdue sans un mot).
+  await choix.getByRole("button", { name: "Annuler", exact: true }).click();
+  await expect(choix).toBeHidden();
+  await expect(feuille(page).getByText("flottait")).toBeVisible();
+  expect(db.writes.filter((w) => w.path.startsWith("setlists") || w.path.startsWith("partitions/")), "rien d'écrit tant que le lieu n'est pas choisi").toEqual([]);
+  await feuille(page).getByRole("button", { name: "Valider", exact: true }).click();
   await choisirDestination(page, "culte");
 
   await expect.poll(() => (db.doc("setlists/crayon-a")!.items as { contentOverride?: string }[])[0].contentOverride ?? "").toContain("flottait");

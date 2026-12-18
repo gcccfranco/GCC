@@ -28,13 +28,14 @@ function lireCible(segments: string[], relecture: number): Cible | null {
   return quoi === "chants" ? { type: "chant", slug: v, cle: `chant:${v}` } : { type: "setlist", id: v, cle: `setlist:${v}:${relecture}` };
 }
 
-const lireEpingle = () => window.innerWidth >= 1000 && window.innerWidth > window.innerHeight;
+// `typeof window` : la page Connexion passe sans garde, donc par le rendu du serveur (« window is not defined » relevé le 18/12).
+const lireEpingle = () => typeof window !== "undefined" && window.innerWidth >= 1000 && window.innerWidth > window.innerHeight;
 
 /** Ce qui reste en place d'une adresse à l'autre dans `/musiciens` (docs/spec-app-musiciens.md, § 8, groupe 1) : le
  *  panneau Chants ou Setlists, et le chant affiché. Le chant demandé se prépare dans une seconde couche, cachée, et
  *  remplace l'ancien d'un coup quand sa première page est prête. Les pages `chants/[slug]`, `setlists/[id]` et l'accueil
  *  ne rendent donc rien : c'est ici qu'on lit l'adresse. Les pages Outils s'affichent normalement (`children`).
- *  Monté sous la garde d'accès, donc dans le navigateur seulement. */
+ *  Monté sous la garde d'accès, qui ne laisse passer que la page Connexion au rendu du serveur. */
 export function Coquille({ children }: { children: ReactNode }) {
   const router = useRouter();
   // Les segments, pas l'adresse : sur `musiciens.<domaine>`, l'accueil est servi à `/` (proxy).

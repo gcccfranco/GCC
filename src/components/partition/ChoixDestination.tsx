@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
+import { usePositionRendue } from "@/hooks/usePositionRendue";
 
 export type Destination = "moi" | "culte";
 
@@ -18,6 +19,7 @@ export function ChoixDestination({ open, dateCourte, onChoisir, onClose }: {
 }) {
   const { t } = useTranslation();
   const [d, setD] = useState<Destination>("moi");
+  usePositionRendue(open);
   const ligne = (v: Destination, titre: string, aide: string) => (
     <label
       className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-3 ${d === v ? "border-foreground bg-secondary" : "border-border"}`}

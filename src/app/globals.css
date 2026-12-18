@@ -1317,3 +1317,52 @@
    SongListClient (`--index-entete`) ; 152 px avant la mesure. Sans cela il passait sur l'avatar et le sélecteur au
    téléphone, et Safari le coupait au bord de la carte en deux volets (C10). */
 :root[data-nav2] .index-az-colonne { --index-bande-haut: var(--index-entete, calc(var(--sat) + 152px)); }
+
+/* Lecteur de GCC Louange, Crayon › Accord ou Paroles (lot BC, BC-5) : les cadres des lignes à retoucher. La mise en page
+   ne bouge pas en prenant l'outil (les pages ne se recoupent pas, les traits restent sur leur ligne) : rien ici ne prend
+   de place. Un cadre par section, un filet entre deux lignes, posés dans l'interligne (mesuré le 18/12/2026 : les
+   accords montent jusqu'au bord haut de la ligne, les jambages s'arrêtent 7 px avant le bas en français, au bord en
+   chinois). L'ancien cadre, tracé 2 px à l'intérieur de chaque ligne, barrait le haut des accords. */
+.cadres-lecteur [data-ligne-crayon] { position: relative; margin-block: 0; border: 0; }
+.cadres-lecteur :has(> [data-ligne-crayon]) { position: relative; }
+.cadres-lecteur :has(> [data-ligne-crayon])::after {
+  content: "";
+  position: absolute;
+  inset: -3px -6px -2px;
+  border: 1px dashed hsl(var(--primary) / 0.4);
+  border-radius: 6px;
+  pointer-events: none;
+}
+/* Le filet se dessine en `::after`, par un fond : `::before` porte déjà le signe d'une ligne retouchée
+   (`[data-marque]`), qu'un filet posé là effaçait (relecture du 18/12/2026). */
+.cadres-lecteur { --filet-cadre: repeating-linear-gradient(to right, hsl(var(--primary) / 0.4) 0 3px, transparent 3px 5px); }
+.cadres-lecteur [data-ligne-crayon] + [data-ligne-crayon]::after {
+  content: "";
+  position: absolute;
+  inset: -2px 0 auto;
+  height: 1px;
+  background: var(--filet-cadre);
+  pointer-events: none;
+}
+/* Une ligne d'accords seuls ne fait que 14 px de haut : sa zone de toucher déborde, jusqu'à 44 px quand rien ne la
+   borde (une Intro d'une ligne), de 6 px seulement du côté d'une ligne de paroles pour ne pas lui prendre sa place,
+   et pas du tout sur une autre ligne d'accords seuls (la seconde, au-dessus dans la pile, prenait le bas de la
+   première). Son filet se dessine dans cette même zone, à la même hauteur que les autres. */
+.cadres-lecteur [data-ligne-accords]::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+  height: auto;
+  z-index: 1;
+  background: none;
+  pointer-events: auto;
+}
+.cadres-lecteur [data-ligne-crayon] + [data-ligne-accords]::after { background: var(--filet-cadre) 0 4px / 100% 1px no-repeat; }
+.cadres-lecteur [data-ligne-accords]:first-child::after { top: -15px; }
+.cadres-lecteur [data-ligne-accords]:last-child::after { bottom: -15px; }
+.cadres-lecteur [data-ligne-accords] + [data-ligne-accords]::after { top: -2px; background-position: 0 0; }
+.cadres-lecteur [data-ligne-accords]:has(+ [data-ligne-accords])::after { bottom: 0; }
+/* Sans `:has()` (avant iOS 15.4) : l'ancien cadre, ligne par ligne. */
+@supports not selector(:has(*)) {
+  .cadres-lecteur [data-ligne-crayon] { outline: 1px dashed hsl(var(--primary) / 0.4); outline-offset: -2px; }
+}

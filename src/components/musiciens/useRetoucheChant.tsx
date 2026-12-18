@@ -292,7 +292,7 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
     choisirLecture: (_slug: string, valeur: string) => mp.choisir(slug, valeur),
     retouche,
     /** « Ma version » du menu du chant : l'ordre de mes sections. */
-    ouvrirOrdre: () => { if (ast) setOrdre({ ast, structure: mienne?.structure ?? null, presidency: null }); },
+    ouvrirOrdre: () => { if (ast) setOrdre({ ast, structure: mienne?.structure ?? null, presidency: null, chantSeul: true }); },
     ouvrirPartage: () => setPartage(true),
     traits,
     traitsChanges,

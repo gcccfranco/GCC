@@ -33,7 +33,7 @@ export function JianpuChordSheet({
   useStandaloneScrollLock(true);
   return (
     <Drawer open onOpenChange={(o) => !o && onFermer()}>
-      <DrawerContent className="max-h-[88vh] md:max-w-lg md:mx-auto">
+      <DrawerContent className="max-h-[88vh] pb-[calc(0.75rem+var(--sab,0px))] md:max-w-lg md:mx-auto">
         <DrawerHeader className="pb-1">
           <DrawerTitle className="flex items-center justify-between gap-2">
             <span>{t("setlists.contentEdit.addChord", { defaultValue: "Accord" })}</span>
@@ -47,7 +47,9 @@ export function JianpuChordSheet({
             )}
           </DrawerTitle>
         </DrawerHeader>
-        <div className="px-4 pb-6 overflow-y-auto">
+        {/* La marge du bas est sur la feuille, sauf 12 px que la marge négative des boutons collés du pavé (ChordPad)
+            reprend : sans eux le pavé défilait de 12 px au repos. */}
+        <div className="px-4 pb-3 overflow-y-auto">
           <ChordPad initial={accord} onSubmit={onValider} onCancel={onFermer} />
           {onEffacer && (
             <button

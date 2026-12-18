@@ -580,7 +580,7 @@
       "addInstrumental": "+ 在此行后加间奏行",
       "deleteLine": "删除此行",
       "deleteLineConfirmMoi": "从你的版本中删除这一行？",
-      "deleteLineConfirm": "从这份敬拜单的版本中删除此行？",
+      "deleteLineConfirm": "删除这一行？",
       "deleteLineYes": "删除",
       "lyricsRequired": "歌词不能为空。",
       "annotation": "注释（x2、琶音、仅钢琴…）",
@@ -609,6 +609,7 @@
       "revertConfirm": "你对这首诗歌的版本将会丢失。主领的敬拜单不受影响。",
       "sections": "段落",
       "sectionsHint": "选择你要看的段落及其顺序，仅对你自己有效。结构条和列表仍显示主领的结构。",
+      "sectionsHintSeul": "选择你要看的段落及其顺序，仅对你自己有效。",
       "reset": "重置",
       "save": "保存"
     }
@@ -872,7 +873,7 @@
     "retouche": {
       "bouton": "修改和弦与歌词",
       "tracer": "回到画笔",
-      "scan": "切换到歌词才能修改。",
+      "scan": "简谱是图片：显示歌词才能修改。",
       "plan": "显示歌词才能修改。",
       "afficherParoles": "显示歌词",
       "partagee": "你在看{{nom}}的谱：先保存一份才能修改。",

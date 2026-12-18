@@ -13,7 +13,7 @@ export const BAS_PASTILLES = 60;
 
 /** App installée sur iPad (`navigator.standalone`, écran d'au moins 700 pt de petit côté) dont la fenêtre est plus
  *  étroite que l'écran : les pastilles sont là. En plein écran, sur iPhone, dans un navigateur : 0. */
-function lire(): number {
+function mesurer(): number {
   const installee = (navigator as Navigator & { standalone?: boolean }).standalone === true;
   if (!installee) return 0;
   const cotes = [window.screen.width, window.screen.height];
@@ -23,12 +23,23 @@ function lire(): number {
   return window.innerWidth < largeurEcran - 1 ? PLACE_PASTILLES : 0;
 }
 
+// La mesure est gardée d'un évènement à l'autre : pendant une rotation, WebKit rend deux largeurs différentes à deux
+// lectures de suite, et React le reproche à un instantané qui change sans évènement (« getSnapshot should be cached »,
+// relevé au simulateur le 18/12/2026). Le retour au premier plan remesure aussi : iPadOS ne prévient pas toujours une
+// app couverte par une autre fenêtre (« Ouvrir GCC ») que l'écran a tourné.
+let mesure: number | null = null;
+const lire = () => (mesure ??= mesurer());
+
 function abonner(prevenir: () => void) {
-  window.addEventListener("resize", prevenir);
-  window.screen.orientation?.addEventListener("change", prevenir);
+  const remesurer = () => { mesure = mesurer(); prevenir(); };
+  window.addEventListener("resize", remesurer);
+  window.screen.orientation?.addEventListener("change", remesurer);
+  document.addEventListener("visibilitychange", remesurer);
   return () => {
-    window.removeEventListener("resize", prevenir);
-    window.screen.orientation?.removeEventListener("change", prevenir);
+    window.removeEventListener("resize", remesurer);
+    window.screen.orientation?.removeEventListener("change", remesurer);
+    document.removeEventListener("visibilitychange", remesurer);
+    mesure = null;
   };
 }
 

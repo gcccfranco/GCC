@@ -1099,6 +1099,8 @@ export function SectionView({ section, language, showChords, showPinyin, useJian
                 data-retouche={m?.retouche}
                 // Lot BC : le lecteur de GCC Louange y accroche son cadre (sans changer la hauteur de la ligne) et y garde les traits.
                 data-ligne-crayon
+                // Accords seuls (Intro) : la ligne est basse, le lecteur lui donne une cible plus haute (globals.css, `cadres-lecteur`).
+                data-ligne-accords={sansParoles(line.tokens) ? "" : undefined}
                 {...repere}
                 onClick={() => onLineSelect!(line, section.uid)}
                 onKeyDown={(e) => e.key === "Enter" && onLineSelect!(line, section.uid)}

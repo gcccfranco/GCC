@@ -51,6 +51,13 @@ export function OptionsAffichage(props: {
   useEffect(() => { fermerRef.current = onFermer; }, [onFermer]);
   const colonne = useRef<HTMLDivElement>(null);
   const sort = useMaPhase() === "sort";
+  // Rouvertes pendant qu'elles sortent (« Garder une copie » les ferme, on y revient aussitôt) : elles repartent de leur
+  // première page, pas de la sous-page quittée (relevé le 18/12/2026 : `app-musiciens-partage` y restait bloqué).
+  const [sortait, setSortait] = useState(false);
+  if (sort !== sortait) {
+    setSortait(sort);
+    if (!sort) setSous(null);
+  }
   useEffect(() => {
     if (sort) return;
     colonne.current?.querySelector<HTMLElement>("button")?.focus();
