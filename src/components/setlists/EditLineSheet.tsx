@@ -439,7 +439,7 @@ function SheetBody({
 
   return (
     <>
-      <DrawerHeader className="pb-1">
+      <DrawerHeader className="pb-0">
         <DrawerTitle className="flex items-center justify-between gap-2">
           <span>{title}</span>
           {target.semitones !== 0 && (
@@ -454,7 +454,8 @@ function SheetBody({
       </DrawerHeader>
 
       {/* Zone sûre (BC-4) : les boutons restent au-dessus de la barre d'accueil de l'iPhone. */}
-      <div ref={corps} className="px-4 pb-[calc(1.5rem+var(--sab,0px))] overflow-y-auto">
+      {/* pt-1 : la place de l'anneau de focus du premier champ, que le défilement rognait en haut. */}
+      <div ref={corps} className="px-4 pt-1 pb-[calc(1.5rem+var(--sab,0px))] overflow-y-auto">
         {/* Section répétée en « Ma version » : à qui profite la retouche. */}
         {repeatScope && (
           <div className="flex items-center gap-0.5 rounded-full bg-secondary p-0.5 mb-3 w-fit">
