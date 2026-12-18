@@ -1,7 +1,8 @@
 # Ma version dans GCC Louange (BC)
 
-Statut : **BC-1 à BC-6 faites le 18/12/2026** (table d'Avancement en fin de document). Reste le regard de Timothée sur
-son Mac pour BC-6, ce qui est à décider (« Reste à décider ») et la mise en ligne, sur un ordre à part. Le cadrage du
+Statut : **BC-1 à BC-6 faites le 18/12/2026** (table d'Avancement en fin de document). **BC-7** (Harmonie quitte le
+site, calque 简谱 et conflits dans l'app) : spec écrite le 18/12/2026, en attente du go. Reste le regard de Timothée sur son
+Mac pour BC-6 et la mise en ligne, sur un ordre à part. Le cadrage du
 17/12 (ci-dessous) reste valable ; la spec complète commence à « Spec du 18/12/2026 ».
 
 ## Demande (Timothée, 17/12/2026, mots gardés)
@@ -342,6 +343,57 @@ site. Trois réponses possibles, par geste :
 
 Autre point : tant que `NEXT_PUBLIC_APP_MUSICIENS` est éteint, la setlist du site n'a pas de bouton vers GCC Louange
 (voir la première décision de BC-6).
+
+### BC-7 : Harmonie quitte le site, deux gestes reviennent dans l'app (spec du 18/12/2026, en attente du go)
+
+Réponse de Timothée à « Reste à décider » (18/12/2026, ses mots) : « Je pense que sur GCC l'harmonie tu peux la supprimer
+et juste laisser harmonie pour les musiciens et je suis ok pour le 2 et 3 ».
+
+Ce que ça tranche :
+- **n° 1, « Essayer dans Ma version »** : sans objet sur le site, Harmonie le quitte. Pas reconstruit dans l'app (non
+  demandé) ; à rouvrir si le besoin revient.
+- **n° 2, accords du calque 简谱 pour moi** et **n° 3, régler un conflit** : à construire dans GCC Louange.
+- **n° 4 et n° 5** (« Passer au culte », « Revenir à la présidence », tonalité de ma partition sur la page du chant,
+  PDF « Ma version ») : non retenus, donc abandonnés. À dire si « Revenir à la présidence » (effacer mes retouches
+  d'un chant) doit quand même revenir : l'app sait lire la version du culte, pas effacer la sienne.
+
+**Ce qui existe aujourd'hui** (relevé dans le code) :
+- Dans GCC Louange, Harmonie est déjà là : Outils › Harmonie, Théorie musicale, RD-2000 (`/musiciens/harmonie/…`), et
+  les « Idées d'harmonie » du chant joué (`VoletHarmonieLouange`).
+- Sur le site, il reste : le bouton « Harmonie » de la page d'un chant (colonne ou feuille des idées, ligne « Idées
+  d'harmonie » de la marge Affichage), la puce « Harmonie » de chaque chant d'une setlist (`IdeesDuChant`, avec la
+  modulation « pour tout le culte » de qui règle la setlist), « Ici » sur un accord touché, les étiquettes de section
+  sur un scan 简谱, et les pages `/harmonie`, `/harmonie/cours`, `/harmonie/rd2000`.
+- Les pages et l'entrée de navigation suivent déjà l'interrupteur du retrait (`NEXT_PUBLIC_APP_MUSICIENS`, T9 de
+  `spec-app-musiciens.md`) : allumé, elles renvoient vers l'app. Les boutons des pages chant et setlist, eux, restent.
+
+**BC-7a. Harmonie quitte le site.**
+- Page d'un chant et page d'une setlist : plus de bouton ni de puce « Harmonie », plus de colonne ni de feuille des
+  idées, plus de « Ici », plus d'étiquettes de section sur le scan. « Accords » (toucher un accord ouvre sa fiche) reste.
+- Les pages `/harmonie…` du site : inchangées par cette tranche, elles partent avec l'interrupteur du retrait.
+  **Proposition, à confirmer** : ne pas les retirer deux fois ; si Timothée veut qu'elles partent tout de suite, c'est
+  une ligne de plus.
+- Sans interrupteur, comme BC-6 (proposition) : un retrait décidé n'attend pas le retrait du mode louange.
+- **Perdu au passage, à savoir** : la modulation appliquée à la setlist depuis une idée (qui règle le culte, panneau
+  Harmonie de la setlist). Elle reste faisable à la main dans « Modifier » (升调 d'une section).
+- Rien ne change dans l'app. `HarmonieDuChant` reste (l'app s'en sert) ; `IdeesDuChant` part.
+
+**BC-7b. Les accords du calque 简谱, pour moi, dans l'app.**
+- Aujourd'hui, sur une page de scan, Accord et Paroles sont grisés (« La 简谱 est une image : affiche les paroles pour
+  modifier »). Après : **Accord** s'allume sur un scan ; un accord touché ouvre le pavé d'accord, comme sur le site
+  avant BC-6 ; la retouche s'écrit dans ma partition (`jianpuChords`), jamais dans la setlist. Paroles reste grisé.
+- Mêmes gardes que BC-1 : ma partition lue, je lis la mienne (sinon « Lire ma partition »), file d'attente hors ligne.
+
+**BC-7c. Régler un conflit dans l'app.**
+- Sous « Le chant a changé ici », les deux boutons « Garder la mienne » et « Prendre celle du chant », avec la même
+  écriture que le site (`resoudreConflit`).
+- **Proposition** : seulement Crayon ouvert sur « Modifier accords et paroles », pour qu'un toucher de travers en
+  jouant ne décide rien (règle de BC-1). Hors du Crayon, la mention reste, sans boutons.
+
+**Tests** : une spec par tranche, vue rouge d'abord ; BC-7a en absence sur le site et présence dans l'app (Navigation
+2.0), les specs `harmonie-*` du site converties ou portées vers l'app ; BC-7b et BC-7c dans `app-musiciens-*`, FR et
+ZH ; téléphone et tablette pendant le travail, une passe sur cinq dispositions à la fin, le relecteur une fois.
+**À coder dans une session neuve** (celle-ci a fait BC-6 de bout en bout).
 
 ### Hors du lot
 
