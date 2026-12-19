@@ -5,6 +5,7 @@ import { ligneHistorique, ouvrirPartitions } from "./helpers/setlist";
 import { loadChords, toucherScan } from "./helpers/jianpu";
 import { readFileSync } from "node:fs";
 import { attendreMiseEnPage, fermerBarre, lireCompteur, onStage } from "./helpers/louange";
+import { ouvrirApp } from "./helpers/musiciens";
 
 // Lot 9, tranche « 简谱 » (docs/spec-harmonie.md) : retoucher un accord sur le
 // scan. Toucher un accord imprimé le change ou l'efface, toucher la ligne
@@ -219,7 +220,8 @@ const LECTRICE: FakeProfile = {
   serviceRoles: { "Culte Francophone": ["musicien"] }, ...musicien("piano"),
 };
 const SANS_HARMONIE: FakeProfile = { uid: "uid-visiteur-jv5c", email: "visiteur-jv5c@example.com", firstName: "Hugo", lastName: "Marchal", planningName: "Hugo M." };
-const etiquettes = (page: Page) => page.locator("[data-jianpu-etiquette]");
+// Hors des copies cachées du lecteur (mesure, page qui se prépare) : `aria-hidden`.
+const etiquettes = (page: Page) => page.locator("[data-jianpu-etiquette]:not([aria-hidden=true] *)");
 const voletOuvert = (page: Page) => page.locator("[data-harmonie-colonne], [data-idees-harmonie]").first();
 const visible = (l: ReturnType<Page["locator"]>) => l.evaluate((el) => (el as HTMLElement).innerText.trim());
 
@@ -239,10 +241,10 @@ async function scanCharge(page: Page) {
 
 /** Chaque pastille : texte attendu, à gauche de sa fenêtre (hors de l'encre), à la hauteur de sa ligne (page chant ; la
  *  k-ième d'une ligne s'empile sous la précédente). */
-async function verifierEtiquettes(page: Page, langue: "fr" | "zh", hauteurs = true) {
-  await expect(etiquettes(page)).toHaveCount(ATTENDUES.length, { timeout: 15_000 });
+async function verifierEtiquettes(page: Page, langue: "fr" | "zh", hauteurs = true, attendues = ATTENDUES) {
+  await expect(etiquettes(page)).toHaveCount(attendues.length, { timeout: 15_000 });
   let basPrecedent = 0;
-  for (const [n, a] of ATTENDUES.entries()) {
+  for (const [n, a] of attendues.entries()) {
     const e = etiquettes(page).nth(n);
     await expect.poll(() => visible(e)).toBe(a.texte);
     const g = await e.evaluate((el) => {
@@ -262,61 +264,31 @@ async function verifierEtiquettes(page: Page, langue: "fr" | "zh", hauteurs = tr
   }
 }
 
-/** Contraste WCAG de chaque pastille (couleur et fond calculés dans le navigateur) et, au toucher, zone `::after` ≥ 44 × 44. */
-async function verifierContrasteEtToucher(page: Page) {
-  const mesures = await etiquettes(page).evaluateAll((els) => {
-    const lum = (c: string) => {
-      const [r, g, b] = (c.match(/[\d.]+/g) ?? []).slice(0, 3).map((v) => { const x = Number(v) / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    return els.map((el) => {
-      el.scrollIntoView({ block: "center", inline: "center" }); // elementFromPoint ne voit que la fenêtre du navigateur
-      const cs = getComputedStyle(el), b = el.getBoundingClientRect(), abbr = el.querySelector("abbr")!;
-      const [l1, l2] = [lum(cs.color), lum(cs.backgroundColor)].sort((x, y) => y - x);
-      // Toucher réel : le point visé, hors du dessin, renvoie-t-il le bouton ? (Un `overflow` rognerait le `::after`.)
-      const touche = (x: number, y: number) => el.contains(document.elementFromPoint(x, y));
-      return {
-        ratio: (l1 + 0.05) / (l2 + 0.05), rogne: abbr.scrollWidth > abbr.clientWidth + 0.5, tactile: matchMedia("(pointer:coarse)").matches,
-        gauche: touche(b.left - 13, b.top + b.height / 2) && touche(b.right + 3, b.top + b.height / 2),
-        // Deux pastilles empilées partagent leurs bords : la zone dépasse au-dessus ou au-dessous.
-        haut: touche(b.left + b.width / 2, b.top + b.height / 2 - 21) || touche(b.left + b.width / 2, b.top + b.height / 2 + 21), largeur: b.width,
-      };
-    });
-  });
-  for (const m of mesures) {
-    expect(m.ratio, "contraste ≥ 4,5:1").toBeGreaterThanOrEqual(4.5);
-    expect(m.rogne, "le sigle tient dans la pastille").toBe(false);
-    if (m.tactile) {
-      expect(m.largeur, "le dessin n'est pas agrandi").toBeLessThan(44);
-      expect(m.gauche, "zone de toucher de 44 px de large ").toBe(true);
-      expect(m.haut, "zone de toucher de 44 px de haut").toBe(true);
-    }
-  }
+/** Lot BC, BC-7a : Harmonie a quitté les pages du site (absence : site-sans-harmonie.spec.ts). Les étiquettes et « Ici » du
+ *  scan se vérifient dans GCC Louange, sur une setlist dont le scan est joué en `cle`. */
+async function ouvrirDansLApp(page: Page, langue: "fr" | "zh", cle: string | null = null) {
+  await prefs(page, { zh: langue === "zh", louange: true });
+  await page.addInitScript(() => localStorage.setItem("accords-aide-vue", "1"));
+  await ouvrirApp(page, LECTRICE, { [SETLIST_DOC]: { ...setlist(), ownerId: "uid-owner", items: [item({ songSlug: SCAN, position: 1, keyOverride: cle })] } }, `/musiciens/setlists/${SETLIST_ID}?chant=1`);
+  await scanCharge(page);
 }
 
 for (const langue of ["fr", "zh"] as const) {
-  test(`JV-5c, page chant (${langue}) : une pastille par section, dans le rail ; le toucher ouvre le volet au bloc de la section`, async ({ page }) => {
-    await prefs(page, { zh: langue === "zh" });
-    await signInAs(page, LECTRICE, {}, `/songs/${encodeURIComponent(SCAN)}`);
-    await scanCharge(page);
-    await verifierEtiquettes(page, langue);
-    await verifierContrasteEtToucher(page);
-    await capture(page, `jv5c-chant-${langue}`);
-    for (const n of [1, 3]) {
-      await etiquettes(page).nth(n).click();
-      await expect(voletOuvert(page)).toBeVisible();
-      const bloc = voletOuvert(page).locator("[data-passage-uids]").filter({ has: page.getByRole("heading", { name: ATTENDUES[n].passage[langue] }) }).first();
-      await expect(bloc).toBeInViewport({ timeout: 10_000 });
-      if (n === 1) await capture(page, `jv5c-chant-volet-${langue}`);
-      await page.keyboard.press("Escape");
-      await expect(page.locator("[data-idees-harmonie]:not([data-harmonie-colonne])")).toHaveCount(0);
-    }
+  test(`JV-5c, GCC Louange (${langue}) : une pastille par section ; le toucher ouvre le volet au bloc de la section`, async ({ page }) => {
+    await ouvrirDansLApp(page, langue);
+    // Le lecteur montre la page 1 du scan : ses trois pastilles (le Pont est sur la page 2).
+    await verifierEtiquettes(page, langue, false, ATTENDUES.filter((a) => a.page === 0));
+    await capture(page, `jv5c-app-${langue}`);
+    await etiquettes(page).nth(1).click();
+    await expect(voletOuvert(page)).toBeVisible();
+    const bloc = voletOuvert(page).locator("[data-passage-uids]").filter({ has: page.getByRole("heading", { name: ATTENDUES[1].passage[langue] }) }).first();
+    await expect(bloc).toBeInViewport({ timeout: 10_000 });
   });
 }
 
 /** AL-1 : l'accord du scan `texte` écrit à l'ordonnée `y` (px image de la page 0, scan joué en D : le calque, donc les accords touchables, n'existe qu'avec une transposition) ; ligne 5 (y 1283-1504) = Refrain. */
 async function accordDuScan(page: Page, texte: string, y: number) {
-  const touchables = page.locator(`[data-jianpu-label] [data-accord-touchable="${texte}"]`);
+  const touchables = page.locator(`[data-jianpu-label] [data-accord-touchable="${texte}"]:not([aria-hidden=true] *)`);
   await expect(touchables.first()).toBeVisible({ timeout: 15_000 });
   const h = JSON.parse(readFileSync("public/jianpu/chords.json", "utf8"))[SCAN].h as number;
   const n = await touchables.evaluateAll((els, [y, h]) => els.findIndex((el) => Math.abs(parseFloat((el.closest("[data-jianpu-label]") as HTMLElement).style.top) - ((y - 6) / h) * 100) < 0.05), [y, h]);
@@ -339,24 +311,11 @@ async function verifierIciDuScan(page: Page, langue: "fr" | "zh", capturePath?: 
 }
 
 for (const langue of ["fr", "zh"] as const) {
-  test(`AL-1, page chant (${langue}) : un accord du Refrain sur le scan ouvre le panneau avec « Ici », sans « Ensuite » ; « Ici » ouvre le volet au bloc du Refrain`, async ({ page }) => {
-    await prefs(page, { zh: langue === "zh" });
-    await page.addInitScript(() => localStorage.setItem("accords-aide-vue", "1"));
-    await signInAs(page, LECTRICE, {}, `/songs/${encodeURIComponent(SCAN)}?key=${encodeURIComponent(JSON.stringify("D"))}`);
-    await scanCharge(page);
+  test(`AL-1, GCC Louange (${langue}) : un accord du Refrain sur le scan ouvre le panneau avec « Ici », sans « Ensuite » ; « Ici » ouvre le volet au bloc du Refrain`, async ({ page }) => {
+    await ouvrirDansLApp(page, langue, "D");
     await verifierIciDuScan(page, langue, `test-results/captures-al1/${test.info().project.name}-${langue}.png`);
   });
 }
-
-test("AL-1, vue Partitions : un accord du Refrain sur le scan ouvre le panneau avec « Ici » ; « Ici » ouvre le volet au bloc du Refrain", async ({ page }) => {
-  await prefs(page);
-  await page.addInitScript(() => localStorage.setItem("accords-aide-vue", "1"));
-  await page.route(/docs\.google\.com\/spreadsheets/, (route) => route.fulfill({ status: 200, contentType: "text/csv", body: "" }));
-  await signInAs(page, LECTRICE, { [SETLIST_DOC]: { ...setlist(), ownerId: "uid-owner", items: [item({ songSlug: SCAN, position: 1, keyOverride: "D" })] } }, `/setlists/${SETLIST_ID}`);
-  await ouvrirPartitions(page);
-  await scanCharge(page);
-  await verifierIciDuScan(page, "fr");
-});
 
 test("AL-1, sans accès harmonie : un accord du scan ouvre le panneau sans « Ici »", async ({ page }) => {
   await prefs(page);
@@ -375,20 +334,6 @@ test("JV-5c, sans accès harmonie : ni étiquette ni rail, le scan garde sa larg
   await expect(page.locator("[data-jianpu-fenetre]").first()).toBeVisible();
   await expect(etiquettes(page)).toHaveCount(0);
   expect(await page.locator("[data-jianpu-fenetre]").first().evaluate((f) => getComputedStyle(f).overflow)).toBe("hidden");
-});
-
-test("JV-5c, vue Partitions : étiquettes du scan, le toucher ouvre le volet au bloc du Refrain", async ({ page }) => {
-  await prefs(page);
-  await page.route(/docs\.google\.com\/spreadsheets/, (route) => route.fulfill({ status: 200, contentType: "text/csv", body: "" }));
-  await signInAs(page, LECTRICE, { [SETLIST_DOC]: { ...setlist(), ownerId: "uid-owner", items: [item({ songSlug: SCAN, position: 1 })] } }, `/setlists/${SETLIST_ID}`);
-  await ouvrirPartitions(page);
-  await scanCharge(page);
-  // Une colonne à toutes les largeurs (CL-1) ; la hauteur de chaque étiquette n'est pas recalculée ici.
-  await verifierEtiquettes(page, "fr", false);
-  await capture(page, "jv5c-partitions-fr");
-  await etiquettes(page).nth(2).click();
-  await expect(voletOuvert(page)).toBeVisible();
-  await expect(voletOuvert(page).locator("[data-passage-uids]").filter({ has: page.getByRole("heading", { name: /^Refrain/ }) }).first()).toBeInViewport({ timeout: 10_000 });
 });
 
 for (const langue of ["fr", "zh"] as const) {

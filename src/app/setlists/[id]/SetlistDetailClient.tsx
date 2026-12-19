@@ -60,7 +60,6 @@ import { DroitsDeModifier, ActionsPartagees, MenuSupprimer, ReessayerCopie } fro
 import { ConfirmerSuppression, ConfirmerRetablir } from "./_components/DialoguesSetlist";
 import { BasculeVues } from "./_components/BasculeVues";
 import { BandeauChantsManquants } from "./_components/BandeauChantsManquants";
-import { IdeesDuChant } from "./_components/IdeesDuChant";
 import { TitreEnTete } from "./_components/TitreEnTete";
 import { continuePass, historyAuthor, recordHistory, type HistoryPass } from "@/lib/firebase/setlistHistory";
 import { getSetlistVersions, saveSetlistVersions } from "@/lib/firebase/setlistVersions";
@@ -95,11 +94,9 @@ import { EditLineSheet, type EditLineTarget } from "@/components/setlists/EditLi
 import { PdfChoiceSheet, type PdfVersion } from "@/components/pdf/PdfChoiceSheet";
 import { pdfFileName, type PdfStyle } from "@/lib/pdfStylePref";
 import { itemAst } from "@/lib/chordpro/itemContent";
-import { useAccesHarmonie, useInstrument } from "@/lib/harmonie/useHarmonie";
-import { defilerSousLaBarre } from "@/components/harmonie/HarmonieDuChant";
-import { useColonneHarmonie, useGrandEcranHarmonie, useIdeesHarmonie, useZoneAssezLarge } from "@/hooks/useColonneHarmonie";
+import { useZoneAssezLarge } from "@/hooks/useColonneHarmonie";
 import { semitonesTo, getTransposedKey } from "@/lib/transpose";
-import { LigneIdeesHarmonie, MargeAffichage, BOUTON_LECTURE } from "@/components/song/MargeAffichage";
+import { MargeAffichage, BOUTON_LECTURE } from "@/components/song/MargeAffichage";
 import { getPersonalKeys, setPersonalKey } from "@/lib/setlist/personalKeys";
 import { telechargerBlob, demanderPleinEcran } from "@/lib/telecharger";
 import {
@@ -1184,57 +1181,9 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     }
   }
 
-  // ── Idées d'harmonie (lot 9) ────────────────────────────────────────────────
-  // Réservées aux pianistes et guitaristes (et aux admins) ; « Essayer dans Ma
-  // version » n'apparaît que dans le mode « Ma version », seul endroit où une
-  // retouche ne touche personne d'autre.
-  const accesHarmonie = useAccesHarmonie();
-  // Réglage « Idées d'harmonie » (marge Affichage) : éteint, ni puce « Idées », ni nom de section touchable, ni colonne.
-  const [ideesAllumees, setIdeesAllumees] = useIdeesHarmonie(user?.uid);
-  const harmonieVue = accesHarmonie.peut && ideesAllumees;
-  // Grand écran : la porte 2 est une colonne à droite des partitions (un second appel du puce la referme).
-  // La colonne tient si la zone de lecture (à droite du rail) fait 824 px ; sinon, la feuille.
-  const ecranLarge = useGrandEcranHarmonie();
-  // La marge « Affichage » n'est en colonne que si la musique garde 340 px (RU-4), mesuré sur son enveloppe ; en colonne,
-  // elle retire sa place à la zone : sinon « Harmonie » ouvrirait la feuille au lieu de la colonne.
+  // Harmonie a quitté le site (BC-7a, docs/spec-ma-version-gcc-louange.md) : elle vit dans GCC Louange.
+  // La marge « Affichage » n'est en colonne que si la musique garde 340 px (RU-4), mesuré sur son enveloppe.
   const [enveloppeMarge, margeEnColonne] = useZoneAssezLarge(320 + 24 + 340);
-  const margeRetire = showAffichage && ecranLarge && margeEnColonne ? 320 + 24 : 0;
-  const [zoneLecture, zoneAssezLarge] = useZoneAssezLarge(824 - margeRetire);
-  const grandEcran = ecranLarge && zoneAssezLarge;
-  const [colonnePref, setColonneHarmonie] = useColonneHarmonie();
-  const fermerAccord = useRef<(() => void) | null>(null);
-  const [instrumentHarmonie] = useInstrument(accesHarmonie);
-  const [ideesTarget, setIdeesTarget] = useState<number | null>(null);
-  const colonneOuverte = grandEcran && ideesTarget !== null;
-  // Dans une fusion : celui de ses chants dont on lit les idées.
-  const [ideesChant, setIdeesChant] = useState<string | null>(null);
-  // H5-2 : le passage visé par « Ici » (la clé change à chaque appui, pour redéfiler).
-  const [passageIci, setPassageIci] = useState<{ uid: string; cle: number; idee?: string; miHauteur?: boolean } | undefined>();
-  // Préférence « 1 » en grand écran : la colonne s'ouvre sur le chant lu et le suit quand il change.
-  const dernierLu = useRef<number | undefined>(undefined);
-  useEffect(() => {
-    if (!setlist) return;
-    const lu = current ?? setlist.items.filter(estUnChant).sort((a, b) => a.position - b.position)[0]?.position;
-    // Un chant choisi à la puce reste : seul un changement du chant lu déplace la colonne.
-    const change = dernierLu.current !== undefined && dernierLu.current !== lu;
-    dernierLu.current = lu;
-    if (!grandEcran || !colonnePref || !harmonieVue || !affichePartitions) return;
-    if (ideesTarget !== null && !change) return;
-    const i = setlist.items.findIndex((it) => !!it.songSlug && it.type !== "fusion" && it.position === lu);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- la colonne Harmonie suit le chant lu : réglée quand il change (ref `dernierLu`)
-    if (i !== -1) { setIdeesTarget(i); setIdeesChant(null); setPassageIci(undefined); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- seul un changement de chant lu ou de préférence rouvre la colonne
-  }, [grandEcran, colonnePref, harmonieVue, affichePartitions, current, setlist?.items.length]);
-  // La fenêtre passe sous le seuil colonne ouverte (rotation) : on la ferme, la préférence reste.
-  const etaitColonne = useRef(false);
-  useEffect(() => {
-    if (etaitColonne.current && !grandEcran) { setIdeesTarget(null); setIdeesChant(null); setPassageIci(undefined); }
-    etaitColonne.current = grandEcran;
-  }, [grandEcran]);
-  // La bulle d'un accord de la partition se ferme à l'ouverture de la colonne.
-  useEffect(() => {
-    if (grandEcran && ideesTarget !== null) fermerAccord.current?.();
-  }, [grandEcran, ideesTarget]);
 
   // ── Crayon : retoucher le chant (accords/paroles) ───────────────────────────
 
@@ -1980,17 +1929,12 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
         jianpuVu={interrupteurAllume(jianpuPrefVu)}
         uid={authLoading ? undefined : user?.uid ?? null}
         retourFocus={boutonAffichageRef}
-        groupeLecture={accesHarmonie.peut && <LigneIdeesHarmonie allume={ideesAllumees} set={(v) => { if (!v) setIdeesTarget(null); setIdeesAllumees(v); }} />}
       >
         {musique}
       </MargeAffichage>
     </div>
   );
-  /** Le bouton « Affichage » : Harmonie et Affichage s'excluent, comme sur la page chant. */
-  const basculerAffichage = () => {
-    if (!showAffichage) { setColonneHarmonie(false); setIdeesTarget(null); setIdeesChant(null); setPassageIci(undefined); }
-    setShowAffichage(!showAffichage);
-  };
+  const basculerAffichage = () => setShowAffichage(!showAffichage);
   // Actions du menu ⋯ communes à G et aux deux volets.
   const actionsPartagees = (
     <ActionsPartagees
@@ -2060,26 +2004,6 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
         onEditJianpu={handleEditJianpu}
         onRetryChant={rechargerUnChant}
         titres={Object.fromEntries(Object.entries(songsMap).map(([slug, e]) => [slug, e.title]))}
-        onFermerAccord={(f) => { fermerAccord.current = f; }}
-        ideesEteintes={!ideesAllumees}
-        onIdees={harmonieVue ? (itemIndex, slug) => {
-          compter("cmd.setlist.idees");
-          setShowAffichage(false);
-          setPassageIci(undefined);
-          const ferme = grandEcran && ideesTarget === itemIndex && ideesChant === (slug ?? null);
-          if (grandEcran) setColonneHarmonie(!ferme);
-          setIdeesTarget(ferme ? null : itemIndex);
-          setIdeesChant(ferme ? null : slug ?? null);
-        } : undefined}
-        // « Ici » ouvre sans basculer : un second appui ne doit pas refermer la porte 2.
-        onIci={accesHarmonie.peut ? (itemIndex, slug, uid, idee, options) => {
-          if (options?.depuisNom && !grandEcran) defilerSousLaBarre(options.element);
-          setShowAffichage(false);
-          if (grandEcran) setColonneHarmonie(true);
-          setIdeesTarget(itemIndex);
-          setIdeesChant(slug ?? null);
-          setPassageIci({ uid, cle: Date.now(), idee, ...(options?.depuisNom ? { miHauteur: true } : null) });
-        } : undefined}
       />
       </div>
       {/* La barre basse du Crayon ne cache pas la fin du dernier chant. */}
@@ -2121,47 +2045,6 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       </button>
     </>
   );
-  // Idées d'harmonie du chant (lot 9) : colonne à droite des partitions en grand écran, feuille sinon.
-  const idees = ideesTarget !== null && (
-    <IdeesDuChant
-      disposition={grandEcran ? "colonne" : "feuille"}
-      // Elle colle sous l'en-tête collant, comme le rail du sommaire, et descend jusqu'au bas de la fenêtre.
-      styleColonne={{
-        top: scrollVisible ? `calc(var(--nav-h) + ${enTeteH}px)` : "var(--nav-h)",
-        height: scrollVisible ? `calc(100dvh - var(--nav-h) - ${enTeteH}px)` : "calc(100dvh - var(--nav-h))",
-        marginTop: 0,
-        // Le bas du parent est coiffé de son padding (pb-16 / pb-8) : sans cette marge négative, en fin de page
-        // la colonne remonte de ce padding au lieu d'aller au bas de la fenêtre.
-        marginBottom: deuxVolets ? "-4rem" : "-2rem",
-        transition: "top 300ms, height 300ms",
-      }}
-      onFermerColonne={() => {
-        setColonneHarmonie(false);
-        setPassageIci(undefined);
-        const pos = setlist.items[ideesTarget]?.position;
-        setTimeout(() => document.querySelector<HTMLElement>(`[data-outline-item="${pos}"] [data-puce-harmonie]`)?.focus({ preventScroll: true }), 50);
-      }}
-      ideesTarget={ideesTarget}
-      ideesChant={ideesChant}
-      passage={passageIci}
-      items={setlist.items}
-      contents={contents}
-      songsMap={songsMap}
-      canEdit={canEdit}
-      instrument={instrumentHarmonie}
-      sourceForItem={sourceDuCulte}
-      applyNewSource={(i, next, extra) => applyNewSource(i, next, extra, undefined, "culte")}
-      setIdeesTarget={(i) => { setIdeesTarget(i); setPassageIci(undefined); }}
-      setIdeesChant={setIdeesChant}
-    />
-  );
-  // Colonne fermée : les partitions seules, sans plafond ajouté (T4 les élargit à 1 080 px dès 1 000 px de zone).
-  const partitionsEtColonne = colonneOuverte ? (
-    <div className="flex items-start gap-6">
-      <div className="min-w-0 max-w-[920px] flex-1">{partitions}</div>
-      {idees}
-    </div>
-  ) : partitions;
   // Boutons de lecture communs à G et aux deux volets (B7, B8) : Affichage · Accords · Crayon · droits · Louange · ⋯.
   const formeLecture = (actif: boolean) =>
     `${TOUCHER_44} ${BOUTON_LECTURE} shrink-0 transition-[background-color,color,transform] duration-150 active:scale-[.96] ${
@@ -2359,13 +2242,11 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
                 }}
               />
             </div>
-            <div ref={zoneLecture} className={`min-w-0 pb-16 pl-6 pr-4 pt-5 ${colonneOuverte ? "" : "[container-type:inline-size] [container-name:partition]"}`}>
+            <div className="min-w-0 pb-16 pl-6 pr-4 pt-5 [container-type:inline-size] [container-name:partition]">
               {/* T3 : colonne de lecture de 920 px, alignée à gauche contre le rail ; seul ce volet pose la variable.
-                  T4 : deux colonnes de sections dès 1 000 px de zone (requête de conteneur `partition`).
-                  Colonne Harmonie ouverte (H4-2) : la zone entière, partition à 920 px au plus et en une colonne
-                  (pas de conteneur `partition` : la zone mesurée inclurait la colonne Harmonie). */}
+                  T4 : deux colonnes de sections dès 1 000 px de zone (requête de conteneur `partition`). */}
               {margeAffichage(
-              <div className={colonneOuverte ? "w-full [--colonne-partition:920px]" : "w-full max-w-[920px] [--colonne-partition:920px] [@container_partition_(min-width:1000px)]:max-w-[1080px] [@container_partition_(min-width:1000px)]:[--colonne-partition:1080px]"}>
+              <div className="w-full max-w-[920px] [--colonne-partition:920px] [@container_partition_(min-width:1000px)]:max-w-[1080px] [@container_partition_(min-width:1000px)]:[--colonne-partition:1080px]">
               {/* Ce que garde la question 4, sous le titre : historique, langue, qui peut
                   modifier ; la régie ajoute ou change ici le lien de la présentation. */}
               <div id="entete-setlist-dv" className={`mb-4 ${enteteOuvert ? "" : "hidden print:block"}`}>
@@ -2394,7 +2275,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
                   {t("setlists.detail.emptyItems")}
                 </p>
               ) : (
-                partitionsEtColonne
+                partitions
               )}
               {passageFete && <CartesFete passage={passageFete} />}
               </div>
@@ -2575,7 +2456,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
                     {NAVIGATION_2 && <div className="mt-4"><EquipeDeSetlist setlist={setlist} monNom={planningName} /></div>}
                   </>
                 ) : (
-                  partitionsEtColonne
+                  partitions
                 )}
               </div>
               )
@@ -2584,9 +2465,6 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
           </div>
         </>
       )}
-
-      {/* Idées d'harmonie du chant (lot 9) : la feuille ; en grand écran, la colonne est à côté des partitions. */}
-      {!grandEcran && idees}
 
       {/* Confirmation de suppression */}
       <PdfChoiceSheet

@@ -10,7 +10,8 @@ import { parseChordPro } from "../src/lib/chordpro/parser";
 import { buildSetlistItems } from "../src/lib/setlist/buildSetlistItems";
 import type { FormItem } from "../src/lib/setlist/formItems";
 import type { SongIndexEntry } from "../src/types/song";
-import { attendreMiseEnPage } from "./helpers/louange";
+import { attendreMiseEnPage, onStage } from "./helpers/louange";
+import { ouvrirIdeesApp } from "./helpers/musiciens";
 
 // Fusions et Dernière phrase (docs/spec-fusions-dp.md), retours de Timothée du
 // 27/09/2026, go du 01/10/2026. Chant FR (Abba Père, en A) + chant ZH (一生爱你,
@@ -329,22 +330,29 @@ const CULTE = csv([
   ["04/10", "Jonathan Z.", "", "", "Ruth K.", "Éloïse M.", "", "", "", "Hewei", "", ""],
 ]);
 
-test("idées d'harmonie : chaque chant d'une fusion a les siennes, mélangée ou à la suite", async ({ page }) => {
+// Lot BC, BC-7a : les puces « Harmonie · chant » ont quitté la setlist du site ; dans GCC Louange, le nom d'une section
+// d'une fusion ouvre les idées du chant dont elle vient.
+test("idées d'harmonie, GCC Louange : dans une fusion mélangée, chaque section ouvre les idées de son chant", async ({ page }) => {
   await page.route(/docs\.google\.com\/spreadsheets/, (route) => {
     const sheet = new URL(route.request().url()).searchParams.get("sheet");
     return route.fulfill({ status: 200, contentType: "text/csv", body: sheet === "Franco_Louange" ? CULTE : "" });
   });
-  await signInAs(page, MUSICIEN, { [SETLIST_DOC]: setlist([FUSION_SUITE_DP, { ...FUSION_MIXTE, position: 3 }]) }, `/setlists/${SETLIST_ID}`);
-  await ouvrirPartitions(page);
-
-  const suite = page.locator('[data-outline-item="2"]');
-  await expect(suite.getByRole("button", { name: /^Harmonie · / })).toHaveCount(2);
-  const mixte = page.locator('[data-outline-item="3"]');
-  await mixte.getByRole("button", { name: "Harmonie · 一生爱你" }).click();
+  await ouvrirIdeesApp(page, MUSICIEN, "", { [SETLIST_DOC]: setlist([{ ...FUSION_MIXTE, position: 1 }]) }, { adresse: `/musiciens/setlists/${SETLIST_ID}?chant=1` });
   const feuille = page.locator("[data-idees-harmonie]");
-  await expect(feuille).toBeVisible();
-  await expect(feuille).toContainText("一生爱你");
-  await expect(feuille.locator("[data-suggestion]").first()).toBeVisible();
+  const vus = new Set<string>([(await feuille.getAttribute("data-chant")) ?? ""]);
+  // La feuille ouverte cache le reste aux lecteurs d'écran : on la ferme avant de compter les noms.
+  await page.keyboard.press("Escape");
+  await expect(feuille).toHaveCount(0);
+  const noms = onStage(page, "button[data-section-nom-bouton]");
+  const total = await noms.count();
+  for (let n = 1; n < total && vus.size < 2; n++) {
+    await noms.nth(n).click();
+    await expect(feuille.locator("[data-suggestion]").first()).toBeVisible();
+    vus.add((await feuille.getAttribute("data-chant")) ?? "");
+    await page.keyboard.press("Escape");
+    await expect(feuille).toHaveCount(0);
+  }
+  expect([...vus].sort()).toEqual(["abba-pere", "一生爱你"].sort());
   await capture(page, "fusions-dp-idees");
 });
 

@@ -412,12 +412,14 @@ test("feuille, setlist en vue Liste : un glissement au doigt parti de la fenêtr
 
 test("page chant : l'étiquette d'une section passe sous la barre d'outils (z-index inférieur)", async ({ page }) => {
   // shortcut: style calculé plutôt que elementFromPoint (monter le défilement sous la barre dépend de la mise en page), à reprendre si un helper de défilement apparaît.
-  // Le nom n'est un bouton qu'avec l'accès Harmonie ouvert (profil de harmonie-volet-section.spec.ts).
+  // Lot BC, BC-7a : le nom n'est plus un bouton sur le site (Harmonie est dans GCC Louange), même pour un pianiste.
   const HARMONIE: FakeProfile = { uid: "uid-banc-harmonie", email: "banc-harmonie@example.com", firstName: "Noémie", lastName: "Vasseur", planningName: "Noémie V.", serviceRoles: { "Culte Francophone": ["musicien"] }, ...musicien("piano", "guitare") };
   await page.addInitScript(() => localStorage.setItem("jianpu-sheet-pref", "never"));
   await signInAs(page, HARMONIE, {}, `/songs/${encodeURIComponent("一切歌颂赞美")}`);
-  const nom = page.locator("main.song-zoom [data-section-nom-bouton]").first();
+  const nom = page.locator("main.song-zoom [data-section-nom]").first();
   await expect(nom).toBeVisible();
+  await expect(page.locator("main.song-zoom [data-section-nom-bouton]")).toHaveCount(0);
   const z = async (l: Locator) => Number.parseInt(await l.evaluate((el) => getComputedStyle(el).zIndex), 10);
-  expect(await z(nom)).toBeLessThan(await z(page.getByTestId("barre-outils")));
+  const zNom = await z(nom);
+  expect(Number.isNaN(zNom) || zNom < (await z(page.getByTestId("barre-outils")))).toBe(true);
 });

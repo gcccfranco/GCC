@@ -250,14 +250,14 @@ test.describe("Chants en deux volets (ordinateur, tablette couchée)", () => {
     await expect(page.getByTestId("armure")).toHaveText(/^F/);
   });
 
-  test("la barre du chant est en haut du volet de droite : sans Retour, Harmonie et Affichage en boutons, PDF dans le menu ⋯", async ({ page }) => {
+  test("la barre du chant est en haut du volet de droite : sans Retour, Affichage en bouton, ni Harmonie (BC-7a) ni PDF", async ({ page }) => {
     await signInAs(page, ADMIN, {}, "/songs/abba-pere");
     await listePrete(page);
     const barre = page.getByTestId("barre-outils");
     await expect(barre).toBeVisible();
     await expect(barre.getByRole("link", { name: "Chants" })).toHaveCount(0);
-    await expect(barre.getByRole("button", { name: "Harmonie", exact: true })).toBeVisible();
     await expect(barre.getByRole("button", { name: "Affichage", exact: true })).toBeVisible();
+    await expect(barre.getByRole("button", { name: "Harmonie", exact: true })).toHaveCount(0);
     await expect(barre.getByRole("button", { name: "PDF" })).toHaveCount(0);
     const [b, l, d] = await Promise.all([barre.boundingBox(), liste(page).boundingBox(), droite(page).boundingBox()]);
     expect(b!.x, "la barre commence au bord du volet").toBeGreaterThanOrEqual(l!.x + l!.width - 1);
@@ -448,25 +448,25 @@ test.describe("Chants en un volet (téléphone, tablette debout)", () => {
     await expect(page.getByRole("searchbox")).toBeHidden();
   });
 
-  test("tablette debout : Harmonie et Affichage en boutons, Retour gardé", async ({ page }, info) => {
+  test("tablette debout : Affichage en bouton, Retour gardé, plus d'Harmonie (BC-7a)", async ({ page }, info) => {
     test.skip(info.project.name !== "tablette", "tablette debout seulement");
     await signInAs(page, ADMIN, {}, "/songs/abba-pere");
     const barre = page.getByTestId("barre-outils");
     await expect(barre.getByRole("link", { name: "Chants" })).toBeVisible();
-    await expect(barre.getByRole("button", { name: "Harmonie", exact: true })).toBeVisible();
     await expect(barre.getByRole("button", { name: "Affichage", exact: true })).toBeVisible();
+    await expect(barre.getByRole("button", { name: "Harmonie", exact: true })).toHaveCount(0);
     expect(await barre.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     await capture(page, "chants-chant-tablette");
   });
 
-  test("téléphone : Harmonie et Affichage sur la rangée unique de la barre, PDF dans le menu ⋯ (RU-3)", async ({ page }, info) => {
+  test("téléphone : Affichage sur la rangée unique de la barre, PDF dans le menu ⋯ (RU-3), plus d'Harmonie (BC-7a)", async ({ page }, info) => {
     test.skip(info.project.name !== "telephone", "téléphone seulement");
     await signInAs(page, ADMIN, {}, "/songs/abba-pere");
     const barre = page.getByTestId("barre-outils");
     await expect(barre.getByRole("link", { name: "Chants" })).toBeVisible();
     await expect(barre.getByRole("button", { name: "PDF" })).toHaveCount(0);
-    await expect(barre.getByRole("button", { name: "Harmonie", exact: true })).toBeVisible();
     await expect(barre.getByRole("button", { name: "Affichage", exact: true })).toBeVisible();
+    await expect(barre.getByRole("button", { name: "Harmonie", exact: true })).toHaveCount(0);
     await barre.getByRole("button", { name: "Plus d'actions" }).click();
     await expect(page.getByRole("menuitem", { name: "PDF" })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "Harmonie", exact: true })).toHaveCount(0);

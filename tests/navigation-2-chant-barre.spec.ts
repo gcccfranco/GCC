@@ -18,11 +18,14 @@ test.describe("Navigation 2.0 — page d'un chant sur iPad Pro en portrait (1 03
   test.use({ baseURL: BASE_URL_NAV2, viewport: { width: 1032, height: 1376 }, hasTouch: true, isMobile: true });
   for (const chant of CHANTS) {
     test(`${chant.slug} : la barre du chant reste au-dessus du chant, Retour ne touche pas la première action, la fin de la marge se lit au-dessus de la barre d'onglets`, async ({ page }, info) => {
-      // Un pianiste : le bouton « Harmonie » est là, la rangée est pleine comme sur les captures.
+      // Un pianiste, comme sur les captures (BC-7a : le bouton « Harmonie » a quitté le site, la rangée est complète
+      // une fois le compte lu).
+      const compte = page.waitForResponse((r) => decodeURIComponent(r.url()).includes(`users/${MUSICIEN.uid}`), { timeout: 30_000 });
       await signInAs(page, { ...MUSICIEN, ...musicien("piano") }, {}, `/songs/${encodeURIComponent(chant.slug)}`);
       await expect(musique(page)).toBeVisible();
       const rangee = page.locator(".rangee-chant");
-      await expect(rangee.locator(".bouton-harmonie")).toBeVisible();
+      await compte;
+      await expect(rangee.locator(".bouton-harmonie")).toHaveCount(0);
       const ecart = async () => {
         const r = (await rangee.boundingBox())!;
         const z = (await musique(page).boundingBox())!;
@@ -60,10 +63,12 @@ test.describe("Navigation 2.0 — page d'un chant sur iPhone (402 × 812, tactil
   test.use({ baseURL: BASE_URL_NAV2, viewport: { width: 402, height: 812 }, hasTouch: true, isMobile: true });
   for (const chant of CHANTS) {
     test(`${chant.slug} : rien ne dépasse de la rangée, le retour est séparé de la première action et garde son nom`, async ({ page }) => {
+      const compte = page.waitForResponse((r) => decodeURIComponent(r.url()).includes(`users/${MUSICIEN.uid}`), { timeout: 30_000 });
       await signInAs(page, { ...MUSICIEN, ...musicien("piano") }, {}, `/songs/${encodeURIComponent(chant.slug)}`);
+      await compte;
       await expect(musique(page)).toBeVisible();
       const rangee = page.locator(".rangee-chant");
-      await expect(rangee.locator(".bouton-harmonie")).toBeVisible();
+      await expect(rangee.locator(".bouton-harmonie")).toHaveCount(0);
       await expect(rangee).toHaveAttribute("data-libelles", /[0-3]/);
       const mesure = () => rangee.evaluate((el) => {
         const fin = el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight);

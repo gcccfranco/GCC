@@ -6,7 +6,6 @@ import { signInAs, ADMIN_EMAIL, type FakeProfile } from "./helpers/fakeSession";
 // projets : la rangée tient sur une ligne, chaque action est joignable là où la spec la met,
 // +1 demi-ton change la tonalité.
 
-// Admin : Idées d'harmonie s'ouvre sur ce seul statut (lot 9).
 const ADMIN: FakeProfile = { uid: "uid-admin", email: ADMIN_EMAIL, firstName: "Admin", lastName: "T." };
 
 const CHANTS = [
@@ -28,10 +27,11 @@ async function capture(page: Page, name: string) {
 }
 
 async function ouvrir(page: Page, slug: string) {
+  // La rangée est complète une fois le compte lu (BC-7a : le bouton Harmonie qui le signalait a quitté le site).
+  const compte = page.waitForResponse((r) => decodeURIComponent(r.url()).includes(`users/${ADMIN.uid}`), { timeout: 30_000 });
   await signInAs(page, ADMIN, {}, `/songs/${encodeURIComponent(slug)}`);
+  await compte;
   await expect(page.locator("main.song-zoom").getByRole("heading", { level: 1 })).toBeVisible();
-  // Le bouton Idées arrive avec le profil : la rangée est complète quand il est là.
-  await expect(barre(page).getByRole("button", { name: "Harmonie", exact: true })).toBeAttached();
 }
 
 async function uneSeuleLigne(page: Page) {
@@ -61,12 +61,14 @@ for (const chant of CHANTS) {
       // RU-3 : ce qui est passé dans la marge « Affichage » ou le menu ⋯ n'est plus dans la barre ; Accords (et Pinyin en ZH) y restent.
       for (const n of ["PDF", "Agrandir le texte", "Réduire le texte"]) await expect(b.getByRole("button", { name: n, exact: true })).toHaveCount(0);
 
-      // Spec RU-3 : ←, puis à droite Harmonie, Vidéo, Accords, Pinyin (ZH), Affichage et ⋯ ; tous sur la même ligne.
+      // Spec RU-3 : ←, puis à droite Vidéo, Accords, Pinyin (ZH), Affichage et ⋯ ; tous sur la même ligne.
       // Lot BC, BC-6 : le Crayon (« pour moi ») n'est plus sur la page du chant, il est dans GCC Louange.
       await expect(b.getByRole("button", { name: "Crayon", exact: true })).toHaveCount(0);
-      const noms = ["Harmonie", ...(chant.video ? ["Vidéo"] : []), "Accords", ...(chant.zh ? ["Pinyin"] : []), "Affichage", "Plus d'actions"];
+      // Lot BC, BC-7a : Harmonie a quitté le site, elle est dans GCC Louange.
+      await expect(b.getByRole("button", { name: "Harmonie", exact: true })).toHaveCount(0);
+      const noms = [...(chant.video ? ["Vidéo"] : []), "Accords", ...(chant.zh ? ["Pinyin"] : []), "Affichage", "Plus d'actions"];
       const boites = await Promise.all(noms.map((n) => b.getByRole("button", { name: n, exact: true }).boundingBox()));
-      // En deux volets (grand écran) le retour est masqué : la ligne se mesure alors sur Harmonie.
+      // En deux volets (grand écran) le retour est masqué : la ligne se mesure alors sur le premier bouton.
       const retour = (await b.locator(".retour-chant").boundingBox()) ?? boites[0]!;
       let x = retour.x - 1;
       for (const [i, boite] of boites.entries()) {
@@ -97,9 +99,6 @@ for (const chant of CHANTS) {
       await expect(page.getByRole("dialog")).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      // « Harmonie » ouvre ses idées (colonne ou feuille).
-      await b.getByRole("button", { name: "Harmonie", exact: true }).click();
-      await expect(page.locator("[data-idees-harmonie]")).toBeVisible();
     });
   });
 }
@@ -163,11 +162,9 @@ test.describe("deux volets : partition et barre jusqu'à 900 px (Q8)", () => {
 
   test("à 1 440 px, Abba Père a tous ses libellés sur une ligne", async ({ page }) => {
     await ouvrir(page, "abba-pere");
-    // 3 = tout, avec le mot « Harmonie » ; 2 quand il ne tient pas.
+    // 3 = tout ; 2 quand il ne tient pas.
     await expect(rangee(page)).toHaveAttribute("data-libelles", /^[23]$/);
     for (const n of ["Vidéo", "Affichage"]) await expect(rangee(page).getByText(n, { exact: true })).toBeVisible();
-    // Harmonie : l'icône seule quand la place manque, son nom reste pour les lecteurs d'écran.
-    await expect(rangee(page).getByRole("button", { name: "Harmonie", exact: true })).toBeVisible();
     await uneSeuleLigne(page);
   });
 

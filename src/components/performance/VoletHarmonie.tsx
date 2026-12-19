@@ -24,7 +24,7 @@ const cleAccords = (uid: string | null) => (uid ? `perf-accords-toucher-${uid}` 
 export const lireAccordsToucher = (uid: string | null) => { try { return localStorage.getItem(cleAccords(uid)) !== "0"; } catch { return true; } };
 export const ecrireAccordsToucher = (uid: string | null, v: boolean) => { try { localStorage.setItem(cleAccords(uid), v ? "1" : "0"); } catch { /* stockage refusé : réglage pour la séance seulement */ } };
 
-export type VoletOuvert = { slug: string; titre: string; sections: ChordProSection[]; tonalite: string; tonaliteOrigine: string; uid: string; cle: number; ancre: HTMLElement | null };
+export type VoletOuvert = { slug: string; titre: string; sections: ChordProSection[]; tonalite: string; tonaliteOrigine: string; uid: string; cle: number; ancre: HTMLElement | null; /** « Ici » : l'idée nommée, dépliée au besoin (BC-7a, comme sur l'ancienne page du site). */ idee?: string };
 
 /** Le nom ou l'étiquette de section touché en dernier (pointerdown) : la fenêtre s'y accroche. Au clavier, le focus. */
 const NOMS = "[data-section-nom-bouton], [data-jianpu-etiquette]";
@@ -66,7 +66,7 @@ export function useIcisDuLouange(blocks: { kind: string }[], contents: Record<st
           tonalite,
           tonaliteOrigine,
           // eslint-disable-next-line react-hooks/purity -- `Date.now()` part au toucher (ouverture de la feuille), pas pendant le rendu
-          ouvrir: (uid) => { compter("cmd.louange.harmonie"); ouvrir({ slug, titre: b.songTitle, sections, tonalite, tonaliteOrigine, uid, cle: Date.now(), ancre: ancreDuToucher() }); },
+          ouvrir: (uid, idee) => { compter("cmd.louange.harmonie"); ouvrir({ slug, titre: b.songTitle, sections, tonalite, tonaliteOrigine, uid, idee, cle: Date.now(), ancre: ancreDuToucher() }); },
         };
         m.set(k, ici);
       }
@@ -84,7 +84,7 @@ export function useIcisDuLouange(blocks: { kind: string }[], contents: Record<st
         sections,
         tonalite,
         tonaliteOrigine,
-        ouvrir: (uid) => { compter("cmd.louange.harmonie"); ouvrir({ slug, titre: b.songTitle, sections, tonalite, tonaliteOrigine, uid, cle: Date.now(), ancre: ancreDuToucher() }); },
+        ouvrir: (uid, idee) => { compter("cmd.louange.harmonie"); ouvrir({ slug, titre: b.songTitle, sections, tonalite, tonaliteOrigine, uid, idee, cle: Date.now(), ancre: ancreDuToucher() }); },
       });
     }
     return m;
@@ -177,7 +177,7 @@ export function VoletHarmonieLouange({ volet, onClose }: { volet: VoletOuvert | 
       instrument={instrument}
       disposition={fenetre ? "fenetre" : "feuille"}
       ancre={volet.ancre}
-      passage={{ uid: volet.uid, cle: volet.cle, miHauteur: !fenetre }}
+      passage={{ uid: volet.uid, cle: volet.cle, idee: volet.idee, miHauteur: !fenetre }}
       louange
       sansFormes
     />

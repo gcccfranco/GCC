@@ -1274,7 +1274,7 @@
           "Tout est dans l'**espace Musiciens** : le sélecteur **App · Musiciens** en haut ouvre **Accords** (le dictionnaire, pour tout musicien), **Harmonie**, **Théorie musicale** et, pour les pianistes, **RD-2000**.",
           "**Par où commencer** : dix fiches dans l'ordre, de la plus simple à la plus riche.",
           "Filtre par **sensation** (épique, douceur…), par **moment** du chant et par niveau.",
-          "Sur un chant, **Idées d'harmonie** (menu ⋯) propose ce qui s'applique **à ce chant-là**, avec les vrais accords.",
+          "Dans **GCC Louange**, sur le chant joué, **Idées d'harmonie** propose ce qui s'applique **à ce chant-là**, avec les vrais accords. Les pages d'un chant et d'une setlist du site n'en montrent plus.",
           "Une idée ne convient pas ? **Ne marche pas sur ce chant** la retire pour tout le monde.",
           "Ajoute tes propres **idées** : l'équipe les voit sur le chant."
         ],
@@ -3587,7 +3587,6 @@
     "sousTitre": "Des idées pour réharmoniser, au piano et à la guitare.",
     "compteFiches_one": "{{count}} fiche, au piano et à la guitare",
     "compteFiches_other": "{{count}} fiches, au piano et à la guitare",
-    "idees": "Harmonie",
     "titreChant": "Harmonie de ce chant",
     "fermer": "Fermer",
     "boucle": "en boucle",

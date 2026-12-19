@@ -1,9 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import { musicien, signInAs, type FakeProfile } from "./helpers/fakeSession";
+import { musicien, type FakeProfile } from "./helpers/fakeSession";
+import { onStage } from "./helpers/louange";
+import { ouvrirApp, ouvrirIdeesApp } from "./helpers/musiciens";
 
 // Lot 9 / H2 et H3 (docs/spec-harmonie.md) : la feuille « Idées d'harmonie »
 // d'un chant — cinq idées au plus, chacune « À vérifier en jouant », le refus
-// qui vaut pour tout le monde, et les idées écrites par l'équipe.
+// qui vaut pour tout le monde, et les idées écrites par l'équipe. Lot BC, BC-7a : Harmonie a quitté la page du chant du
+// site ; ces idées se lisent dans GCC Louange (le nom d'une section du chant joué ouvre le volet), où ces tests sont portés.
+// Sans objet dans l'app : « Montrer » (la page paginée ne défile pas) et les idées de forme comme « Le tag » (`sansFormes`).
 
 const csv = (rows: string[][]) => rows.map((r) => r.map((c) => `"${c}"`).join(",")).join("\n");
 const CULTE = csv([
@@ -20,25 +24,24 @@ async function capture(page: Page, name: string) {
   if (dir) await page.screenshot({ path: `${dir}/${name}-${test.info().project.name}.png` });
 }
 
-async function ouvrirChant(page: Page, qui: FakeProfile, docs: Record<string, Record<string, unknown>> = {}, chemin = "/songs/hosanna") {
+const SETLIST_F = "setlist-idees-en-f";
+/** Le chant dans GCC Louange, volet des idées ouvert. `cle` : joué dans une setlist dans cette tonalité. */
+async function ouvrirChant(page: Page, qui: FakeProfile, docs: Record<string, Record<string, unknown>> = {}, cle?: string) {
   await page.route(/docs\.google\.com\/spreadsheets/, (route) => {
     const sheet = new URL(route.request().url()).searchParams.get("sheet");
     return route.fulfill({ status: 200, contentType: "text/csv", body: sheet === "Franco_Louange" ? CULTE : "" });
   });
-  return signInAs(page, qui, docs, chemin);
-}
-
-/** « Idées d'harmonie » est un bouton de la barre : au bout de la rangée dès la tablette debout,
- *  sur la seconde rangée du téléphone (docs/spec-barre-chant.md, Q2, Q5). */
-async function ouvrirLaFeuille(page: Page) {
-  // Le bouton arrive avec le profil (accès à l'Harmonie) : `click` l'attend.
-  await page.getByTestId("barre-outils").getByRole("button", { name: "Harmonie", exact: true }).click();
-  await expect(page.locator("[data-idees-harmonie]")).toBeVisible();
+  const setlist: Record<string, Record<string, unknown>> = cle ? {
+    [`setlists/${SETLIST_F}`]: {
+      title: "Culte en fa", leader: "Paul W.", category: "Culte Francophone", date: "2099-09-20", language: "fr", notes: "", ownerId: "uid-owner", isPrivate: false,
+      items: [{ songSlug: "hosanna", position: 1, keyOverride: cle, showChords: true, showPinyin: true, useJianpu: false, structureOverride: null, sectionNotes: {}, notes: "" }],
+    },
+  } : {};
+  return ouvrirIdeesApp(page, qui, "hosanna", { ...docs, ...setlist }, cle ? { adresse: `/musiciens/setlists/${SETLIST_F}?chant=1` } : {});
 }
 
 test("un pianiste ouvre les idées d'un chant : trois au plus par passage, à vérifier en jouant", async ({ page }) => {
   await ouvrirChant(page, JO);
-  await ouvrirLaFeuille(page);
   await expect(page.locator("[data-suggestion]").first()).toBeVisible();
   for (const bloc of await page.locator("[data-idees-harmonie] [data-passage]").all()) {
     expect(await bloc.locator("[data-suggestion]").count(), "trois idées au plus par passage").toBeLessThanOrEqual(3);
@@ -49,7 +52,6 @@ test("un pianiste ouvre les idées d'un chant : trois au plus par passage, à v�
 
 test("« Voir plus » d'un passage donne la suite de ce passage", async ({ page }) => {
   await ouvrirChant(page, JO);
-  await ouvrirLaFeuille(page);
   // Le bloc se retrouve par son uid : une fois « Voir plus » cliqué, le bouton disparaît.
   const uid = await page.locator("[data-idees-harmonie] [data-passage]").filter({ has: page.getByRole("button", { name: "Voir plus" }) }).first().getAttribute("data-passage");
   const bloc = page.locator(`[data-idees-harmonie] [data-passage="${uid}"]`);
@@ -60,7 +62,6 @@ test("« Voir plus » d'un passage donne la suite de ce passage", async ({ page 
 
 test("« Ne marche pas sur ce chant » retire l'idée et garde qui l'a dit", async ({ page }) => {
   const db = await ouvrirChant(page, JO);
-  await ouvrirLaFeuille(page);
   const premiere = page.locator("[data-suggestion]").first();
   const id = await premiere.getAttribute("data-suggestion");
   await premiere.getByRole("button", { name: "Ne marche pas sur ce chant" }).click();
@@ -82,7 +83,6 @@ test("« Ne marche pas sur ce chant » retire l'idée et garde qui l'a dit", asy
 
 test("une idée de l'équipe s'ajoute, avec l'instrument de son auteur", async ({ page }) => {
   const db = await ouvrirChant(page, JO);
-  await ouvrirLaFeuille(page);
   await page.getByRole("button", { name: "Ajouter une idée" }).click();
   await page.getByLabel("L'idée").fill("Pont : tenir le 4 deux mesures");
   await page.getByLabel("Avant (accords)").fill("G");
@@ -98,10 +98,8 @@ test("une idée de l'équipe s'ajoute, avec l'instrument de son auteur", async (
 test("une idée écrite dans une autre tonalité se range dans celle du chant", async ({ page }) => {
   // Hosanna est écrit en D. Jo le lit en F : ce qu'il écrit « Bb » (le 4 en F)
   // doit se ranger « G » (le 4 en D), pour rester juste chez les autres.
-  // La tonalité se choisit par l'armure (RU-4, plus de liste) : on la donne par l'URL, même état.
-  const db = await ouvrirChant(page, JO, {}, `/songs/hosanna?key=${encodeURIComponent('"F"')}`);
-  await expect(page.getByLabel("Tonalité : F")).toBeVisible();
-  await ouvrirLaFeuille(page);
+  // Dans GCC Louange : le chant joué en F dans une setlist.
+  const db = await ouvrirChant(page, JO, {}, "F");
   await page.getByRole("button", { name: "Ajouter une idée" }).click();
   await page.getByLabel("L'idée").fill("Refrain : ouvrir l'accord");
   await page.getByLabel("Avant (accords)").fill("Bb");
@@ -128,7 +126,6 @@ test("une idée déjà écrite est lisible, avec « nouveau » la première fois
       texte: "Refrain : capo 2, formes de C", creeLe: "2026-09-17T10:00:00Z", modifieLe: "2026-09-17T10:00:00Z",
     },
   });
-  await ouvrirLaFeuille(page);
   await expect(page.getByText("Refrain : capo 2, formes de C")).toBeVisible();
   await expect(page.getByText("Éloïse M. · Guitare")).toBeVisible();
   // Dans la feuille : en deux volets, la liste des chants à côté a ses « … nouveau » (lot U5).
@@ -136,44 +133,9 @@ test("une idée déjà écrite est lisible, avec « nouveau » la première fois
   await expect(page.locator("[data-idee='i1']").getByRole("button", { name: "Modifier" }), "on ne modifie pas l'idée d'un autre").toHaveCount(0);
 });
 
-test("« Montrer » ferme la feuille et entoure la section visée", async ({ page }) => {
-  await ouvrirChant(page, JO);
-  await ouvrirLaFeuille(page);
-  const premiere = page.locator("[data-suggestion]").first();
-  // Le nom du passage est le titre de son bloc (« Couplet 1 », « Refrain ×2 »).
-  const section = (await premiere.locator("xpath=ancestor::*[@data-passage]").locator("h3").first().innerText()).replace(/ ×\d+$/, "");
-  const enColonne = (await page.locator("[data-harmonie-colonne]").count()) > 0;
-  await premiere.getByRole("button", { name: "Montrer" }).click();
-  // En colonne : elle reste ouverte à côté de la partition ; la feuille, elle, s'efface pour laisser voir.
-  if (enColonne) await expect(page.locator("[data-harmonie-colonne]")).toBeVisible();
-  else await expect(page.locator("[data-idees-harmonie]"), "la feuille s'efface pour laisser voir").toBeHidden();
-  const entouree = page.locator(".harmonie-surligne");
-  await expect(entouree).toHaveCount(1);
-  await expect(entouree).toContainText(section, { ignoreCase: true });
-});
-
-test("un batteur n'a pas l'entrée « Idées d'harmonie »", async ({ page }) => {
-  await ouvrirChant(page, YIYI);
-  await page.getByRole("button", { name: /Plus d'actions|More actions|更多操作/ }).click();
-  await expect(page.getByRole("menuitem", { name: "Harmonie", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Harmonie", exact: true })).toHaveCount(0);
-});
-
-// Retour du 01/10/2026 : une idée sans remplacement d'accords (« Le tag : répéter
-// la dernière phrase ») citait sa fiche avec les ** du markdown.
-test("une idée qui cite sa fiche la rend comme la fiche : du gras, pas de ** brut", async ({ page }) => {
-  await page.route(/docs\.google\.com\/spreadsheets/, (route) => {
-    const sheet = new URL(route.request().url()).searchParams.get("sheet");
-    return route.fulfill({ status: 200, contentType: "text/csv", body: sheet === "Franco_Louange" ? CULTE : "" });
-  });
-  await signInAs(page, JO, {}, `/songs/${encodeURIComponent("一生爱你")}`);
-  await ouvrirLaFeuille(page);
-  // Les cartes arrivent avec le catalogue des fiches : les attendre avant de chercher « Voir plus ».
-  await expect(page.locator("[data-suggestion]").first()).toBeVisible();
-  // Chaque clic fait disparaître son bouton : toujours le premier.
-  while (await page.getByRole("button", { name: "Voir plus" }).count()) await page.getByRole("button", { name: "Voir plus" }).first().click();
-  const tag = page.locator("[data-suggestion]", { hasText: "Le tag" });
-  await expect(tag).toBeVisible();
-  await expect(tag).not.toContainText("**");
-  await expect(tag.locator("strong", { hasText: "dernière ligne répétée" })).toBeVisible();
+test("un batteur n'a pas les idées : le nom d'une section n'est pas un bouton dans GCC Louange", async ({ page }) => {
+  await page.addInitScript((uid) => { localStorage.setItem(`perf-idees-harmonie-${uid}`, "1"); }, YIYI.uid);
+  await ouvrirApp(page, YIYI, {}, "/musiciens/chants/hosanna");
+  await expect(onStage(page, "[data-section]").first()).toBeVisible();
+  await expect(onStage(page, "button[data-section-nom-bouton]")).toHaveCount(0);
 });

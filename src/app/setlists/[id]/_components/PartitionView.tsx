@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { songHref } from "@/lib/setlist/songHref";
 import type { JianpuChords, SetlistItem } from "@/types/setList";
@@ -6,7 +6,7 @@ import type { SongContent } from "@/lib/api/songs";
 import { NotationAccordsProvider } from "@/components/song/NotationAccordsProvider";
 import { SongView, SectionView, StructureStrip, TransitionNote, KaiTiFont, gelasio_font } from "@/components/song/SongView";
 import { JianpuSheet } from "@/components/jianpu/JianpuSheet";
-import { AccordsProvider, AideAccordsEnLigne, ChantDesAccords, useOuvrirAccord, type IciDuChant } from "@/components/accords/AccordsProvider";
+import { AccordsProvider, AideAccordsEnLigne, ChantDesAccords } from "@/components/accords/AccordsProvider";
 import { resolveSectionOccurrences, type SectionOccurrence } from "@/lib/setlist/sectionSteps";
 import type { PartitionLayout } from "@/lib/partitionLayoutPref";
 import { ordreJoue } from "@/lib/chordpro/structure";
@@ -32,14 +32,6 @@ import type { Disposition } from "@/lib/dispositionPref";
 const PUCE = `${TOUCHER_44} inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary print:hidden`;
 
 /** Copie les paroles d'un chant, dans l'ordre joué, pour la régie (PPT). */
-/** H5-2 : de quoi ouvrir la porte 2 au passage d'un accord touché (`tonalite` : celle que la porte 2 joue). */
-function iciDe(
-  onIci: ((itemIndex: number, slug: string | undefined, sectionUid: string, idee?: string, options?: { depuisNom?: boolean; element?: HTMLElement | null }) => void) | undefined,
-  itemIndex: number, slug: string | undefined, sections: ChordProSection[], tonalite: string, tonaliteOrigine?: string,
-): IciDuChant | undefined {
-  return onIci && { sections, tonalite, tonaliteOrigine, ouvrir: (uid, idee, options) => onIci(itemIndex, slug, uid, idee, options) };
-}
-
 function CopyLyricsButton({ sections, icone = false }: { sections: ChordProSection[]; icone?: boolean }) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
@@ -77,13 +69,6 @@ function TransitionBanner({ text }: { text: string }) {
   );
 }
 
-/** Donne à la page la fermeture de la bulle d'accord de ce fournisseur (la colonne Harmonie s'ouvre à côté). */
-function DonnerFermeture({ onFermer }: { onFermer?: (fermer: () => void) => void }) {
-  const { fermerSansFocus } = useOuvrirAccord();
-  useEffect(() => onFermer?.(fermerSansFocus), [onFermer, fermerSansFocus]);
-  return null;
-}
-
 export function PartitionsView({
   setlistId,
   items,
@@ -100,10 +85,6 @@ export function PartitionsView({
   onSelectLine,
   onRevert,
   onEditJianpu,
-  onIdees,
-  onIci,
-  ideesEteintes,
-  onFermerAccord,
   onRetryChant,
   titres,
   lectures,
@@ -145,15 +126,6 @@ export function PartitionsView({
   onRevert?: (itemIndex: number) => void;
   /** Retouche d'accords sur un scan 简谱 (lot 9), dans l'item de la setlist. */
   onEditJianpu?: (itemIndex: number, next: JianpuChords) => void;
-  /** Idées d'harmonie du chant (lot 9) — absent si la personne n'y a pas droit.
-   *  Fusion : `slug` dit lequel de ses chants. */
-  onIdees?: (itemIndex: number, slug?: string) => void;
-  /** H5-2 « Ici » : ouvre la porte 2 au passage de l'accord touché (sans basculer) — absent sans accès Harmonie. */
-  onIci?: (itemIndex: number, slug: string | undefined, sectionUid: string, idee?: string, options?: { depuisNom?: boolean; element?: HTMLElement | null }) => void;
-  /** Réglage « Idées d'harmonie » éteint : `onIci` ne sert plus qu'aux repères du scan 简谱 (pastilles inertes). */
-  ideesEteintes?: boolean;
-  /** Reçoit la fermeture de la bulle d'accord de la partition. */
-  onFermerAccord?: (fermer: () => void) => void;
   /** « Chant non chargé — Réessayer » : relit le contenu de ce seul chant. */
   onRetryChant?: (slug: string) => void | Promise<void>;
   /** Titre de chaque chant par slug (l'index) : un chant sans contenu garde son titre. */
@@ -173,8 +145,7 @@ export function PartitionsView({
     .sort((a, b) => a.position - b.position)[0]?.position;
   return (
     // Les accords s'ouvrent au toucher hors édition (DA-3) ; « Ma version » et « Adapter » gardent leurs lignes tappables.
-    <AccordsProvider actif={!editMode} aide="flux" ideesEteintes={ideesEteintes}>
-    <DonnerFermeture onFermer={onFermerAccord} />
+    <AccordsProvider actif={!editMode} aide="flux">
     <div className="space-y-10 print:space-y-6" data-disposition={disposition}>
       {items
         .map((item, origIndex) => ({ item, origIndex }))
@@ -196,29 +167,11 @@ export function PartitionsView({
           // Préparer les ASTs transposés par slug — la version adaptée de
           // chaque chant s'il en a une (sa Dernière phrase).
           const transposedAsts: Record<string, ChordProAST> = {};
-          // Tonalité d'origine de chaque chant (les idées de l'équipe s'y enregistrent).
-          const origines: Record<string, string> = {};
           for (const fs of item.fusionSongs) {
             const ast = itemAst(fs, contents[fs.songSlug]);
             if (!ast) continue;
-            origines[fs.songSlug] = ast.metadata.key;
             transposedAsts[fs.songSlug] = transposerVers(ast, fs.keyOverride);
           }
-          // Idées d'harmonie : celles de chaque chant de la fusion.
-          const ideesFusion = onIdees && (
-            <div className="flex flex-wrap gap-x-3 gap-y-1 mb-2 print:hidden">
-              {item.fusionSongs.map((fs) => transposedAsts[fs.songSlug] && (
-                <button
-                  key={fs.songSlug}
-                  type="button"
-                  onClick={() => onIdees(origIndex, fs.songSlug)}
-                  className="text-xs text-muted-foreground underline hover:text-foreground"
-                >
-                  {t("harmonie.idees")} · {transposedAsts[fs.songSlug].metadata.title}
-                </button>
-              ))}
-            </div>
-          );
 
           // ── Structure mélangée ──
           if (item.mixedStructure && item.mixedStructure.length > 0) {
@@ -271,7 +224,6 @@ export function PartitionsView({
                   </div>
                 </div>
 
-                {ideesFusion}
                 {/* Le bandeau porte notes et transitions dès que le corps ne les porte plus. */}
                 <StructureStrip
                   className="pt-2 pb-1"
@@ -296,10 +248,7 @@ export function PartitionsView({
                       : section;
                     return (
                       <div key={`${ms.songSlug}-${ms.sectionId}-${msIdx}`} data-chant-slug={ms.songSlug}>
-                        <ChantDesAccords chant={{ slug: ms.songSlug, titre: ast.metadata.title }} tonalite={keyChange ?? ast.metadata.key} ici={iciDe(onIci, origIndex, ms.songSlug,
-                          // Section modulée : les chiffres se lisent dans la tonalité cible, comme celui de l'accord touché.
-                          keyChange && ast.metadata.key ? ast.sections.map((x) => transposeSection(x, semitonesTo(ast.metadata.key, keyChange), keyChange)) : ast.sections,
-                          keyChange ?? ast.metadata.key, origines[ms.songSlug])}>
+                        <ChantDesAccords chant={{ slug: ms.songSlug, titre: ast.metadata.title }} tonalite={keyChange ?? ast.metadata.key}>
                         <NotationAccordsProvider tonalite={keyChange ?? ast.metadata.key}>
                         <SectionView
                           section={shownSection}
@@ -339,14 +288,13 @@ export function PartitionsView({
                 </span>
                 <CopyLyricsButton icone={disposition !== "partition"} sections={playedSections(item, contents)} />
               </div>
-              {ideesFusion}
               <div className="space-y-8">
                 {item.fusionSongs.map((fs, fsIdx) => {
                   const ast = transposedAsts[fs.songSlug];
                   if (!ast) return null;
                   return (
                     <div key={fs.songSlug} data-chant-slug={fs.songSlug}>
-                      <ChantDesAccords chant={{ slug: fs.songSlug, titre: ast.metadata.title }} tonalite={ast.metadata.key} ici={iciDe(onIci, origIndex, fs.songSlug, ast.sections, ast.metadata.key, origines[fs.songSlug])}>
+                      <ChantDesAccords chant={{ slug: fs.songSlug, titre: ast.metadata.title }} tonalite={ast.metadata.key}>
                       {fsIdx > 0 && (
                         <div className="flex items-center gap-2 my-6 print:my-3">
                           <div className="flex-1 border-t border-dashed border-primary/30" />
@@ -397,8 +345,6 @@ export function PartitionsView({
             onSelectLine={onSelectLine}
             onRevert={onRevert}
             onEditJianpu={onEditJianpu}
-            onIdees={onIdees}
-            onIci={onIci}
             onRetryChant={onRetryChant}
             titre={titres?.[item.songSlug]}
             lecture={lectures?.[item.songSlug]}
@@ -430,8 +376,6 @@ function NormalSongItem({
   onSelectLine,
   onRevert,
   onEditJianpu,
-  onIdees,
-  onIci,
   onRetryChant,
   titre,
   lecture,
@@ -459,8 +403,6 @@ function NormalSongItem({
   onSelectLine?: (itemIndex: number, line: ChordProLine, sectionUid?: string) => void;
   onRevert?: (itemIndex: number) => void;
   onEditJianpu?: (itemIndex: number, next: JianpuChords) => void;
-  onIdees?: (itemIndex: number) => void;
-  onIci?: (itemIndex: number, slug: string | undefined, sectionUid: string, idee?: string, options?: { depuisNom?: boolean; element?: HTMLElement | null }) => void;
   onRetryChant?: (slug: string) => void | Promise<void>;
   titre?: string;
   /** Premier chant de la setlist : l'aide des accords s'y pose sous les pastilles. */
@@ -543,16 +485,6 @@ function NormalSongItem({
           {t("setlists.contentEdit.revert", { defaultValue: "Rétablir l'original" })}
         </button>
       )}
-      {onIdees && (
-        <button
-          type="button"
-          onClick={() => onIdees(origIndex)}
-          data-puce-harmonie
-          className={PUCE}
-        >
-          {t("harmonie.idees")}
-        </button>
-      )}
     </>
   );
   // L'armure (RU-1) remplace la lettre colorée : pleine = ma tonalité, au contour = celle de l'équipe ; « équipe G » à côté
@@ -609,7 +541,7 @@ function NormalSongItem({
   );
   return (
     <div data-outline-item={item.position} className="print:break-before-page first:print:break-before-auto">
-      <ChantDesAccords chant={{ slug: item.songSlug, titre: ast.metadata.title }} tonalite={ast.metadata.key} ici={iciDe(onIci, origIndex, undefined, ast.sections, ast.metadata.key, songKey)}>
+      <ChantDesAccords chant={{ slug: item.songSlug, titre: ast.metadata.title }} tonalite={ast.metadata.key}>
       {/* Disposition « partition » : en-tête d'avant T2, inchangé. */}
       {disposition === "partition" && (
         <div className="flex items-center gap-2 mb-3 print:mb-2 flex-wrap">

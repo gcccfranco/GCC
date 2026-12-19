@@ -3,6 +3,7 @@ import { chiffrerEtiquette } from "../src/lib/harmonie/degres";
 import { openSheet } from "./helpers/jianpu";
 import { musicien, signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { marge, ouvrirMarge } from "./helpers/marge";
+import { ouvrirIdeesApp } from "./helpers/musiciens";
 
 // Membre fictif : la préférence se garde par compte, et la bascule attend la fin de la lecture du compte.
 const ROMANE: FakeProfile = { uid: "uid-romane", email: "romane@example.com", firstName: "Romane", lastName: "V." };
@@ -143,10 +144,9 @@ const AGATHE: FakeProfile = { uid: "uid-agathe", email: "agathe@example.com", fi
 
 async function ouvrirPorte2(page: Page, notation: "lettres" | "chiffres") {
   await page.addInitScript(([k, v]) => { localStorage.setItem("accords-aide-vue", "1"); localStorage.setItem(k, v); }, [`accords-notation-${AGATHE.uid}`, notation]);
-  await signInAs(page, AGATHE, {}, "/songs/hosanna");
-  await expect(accords(page).first()).toBeVisible();
-  await page.getByTestId("barre-outils").getByRole("button", { name: /^Harmonie$/ }).click();
-  const porte2 = page.locator("[data-idees-harmonie], [data-harmonie-colonne]");
+  // Lot BC, BC-7a : la porte 2 a quitté la page du chant du site ; elle s'ouvre dans GCC Louange.
+  await ouvrirIdeesApp(page, AGATHE, "hosanna");
+  const porte2 = page.locator("[data-idees-harmonie]");
   await expect(porte2.locator("[data-passage]").first()).toBeVisible();
   return porte2;
 }

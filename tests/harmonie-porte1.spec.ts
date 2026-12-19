@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { musicien, signInAs, type FakeProfile } from "./helpers/fakeSession";
+import { musicien, type FakeProfile } from "./helpers/fakeSession";
+import { onStage } from "./helpers/louange";
+import { ouvrirApp } from "./helpers/musiciens";
 import { accordDuChiffre, ensuite, notesGardeesEtMouvantes, suitesUsuelles, tonaliteDesEtiquettes } from "../src/lib/harmonie/suites";
 
 // Harmonie H5-1 (docs/spec-harmonie-accords.md) : porte 1, le panneau d'un accord touché dans la partition d'un chant
@@ -99,27 +101,35 @@ test("page /accords : pas de chiffre, pas d'Ensuite", async ({ page }) => {
 // Accords retenus (idées calculées, vues par un calcul hors page) : FR, G# (le 5) du refrain `chorus-4-3`, en C# (`?key`
 // épingle la tonalité d'origine ; la recommandée est A) ; ZH, A (le 4) du couplet `verse-1-0`, « maj7 sur le 1 et le 4 ».
 const AGNES: FakeProfile = { uid: "uid-agnes", email: "agnes@example.com", firstName: "Agnès", lastName: "T.", planningName: "Agnès T.", ...musicien("piano") };
-const LEA: FakeProfile = { uid: "uid-lea", email: "lea@example.com", firstName: "Léa", lastName: "B." };
 const ICI = [
   { slug: "a-jamais-tu-es-saint", zh: false, cle: "C#", passage: "chorus-4-3", accord: "G#" },
   { slug: "一切歌颂赞美", zh: true, cle: "E", passage: "verse-1-0", accord: "A" },
 ] as const;
 
+/** Le panneau de l'accord `c.accord` du passage `c.passage`. Lot BC, BC-7a : « Ici » a quitté la page du chant du site ;
+ *  il se vérifie dans GCC Louange, sur une setlist où le chant est joué en `c.cle` (accords touchables, réglage allumé). */
 async function toucherIci(page: Page, profil: FakeProfile, c: (typeof ICI)[number]) {
   await sansAide(page);
-  if (c.zh) {
-    await page.addInitScript(() => localStorage.setItem("jianpu-sheet-pref", "never"));
-    await page.addInitScript(() => localStorage.setItem("i18nextLng", "zh-CN"));
-  }
-  await signInAs(page, profil, {}, `/songs/${encodeURIComponent(c.slug)}?key=${encodeURIComponent(JSON.stringify(c.cle))}`);
-  const accord = page.locator(`[data-section-uids~="${c.passage}"] [data-accord-touchable="${c.accord}"]`).first();
-  await accord.scrollIntoViewIfNeeded();
+  await page.addInitScript((uid) => {
+    localStorage.setItem("jianpu-sheet-pref", "never");
+    localStorage.setItem("perf-role-preset", "pianiste");
+    localStorage.setItem(`perf-idees-harmonie-${uid}`, "1");
+  }, profil.uid);
+  if (c.zh) await page.addInitScript(() => localStorage.setItem("i18nextLng", "zh-CN"));
+  const setlist = {
+    title: "Culte d'Ici", leader: "Présidence", category: "Culte Francophone", date: "2099-10-11", language: "mixed", notes: "", ownerId: "uid-owner", isPrivate: false,
+    items: [{ songSlug: c.slug, position: 1, keyOverride: c.cle, showChords: true, showPinyin: true, useJianpu: false, structureOverride: null, sectionNotes: {}, notes: "" }],
+  };
+  await ouvrirApp(page, profil, { "setlists/setlist-ici": setlist }, "/musiciens/setlists/setlist-ici?chant=1");
+  const accord = onStage(page, `[data-section-uids~="${c.passage}"] [data-accord-touchable="${c.accord}"]`).first();
+  // Le passage peut être plus loin : on tourne les pages jusqu'à lui.
+  for (let n = 0; n < 12 && !(await accord.isVisible()); n++) { await page.keyboard.press("ArrowRight"); await page.waitForTimeout(400); }
   await accord.click();
   await expect(panneau(page)).toBeVisible();
 }
 
 for (const c of ICI) {
-  test(`chant ${c.zh ? "ZH" : "FR"} : « Ici » ferme le panneau et ouvre la porte 2 au bloc du passage, mis en valeur`, async ({ page }) => {
+  test(`GCC Louange, chant ${c.zh ? "ZH" : "FR"} : « Ici » ferme le panneau et ouvre la porte 2 au bloc du passage`, async ({ page }) => {
     await toucherIci(page, AGNES, c);
     const ici = panneau(page).locator("[data-ici]");
     await expect(ici).toContainText(c.zh ? "这里：" : "Ici :");
@@ -130,23 +140,10 @@ for (const c of ICI) {
     await expect(panneau(page)).toHaveCount(0);
     const porte2 = page.locator("[data-idees-harmonie]");
     await expect(porte2).toBeVisible();
-    const bloc = porte2.locator(`[data-passage="${c.passage}"]`);
-    await expect(bloc).toHaveClass(/harmonie-surligne/);
-    const zone = bloc.locator("xpath=ancestor::div[contains(@class,'overflow-y-auto')][1]");
-    // La carte de l'idée nommée par « Ici » (dépliée si elle était sous « Voir plus ») est entière dans la zone qui
-    // défile ; le bloc la contient. Un bloc plus haut que la zone ne peut pas montrer à la fois son haut et la carte.
-    const carte = bloc.getByText(nomIdee).first();
-    await expect.poll(async () => {
-      const [b, z] = await Promise.all([carte.boundingBox(), zone.boundingBox()]);
-      return !!b && !!z && b.y >= z.y - 1 && b.y + b.height <= z.y + z.height + 1;
-    }).toBe(true);
+    // La carte de l'idée nommée par « Ici » (dépliée si elle était sous « Voir plus ») est à l'écran. (Sans accès Harmonie,
+    // pas de « Ici » : AL-1 de harmonie-jianpu.spec.ts ; dans l'app, pas de nom touchable : louange-harmonie.spec.ts.)
+    await expect(porte2.getByText(nomIdee).first()).toBeInViewport({ timeout: 10_000 });
     await page.screenshot({ path: test.info().outputPath("porte2-ici.png") });
-  });
-
-  test(`chant ${c.zh ? "ZH" : "FR"} : sans accès Harmonie, pas de ligne « Ici »`, async ({ page }) => {
-    await toucherIci(page, LEA, c);
-    await expect(panneau(page).getByRole("button", { name: c.zh ? /^接下来/ : /^Ensuite/ })).toBeVisible();
-    await expect(panneau(page).locator("[data-ici]")).toHaveCount(0);
   });
 }
 

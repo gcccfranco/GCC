@@ -1,14 +1,14 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { basculerMode } from "./helpers/menuSetlist";
 import * as fs from "fs";
 import * as path from "path";
-import { musicien, signInAs, type FakeProfile } from "./helpers/fakeSession";
-import { ouvrirPartitions } from "./helpers/setlist";
+import { musicien, type FakeProfile } from "./helpers/fakeSession";
+import { ouvrirIdeesApp } from "./helpers/musiciens";
 import { parseChordPro } from "../src/lib/chordpro/parser";
 
 // Lot IR (docs/spec-idees-regroupees.md) : une carte par changement d'accords,
 // pas par section. Sur « Au nom de Jésus » (en D), Gmaj7 couvre Couplet 1,
-// Couplet 2 et Pont : une carte, trois sections, trois refus, trois puces.
+// Couplet 2 et Pont : une carte, trois sections, trois refus, trois puces. Lot BC, BC-7a : porté dans GCC Louange (le
+// volet du chant joué) ; « Montrer » et « Essayer dans Ma version » n'y sont pas.
 
 const csv = (rows: string[][]) => rows.map((r) => r.map((c) => `"${c}"`).join(",")).join("\n");
 const CULTE = csv([
@@ -45,14 +45,10 @@ const routeSheet = (page: Page) =>
     return route.fulfill({ status: 200, contentType: "text/csv", body: sheet === "Franco_Louange" ? CULTE : "" });
   });
 
+/** Lot BC, BC-7a : les idées ont quitté la page du chant du site ; elles se lisent dans GCC Louange, volet ouvert. */
 async function ouvrirChant(page: Page, docs: Record<string, Record<string, unknown>> = {}) {
   await routeSheet(page);
-  return signInAs(page, AMBROISE, docs, `/songs/${SLUG}`);
-}
-
-async function ouvrirLaFeuille(page: Page) {
-  await page.getByTestId("barre-outils").getByRole("button", { name: "Harmonie", exact: true }).click();
-  await expect(page.locator("[data-idees-harmonie]")).toBeVisible();
+  return ouvrirIdeesApp(page, AMBROISE, SLUG, docs);
 }
 
 /** La carte d'une fiche dans le bloc d'un passage, « Voir plus » du bloc si elle n'est pas dans les trois premières. */
@@ -72,7 +68,6 @@ async function carte(page: Page, passage: string, fiche: string): Promise<Locato
 // « Couplets 1 et 2 · Pont » sous le titre, le compteur d'endroits, « Essayer où ? » et ses puces de section.
 test("une idée qui revient dans trois sections a une carte dans chacun de ces passages", async ({ page }) => {
   await ouvrirChant(page);
-  await ouvrirLaFeuille(page);
   for (const uid of [COUPLET_1, COUPLET_2, PONT]) {
     const maj7 = await carte(page, uid, "couleurs/maj7");
     await expect(maj7).toContainText("Gmaj7");
@@ -82,30 +77,8 @@ test("une idée qui revient dans trois sections a une carte dans chacun de ces p
   await capture(page, "idees-par-passage");
 });
 
-test("« Montrer » d'une carte entoure son passage : Couplet 1, puis Couplet 2", async ({ page }) => {
-  await ouvrirChant(page);
-  await ouvrirLaFeuille(page);
-  let maj7 = await carte(page, COUPLET_1, "couleurs/maj7");
-  const enColonne = (await page.locator("[data-harmonie-colonne]").count()) > 0;
-  await maj7.getByRole("button", { name: "Montrer", exact: true }).click();
-  // En colonne : elle reste ouverte à côté de la partition ; la feuille, elle, s'efface.
-  if (enColonne) await expect(page.locator("[data-harmonie-colonne]")).toBeVisible();
-  else await expect(page.locator("[data-idees-harmonie]")).toBeHidden();
-  const entouree = page.locator(".harmonie-surligne");
-  await expect(entouree).toHaveCount(1);
-  expect((await entouree.getAttribute("data-section-uids"))?.split(" ")).toContain(COUPLET_1);
-  await expect(entouree, "l'entourage s'efface").toHaveCount(0, { timeout: 6000 });
-
-  await ouvrirLaFeuille(page);
-  maj7 = await carte(page, COUPLET_2, "couleurs/maj7");
-  await maj7.getByRole("button", { name: "Montrer", exact: true }).click();
-  await expect(entouree).toHaveCount(1);
-  expect((await entouree.getAttribute("data-section-uids"))?.split(" ")).toContain(COUPLET_2);
-});
-
 test("« Ne marche pas » écarte l'idée dans tout le chant : un refus par passage, une ligne par fiche dans les écartées", async ({ page }) => {
   const db = await ouvrirChant(page);
-  await ouvrirLaFeuille(page);
   const maj7 = await carte(page, COUPLET_1, "couleurs/maj7");
   await maj7.getByRole("button", { name: "Ne marche pas sur ce chant" }).click();
   await expect(page.locator('[data-suggestion^="couleurs/maj7__"]')).toHaveCount(0);
@@ -129,7 +102,6 @@ test("un refus d'une seule section retire la carte de ce passage, pas celles des
       uid: "uid-ambroise", auteur: "Ambroise Velin", suggestion: ancien, creeLe: "2026-10-01T10:00:00Z",
     },
   });
-  await ouvrirLaFeuille(page);
   await carte(page, COUPLET_1, "couleurs/maj7");
   await carte(page, PONT, "couleurs/maj7");
   await expect(page.locator(`[data-passage="${COUPLET_2}"] [data-suggestion^="couleurs/maj7__"]`)).toHaveCount(0);
@@ -139,51 +111,16 @@ test("un refus d'une seule section retire la carte de ce passage, pas celles des
   await expect(page.locator("details li")).toHaveCount(1);
 });
 
-// --- Dans une setlist, Ma version -------------------------------------------
-
-const SETLIST_ID = "setlist-regroupees";
-const SETLIST_DOC = `setlists/${SETLIST_ID}`;
-// MP-3 : l'essai écrit ma partition (`versions/{uid}` n'est plus écrit).
-const VERSION_DOC = `partitions/${AMBROISE.uid}__${SLUG}`;
-const SETLIST = {
-  title: "Culte du 21 septembre",
-  leader: "Clémence R.",
-  category: "Culte Francophone",
-  date: "2026-09-21",
-  language: "fr",
-  notes: "",
-  ownerId: AMBROISE.uid,
-  isPrivate: false,
-  items: [{
-    songSlug: SLUG, position: 1, keyOverride: null, showChords: true, showPinyin: true, useJianpu: false,
-    structureOverride: null, sectionNotes: {}, notes: "",
-  }],
-};
-
-test("BC-6 : la carte d'un passage ne s'essaie plus dans Ma version sur le site (Crayon ouvert), rien ne s'écrit", async ({ page }) => {
-  await routeSheet(page);
-  const db = await signInAs(page, AMBROISE, { [SETLIST_DOC]: SETLIST }, `/setlists/${SETLIST_ID}`);
-  await ouvrirPartitions(page);
-  await basculerMode(page);
-  await page.getByRole("button", { name: "Harmonie", exact: true }).first().click();
-  await expect(page.locator("[data-idees-harmonie]")).toBeVisible();
-
-  const maj7 = await carte(page, COUPLET_2, "couleurs/maj7");
-  await maj7.scrollIntoViewIfNeeded();
-  await capture(page, "essayer-passage");
-  await expect(maj7.getByRole("button", { name: "Montrer" }).or(maj7.getByRole("button", { name: "Écouter" })).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: /Essayer dans Ma version/ })).toHaveCount(0);
-  expect(db.writes.filter((w) => w.path === VERSION_DOC || w.path === SETLIST_DOC)).toHaveLength(0);
-});
-
-test("chant chinois, interface en 中文 : la feuille « 这首歌的和声 » a un bloc par passage et des cartes avec « 指出位置 »", async ({ page }) => {
+test("chant chinois, interface en 中文 : le volet a un bloc par passage et des cartes avec « 试听 »", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("i18nextLng", "zh-CN"));
+  await page.addInitScript(() => { (window as unknown as { AudioContext?: unknown }).AudioContext ??= class {}; });
   await routeSheet(page);
-  await signInAs(page, AMBROISE, {}, `/songs/${encodeURIComponent("永活盼望")}`);
-  await page.getByTestId("barre-outils").getByRole("button", { name: "和声", exact: true }).click();
+  await ouvrirIdeesApp(page, AMBROISE, "永活盼望");
   const feuille = page.locator("[data-idees-harmonie]");
   await expect(feuille).toBeVisible();
   await expect(feuille.locator("[data-passage]").first()).toBeVisible();
-  await expect(feuille.locator("[data-suggestion]").first().getByRole("button", { name: "指出位置" })).toBeVisible();
+  await expect(feuille.locator("[data-suggestion]").first().getByRole("button", { name: "试听" })).toBeVisible();
+  // « Montrer » (指出位置) n'est pas dans l'app : la page paginée ne défile pas.
+  await expect(feuille.getByRole("button", { name: "指出位置" })).toHaveCount(0);
   await capture(page, "idees-par-passage-zh");
 });

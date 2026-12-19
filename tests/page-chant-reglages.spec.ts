@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { signInAs, ADMIN_EMAIL, type FakeProfile } from "./helpers/fakeSession";
 import { marge, ouvrirMarge } from "./helpers/marge";
 
-// La page chant, tranche RU-3 (docs/spec-reglages-unifies.md) : barre sur une ligne (←, Harmonie, Vidéo, Crayon, Accords, Pinyin en ZH, Affichage, ⋯),
+// La page chant, tranche RU-3 (docs/spec-reglages-unifies.md) : barre sur une ligne (←, Vidéo, Accords, Pinyin en ZH, Affichage, ⋯),
 // armure jamais tronquée, marge « Affichage » montée (colonne qui pousse la musique dès 1 024 px, feuille dessous), réglages
 // retenus au rechargement, plus de « 1=… » sous le titre, menu ⋯ réduit. Un chant FR et un chant ZH sur son scan 简谱.
 
@@ -19,11 +19,12 @@ const boutonAffichage = (page: Page) => barre(page).getByRole("button", { name: 
 
 async function ouvrir(page: Page, slug: string, zh: boolean) {
   if (zh) await page.addInitScript(() => { try { localStorage.setItem("i18nextLng", "zh-CN"); } catch { /* ignore */ } });
+  // La rangée est complète une fois le compte lu (BC-7a : le bouton Harmonie qui le signalait a quitté le site).
+  const compte = page.waitForResponse((r) => decodeURIComponent(r.url()).includes(`users/${ADMIN.uid}`), { timeout: 30_000 });
   await signInAs(page, ADMIN, {}, `/songs/${encodeURIComponent(slug)}`);
+  await compte;
   await expect(musique(page).getByRole("heading", { level: 1 })).toBeVisible();
   await expect(armure(page)).toBeVisible();
-  // Le bouton Harmonie arrive avec le profil : la rangée est complète quand il est là.
-  await expect(barre(page).getByRole("button", { name: /^(Harmonie|和声)$/ })).toBeAttached();
 }
 
 for (const chant of CHANTS) {
@@ -34,8 +35,8 @@ for (const chant of CHANTS) {
       const rangee = (await barre(page).locator(".rangee-chant").boundingBox())!;
       const boites = await barre(page).locator(".retour-chant, .actions-chant button").evaluateAll((els) =>
         els.filter((e) => e.getClientRects().length > 0).map((e) => { const r = e.getBoundingClientRect(); return { centre: r.top + r.height / 2, haut: r.top, bas: r.bottom, droite: r.right }; }));
-      // Retour, Harmonie, (Vidéo), Crayon, Accords, (Pinyin), Affichage, ⋯ : au moins six boutons.
-      expect(boites.length).toBeGreaterThanOrEqual(6);
+      // Retour, (Vidéo), Accords, (Pinyin), Affichage, ⋯ : au moins cinq boutons (BC-6 et BC-7a : plus de Crayon ni d'Harmonie).
+      expect(boites.length).toBeGreaterThanOrEqual(5);
       await expect(barre(page).getByRole("button", { name: chant.zh ? "和弦" : "Accords", exact: true })).toBeVisible();
       if (chant.zh) await expect(barre(page).getByRole("button", { name: "拼音", exact: true })).toBeVisible();
       for (const b of boites) {
@@ -161,16 +162,13 @@ test("ZH : plus de « 1=… » sous le titre hors de l'armure et du scan", async
   expect(ailleurs).toBe(0);
 });
 
-test("une seule colonne à droite : Affichage ferme Harmonie, Harmonie ferme Affichage (ordinateur, grande fenêtre)", async ({ page }, info) => {
-  test.skip(info.project.name !== "ordinateur", "la colonne Harmonie n'existe qu'en grande fenêtre de l'ordinateur");
+// Lot BC, BC-7a : la colonne Harmonie a quitté le site ; la marge Affichage est la seule colonne à droite.
+test("une seule colonne à droite : la marge Affichage, plus de colonne Harmonie (ordinateur, grande fenêtre)", async ({ page }, info) => {
+  test.skip(info.project.name !== "ordinateur", "la colonne n'existe qu'en grande fenêtre de l'ordinateur");
   await page.setViewportSize({ width: 1800, height: 900 });
   await ouvrir(page, "abba-pere", false);
-  const harmonie = barre(page).getByRole("button", { name: "Harmonie", exact: true });
-  await harmonie.click();
-  await expect(page.locator("[data-harmonie-colonne]")).toBeVisible();
+  await expect(barre(page).getByRole("button", { name: "Harmonie", exact: true })).toHaveCount(0);
   await ouvrirMarge(page);
+  await expect(marge(page)).toHaveAttribute("data-place", "colonne");
   await expect(page.locator("[data-harmonie-colonne]")).toHaveCount(0);
-  await harmonie.click();
-  await expect(page.locator("[data-harmonie-colonne]")).toBeVisible();
-  await expect(marge(page)).toHaveAttribute("data-ouvert", "false");
 });

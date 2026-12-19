@@ -11,7 +11,7 @@ import { useRecents } from "./_hooks/useRecents";
 import { useBarreRappelee } from "./_hooks/useBarreRappelee";
 import { getPersonalKeys, setPersonalKey } from "@/lib/setlist/personalKeys";
 import { Music, SlidersHorizontal } from "lucide-react";
-import { LigneIdeesHarmonie, MargeAffichage, BOUTON_LECTURE } from "@/components/song/MargeAffichage";
+import { MargeAffichage, BOUTON_LECTURE } from "@/components/song/MargeAffichage";
 import { useReglagesAffichage } from "@/hooks/useReglagesAffichage";
 import { SongView } from "@/components/song/SongView";
 import { Armure } from "@/components/song/Armure";
@@ -35,10 +35,8 @@ import type { SectionItem } from "@/types/song";
 import type { SectionNuance } from "@/types/setList";
 import { ReportDialog } from "@/components/report/ReportDialog";
 import { PdfChoiceSheet } from "@/components/pdf/PdfChoiceSheet";
-import { HarmonieDuChant, defilerSousLaBarre } from "@/components/harmonie/HarmonieDuChant";
-import { useColonneHarmonie, useGrandEcranHarmonie, useIdeesHarmonie, useZoneAssezLarge } from "@/hooks/useColonneHarmonie";
-import { AccordsProvider, AideAccordsEnLigne, type IciDuChant } from "@/components/accords/AccordsProvider";
-import { useAccesHarmonie, useInstrument } from "@/lib/harmonie/useHarmonie";
+import { useGrandEcranHarmonie, useZoneAssezLarge } from "@/hooks/useColonneHarmonie";
+import { AccordsProvider, AideAccordsEnLigne } from "@/components/accords/AccordsProvider";
 import { useAllerAuPassage } from "@/lib/harmonie/useAllerAuPassage";
 import { pdfFileName, type PdfStyle } from "@/lib/pdfStylePref";
 import { getSetlist, getSetlistsPartagees, getMySetlists } from "@/lib/firebase/setlists";
@@ -216,32 +214,18 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
     const { barPinned, setBarPinned } = useBarreRappelee();
     const [showVideo, setShowVideo] = useState(false);
     const [showPanel, setShowPanel] = useState(false);
-    // Marge « Affichage » : une seule colonne à droite à la fois, avec Harmonie (décision déléguée, session RU-3, 13/11).
+    // Marge « Affichage » : une colonne à droite quand la place le permet (RU-3).
     const [showAffichage, setShowAffichage] = useState(false);
     const boutonAffichageRef = useRef<HTMLButtonElement>(null);
     const [downloading, setDownloading] = useState(false);
     const [backPath, setBackPath] = useState("/songs");
     const [showReport, setShowReport] = useState(false);
     const [showPdfChoice, setShowPdfChoice] = useState(false);
-    // Idées d'harmonie (lot 9) : pianistes, guitaristes et admins seulement.
-    const [showIdees, setShowIdees] = useState(false);
-    // H5-2 : le passage visé par « Ici » (la clé change à chaque appui, pour redéfiler).
-    const [passageIci, setPassageIci] = useState<{ uid: string; cle: number; idee?: string; miHauteur?: boolean } | undefined>();
-    // Grand écran (≥ 1 024 px) : une colonne à droite de la partition, mémorisée par appareil ; sinon la feuille.
-    // La colonne tient si la zone de lecture (partition + colonne) fait 824 px ; sinon, la feuille.
+    // Harmonie a quitté le site (BC-7a, docs/spec-ma-version-gcc-louange.md) : elle vit dans GCC Louange.
     // La marge « Affichage » n'est en colonne que si la musique garde 340 px (RU-3) ; mesurée sur l'enveloppe, qui ne change pas à l'ouverture.
     const [enveloppeMarge, margeEnColonne] = useZoneAssezLarge(320 + 24 + 340);
     const ecranLarge = useGrandEcranHarmonie();
-    const margeRetire = showAffichage && ecranLarge && margeEnColonne ? 320 + 24 : 0; // la marge en colonne retire sa place à la zone : sinon « Harmonie » ouvrirait la feuille au lieu de la colonne
-    const [zoneLecture, zoneAssezLarge] = useZoneAssezLarge(824 - margeRetire);
-    const grandEcran = ecranLarge && zoneAssezLarge;
-    const [colonneOuverte, setColonneOuverte] = useColonneHarmonie();
-    const boutonHarmonieRef = useRef<HTMLButtonElement>(null);
-    const accesHarmonie = useAccesHarmonie();
-    // Réglage « Idées d'harmonie » (marge Affichage) : éteint, ni pastille « Harmonie », ni nom de section touchable.
-    const [ideesAllumees, setIdeesAllumees] = useIdeesHarmonie(compte?.uid);
-    const harmonieVue = accesHarmonie.peut && ideesAllumees;
-    const [instrumentHarmonie] = useInstrument(accesHarmonie);
+    const margeRetire = showAffichage && ecranLarge && margeEnColonne ? 320 + 24 : 0;
     // Navigation 2.0 (BUG-04) : la page d'où l'on a ouvert ce chant, et son nom ; sinon la liste des chants.
     const [origineNav2, setOrigineNav2] = useState<{ href: string; libelle: string } | null>(null);
     useEffect(() => {
@@ -382,7 +366,7 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
 
   // Libellés par priorité (spec-barre-chant.md, Q4) : tous, puis ceux des actions seuls, puis
   // aucun — le premier niveau qui tient sur la ligne. Mesuré sur la rangée elle-même : ce qu'elle
-  // porte varie (Retour, Vidéo, Harmonie), un seuil fixe la ferait
+  // porte varie (Retour, Vidéo), un seuil fixe la ferait
   // déborder ou cacherait des libellés qui tiennent (globals.css, `data-libelles`).
   const rangeeRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -417,35 +401,22 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
     for (const c of el.children) ro.observe(c);
     document.fonts?.ready.then(ajuster);
     return () => ro.disconnect();
-  }, [isZh, youtubeId, harmonieVue, compte, setlistDOrigine, deuxVolets]);
+  }, [isZh, youtubeId, compte, setlistDOrigine, deuxVolets]);
 
-  // Menu ⋯ (spec-reglages-unifies.md, RU-3) : PDF, Personnaliser, Signaler ; Vidéo, Harmonie et Affichage sont dans la barre.
+  // Menu ⋯ (spec-reglages-unifies.md, RU-3) : PDF, Personnaliser, Signaler ; Vidéo et Affichage sont dans la barre.
   const menuChant = <MenuChant pdf={pdf} downloading={downloading} setShowPdfChoice={setShowPdfChoice} setShowPanel={setShowPanel} setShowReport={setShowReport} />;
 
-  const ici = useMemo<IciDuChant | undefined>(
-    () => accesHarmonie.peut ? {
-      sections: displayedAST.sections, tonalite: customize.currentKey, tonaliteOrigine: originalKey,
-      ouvrir: (uid, idee, options) => {
-        if (options?.depuisNom && !grandEcran) defilerSousLaBarre(options.element);
-        setPassageIci({ uid, cle: Date.now(), idee, ...(options?.depuisNom ? { miHauteur: true } : null) });
-        setShowAffichage(false);
-        if (grandEcran) setColonneOuverte(true); else setShowIdees(true);
-      },
-    } : undefined,
-    [accesHarmonie.peut, displayedAST.sections, customize.currentKey, originalKey, grandEcran, setColonneOuverte],
-  );
-
   return (
-    <AccordsProvider aide="flux" chant={{ slug: song.slug, titre: song.title }} tonalite={customize.currentKey} ici={ici} ideesEteintes={!ideesAllumees}>
+    <AccordsProvider aide="flux" chant={{ slug: song.slug, titre: song.title }} tonalite={customize.currentKey}>
       <div className="relative min-h-screen print:min-h-0 bg-background" style={{ width: `${100 / fontScale}%`, "--zoom-chant": fontScale } as React.CSSProperties}>
         {/* Barre de contrôles */}
         <div ref={barreRef} data-testid="barre-outils" className={`barre-chant print:hidden fixed left-[var(--barre-laterale)] right-0 top-[var(--nav-h)] [--barre-top:var(--nav-h)] [--barre-left:var(--barre-laterale)] z-10 material-chrome transition-transform duration-300 ${ scrollVisible ? "translate-y-0" : barPinned ? "-translate-y-[calc(var(--nav-h)-var(--sat))]" : "-translate-y-[calc(100%+var(--nav-h)+var(--barre-decalage,0px)+var(--barre-ombre,0px))]"}`}>
           <FondDeBarre sousNavbar />
           {/* `rangee-chant` : les libellés suivent la place de la rangée (`data-libelles`, plus haut),
               donc celle du volet en deux volets. */}
-          {/* Une colonne ouverte à droite (marge « Affichage », Harmonie) pousse le chant : la rangée garde sa place
+          {/* Une colonne ouverte à droite (marge « Affichage ») pousse le chant : la rangée garde sa place
               au-dessus de lui au lieu de rester centrée sur tout l'écran (Timothée, 18/12/2026). */}
-          <div data-cale-colonne style={{ paddingRight: margeRetire || (harmonieVue && grandEcran && colonneOuverte ? 400 + 24 : 0) }}>
+          <div data-cale-colonne style={{ paddingRight: margeRetire }}>
           <div ref={rangeeRef} className="rangee-chant max-w-2xl mx-auto w-full flex flex-nowrap gap-1 items-center py-2 px-4">
             {/* Deux volets : le Retour n'est montré que vers une setlist (`data-vers-setlist`,
                 globals.css) ; la liste des chants est déjà à gauche. */}
@@ -456,26 +427,9 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
             >
               <span className="mot-retour">{t(setlistDOrigine ? "common.header.setlists" : origineNav2 ? origineNav2.libelle : backPath.startsWith("/setlists") ? "common.header.setlists" : "common.header.songs")}</span>
             </Retour>
-            {/* Harmonie · Vidéo · Affichage · ⋯ : une seule ligne à toutes les tailles (RU-3) ;
+            {/* Vidéo · Affichage · ⋯ : une seule ligne à toutes les tailles (RU-3) ;
                 les libellés suivent la place de la rangée (globals.css, `.actions-chant`). */}
             <div className="actions-chant ml-auto shrink-0 items-center gap-1">
-              {harmonieVue && (
-                <Button
-                  variant="secondary"
-                  aria-label={t("harmonie.idees")}
-                  title={t("harmonie.idees")}
-                  ref={boutonHarmonieRef}
-                  aria-expanded={grandEcran ? colonneOuverte : undefined}
-                  aria-controls={grandEcran ? "harmonie-colonne" : undefined}
-                  onClick={() => {
-                    setShowAffichage(false);
-                    if (grandEcran) setColonneOuverte(!colonneOuverte); else setShowIdees(true);
-                  }}
-                  className={`${TOUCHER_44} h-10 lg:h-9 bouton-harmonie shrink-0 rounded-full px-2.5 text-xs font-semibold ${(grandEcran ? colonneOuverte : showIdees) ? "bg-foreground text-background hover:bg-foreground" : "raised bg-card text-foreground hover:bg-card"}`}
-                >
-                  <span className="libelle-harmonie">{t("harmonie.idees")}</span>
-                </Button>
-              )}
               <ActionsChant youtubeId={youtubeId} showVideo={showVideo} setShowVideo={setShowVideo} menuChant={menuChant}>
                 {/* Accords et Pinyin à un toucher, synchronisés avec la marge par le crochet (RU-3, retour du 13/11) */}
                 <Button
@@ -510,10 +464,7 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
                   aria-pressed={showAffichage}
                   aria-expanded={showAffichage}
                   aria-controls="marge-affichage"
-                  onClick={() => {
-                    if (!showAffichage) { setColonneOuverte(false); setShowIdees(false); }
-                    setShowAffichage(!showAffichage);
-                  }}
+                  onClick={() => setShowAffichage(!showAffichage)}
                   className={`${TOUCHER_44} ${BOUTON_LECTURE} ${showAffichage ? "!bg-foreground !text-background hover:!bg-foreground/90" : ""}`}
                 >
                   <SlidersHorizontal className="h-4 w-4" />
@@ -553,9 +504,8 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
           aJianpu={!!jianpuScore}
           uid={authEnCours ? undefined : compte?.uid ?? null}
           retourFocus={boutonAffichageRef}
-          groupeLecture={accesHarmonie.peut && <LigneIdeesHarmonie allume={ideesAllumees} set={setIdeesAllumees} />}
         >
-        <div ref={zoneLecture} className="corps-chant flex items-start gap-6">
+        <div className="corps-chant flex items-start gap-6">
         <main
           className="song-zoom min-w-0 flex-1 px-4 py-6 print:px-0 print:py-2 print:max-w-none max-w-2xl mx-auto overflow-x-auto mt-[48px] [--marge-bande:1rem] print:[--marge-bande:0px]"
           style={{
@@ -644,23 +594,6 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
               marques={marques}
             />
         </main>
-        {/* Idées d'harmonie du chant (lot 9) : colonne à droite de la partition en grand écran, feuille sinon. */}
-        <HarmonieDuChant
-          sansTitre={grandEcran}
-          disposition={grandEcran ? "colonne" : "feuille"}
-          open={harmonieVue && (grandEcran ? colonneOuverte : showIdees)}
-          onClose={() => {
-            setPassageIci(undefined);
-            if (grandEcran) { setColonneOuverte(false); boutonHarmonieRef.current?.focus(); } else setShowIdees(false);
-          }}
-          slug={song.slug}
-          titre={song.title}
-          sections={displayedAST.sections}
-          tonalite={customize.currentKey}
-          tonaliteOrigine={originalKey}
-          instrument={instrumentHarmonie}
-          passage={passageIci}
-        />
         </div>
         </MargeAffichage>
         </div>

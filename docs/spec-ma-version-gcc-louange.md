@@ -395,6 +395,48 @@ Ce que ça tranche :
 ZH ; téléphone et tablette pendant le travail, une passe sur cinq dispositions à la fin, le relecteur une fois.
 **À coder dans une session neuve** (celle-ci a fait BC-6 de bout en bout).
 
+### BC-7a : Harmonie quitte le site (19/12/2026), décisions déléguées
+
+Go de Timothée pour BC-7 (« Go BC-7 », 18/12/2026), propositions de la spec suivies : les pages `/harmonie…` du site
+restent (elles suivent `NEXT_PUBLIC_APP_MUSICIENS`), aucun interrupteur, la modulation appliquée depuis une idée part.
+
+- **Retiré du site** : le bouton « Harmonie » de la page d'un chant et sa colonne ou feuille des idées ; la puce
+  « Harmonie » de chaque chant d'une setlist (et les puces « Harmonie · chant » d'une fusion), sa colonne et sa feuille
+  (`IdeesDuChant`, supprimé) ; la ligne « Idées d'harmonie » de la marge Affichage (page chant et setlist) ; « Ici » du
+  panneau d'un accord ; le nom de section touchable ; les étiquettes de section du scan 简谱. Fait à la source : ni `ici`
+  ni `ideesEteintes` ne sont plus passés à `AccordsProvider` par `SongDetailClient` et `PartitionView`, le code partagé
+  ne bouge pas. « Accords » reste : un accord touché ouvre sa fiche, scan compris.
+- **Perdu aussi, à savoir** (décision déléguée, 19/12, se défait en passant `suivant` au volet de l'app) : la carte
+  « Vers le chant suivant » (transition de tonalité vers le chant d'après), qui n'existait que dans le panneau Harmonie
+  de la setlist du site ; le volet de l'app ne la montre pas. Avec la modulation appliquée, déjà acceptée.
+- **Corrigé dans l'app au passage** (décision déléguée, 19/12) : « Ici » du panneau d'un accord ouvrait le volet au bon
+  passage sans déplier l'idée qu'il nomme quand elle était sous « Voir plus » ; le site le faisait. `VoletHarmonie`
+  transmet maintenant l'idée (`idee`). Et la feuille des idées porte `data-chant` comme la fenêtre (repère de test).
+- **Constat, non corrigé** (hors tranche) : dans l'app, dès 768 px, le volet est une fenêtre qu'un toucher dehors ferme ;
+  le panneau d'un accord touché dans une carte se pose à côté et la referme. Au téléphone (feuille), rien ne change.
+- **`/guide`** : la section Harmonie dit que les idées d'un chant sont dans GCC Louange et plus sur les pages du site.
+- **Libellés retirés** (FR et 中文) : `harmonie.idees` (« Harmonie » / « 和声 »). Aucun caractère chinois nouveau hors
+  du `/guide` (`npm run validate` vert).
+- **Code devenu mort, laissé et signalé** (partagé ou hors tranche) : `LigneIdeesHarmonie` (`MargeAffichage`) ;
+  `useIdeesHarmonie` et `useColonneHarmonie` (`useColonneHarmonie.ts`, dont seuls `useZoneAssezLarge` et
+  `useGrandEcranHarmonie` servent encore, pour la marge Affichage) ; `defilerSousLaBarre` (`HarmonieDuChant`) ; dans
+  `AccordsProvider`, le chemin `ideesEteintes` / `reperes` / `useReperesDuScan` (plus personne ne passe
+  `ideesEteintes`) ; dans `HarmonieDuChant`, `onModuler` et la disposition « colonne » (plus d'appelant), en plus
+  d'`onEssayer` (BC-6) ; `appliquerDansLaSource` (`src/lib/harmonie/appliquer.ts`, couvert par
+  `harmonie-appliquer.spec.ts` seulement) ; les classes `.bouton-harmonie` et `.libelle-harmonie` de `globals.css`.
+  `useAllerAuPassage` reste : les fiches des pages `/harmonie…` du site y mènent encore.
+- **Tests** : `tests/site-sans-harmonie.spec.ts` (Navigation 2.0, `SPECS_GRAND_ECRAN`) : absences sur la page d'un chant
+  et d'une setlist, FR et ZH, et sur le scan, chacune après la lecture du compte et les accords à l'écran ; « Accords »
+  ouvre la fiche sans « Ici » ; présence dans l'app, FR et ZH. Vue rouge sur le code d'avant (5 absences sur 5). Specs
+  du site converties : `barre-chant`, `page-chant-reglages`, `chants-deux-volets`, `navigation-2-chant-barre`,
+  `marge-affichage`, `harmonie-setlist` (absence ; le 升调 au-dessus du scan reste) ; portées dans l'app
+  (`ouvrirIdeesApp`, `tests/helpers/musiciens.ts`) : `harmonie-idees`, `-regroupees`, `-porte1` (« Ici »), `-porte2`,
+  `-volet-section`, `-jianpu` (étiquettes et « Ici » du scan), `notation-accords` (H7-2), `accords-toucher` (idées, au
+  téléphone : voir le constat), `fusions-dp` (fusion). Supprimées, sans objet : `harmonie-colonne` (la colonne du site)
+  et `harmonie-montrer` (« Montrer », absent de l'app : la page paginée ne défile pas) ; sans portage : « Le tag » cité
+  avec sa fiche (idée de forme, que le volet de l'app ne propose pas) et la zone de toucher de 44 px des étiquettes du
+  rail (mesurée sur le site ; dans le lecteur, la pastille touche le bord).
+
 ### Hors du lot
 
 - Ouvrir GCC Louange à la présidence (question ouverte ci-dessous) ; modifier pour tout le culte depuis l'app ;
@@ -433,3 +475,4 @@ ZH ; téléphone et tablette pendant le travail, une passe sur cinq dispositions
 | 18/12/2026 | Passe finale, cinq dispositions | (ce commit) | 3 787 tests (`app-musiciens-*`, `ma-partition-*`, `louange-*`, `setlist-version`, `annotations-forscore`, `mode-louange-forscore`, `agencement-groupes`) : 3 623 réussis, 146 propres à un appareil, 18 échecs. 14 sont ceux de 4 tests déjà rouges avant le lot (`setlist-version:245`, `louange-role-regle:83` et `:173`, `louange-sections-uniques:301`) ; 4 passent relancés seuls (`annotations-forscore:959`, `app-musiciens-transitions:144`, `louange-barre-titre:137`, `louange-role-planning:489`). Vu sur capture et corrigé : l'anneau de focus du champ des paroles, rogné en haut de la feuille. Reste BC-5 (Timothée, simulateur) et BC-6. |
 | 18/12/2026 | BC-5 : vérification au simulateur et corrections | (ce commit) | iPhone 18 Pro et iPad Air 11 pouces (iOS 27.2), app installée, Safari en contre-essai ; rien d'enregistré dans la base. Corrigé, détail dans « Corrections après la vérification au simulateur » : cadres des lignes, marge des feuilles et pavé d'accord, « Annuler » de la question, position de la page après le clavier (`usePositionRendue`), flou de l'iPad et largeur au retour de « Ouvrir GCC » (rechargement), hors lot compris (Timothée : « Corrige tout même ce qui est hors lot »). Relecture une fois, quatre constats corrigés (signe de marge effacé par le filet, deux lignes d'accords voisines, position relue à chaque feuille, brouillon perdu à « Annuler »). Passe finale sur cinq dispositions : 4 102 réussis, 169 ignorés, 17 échecs, soit 14 fois les quatre rouges d'avant le lot (`setlist-version:245`, `louange-role-regle:83` et `:173`, `louange-sections-uniques:301`), deux verts relancés seuls, et `louange-tous-les-chants:159` (téléphone, rouge aussi sur le commit d'avant) ; puis `app-installee-cadre`, `app-musiciens-porte`, `ma-partition-traits` : 128 réussis. Pas vu : stylet, VoiceOver, survol et clavier matériel de l'iPad, la partition d'un autre dans le simulateur ; thème sombre, vue Plan et enchaînement vus par tests seulement (réglages suivis sur le compte). Captures : `GCCLouange-captures/bc5-simulateur-18-12/` et `bc5-apres-corrections-18-12/`. Reste BC-6 sur un go à part. |
 | 18/12/2026 | BC-6 : retrait du site | (ce commit) | Go de Timothée pour cette tranche, avec la décision du 18/12 (le site lit toujours la version du culte). Retirés du site : « Pour moi » du Crayon (page du chant, page de la setlist), le menu « Je lis », le partage ; restent « Adapter » (le Crayon de qui règle la setlist), pour tout le culte, sans question. Décisions déléguées et code laissé mort : « BC-6 : le retrait du site ». **Session cloud : ni Mac ni simulateur, rien vu sur iPhone ni iPad.** Tests : `tests/site-version-du-culte.spec.ts` (10 tests, Navigation 2.0 : un par chose retirée, absente du site et présente dans l'app ; la décision du 18/12 en FR et ZH), vue rouge sur le code d'avant (10 sur 10) puis verte ; les specs du site « pour moi » (`ma-partition-*`, `setlist-version`, `harmonie-ma-version`, `-setlist`, `-regroupees`, `-jianpu`, `adapter-sections`, `pdf-ma-version`, `barre-chant`, `setlist-hors-ligne`) deviennent des tests d'absence ou du Crayon du culte ; ce que l'app sait faire y est porté (`ma-partition-rangement`, `-partage`, signes de `-lecture`, `louange-passage-unique`, traits partagés). Relecture une fois : aucun bloquant, six points corrigés (absences ancrées sur la lecture de la partition, Crayon fermé quand le droit tombe, rubrique « Reste à décider »). Passe finale sur cinq dispositions : 4 496 tests, 17 échecs, soit 11 fois les trois rouges d'avant le lot (`louange-role-regle:83` et `:173`, `louange-sections-uniques:301`), 4 fois un test des traits partagés lancé dans sa version d'avant son passage à l'app (vert ensuite, 5 sur 5), et 2 verts relancés seuls (`annotations-forscore:959`, `jianpu-integration:99`). `setlist-version:245`, rouge avant, a été réécrit avec le fichier et passe. Rouges d'avant relevés en plus, vérifiés sur le code d'avant : `page-chant-a6:110` (téléphone), `look-louange:327` (tablette, FR et ZH). Reste : le regard de Timothée sur son Mac, « Reste à décider », la mise en ligne. |
+| 19/12/2026 | BC-7a : Harmonie quitte le site | (ce commit) | Go de Timothée pour BC-7 (« Go BC-7 »). Retirés des pages chant et setlist du site : bouton et puce « Harmonie », colonne et feuille des idées, ligne « Idées d'harmonie » de la marge, « Ici », nom de section touchable, étiquettes du scan ; « Accords » reste. Dans l'app : « Ici » déplie l'idée nommée. Détail, pertes et code mort : « BC-7a ». **Session cloud : ni Mac ni simulateur.** Tests : `site-sans-harmonie` (14 tests sur téléphone et tablette, absences rouges sur le code d'avant) ; 18 specs voisines converties ou portées : 366 réussis, 0 échec sur téléphone et tablette ; ordinateur et 1 440 px sur les specs de barre : 84 réussis. |

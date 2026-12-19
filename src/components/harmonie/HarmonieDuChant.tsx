@@ -177,6 +177,7 @@ export function HarmonieDuChant(props: Props) {
         className={`${miHauteur ? "h-dvh max-h-dvh" : "h-[67dvh] max-h-[67dvh]"}${props.louange ? " z-[10000]" : " md:max-w-2xl md:mx-auto"}`}
         overlayClassName={props.louange ? "z-[10000]" : undefined}
         data-idees-harmonie
+        data-chant={props.slug}
       >
         <EnTeteFeuille Titre={DrawerTitle} titre={t("harmonie.titreChant")} onFermer={props.onClose} labelFermer={t("harmonie.fermer")} className="px-4 pb-3 pt-4" />
         {props.open && <Contenu {...props} />}

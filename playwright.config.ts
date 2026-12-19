@@ -47,6 +47,8 @@ const SPECS_GRAND_ECRAN = [
   /app-musiciens-partage\.spec\.ts/,
   // BC-6 : ce qui est retiré du site (Crayon dans la barre ou dans « ⋯ », menu « Je lis », partage) et la version du culte, Navigation 2.0.
   /site-version-du-culte\.spec\.ts/,
+  // BC-7a : Harmonie quitte les pages chant et setlist du site, reste dans GCC Louange.
+  /site-sans-harmonie\.spec\.ts/,
   // Lot AS, T5 (docs/spec-reserver-unique-fetes.md) : la carte de la fête dans Évènements et la fête passée dans « Passés ».
   /evenements-fete\.spec\.ts/,
   // Lot AS, T6 : l'évènement épinglé en grand (une ou plusieurs cartes, rangée qui défile, avec ou sans image).

@@ -1,12 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { basculerMode } from "./helpers/menuSetlist";
 import { musicien, signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { ouvrirPartitions } from "./helpers/setlist";
-import { verifierPuce } from "./helpers/puce";
 
-// Lot 9 / H2 et H4 dans une setlist : le bouton « Idées d'harmonie » sur un
-// chant, l'essai dans Ma version (jamais dans la setlist de la présidence), et
-// la transition vers le chant suivant.
+// Lot 9 / H2 et H4 dans une setlist : le bouton « Idées d'harmonie » sur un chant et la transition vers le chant suivant,
+// retirés du site par BC-7a ; le bandeau du 升调 au-dessus d'un scan 简谱 reste (il dit la structure de la setlist).
 
 const csv = (rows: string[][]) => rows.map((r) => r.map((c) => `"${c}"`).join(",")).join("\n");
 // Ruth tient le piano : c'est le planning qui le dit, pas son profil.
@@ -66,52 +63,21 @@ async function openPartitions(page: Page, extra: Record<string, Record<string, u
   return db;
 }
 
-const ouvrirLesIdees = async (page: Page) => {
-  await page.getByRole("button", { name: "Harmonie", exact: true }).first().click();
-  await expect(page.locator("[data-idees-harmonie]")).toBeVisible();
-};
-
-test("un pianiste ouvre les idées d'un chant de la setlist, avec la transition vers le suivant", async ({ page }) => {
-  await openPartitions(page);
-  await ouvrirLesIdees(page);
-  await expect(page.locator("[data-suggestion]").first()).toBeVisible();
-  const transition = page.locator("section", { has: page.getByRole("heading", { name: "Vers le chant suivant" }) });
-  await expect(transition, "Abba Père (A) → 一生爱你 (E) : une quinte plus haut").toContainText("Vers la tonalité du 5");
-  await expect(transition).toContainText("一生爱你");
-  await capture(page, "idees-setlist");
-});
-
-// Timothée, 22/11/2026 : dans une setlist, plus d'idées de forme (intro reprise de la fin du refrain, tag) ni de montée de ton.
-test("setlist : ni montée de ton, ni tag, ni intro reprise du refrain ; la transition vers le chant suivant vient en dernier", async ({ page }) => {
-  await openPartitions(page);
-  await ouvrirLesIdees(page);
-  const idees = page.locator("[data-idees-harmonie]");
-  await expect(idees.locator("[data-suggestion]").first()).toBeVisible();
-  await expect(idees.locator("[data-modulation]")).toHaveCount(0);
-  await expect(idees.locator('[data-suggestion^="intros-fins/tag"], [data-suggestion^="intros-fins/intro-fin-du-refrain"]')).toHaveCount(0);
-  await expect(idees.getByText(/tag|Intro avec la fin du refrain/i)).toHaveCount(0);
-  await expect(page.locator("[data-idees-harmonie] .overflow-y-auto > :last-child")).toContainText("Vers le chant suivant");
-  await expect(page.locator("[data-idees-harmonie] .overflow-y-auto > :last-child").getByRole("button", { name: "Écouter" })).toBeVisible();
-});
-
-test("« Harmonie » est une puce de 32 px, 12 px au moins, zone de toucher de 44 px (dimanche-17)", async ({ page }, info) => {
-  await openPartitions(page);
-  await verifierPuce(page.locator('[data-outline-item="1"]').getByRole("button", { name: "Harmonie", exact: true }), info);
-});
-
-// Lot BC, BC-6 (docs/spec-ma-version-gcc-louange.md) : « Essayer dans Ma version » est parti du site avec « Pour moi » (le
-// site ne lit plus ma version) ; les idées s'y lisent, et le Crayon de qui règle la setlist retouche pour tout le culte.
-test("BC-6 : l'idée se lit mais ne s'applique plus, Crayon fermé ou ouvert ; rien ne s'écrit", async ({ page }) => {
+// Lot BC, BC-7a (docs/spec-ma-version-gcc-louange.md) : Harmonie a quitté la page de la setlist du site. Plus de puce
+// « Harmonie », ni de feuille ou de colonne des idées, ni de transition vers le chant suivant, ni de modulation appliquée
+// pour tout le culte (perte acceptée : elle se fait à la main dans « Modifier »). Les idées se lisent dans GCC Louange.
+test("BC-7a : un pianiste n'a plus de puce Harmonie sur la setlist du site, et rien ne s'écrit", async ({ page }) => {
+  await page.addInitScript((u) => localStorage.setItem(`perf-idees-harmonie-${u}`, "1"), MUSICIEN.uid);
+  const compte = page.waitForResponse((r) => decodeURIComponent(r.url()).includes(`users/${MUSICIEN.uid}`), { timeout: 30_000 });
   const db = await openPartitions(page);
-  await ouvrirLesIdees(page);
-  await expect(page.locator("[data-suggestion]").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: /Essayer dans Ma version/ })).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await basculerMode(page);
-  await expect(page.locator("[data-barre-crayon]")).toBeVisible();
-  await ouvrirLesIdees(page);
-  await expect(page.locator("[data-suggestion]").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: /Essayer dans Ma version/ })).toHaveCount(0);
+  await compte;
+  await expect(page.locator('[data-outline-item="1"] [data-accord-touchable]').first()).toBeVisible();
+  await page.waitForTimeout(500); // l'accès Harmonie se calculait juste après la lecture du compte
+  await expect(page.locator("[data-puce-harmonie]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Harmonie", exact: true })).toHaveCount(0);
+  await expect(page.locator("[data-section-nom-bouton], [data-idees-harmonie], [data-harmonie-colonne]")).toHaveCount(0);
+  await expect(page.getByText("Vers le chant suivant")).toHaveCount(0);
+  await capture(page, "setlist-sans-harmonie");
   expect(db.writes.filter((w) => w.path === VERSION_DOC || w.path === SETLIST_DOC), "ni ma partition ni la setlist").toHaveLength(0);
 });
 
@@ -132,45 +98,4 @@ test("un 升调 se voit au-dessus du scan 简谱, qui ne peut pas le montrer", a
   await ouvrirPartitions(page);
   const bandeau = page.locator("[data-bandeau-modulation]");
   await expect(bandeau.first()).toContainText("on monte en F#");
-});
-
-test("un chanteur ne voit pas le bouton", async ({ page }) => {
-  await page.route(/docs\.google\.com\/spreadsheets/, (route) =>
-    route.fulfill({ status: 200, contentType: "text/csv", body: "" }),
-  );
-  await signInAs(page, { ...MUSICIEN, ...musicien("batterie") }, { [SETLIST_DOC]: SETLIST }, `/setlists/${SETLIST_ID}`);
-  await ouvrirPartitions(page);
-  await expect(page.getByRole("heading", { name: "Abba Père" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Harmonie", exact: true })).toHaveCount(0);
-});
-
-// Réglage « Idées d'harmonie » de la marge Affichage (Timothée, 22/11/2026) : le même que sur la page d'un chant.
-test("setlist : « Idées d'harmonie » éteint dans Affichage retire la puce Harmonie et le toucher des noms de section", async ({ page }) => {
-  await openPartitions(page);
-  const puces = page.locator("[data-puce-harmonie]");
-  await expect(puces.first()).toBeVisible();
-  await expect(page.locator("[data-section-nom-bouton]").first()).toBeVisible();
-  await page.getByRole("button", { name: "Affichage", exact: true }).first().click();
-  const reglage = page.getByTestId("marge-affichage").getByRole("switch", { name: "Idées d'harmonie" });
-  await expect(reglage).toBeChecked();
-  await reglage.click();
-  await expect(puces).toHaveCount(0);
-  await expect(page.locator("[data-section-nom-bouton]")).toHaveCount(0);
-  await expect(page.locator("[data-idees-harmonie]")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Abba Père" })).toBeVisible();
-  await capture(page, "setlist-idees-eteintes");
-  await reglage.click();
-  await expect(puces.first()).toBeVisible();
-});
-
-// D1 (docs/spec-corrections-app-installee.md) : sur l'iPad Pro couché, le bloc en tête de la colonne de droite perdait son
-// nom. Safari ne peint pas un plan à part (`z-index`) qui ouvre une colonne CSS ; Chromium si : on lit donc le plan.
-test("setlist en deux colonnes : le nom de section n'a pas de plan à lui", async ({ page }) => {
-  const plans = () => page.locator("[data-section-nom-bouton]").evaluateAll((l) => [...new Set(l.filter((e) => e.getClientRects().length).map((e) => getComputedStyle(e).zIndex))]);
-  await openPartitions(page);
-  await expect(page.locator("[data-section-nom-bouton]").first()).toBeVisible();
-  // Une colonne (téléphone, tablette debout) : au-dessus de ses voisines.
-  if (page.viewportSize()!.width < 1000) await expect.poll(plans).toEqual(["1"]);
-  await page.setViewportSize({ width: 1600, height: 1000 });
-  await expect.poll(plans).toEqual(["auto"]);
 });
