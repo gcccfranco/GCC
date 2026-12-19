@@ -11,7 +11,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { canUseHarmonie, estMusicien } from "@/lib/access";
+import { useAuth } from "@/lib/firebase/auth";
 import { useProfile } from "@/lib/firebase/users";
+import { getRoleSansMigrer } from "@/lib/performance/roleCompte";
 import { findMyServices, loadPlanningData } from "@/lib/planning/names";
 import type { Fiche, HarmonieIndex, Instrument } from "@/types/harmonie";
 
@@ -68,13 +70,26 @@ export function useAccesHarmonie(): AccesHarmonie {
   }, [user, profile, nom, services, loading]);
 }
 
-/** Instrument regardé en dernier sur cet appareil (`harmonie-instrument`). `preference` dit l'instrument montré à
- *  qui n'a rien choisi : « piano » (catalogue Harmonie, par défaut) ou « guitare » (dictionnaire d'accords : la
- *  guitare, sauf pour qui joue du piano sans guitare). */
+/** L'instrument de la personne quand elle n'en a qu'un : celui de « Je joue » (pianiste, guitariste), sinon celui de
+ *  l'organigramme (piano sans guitare, ou l'inverse). Batteur, les deux ou aucun : null. */
+function instrumentDeLaPersonne(piano: boolean, guitare: boolean, uid: string | null): Instrument | null {
+  const role = getRoleSansMigrer(uid);
+  if (role === "pianiste") return "piano";
+  if (role === "guitariste") return "guitare";
+  return piano === guitare ? null : piano ? "piano" : "guitare";
+}
+
+/** Instrument montré. `preference` dit lequel à qui n'a rien choisi : « piano » (catalogue Harmonie, par défaut : le
+ *  dernier instrument regardé sur cet appareil, `harmonie-instrument`, puis celui de la personne) ou « guitare »
+ *  (dictionnaire d'accords). Dictionnaire (Timothée, 20/12/2026 : « quand on est pianiste et qu'on touche un accord il
+ *  faut que ce soit l'accord piano et inversement pour la guitare ») : l'instrument de la personne d'abord, à chaque
+ *  ouverture, même si elle a regardé l'autre la dernière fois ; le dernier regardé ne vaut que pour qui n'a pas un
+ *  instrument à lui, et la guitare à défaut. */
 export function useInstrument(
   acces: AccesHarmonie,
   preference: Instrument = "piano",
 ): [Instrument, (i: Instrument) => void] {
+  const uid = useAuth().user?.uid ?? null;
   const [instrument, setInstrument] = useState<Instrument>(preference);
   useEffect(() => {
     let retenu: Instrument | null = null;
@@ -82,15 +97,14 @@ export function useInstrument(
       const v = localStorage.getItem("harmonie-instrument");
       if (v === "piano" || v === "guitare") retenu = v;
     } catch { /* stockage refusé : on reste sur le défaut */ }
-    // À défaut de choix retenu, on montre l'instrument de la personne.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- lu du stockage après le montage (pas d'écart d'hydratation), puis réglé par la personne
     setInstrument(
-      retenu ??
-        (preference === "guitare"
-          ? acces.piano && !acces.guitare ? "piano" : "guitare"
-          : acces.guitare && !acces.piano ? "guitare" : "piano"),
+      preference === "guitare"
+        ? instrumentDeLaPersonne(acces.piano, acces.guitare, uid) ?? retenu ?? "guitare"
+        // Catalogue : à défaut de choix retenu, on montre l'instrument de la personne.
+        : retenu ?? (acces.guitare && !acces.piano ? "guitare" : "piano"),
     );
-  }, [acces.guitare, acces.piano, preference]);
+  }, [acces.guitare, acces.piano, preference, uid]);
 
   return [
     instrument,

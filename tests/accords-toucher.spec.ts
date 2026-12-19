@@ -429,3 +429,56 @@ test.describe("idées d'harmonie, dans GCC Louange (BC-7a)", () => {
     await expect(nom(page)).toHaveText(texte);
   });
 });
+
+// Timothée, 20/12/2026 : « quand on est pianiste et qu'on touche un accord il faut que ce soit l'accord piano et
+// inversement pour la guitare ». L'instrument de la personne (« Je joue », sinon celui de l'organigramme quand il n'y en a
+// qu'un) passe avant le dernier instrument regardé sur l'appareil ; avant, un compte aux deux instruments s'ouvrait sur la
+// guitare, et un coup d'œil à l'autre instrument restait pour les fois suivantes.
+test.describe("la fiche s'ouvre sur l'instrument de la personne", () => {
+  const profil = (uid: string, ...joue: string[]): FakeProfile =>
+    ({ uid, email: `${uid}@example.com`, firstName: "Léonie", lastName: "Arbel", planningName: "Léonie A.", ...musicien(...joue) });
+  const choix = (page: Page, instrument: string) => panneau(page).getByRole("radio", { name: instrument });
+
+  async function ouvrirUnAccord(page: Page, p: FakeProfile, reglages: Record<string, string>, slug = "abba-pere") {
+    await csvVide(page);
+    await sansAide(page);
+    await paroles(page);
+    await page.addInitScript((r) => { for (const [cle, v] of Object.entries(r)) localStorage.setItem(cle, v); }, reglages);
+    await signInAs(page, p, {}, `/songs/${encodeURIComponent(slug)}`);
+    await touchables(page).first().click();
+    await expect(nom(page)).toBeVisible();
+  }
+
+  test("pianiste (« Je joue ») qui tient piano et guitare : Piano, et de nouveau Piano après un coup d'œil à la guitare", async ({ page }) => {
+    const p = profil("uid-leonie", "piano", "guitare");
+    await ouvrirUnAccord(page, p, { [`perf-role-preset-${p.uid}`]: "pianiste" });
+    await expect(choix(page, "Piano")).toHaveAttribute("aria-checked", "true");
+    await choix(page, "Guitare").click();
+    await expect(choix(page, "Guitare")).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
+    await expect(panneau(page)).toHaveCount(0);
+    await touchables(page).nth(1).click();
+    await expect(choix(page, "Piano")).toHaveAttribute("aria-checked", "true");
+  });
+
+  test("ZH : guitariste (« Je joue ») qui avait regardé le piano en dernier : 吉他", async ({ page }) => {
+    const p = profil("uid-leonie", "piano", "guitare");
+    await ouvrirUnAccord(page, p, { [`perf-role-preset-${p.uid}`]: "guitariste", "harmonie-instrument": "piano", i18nextLng: "zh-CN" }, "一切歌颂赞美");
+    await expect(choix(page, "吉他")).toHaveAttribute("aria-checked", "true");
+  });
+
+  test("sans « Je joue », piano seul à l'organigramme, guitare regardée en dernier : Piano", async ({ page }) => {
+    await ouvrirUnAccord(page, profil("uid-leonie", "piano"), { "harmonie-instrument": "guitare" });
+    await expect(choix(page, "Piano")).toHaveAttribute("aria-checked", "true");
+  });
+
+  test("ni « Je joue » ni instrument à soi (les deux) : le dernier regardé reste, et la guitare à défaut", async ({ page }) => {
+    await ouvrirUnAccord(page, profil("uid-leonie", "piano", "guitare"), {});
+    await expect(choix(page, "Guitare")).toHaveAttribute("aria-checked", "true");
+    await choix(page, "Piano").click();
+    await page.keyboard.press("Escape");
+    await expect(panneau(page)).toHaveCount(0);
+    await touchables(page).nth(1).click();
+    await expect(choix(page, "Piano")).toHaveAttribute("aria-checked", "true");
+  });
+});

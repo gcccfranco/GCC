@@ -993,7 +993,12 @@ test.describe("GCC Louange, BC-8 : Essayer dans Ma version, dans le volet Harmon
     // Le bloc d'une section, retrouvé par son nom : le scan liste les sections du texte, les paroles celles qui sont jouées.
     const nom = (await volet(page).locator("[data-passage] h3").first().innerText()).replace(/\s*×\d+$/, "");
     const bloc = () => volet(page).locator("[data-passage]").filter({ has: page.locator("h3", { hasText: new RegExp(`^${nom}( ×\\d+)?$`) }) }).first();
-    const lire = async () => ({ grille: await bloc().locator("p .font-chord").first().innerText(), idees: await bloc().locator("[data-suggestion] a").allInnerTexts() });
+    // Les idées arrivent après la grille (catalogue chargé à part) : on les attend, sinon la lecture les trouve vides une fois
+    // sur trois sur ordinateur. Un volet sans idée, le défaut d'origine, fait échouer cette attente.
+    const lire = async () => {
+      await expect(bloc().locator("[data-suggestion]").first(), `des idées dans « ${nom} »`).toBeVisible();
+      return { grille: await bloc().locator("p .font-chord").first().innerText(), idees: await bloc().locator("[data-suggestion] a").allInnerTexts() };
+    };
     const surLeScan = await lire();
     // Le même chant, dans la même tonalité, lu sur ses paroles.
     await page.evaluate(() => localStorage.setItem("jianpu-sheet-pref", "never"));

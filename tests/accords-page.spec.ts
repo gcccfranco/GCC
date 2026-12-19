@@ -179,3 +179,15 @@ for (const [langue, stockee] of [["fr", "fr"], ["zh", "zh-CN"]] as const) {
     }
   });
 }
+
+// Timothée, 20/12/2026 : l'instrument de la personne d'abord (voir accords-toucher.spec.ts). Ici sans compte : « Je joue »
+// de l'appareil.
+test("pianiste (« Je joue ») : la page s'ouvre sur Piano, même après un coup d'œil à la guitare", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("perf-role-preset", "pianiste"));
+  await ouvrir(page, "D/F#");
+  await expect(page.getByRole("radio", { name: "Piano" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("radio", { name: "Guitare" }).click();
+  await expect(page.getByRole("radio", { name: "Guitare" })).toHaveAttribute("aria-checked", "true");
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Piano" })).toHaveAttribute("aria-checked", "true");
+});

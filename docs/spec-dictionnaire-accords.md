@@ -41,7 +41,7 @@ l'accord (planche) ; sur téléphone et tablette, une feuille du bas.**
 | # | Décision |
 | --- | --- |
 | Q4 | **Deux entrées** : une page dictionnaire (avec recherche) **et** toucher un accord dans un chant ouvre son doigté dans un panneau. |
-| Q5 | **Guitare et piano.** Premier onglet = l'instrument du musicien (`useInstrument`) ; visiteur ou sans instrument : guitare. On change d'un geste ; le dernier choix est retenu sur l'appareil. |
+| Q5 | **Guitare et piano.** Premier onglet = l'instrument du musicien (`useInstrument`) ; visiteur ou sans instrument : guitare. On change d'un geste ; le dernier choix est retenu sur l'appareil. **20/12/2026** (Timothée : « quand on est pianiste et qu'on touche un accord il faut que ce soit l'accord piano et inversement pour la guitare ») : l'instrument de la personne (« Je joue », sinon l'organigramme quand il n'y en a qu'un) passe avant le dernier choix, à chaque ouverture ; le dernier choix ne vaut que pour qui n'a pas un instrument à lui (`docs/spec-ma-version-gcc-louange.md`, BC-8, point 7). |
 | Q6 | **12 notes × les qualités utilisées dans les chants** (liste ci-dessus, traîne comprise), plus les accords avec basse. Tout accord rencontré après transposition est donc dans le dictionnaire. |
 | Q7 | **Ouvert à tous, sans compte, en ligne** (pas derrière `BACK_OFFICE`, pas derrière l'accès Harmonie). |
 | Q9 | **Guitare : le doigté le plus simple d'abord** (ouvert si possible, sinon barré), puis **une ou deux autres positions** qu'on fait défiler (« Autre position », 1/3). |

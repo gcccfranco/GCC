@@ -147,6 +147,44 @@ for (const c of CHANTS) {
     await expect(volet(page)).toBeVisible();
     expect(await lireCompteur(page)).toBe(avant);
   });
+
+  // BC-8, vu au simulateur (iPhone) : tirée en plein écran, la feuille gardait la marge basse de la mi-hauteur ; défilée
+  // jusqu'au bout, la moitié basse de l'écran restait vide sous le dernier bouton.
+  test(`chant ${c.langue.toUpperCase()} : feuille tirée en plein écran, pas de moitié d'écran vide sous le dernier bouton (téléphone)`, async ({ page }) => {
+    test.skip(grandEcran(page), "fenêtre dès 768 px : pas de feuille à tirer");
+    await ouvrirMode(page, AVEC_ACCES, c);
+    await noms(page).first().click();
+    await expect(volet(page).locator("[data-suggestion]").first()).toBeVisible();
+    const ecran = page.viewportSize()!;
+    // Défiler jusqu'au bout, puis dire où finit le dernier bouton de la feuille.
+    const basDuDernierBouton = () => volet(page).evaluate(async (feuille) => {
+      const liste = [...feuille.querySelectorAll<HTMLElement>("*")].find((n) => getComputedStyle(n).overflowY === "auto" && n.scrollHeight > n.clientHeight)!;
+      liste.scrollTop = liste.scrollHeight;
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return Math.max(...[...liste.querySelectorAll("button")].map((b) => b.getBoundingClientRect().bottom));
+    });
+    // À mi-hauteur (la feuille posée : deux lectures égales), la moitié basse de la feuille est sous l'écran : le dernier
+    // bouton monte quand même dans l'écran.
+    let haut = -1;
+    await expect(async () => {
+      const prec = haut;
+      haut = (await volet(page).boundingBox())!.y;
+      expect(haut).toBe(prec);
+      expect(Math.abs(haut - ecran.height / 2)).toBeLessThan(ecran.height * 0.1);
+    }).toPass({ timeout: 5_000, intervals: [200] });
+    expect(await basDuDernierBouton(), "à mi-hauteur, le dernier bouton est dans l'écran (au pixel près)").toBeLessThanOrEqual(ecran.height + 1);
+    // Tirée par son en-tête jusqu'en haut (vaul ignore un glissement dans la demi-seconde qui suit l'ouverture).
+    await page.waitForTimeout(600);
+    const titre = (await volet(page).getByRole("heading").first().boundingBox())!;
+    const x = titre.x + titre.width / 2;
+    await page.mouse.move(x, titre.y + titre.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, 30, { steps: 12 });
+    await page.mouse.up();
+    await expect.poll(async () => (await volet(page).boundingBox())!.y, { timeout: 5_000 }).toBeLessThan(ecran.height * 0.1);
+    await expect.poll(async () => ecran.height - (await basDuDernierBouton()), { message: "vide sous le dernier bouton, feuille en plein écran", timeout: 3_000 }).toBeLessThan(80);
+    expect(await basDuDernierBouton(), "le dernier bouton reste dans l'écran").toBeLessThanOrEqual(ecran.height + 1);
+  });
 }
 
 for (const c of CHANTS) {

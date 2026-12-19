@@ -174,9 +174,11 @@ export function HarmonieDuChant(props: Props) {
     >
       <DrawerContent
         // Mode louange : toute la largeur (centrée sur 672 px, la tablette portrait laissait voir des bouts de paroles coupés de chaque côté).
-        className={`${miHauteur ? "h-dvh max-h-dvh" : "h-[67dvh] max-h-[67dvh]"}${props.louange ? " z-[10000]" : " md:max-w-2xl md:mx-auto"}`}
+        className={`group/feuille ${miHauteur ? "h-dvh max-h-dvh" : "h-[67dvh] max-h-[67dvh]"}${props.louange ? " z-[10000]" : " md:max-w-2xl md:mx-auto"}`}
         overlayClassName={props.louange ? "z-[10000]" : undefined}
         data-idees-harmonie
+        // Tirée en plein écran (cran 1) : la liste n'a plus de moitié sous l'écran, sa marge basse se réduit (BC-8).
+        data-plein={miHauteur && cran === 1 ? "" : undefined}
         data-chant={props.slug}
         // BC-8, vu au simulateur (iPhone) : la fiche d'un accord touché dans une carte se pose par-dessus ; un toucher dedans
         // n'est pas « hors de la feuille ». Au doigt, Radix n'en juge qu'au clic : « Fermer » avait déjà retiré la fiche, et
@@ -541,8 +543,11 @@ function Contenu({ slug, titre, sections, tonalite, tonaliteOrigine, instrument,
   return (
     <NotationAccordsContext.Provider value={notationCtx}>
     {/* JV-5a : feuille à mi-hauteur, pleine hauteur sous l'écran : 50 dvh de marge pour que le dernier bloc monte en haut,
-        plus la zone sûre du bas (BC-7, simulateur : le dernier bouton finissait sous la barre d'accueil de l'iPhone). */}
-    <div className={`min-h-0 overflow-y-auto overscroll-contain px-4 ${passage?.miHauteur && disposition !== "colonne" ? "pb-[calc(50dvh+env(safe-area-inset-bottom))]" : "pb-8"}`}>
+        plus la zone sûre du bas (BC-7, simulateur : le dernier bouton finissait sous la barre d'accueil de l'iPhone).
+        BC-8, simulateur : tirée en plein écran (`data-plein`), plus rien n'est sous l'écran et ces 50 dvh laissaient la
+        moitié basse vide ; la marge se réduit au rythme de la feuille qui monte (même durée, même courbe que vaul), pour
+        que le bas de la liste ne saute pas. */}
+    <div className={`min-h-0 overflow-y-auto overscroll-contain px-4 ${passage?.miHauteur && disposition !== "colonne" ? "pb-[calc(50dvh+env(safe-area-inset-bottom))] transition-[padding] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-data-[plein]/feuille:pb-[calc(2rem+env(safe-area-inset-bottom))] motion-reduce:transition-none" : "pb-8"}`}>
       {!sansTitre && <p className="mb-3 text-sm text-muted-foreground">{titre}</p>}
       {blocs.some((b) => b.idees.length > 0) && (
         <p className="-mt-1 mb-3">
