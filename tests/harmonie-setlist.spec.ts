@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { musicien, signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { ouvrirPartitions } from "./helpers/setlist";
+import { ouvrirIdeesApp } from "./helpers/musiciens";
 
 // Lot 9 / H2 et H4 dans une setlist : le bouton « Idées d'harmonie » sur un chant et la transition vers le chant suivant,
 // retirés du site par BC-7a ; le bandeau du 升调 au-dessus d'un scan 简谱 reste (il dit la structure de la setlist).
@@ -79,6 +80,29 @@ test("BC-7a : un pianiste n'a plus de puce Harmonie sur la setlist du site, et r
   await expect(page.getByText("Vers le chant suivant")).toHaveCount(0);
   await capture(page, "setlist-sans-harmonie");
   expect(db.writes.filter((w) => w.path === VERSION_DOC || w.path === SETLIST_DOC), "ni ma partition ni la setlist").toHaveLength(0);
+});
+
+// Timothée, 19/12/2026 (« Oui », après BC-7a) : la carte « Vers le chant suivant » revient dans le volet Harmonie de
+// GCC Louange, comme dans l'ancien panneau de la setlist du site. Le dernier chant, un chant seul ou une fusion n'en ont pas.
+const voletIdees = (page: Page) => page.locator("[data-idees-harmonie]");
+for (const zh of [false, true]) {
+  test(`GCC Louange (${zh ? "中文" : "FR"}) : le volet d'un chant de la setlist finit par la transition vers le chant suivant`, async ({ page }) => {
+    if (zh) await page.addInitScript(() => localStorage.setItem("i18nextLng", "zh-CN"));
+    await page.addInitScript(() => { (window as unknown as { AudioContext?: unknown }).AudioContext ??= class {}; });
+    await ouvrirIdeesApp(page, MUSICIEN, "abba-pere", { [SETLIST_DOC]: SETLIST }, { adresse: `/musiciens/setlists/${SETLIST_ID}?chant=1` });
+    await expect(voletIdees(page).locator("[data-suggestion]").first()).toBeVisible();
+    const derniere = voletIdees(page).locator(".overflow-y-auto > :last-child");
+    await expect(derniere).toContainText(zh ? "接下一首" : "Vers le chant suivant");
+    await expect(derniere, "Abba Père (A) → 一生爱你 (E)").toContainText("一生爱你 · E");
+    await expect(derniere.getByRole("button", { name: zh ? "试听" : "Écouter" })).toBeVisible();
+    await capture(page, `idees-suivant-${zh ? "zh" : "fr"}`);
+  });
+}
+
+test("GCC Louange : le dernier chant de la setlist et un chant seul n'ont pas de transition", async ({ page }) => {
+  await ouvrirIdeesApp(page, MUSICIEN, "一生爱你", { [SETLIST_DOC]: SETLIST }, { adresse: `/musiciens/setlists/${SETLIST_ID}?chant=2` });
+  await expect(voletIdees(page).locator("[data-suggestion]").first()).toBeVisible();
+  await expect(voletIdees(page).getByText("Vers le chant suivant")).toHaveCount(0);
 });
 
 test("un 升调 se voit au-dessus du scan 简谱, qui ne peut pas le montrer", async ({ page }) => {

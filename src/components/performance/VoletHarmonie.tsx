@@ -8,7 +8,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import type { ChordProSection } from "@/types/chordPro";
-import type { JianpuSheetBlock, SectionBlock } from "@/lib/performance/blocks";
+import type { JianpuSheetBlock, SectionBlock, SongHeaderBlock } from "@/lib/performance/blocks";
 import type { SongContent } from "@/lib/api/songs";
 import { ChantDesAccords, type IciDuChant } from "@/components/accords/AccordsProvider";
 import { HarmonieDuChant } from "@/components/harmonie/HarmonieDuChant";
@@ -24,7 +24,8 @@ const cleAccords = (uid: string | null) => (uid ? `perf-accords-toucher-${uid}` 
 export const lireAccordsToucher = (uid: string | null) => { try { return localStorage.getItem(cleAccords(uid)) !== "0"; } catch { return true; } };
 export const ecrireAccordsToucher = (uid: string | null, v: boolean) => { try { localStorage.setItem(cleAccords(uid), v ? "1" : "0"); } catch { /* stockage refusé : réglage pour la séance seulement */ } };
 
-export type VoletOuvert = { slug: string; titre: string; sections: ChordProSection[]; tonalite: string; tonaliteOrigine: string; uid: string; cle: number; ancre: HTMLElement | null; /** « Ici » : l'idée nommée, dépliée au besoin (BC-7a, comme sur l'ancienne page du site). */ idee?: string };
+export type VoletOuvert = { slug: string; titre: string; sections: ChordProSection[]; tonalite: string; tonaliteOrigine: string; uid: string; cle: number; ancre: HTMLElement | null; /** « Ici » : l'idée nommée, dépliée au besoin (BC-7a, comme sur l'ancienne page du site). */ idee?: string;
+  /** Le chant qui suit dans la setlist : la carte « Vers le chant suivant » (BC-7, Timothée 19/12/2026). */ suivant?: { titre: string; tonalite: string } };
 
 /** Le nom ou l'étiquette de section touché en dernier (pointerdown) : la fenêtre s'y accroche. Au clavier, le focus. */
 const NOMS = "[data-section-nom-bouton], [data-jianpu-etiquette]";
@@ -52,6 +53,15 @@ export function useIcisDuLouange(blocks: { kind: string }[], contents: Record<st
   return useMemo(() => {
     const m = new Map<string, IciDuChant>();
     if (!actif) return m;
+    // Le chant qui suit chaque chant de la setlist, comme le panneau Harmonie de l'ancienne page du site : les fusions
+    // (en-tête sans slug) sont sautées, et une fusion n'a pas de suivant. `capo` : la tonalité du suivant est dite dans
+    // les formes jouées, comme celle du volet (la transition garde son intervalle).
+    const entetes = (blocks as SongHeaderBlock[]).filter((b) => b.kind === "song-header" && !!b.songSlug);
+    const suivantDe = (slug: string, capo = 0) => {
+      const i = entetes.findIndex((h) => h.songSlug === slug);
+      const n = i >= 0 ? entetes[i + 1] : undefined;
+      return n ? { titre: n.title, tonalite: getTransposedKey(n.songKey, -capo) } : undefined;
+    };
     for (const b of blocks as SectionBlock[]) {
       if (b.kind !== "section" || !b.songSlug) continue;
       const k = groupe(b);
@@ -66,7 +76,7 @@ export function useIcisDuLouange(blocks: { kind: string }[], contents: Record<st
           tonalite,
           tonaliteOrigine,
           // eslint-disable-next-line react-hooks/purity -- `Date.now()` part au toucher (ouverture de la feuille), pas pendant le rendu
-          ouvrir: (uid, idee) => { compter("cmd.louange.harmonie"); ouvrir({ slug, titre: b.songTitle, sections, tonalite, tonaliteOrigine, uid, idee, cle: Date.now(), ancre: ancreDuToucher() }); },
+          ouvrir: (uid, idee) => { compter("cmd.louange.harmonie"); ouvrir({ slug, titre: b.songTitle, sections, tonalite, tonaliteOrigine, uid, idee, cle: Date.now(), ancre: ancreDuToucher(), suivant: suivantDe(slug, b.capo) }); },
         };
         m.set(k, ici);
       }
@@ -84,7 +94,7 @@ export function useIcisDuLouange(blocks: { kind: string }[], contents: Record<st
         sections,
         tonalite,
         tonaliteOrigine,
-        ouvrir: (uid, idee) => { compter("cmd.louange.harmonie"); ouvrir({ slug, titre: b.songTitle, sections, tonalite, tonaliteOrigine, uid, idee, cle: Date.now(), ancre: ancreDuToucher() }); },
+        ouvrir: (uid, idee) => { compter("cmd.louange.harmonie"); ouvrir({ slug, titre: b.songTitle, sections, tonalite, tonaliteOrigine, uid, idee, cle: Date.now(), ancre: ancreDuToucher(), suivant: suivantDe(slug, b.capo) }); },
       });
     }
     return m;
@@ -178,6 +188,7 @@ export function VoletHarmonieLouange({ volet, onClose }: { volet: VoletOuvert | 
       disposition={fenetre ? "fenetre" : "feuille"}
       ancre={volet.ancre}
       passage={{ uid: volet.uid, cle: volet.cle, idee: volet.idee, miHauteur: !fenetre }}
+      suivant={volet.suivant}
       louange
       sansFormes
     />
