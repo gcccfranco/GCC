@@ -154,6 +154,7 @@ function BlockRenderer({
   marques,
   onLigne,
   onJianpu,
+  onPaveScan,
   onConflit,
   reserverConflit,
 }: {
@@ -187,6 +188,8 @@ function BlockRenderer({
   onLigne?: (ligne: ChordProLine, sectionUid?: string) => void;
   /** BC-7b : Crayon, outil Accord, sur un scan 简谱 : un accord du calque touché ouvre le pavé ; la retouche va à ma partition. */
   onJianpu?: (next: JianpuChords) => void;
+  /** Le pavé du scan vient de s'ouvrir : l'aide de la première prise se range, comme au toucher d'une ligne. */
+  onPaveScan?: () => void;
   /** BC-7c : Crayon, outil Accord ou Paroles : « Garder la mienne » / « Prendre celle du chant » sous un conflit. */
   onConflit?: (index: number, choix: "mienne" | "chant") => void;
   /** BC-7c : la mention de conflit garde la place de ses boutons (lecteur qui sait régler un conflit). */
@@ -219,6 +222,7 @@ function BlockRenderer({
         tranche={fit ? tranche : undefined}
         chordEdits={block.chordEdits}
         onEditChords={onJianpu}
+        onPaveOuvert={onPaveScan}
         surLecteur
       />
       </ScanTouchable>
@@ -3011,6 +3015,7 @@ export function PerformanceMode({
                   const ou = { slug: block.songSlug, position: block.position };
                   return (next: JianpuChords) => { setAideRetouche(false); retouche.onJianpu!(ou, next); };
                 })()}
+                onPaveScan={() => setAideRetouche(false)}
                 tranche={tranche && block.kind === "jianpu-sheet" ? { ...tranche, ...bornesX(block.entry.pages[block.pageIndex]?.w ?? 0, jianpuMarges?.[block.songSlug]?.[block.pageIndex]) } : undefined}
               />
             );

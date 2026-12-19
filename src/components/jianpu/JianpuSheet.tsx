@@ -241,6 +241,8 @@ type JianpuSheetProps = {
   /** Donné : toucher un accord le change ou l'efface, toucher une ligne
    *  d'accords en ajoute un (modes « Adapter » et « Ma version »). */
   onEditChords?: (next: JianpuChords) => void;
+  /** Un toucher vient d'ouvrir le pavé (le lecteur range alors son aide de la première prise). */
+  onPaveOuvert?: () => void;
   // shortcut: CL-1 (docs/spec-corrections-louange.md) — découpe sans appelant, gardée tant que Timothée n'a pas vu la page entière
   /** Mode `fit` d'un scan certifié : montrer cette tranche de la page, pleine largeur (bornée à 1 040 px), au lieu de
    *  la page entière. Image et calque se décalent ensemble ; aucune coordonnée du calque ne change. */
@@ -266,7 +268,7 @@ function memesRetouches(a: JianpuChords | undefined, b: JianpuChords | undefined
  *  Le calque est en HTML positionné en pourcentage de l'image, pas en
  *  PNG pré-rendu : 124 chants × 12 tonalités serait intenable, et la
  *  transposition doit rester instantanée. */
-export function JianpuSheet({ entry, title, slug, layout = "flow", playedKey: demandee, originalKey, capo = 0, pageIndex, chordEdits: chordEditsRecus, onEditChords, tranche, volets, surLecteur }: JianpuSheetProps) {
+export function JianpuSheet({ entry, title, slug, layout = "flow", playedKey: demandee, originalKey, capo = 0, pageIndex, chordEdits: chordEditsRecus, onEditChords, onPaveOuvert, tranche, volets, surLecteur }: JianpuSheetProps) {
   const { t, i18n } = useTranslation();
   const fit = layout === "fit";
   const chords = useJianpuChords(slug);
@@ -884,15 +886,15 @@ export function JianpuSheet({ entry, title, slug, layout = "flow", playedKey: de
                 className="absolute inset-0 z-10 cursor-crosshair"
                 onClick={(e) => {
                   const r = e.currentTarget.getBoundingClientRect();
-                  setCible(
-                    cibleRetouche(
-                      chords.labels,
-                      chords.labelH,
-                      chordEdits,
-                      ((e.clientX - r.left) / r.width) * chords.w,
-                      ((e.clientY - r.top) / r.height) * chords.h,
-                    ),
+                  const visee = cibleRetouche(
+                    chords.labels,
+                    chords.labelH,
+                    chordEdits,
+                    ((e.clientX - r.left) / r.width) * chords.w,
+                    ((e.clientY - r.top) / r.height) * chords.h,
                   );
+                  setCible(visee);
+                  if (visee) onPaveOuvert?.();
                 }}
               />
             )}
