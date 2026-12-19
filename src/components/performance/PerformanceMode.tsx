@@ -2495,8 +2495,8 @@ export function PerformanceMode({
     if (blocagePage === "pasIci") return { texte: t("performance.retouche.pasIci") };
     if (blocagePage === "scan") return { texte: t(accordsDuScan ? "performance.retouche.scanParoles" : "performance.retouche.scan"), action: t("performance.retouche.afficherParoles"), agir: () => onJianpuPrefChange(prefDepuisInterrupteur(false)) };
     if (blocagePage === "plan") return { texte: t("performance.retouche.plan"), action: t("performance.retouche.afficherParoles"), agir: () => changeAffichage("played") };
-    // BC-4 : rien ne bloque, c'est la première fois : ce que font les deux outils.
-    if (!blocagePage) return aideRetouche && outilRetouche ? { texte: t("performance.retouche.aide"), action: t("performance.retouche.compris"), agir: () => setAideRetouche(false) } : null;
+    // BC-4 : rien ne bloque, c'est la première fois : ce que font les deux outils. Sur un scan, on touche un accord, pas une ligne.
+    if (!blocagePage) return aideRetouche && outilRetouche ? { texte: t(fitPage ? "performance.retouche.aideScan" : "performance.retouche.aide"), action: t("performance.retouche.compris"), agir: () => setAideRetouche(false) } : null;
     const l = lectures?.[slugAnnote ?? ""];
     if (!slugAnnote || !l) return null;
     if (blocagePage === "autre") return { texte: t("performance.retouche.autre"), action: t("performance.retouche.lireLaMienne"), agir: () => onChoisirLecture?.(slugAnnote, "mienne") };

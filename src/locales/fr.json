@@ -884,6 +884,7 @@
       "autre": "Tu ne lis pas ta partition : rouvre-la pour la modifier.",
       "lireLaMienne": "Lire ma partition",
       "aide": "Accord et Paroles modifient ta version du chant, pour toi seul. Touche une ligne.",
+      "aideScan": "Accord et Paroles modifient ta version du chant, pour toi seul. Touche un accord.",
       "compris": "Compris",
       "pasIci": "Cette page ne se modifie pas ici."
     },

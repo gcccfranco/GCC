@@ -228,6 +228,19 @@ test.describe("GCC Louange, BC-1 : retoucher une ligne dans une setlist", () => 
       expect(db.doc(MA_PARTITION(ZH))!.content ?? null, "le texte de ma partition n'est pas touché").toBeNull();
       expect(ecrituresSetlist(db), "aucune écriture de setlist").toEqual([]);
     });
+
+    // Timothée, 19/12/2026 : sur un scan, l'aide de la première prise dit de toucher un accord (pas une ligne).
+    test(`BC-7b, première ouverture sur un scan 简谱 (${zh ? "中文" : "FR"}) : l'aide dit de toucher un accord ; « Compris » la range`, async ({ page }) => {
+      await ouvrir(page, 2, { scan: true, zh, aide: true });
+      await expect(onStage(page, "[data-jianpu-fenetre]").first()).toBeVisible({ timeout: 20_000 });
+      await entrerCrayon(page);
+      await bascule(page).click();
+      const aide = page.locator('[data-note-retouche="aide"]');
+      await expect(aide.getByRole("status")).toHaveText(zh ? "「和弦」和「歌词」只修改你自己的版本，别人看不到。点一个和弦来修改。" : "Accord et Paroles modifient ta version du chant, pour toi seul. Touche un accord.");
+      await capture(page, `bc7b-aide-scan-${zh ? "zh" : "fr"}`);
+      await aide.getByRole("button", { name: zh ? "知道了" : "Compris" }).click();
+      await expect(page.locator("[data-note-retouche]")).toHaveCount(0);
+    });
   }
 
   test("BC-7b, Paroles pris puis page de scan : la note dit que seuls les accords se modifient, Accord ou « Afficher les paroles »", async ({ page }) => {
