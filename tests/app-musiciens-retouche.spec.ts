@@ -983,6 +983,27 @@ test.describe("GCC Louange, BC-8 : Essayer dans Ma version, dans le volet Harmon
     expect(db.writes.filter((w) => w.path.startsWith("partitions"))).toEqual([]);
   });
 
+  // BC-8, vu au simulateur (恒久恒久以前, en B, joué en A) : sur un scan joué dans une autre tonalité que celle du chant, le
+  // volet disait la grille dans la tonalité d'origine et la chiffrait dans la tonalité jouée : degrés faux, aucune idée.
+  test("chant lu sur son scan 简谱, joué dans une autre tonalité : le volet dit la même grille que sur les paroles", async ({ page }) => {
+    const enD = { [`setlists/${ID}`]: { ...docs[`setlists/${ID}`], items: [item(FR, 1, STRUCTURE), { ...item(ZH, 2), keyOverride: "D" }] } };
+    await ouvrir(page, 2, { scan: true, docs: enD });
+    await onStage(page, "[data-jianpu-etiquette]").first().click();
+    await expect(volet(page).locator("[data-passage]").first()).toBeVisible();
+    // Le bloc d'une section, retrouvé par son nom : le scan liste les sections du texte, les paroles celles qui sont jouées.
+    const nom = (await volet(page).locator("[data-passage] h3").first().innerText()).replace(/\s*×\d+$/, "");
+    const bloc = () => volet(page).locator("[data-passage]").filter({ has: page.locator("h3", { hasText: new RegExp(`^${nom}( ×\\d+)?$`) }) }).first();
+    const lire = async () => ({ grille: await bloc().locator("p .font-chord").first().innerText(), idees: await bloc().locator("[data-suggestion] a").allInnerTexts() });
+    const surLeScan = await lire();
+    // Le même chant, dans la même tonalité, lu sur ses paroles.
+    await page.evaluate(() => localStorage.setItem("jianpu-sheet-pref", "never"));
+    await page.goto(`/musiciens/setlists/${ID}?chant=2`); // un rechargement reviendrait au premier chant
+    await ouvrirVolet(page);
+    expect(surLeScan, `la grille et les idées de « ${nom} »`).toEqual(await lire());
+    expect(surLeScan.idees.length, "des idées, pas un bloc vide").toBeGreaterThan(0);
+    await expect(essayer(page).first(), "sur les paroles, « Essayer » est là").toBeVisible();
+  });
+
   test("je lis le chant d'origine alors que j'ai ma partition : pas de « Essayer » (le texte lu l'écraserait)", async ({ page }) => {
     const mienne = ABBA.replace("planait", "voguait");
     await ouvrir(page, 1, { docs: {

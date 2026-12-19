@@ -15,6 +15,7 @@ import { HarmonieDuChant } from "@/components/harmonie/HarmonieDuChant";
 import { useAccesHarmonie, useInstrument } from "@/lib/harmonie/useHarmonie";
 import type { Endroit } from "@/lib/harmonie/motifs";
 import { getTransposedKey } from "@/lib/transpose";
+import { transposerVers } from "@/lib/transposeAST";
 import { compter } from "@/lib/usage";
 
 export { ecrireReglageIdees, lireReglageIdees } from "@/lib/harmonie/reglageIdees";
@@ -99,7 +100,9 @@ export function useIcisDuLouange(blocks: { kind: string }[], contents: Record<st
       if (m.has(k)) { const o = origines.get(k); if (o) o.position = undefined; continue; }
       const slug = b.songSlug;
       const tonalite = getTransposedKey(b.songKey, -(b.capo ?? 0));
-      const sections = contents[slug].ast.sections;
+      // Le scan n'a pas de blocs de sections : celles du texte, dites dans la tonalité jouée comme le sont les blocs (BC-8, vu au
+      // simulateur : dans une autre tonalité que celle du chant, la grille restait dans celle d'origine et se chiffrait mal).
+      const sections = transposerVers(contents[slug].ast, tonalite).sections;
       const tonaliteOrigine = contents[slug].ast.metadata.key ?? tonalite;
       m.set(k, {
         sections,

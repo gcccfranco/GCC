@@ -178,6 +178,10 @@ export function HarmonieDuChant(props: Props) {
         overlayClassName={props.louange ? "z-[10000]" : undefined}
         data-idees-harmonie
         data-chant={props.slug}
+        // BC-8, vu au simulateur (iPhone) : la fiche d'un accord touché dans une carte se pose par-dessus ; un toucher dedans
+        // n'est pas « hors de la feuille ». Au doigt, Radix n'en juge qu'au clic : « Fermer » avait déjà retiré la fiche, et
+        // la feuille des idées partait avec elle. Même garde que la fenêtre.
+        onInteractOutside={(e) => { if ((e.target as HTMLElement | null)?.closest?.("[data-accord-panneau]")) e.preventDefault(); }}
       >
         <EnTeteFeuille Titre={DrawerTitle} titre={t("harmonie.titreChant")} onFermer={props.onClose} labelFermer={t("harmonie.fermer")} className="px-4 pb-3 pt-4" />
         {props.open && <Contenu {...props} />}

@@ -407,4 +407,25 @@ test.describe("idées d'harmonie, dans GCC Louange (BC-7a)", () => {
     await expect(page.locator("[data-idees-harmonie]")).toBeVisible();
     await expect(nom(page)).toBeVisible();
   });
+
+  // BC-8, vu au simulateur (iPhone) : un vrai toucher sur « Fermer » de la fiche fermait aussi la feuille d'idées. Au doigt,
+  // Radix ne juge le « toucher hors de la feuille » qu'au clic, quand la fiche est déjà partie ; un clic de souris, lui, est
+  // jugé à l'appui (les tests voisins cliquent : ils ne le voyaient pas).
+  test("au doigt, « Fermer » ferme la fiche de l'accord et laisse la feuille d'idées", async ({ page, hasTouch }) => {
+    test.skip(!hasTouch, "geste du doigt : pas d'écran tactile sur ordinateur");
+    const accord = await ouvrirLaFeuille(page);
+    const texte = (await accord.textContent())!;
+    await accord.tap();
+    await expect(nom(page)).toHaveText(texte);
+    // L'enchaînement vu au simulateur : un toucher dans la fiche (Piano), puis « Fermer ».
+    await panneau(page).getByRole("radio", { name: "Piano" }).tap();
+    await expect(panneau(page).getByRole("radio", { name: "Piano" })).toHaveAttribute("aria-checked", "true");
+    await panneau(page).getByRole("button", { name: "Fermer" }).tap();
+    await expect(panneau(page)).toHaveCount(0);
+    await page.waitForTimeout(600); // le temps qu'une fermeture de la feuille d'idées se voie
+    await expect(page.locator("[data-idees-harmonie]")).toBeVisible();
+    // Et la fiche se rouvre : la feuille d'idées n'est pas restée bloquée.
+    await accord.tap();
+    await expect(nom(page)).toHaveText(texte);
+  });
 });
