@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { SetlistItem } from "../src/types/setList";
 import { musicien, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
 import { onStage } from "./helpers/louange";
 import { attendreLecteur, montrerIlots, ouvrirApp } from "./helpers/musiciens";
 import { parseEditableLine, serializeEditableLine, setLyrics } from "../src/lib/chordpro/editSource";
+import { semitonesTo, transposeChord } from "../src/lib/transpose";
 
 // Lot BC, BC-1 (docs/spec-ma-version-gcc-louange.md) : dans une setlist de GCC Louange, le Crayon gagne les outils Accord
 // et Paroles ; une ligne touchée ouvre la feuille d'une ligne au-dessus du lecteur ; la retouche va dans ma partition,
@@ -815,6 +816,21 @@ test.describe("GCC Louange, BC-8 : Essayer dans Ma version, dans le volet Harmon
     await onStage(page, "[data-section-nom-bouton]").first().click();
     await expect(volet(page).locator("[data-suggestion]").first()).toBeVisible();
   };
+  /** Les cartes qui portent le bouton, dans tout le volet ou dans le bloc d'un passage. */
+  const cartes = (page: Page, dans: Locator = volet(page)) => dans.locator("[data-suggestion]").filter({ has: page.getByRole("button", { name: "Essayer dans Ma version", exact: true }) });
+  /** Les accords « Avant » ou « Après » d'une carte, tels qu'elle les dit (tonalité jouée). */
+  const lire = async (carte: Locator, quoi: "avant" | "apres") => (await carte.locator(`[data-${quoi}] .font-chord`).innerText()).split("–").map((c) => c.trim());
+  const accordsDe = (texte: string) => [...texte.matchAll(/\[([^\]]*)\]/g)].map((m) => m[1]);
+  /** L'accord `nom`, et lui seul (ni « F#m » pour « F#m7 », ni une lettre des paroles), dans les sections de la scène. */
+  const accord = (page: Page, nom: string, dans = "[data-section-uids]") => onStage(page, `${dans} [data-accord-touchable]`).filter({ hasText: new RegExp(`^${nom.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) });
+  /** Les lignes que ma partition change au chant d'origine. */
+  const lignesChangees = (mienne: string) => { const o = ABBA.split("\n"); return mienne.split("\n").flatMap((ligne, i) => (ligne === o[i] ? [] : [{ ligne, etait: o[i] }])); };
+  const poser = async (page: Page, db: FakeDb, carte: Locator) => {
+    await carte.getByRole("button", { name: "Essayer dans Ma version", exact: true }).click();
+    await expect(volet(page)).toHaveCount(0);
+    await expect.poll(() => typeof db.doc(MA_PARTITION(FR))?.content).toBe("string");
+    return String(db.doc(MA_PARTITION(FR))!.content);
+  };
 
   for (const zh of [false, true]) {
     test(`chant ${zh ? "中文" : "FR"} : le bouton pose l'idée dans ma partition, paroles intactes ; le volet se ferme, la setlist n'est pas écrite`, async ({ page }) => {
@@ -840,6 +856,123 @@ test.describe("GCC Louange, BC-8 : Essayer dans Ma version, dans le volet Harmon
     });
   }
 
+  test("chant joué dans une autre tonalité (G au lieu de A), motif qui s'allonge : l'idée s'écrit dans la tonalité d'origine, paroles intactes", async ({ page }) => {
+    const enA = (accords: string[]) => accords.map((c) => transposeChord(c, semitonesTo("G", "A"), "A"));
+    const db = await ouvrir(page, 1, { docs: { [`setlists/${ID}`]: { ...docs[`setlists/${ID}`], items: [{ ...item(FR, 1, STRUCTURE), keyOverride: "G" }, item(ZH, 2)] } } });
+    await ouvrirVolet(page);
+    // La carte dit son idée dans la tonalité jouée (« C – G → C – Cm – G ») : on prend celle dont le motif s'allonge.
+    let carte = cartes(page).first(), avant: string[] = [], apres: string[] = [];
+    for (const c of await cartes(page).all()) {
+      [carte, avant, apres] = [c, await lire(c, "avant"), await lire(c, "apres")];
+      if (apres.length > avant.length) break;
+    }
+    expect(apres.length, "une idée dont le motif s'allonge").toBeGreaterThan(avant.length);
+    expect(enA(apres), "en G et en A, les accords ne s'écrivent pas pareil").not.toEqual(apres);
+    const mienne = await poser(page, db, carte);
+    expect(sansAccords(mienne), "les paroles et le reste du chant ne bougent pas").toBe(sansAccords(ABBA));
+    // Ma partition reste écrite en A : chaque ligne changée portait « avant » et porte « après », ramenés de G en A.
+    const changees = lignesChangees(mienne);
+    expect(changees.length, "des accords ont changé").toBeGreaterThan(0);
+    for (const { ligne, etait } of changees) {
+      expect(accordsDe(etait).join(" "), "l'endroit de l'idée, dans le chant en A").toContain(enA(avant).join(" "));
+      expect(accordsDe(ligne).join(" "), "l'idée, écrite en A").toContain(enA(apres).join(" "));
+      expect(accordsDe(ligne).length, "les accords en trop s'ajoutent, aucun n'est perdu").toBe(accordsDe(etait).length + apres.length - avant.length);
+    }
+    expect(ecrituresSetlist(db), "aucune écriture de setlist").toEqual([]);
+  });
+
+  test("section jouée deux fois (le refrain) : l'idée vaut pour ses deux passages, aucune section n'est copiée", async ({ page }) => {
+    const db = await ouvrir(page);
+    await ouvrirVolet(page);
+    const refrain = volet(page).locator('[data-passage-uids~="chorus-3-2"]');
+    await expect(refrain, "un seul bloc pour les deux passages").toHaveAttribute("data-passage-uids", /chorus-3-4/);
+    const carte = cartes(page, refrain).first();
+    const avant = await lire(carte, "avant");
+    const neuf = (await lire(carte, "apres")).find((c) => !avant.includes(c))!;
+    expect(neuf, "un accord que le refrain n'avait pas").toBeTruthy();
+    const mienne = await poser(page, db, carte);
+    expect(sansAccords(mienne), "paroles intactes, pas de section en plus").toBe(sansAccords(ABBA));
+    expect(db.doc(MA_PARTITION(FR))!.sectionOrigins ?? {}, "aucune section copiée pour un seul passage").toEqual({});
+    for (const uid of ["chorus-3-2", "chorus-3-4"]) {
+      await allerAuPassage(page, uid);
+      await expect(accord(page, neuf, `[data-section-uids~="${uid}"]`).first()).toBeVisible();
+    }
+    expect(ecrituresSetlist(db)).toEqual([]);
+  });
+
+  for (const n of [1, 3]) {
+    test(`chant présent deux fois dans la même tonalité, ${n === 1 ? "la première" : "la seconde"} fois : pas de « Essayer » (un volet pour les deux, qui peuvent ne pas lire le même texte)`, async ({ page }) => {
+      const deuxFois = { ...docs[`setlists/${ID}`], items: [item(FR, 1, STRUCTURE), item(ZH, 2), item(FR, 3)] };
+      const db = await ouvrir(page, n, { docs: { [`setlists/${ID}`]: deuxFois } });
+      await ouvrirVolet(page);
+      await expect(essayer(page)).toHaveCount(0);
+      expect(db.writes.filter((w) => w.path.startsWith("partitions"))).toEqual([]);
+    });
+  }
+
+  test("chant présent deux fois, la seconde dans une autre tonalité (G) : chaque tonalité a son volet, « Essayer » écrit ma partition du chant, en A", async ({ page }) => {
+    const enA = (accords: string[]) => accords.map((c) => transposeChord(c, semitonesTo("G", "A"), "A"));
+    const deuxFois = { ...docs[`setlists/${ID}`], items: [item(FR, 1, STRUCTURE), item(ZH, 2), { ...item(FR, 3), keyOverride: "G" }] };
+    const db = await ouvrir(page, 3, { docs: { [`setlists/${ID}`]: deuxFois } });
+    await ouvrirVolet(page);
+    const carte = cartes(page).first();
+    const avant = await lire(carte, "avant"), apres = await lire(carte, "apres");
+    const neuf = apres.find((c) => !avant.includes(c))!;
+    const mienne = await poser(page, db, carte);
+    const changees = lignesChangees(mienne);
+    expect(changees.length, "des accords ont changé").toBeGreaterThan(0);
+    expect(accordsDe(changees[0].ligne).join(" "), "l'idée, écrite en A").toContain(enA(apres).join(" "));
+    expect(sansAccords(mienne)).toBe(sansAccords(ABBA));
+    // La page lue (la seconde fois, en G) montre l'idée ; une seule écriture de ma partition, aucune de la setlist.
+    await expect(accord(page, neuf).first()).toBeVisible();
+    expect(db.writes.filter((w) => w.path === MA_PARTITION(FR))).toHaveLength(1);
+    expect(ecrituresSetlist(db)).toEqual([]);
+  });
+
+  test("réseau lent : pas de « Essayer » tant que l'idée d'avant n'est pas écrite ; la suivante s'y ajoute, posée sur le texte du moment", async ({ page }) => {
+    const db = await ouvrir(page);
+    await ouvrirVolet(page);
+    // Deux idées de la même ligne (l'Intro, « [F#m]  [D]  [A] ») : « D – A → D – Dm – A » l'allonge ; « A → A2 » (l'accord « 2 »,
+    // qui prend aussi le D) touche l'accord d'après.
+    const carteDe = async (avant: string, apres: string) => {
+      for (const c of await cartes(page, volet(page).locator('[data-passage-uids~="intro-1-0"]')).all()) if ((await lire(c, "avant")).join(" ") === avant && (await lire(c, "apres")).join(" ") === apres) return c;
+      throw new Error(`pas de carte « ${avant} → ${apres} » dans l'Intro`);
+    };
+    let lacher = () => {};
+    const retenue = new Promise<void>((r) => { lacher = r; });
+    await page.route(PARTITIONS, async (route) => { if (route.request().method() !== "GET") await retenue; await route.fallback(); });
+    await (await carteDe("D A", "D Dm A")).getByRole("button", { name: "Essayer dans Ma version", exact: true }).click();
+    await expect(volet(page)).toHaveCount(0);
+    // L'écriture est en route, la page montre encore l'ancien texte : le volet se rouvre, sans bouton.
+    await ouvrirVolet(page);
+    await expect(essayer(page)).toHaveCount(0);
+    lacher();
+    // Écrite : le bouton revient dans le volet resté ouvert, et « A → A2 » vise le A d'après le Dm, pas le Dm.
+    await expect(essayer(page).first()).toBeVisible();
+    await (await carteDe("A", "A2")).getByRole("button", { name: "Essayer dans Ma version", exact: true }).click();
+    await expect.poll(() => String(db.doc(MA_PARTITION(FR))?.content ?? "")).toContain("[F#m]  [D2]  [Dm][A2]");
+    expect(ecrituresSetlist(db)).toEqual([]);
+  });
+
+  for (const zh of [false, true]) {
+    test(`écran de 320 px (${zh ? "中文" : "FR"}) : le bouton tient dans sa carte, la carte dans l'écran`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 700 });
+      await ouvrir(page, zh ? 2 : 1, { zh });
+      await ouvrirVolet(page);
+      const boutons = essayer(page, zh);
+      await expect(boutons.first()).toBeVisible();
+      for (const bouton of await boutons.all()) {
+        const b = (await bouton.boundingBox())!;
+        const c = (await bouton.locator("xpath=ancestor::*[@data-suggestion][1]").boundingBox())!;
+        expect(b.x, "le bouton ne sort pas de sa carte à gauche").toBeGreaterThanOrEqual(c.x);
+        expect(b.x + b.width, "ni à droite").toBeLessThanOrEqual(c.x + c.width + 0.5);
+        expect(c.x, "la carte tient dans l'écran").toBeGreaterThanOrEqual(0);
+        expect(c.x + c.width).toBeLessThanOrEqual(320.5);
+      }
+      await capture(page, `bc8-320-${zh ? "zh" : "fr"}`);
+    });
+  }
+
   test("chant lu sur son scan 简谱 : le volet montre les idées, sans « Essayer »", async ({ page }) => {
     const db = await ouvrir(page, 2, { scan: true });
     await onStage(page, "[data-jianpu-etiquette]").first().click();
@@ -857,5 +990,34 @@ test.describe("GCC Louange, BC-8 : Essayer dans Ma version, dans le volet Harmon
     await expect(onStage(page, "[data-copy-line]").filter({ hasText: "planait" }).first()).toBeVisible();
     await ouvrirVolet(page);
     await expect(essayer(page)).toHaveCount(0);
+  });
+
+  test("je lis la partition d'un autre : pas de « Essayer »", async ({ page }) => {
+    const db = await ouvrir(page, 1, { docs: {
+      [`partitions/${AUTRE.uid}__${FR}`]: { slug: FR, ownerUid: AUTRE.uid, ownerName: AUTRE.planningName, base: ABBA, content: ABBA.replace("planait", "voguait"), structure: null, key: null, traits: [], sharedWith: [MOI.uid], sharedTraits: false, updatedAt: new Date("2026-11-02T10:00:00Z") },
+      [`partitions/${MOI.uid}__choix`]: { choices: { [FR]: AUTRE.uid }, partageTout: [] },
+    } });
+    await expect(onStage(page, "[data-copy-line]").filter({ hasText: "voguait" }).first()).toBeVisible();
+    await ouvrirVolet(page);
+    await expect(essayer(page)).toHaveCount(0);
+    expect(db.writes.filter((w) => w.path.startsWith("partitions"))).toEqual([]);
+  });
+
+  test("setlist ouverte depuis sa copie hors ligne : pas de « Essayer » (les partitions ne sont pas chargées)", async ({ page }) => {
+    const db = await ouvrir(page);
+    // La copie s'écrit à la lecture ; puis la setlist devient injoignable, le profil reste lisible (Harmonie reste ouverte).
+    const copies = () => page.evaluate(() => new Promise<number>((resolve) => {
+      const r = indexedDB.open("gcc-copies-hors-ligne", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("setlists");
+      r.onerror = () => resolve(0);
+      r.onsuccess = () => { const c = r.result.transaction("setlists", "readonly").objectStore("setlists").count(); c.onsuccess = () => { r.result.close(); resolve(c.result); }; };
+    }));
+    await expect.poll(copies, { message: "la copie est écrite" }).toBe(1);
+    await page.route(new RegExp(`firestore\\.googleapis\\.com/.*/setlists/${ID}(\\?|$)`), (route) => route.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
+    await page.reload();
+    await attendreLecteur(page);
+    await ouvrirVolet(page);
+    await expect(essayer(page)).toHaveCount(0);
+    expect(db.writes.filter((w) => w.path.startsWith("partitions"))).toEqual([]);
   });
 });

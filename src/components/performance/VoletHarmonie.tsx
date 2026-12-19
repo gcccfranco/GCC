@@ -67,6 +67,9 @@ export function useIcisDuLouange(blocks: { kind: string }[], contents: Record<st
       return n ? { titre: n.title, tonalite: getTransposedKey(n.songKey, -capo) } : undefined;
     };
     let entete: SongHeaderBlock | undefined;
+    // BC-8 : « Essayer » écrit dans le texte du chant d'un en-tête. Un groupe qui réunit les blocs de deux en-têtes (chant joué
+    // deux fois dans la même tonalité, chant repris dans une fusion) ou un scan n'a pas de position : deux textes possibles.
+    const origines = new Map<string, { entete?: SongHeaderBlock; position?: number }>();
     for (const b of blocks as (SectionBlock | SongHeaderBlock)[]) {
       if (b.kind === "song-header") { entete = b; continue; }
       if (b.kind !== "section" || !b.songSlug) continue;
@@ -77,22 +80,23 @@ export function useIcisDuLouange(blocks: { kind: string }[], contents: Record<st
         const tonalite = getTransposedKey(b.keyChange ?? b.songKey, -(b.capo ?? 0));
         const sections: ChordProSection[] = [];
         const tonaliteOrigine = contents[slug]?.ast.metadata.key ?? tonalite;
-        const position = entete?.songSlug === slug ? entete.position : undefined;
+        const origine = { entete, position: entete?.songSlug === slug ? entete.position : undefined };
+        origines.set(k, origine);
         ici = {
           sections,
           tonalite,
           tonaliteOrigine,
           // eslint-disable-next-line react-hooks/purity -- `Date.now()` part au toucher (ouverture de la feuille), pas pendant le rendu
-          ouvrir: (uid, idee) => { compter("cmd.louange.harmonie"); ouvrir({ slug, titre: b.songTitle, sections, tonalite, tonaliteOrigine, uid, idee, cle: Date.now(), ancre: ancreDuToucher(), suivant: suivantDe(slug, b.capo), position }); },
+          ouvrir: (uid, idee) => { compter("cmd.louange.harmonie"); ouvrir({ slug, titre: b.songTitle, sections, tonalite, tonaliteOrigine, uid, idee, cle: Date.now(), ancre: ancreDuToucher(), suivant: suivantDe(slug, b.capo), position: origine.position }); },
         };
         m.set(k, ici);
-      }
+      } else if (origines.get(k)!.entete !== entete) origines.get(k)!.position = undefined;
       if (!ici.sections.some((s) => s.uid === b.section.uid)) ici.sections.push(b.section);
     }
     for (const b of blocks as JianpuSheetBlock[]) {
       if (b.kind !== "jianpu-sheet" || !b.songSlug || !contents[b.songSlug]) continue;
       const k = groupeScan(b);
-      if (m.has(k)) continue;
+      if (m.has(k)) { const o = origines.get(k); if (o) o.position = undefined; continue; }
       const slug = b.songSlug;
       const tonalite = getTransposedKey(b.songKey, -(b.capo ?? 0));
       const sections = contents[slug].ast.sections;
@@ -158,6 +162,7 @@ export function VoletHarmonieLouange({ volet, onClose, onEssayer }: { volet: Vol
   const acces = useAccesHarmonie();
   const [instrument] = useInstrument(acces);
   const grand = useAuMoinsMd();
+  const icis = useContext(Icis);
   // Cinq corrections, point 3 : au téléphone, la feuille à mi-hauteur couvrait une pastille (ou un nom) touchée dans la
   // moitié basse de l'écran ; là, la fenêtre accrochée la remplace et se pose au-dessus. Moitié haute : la feuille, dessous.
   // Lu une fois par ouverture (`cle`) : un rendu de la page, volet ouvert, ne fait pas basculer feuille et fenêtre.
@@ -178,6 +183,9 @@ export function VoletHarmonieLouange({ volet, onClose, onEssayer }: { volet: Vol
     return () => document.removeEventListener("keydown", echap, true);
   }, [ouvert, fenetre, onClose]);
   if (!volet) return null;
+  // BC-8 (relecture) : les sections du moment (clé de `groupe`), pas celles de l'ouverture : une idée qui arrive après un
+  // réseau lent change le texte volet ouvert, et la suivante se poserait sur les rangs d'avant.
+  const sections = icis.get(`${volet.slug}|${volet.tonalite}`)?.sections ?? volet.sections;
   // Ni le toucher dans le volet ni celui de sa feuille ne tournent la page (React fait remonter ceux du portail ici) ;
   // le fond de la feuille garde le sien, Radix y lit le toucher extérieur qui la ferme.
   const arret = (e: { target: EventTarget; stopPropagation: () => void }) => { if (!(e.target as HTMLElement).closest?.("[data-vaul-overlay]")) e.stopPropagation(); };
@@ -188,7 +196,7 @@ export function VoletHarmonieLouange({ volet, onClose, onEssayer }: { volet: Vol
       onClose={onClose}
       slug={volet.slug}
       titre={volet.titre}
-      sections={volet.sections}
+      sections={sections}
       tonalite={volet.tonalite}
       tonaliteOrigine={volet.tonaliteOrigine}
       instrument={instrument}

@@ -6,7 +6,7 @@
 // le reste du chant ne bougent pas.
 
 import { parseChordPro } from "@/lib/chordpro/parser";
-import { transposeChord } from "@/lib/transpose";
+import { semitonesTo, transposeChord } from "@/lib/transpose";
 import type { Endroit } from "./motifs";
 
 const ACCORD = /\[([^\]]*)\]/g;
@@ -65,7 +65,19 @@ export function appliquerDansLaSource(
   });
   if (!parLigne.size) return source;
   for (const [srcLine, remplace] of parLigne) {
-    lignes[srcLine] = reecrireLaLigne(lignes[srcLine], remplace);
+    // Une ligne hors du texte (l'endroit vient d'un autre texte) : rien à réécrire.
+    if (lignes[srcLine] !== undefined) lignes[srcLine] = reecrireLaLigne(lignes[srcLine], remplace);
   }
   return lignes.join("\n");
+}
+
+/**
+ * BC-8 : toute une idée (un changement par endroit, accords dits dans `tonalite`, celle du volet), posée dans le
+ * source, qui reste écrit dans sa propre tonalité. Sans tonalité écrite, rien ne se pose.
+ */
+export function poserLIdee(source: string, changements: { endroit: Endroit; apres: string[] }[], tonalite: string): string {
+  const cle = parseChordPro(source).metadata.key;
+  if (!cle) return source;
+  // Du dernier au premier : les accords en trop d'un remplacement décalent les rangs des suivants d'une ligne.
+  return changements.slice().reverse().reduce((src, c) => appliquerDansLaSource(src, c.endroit, c.apres, semitonesTo(cle, tonalite), cle), source);
 }

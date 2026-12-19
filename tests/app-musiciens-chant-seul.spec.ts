@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { musicien, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
 import { onStage } from "./helpers/louange";
 import { attendreLecteur, montrerIlots, ouvrirApp } from "./helpers/musiciens";
+import { semitonesTo, transposeChord } from "../src/lib/transpose";
 
 // Lot BC, BC-2 (docs/spec-ma-version-gcc-louange.md) : un chant joué seul dans GCC Louange lit ma partition, propose
 // « Version lue » dans les Options, et son Crayon a les outils Accord et Paroles ; « Ma version » (l'ordre de mes
@@ -403,6 +404,53 @@ test.describe("GCC Louange, BC-8 : Essayer dans Ma version, chant seul", () => {
     const sansAccords = (source: string) => source.replace(/\[[^\]]*\]/g, "");
     expect(mienne).not.toBe(ABBA);
     expect(sansAccords(mienne)).toBe(sansAccords(ABBA));
+  });
+
+  test("chant ouvert dans sa tonalité recommandée (D, pour un chant écrit en C) : l'idée s'écrit dans la tonalité du chant", async ({ page }) => {
+    const slug = "le-plus-grand";
+    const origine = readFileSync(`content/songs/${slug}.cho`, "utf8");
+    expect(origine).toContain("{key: C}");
+    expect(origine).toContain("{recommended_key: D}");
+    const accordsDe = (texte: string) => [...texte.matchAll(/\[([^\]]*)\]/g)].map((m) => m[1]);
+    const enC = (accords: string[]) => accords.map((c) => transposeChord(c, semitonesTo("D", "C"), "C"));
+    const db = await ouvrir(page, slug);
+    await onStage(page, "[data-section-nom-bouton]").first().click();
+    // La carte dit son idée dans la tonalité jouée (D).
+    const carte = volet(page).locator("[data-suggestion]").filter({ has: page.getByRole("button", { name: "Essayer dans Ma version", exact: true }) }).first();
+    const lire = async (quoi: "avant" | "apres") => (await carte.locator(`[data-${quoi}] .font-chord`).innerText()).split("–").map((c) => c.trim());
+    const avant = await lire("avant"), apres = await lire("apres");
+    expect(enC(apres), "en D et en C, les accords ne s'écrivent pas pareil").not.toEqual(apres);
+    await carte.getByRole("button", { name: "Essayer dans Ma version", exact: true }).click();
+    await expect(volet(page)).toHaveCount(0);
+    await expect.poll(() => typeof db.doc(MA_PARTITION(slug))?.content).toBe("string");
+    const mienne = String(db.doc(MA_PARTITION(slug))!.content);
+    const sansAccords = (source: string) => source.replace(/\[[^\]]*\]/g, "");
+    expect(sansAccords(mienne), "les paroles ne bougent pas").toBe(sansAccords(origine));
+    const o = origine.split("\n");
+    const changees = mienne.split("\n").flatMap((ligne, i) => (ligne === o[i] ? [] : [{ ligne, etait: o[i] }]));
+    expect(changees.length, "des accords ont changé").toBeGreaterThan(0);
+    // La première ligne changée est l'endroit que montre la carte : « avant » puis « après », ramenés de D en C.
+    expect(accordsDe(changees[0].etait).join(" ")).toContain(enC(avant).join(" "));
+    expect(accordsDe(changees[0].ligne).join(" ")).toContain(enC(apres).join(" "));
+    // Aucune ligne changée ne garde un accord de D que le chant en C n'a pas (l'idée n'est jamais écrite telle qu'affichée).
+    for (const { ligne } of changees) for (const c of accordsDe(ligne)) expect(accordsDe(origine).includes(c) || enC(apres).includes(c), `« ${c} » est un accord du chant en C ou de l'idée ramenée en C`).toBe(true);
+  });
+
+  test("réseau lent : pas de « Essayer » tant que l'idée d'avant n'est pas écrite", async ({ page }) => {
+    const db = await ouvrir(page);
+    const nom = onStage(page, "[data-section-nom-bouton]").first();
+    await nom.click();
+    let lacher = () => {};
+    const retenue = new Promise<void>((r) => { lacher = r; });
+    await page.route(PARTITIONS, async (route) => { if (route.request().method() !== "GET") await retenue; await route.fallback(); });
+    await essayer(page).first().click();
+    await expect(volet(page)).toHaveCount(0);
+    await nom.click();
+    await expect(volet(page).locator("[data-suggestion]").first()).toBeVisible();
+    await expect(essayer(page)).toHaveCount(0);
+    lacher();
+    await expect(essayer(page).first()).toBeVisible();
+    expect(typeof db.doc(MA_PARTITION(FR))?.content).toBe("string");
   });
 
   test("chant lu sur son scan 简谱 : pas de « Essayer »", async ({ page }) => {

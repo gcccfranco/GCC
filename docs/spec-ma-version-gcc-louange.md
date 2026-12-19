@@ -545,6 +545,56 @@ gagne le bouton « Essayer dans Ma version » (libellé qui existait, FR et 中�
 aucune écriture de setlist, volet fermé ; pas de bouton sur un scan ni quand le Crayon serait bloqué ; pareil pour un
 chant seul ; FR et 中文 ; le bouton tient dans la carte à 320 px.
 
+### BC-8 : vérification et relecture (19/12/2026, session cloud), corrections
+
+Relecteur une fois, sur le lot (`0f9f6fd9` jusqu'à l'arbre de travail) : rien de bloquant sur le chemin courant, deux
+défauts hors de lui. Corrigé :
+- **Réseau lent, deux idées de suite** : le volet se ferme tout de suite, mais le texte lu ne change qu'au retour de
+  l'écriture (jusqu'à 10 s). Une seconde idée posée entre-temps repartait de l'ancien texte et effaçait la première.
+  « Essayer » n'est plus offert tant qu'une écriture de ma partition est en route (`savingLine` dans la setlist,
+  `enregistrement` pour un chant seul), et le volet lit les sections du moment, pas celles de son ouverture
+  (`VoletHarmonieLouange`) : resté ouvert pendant l'écriture, il posait sinon la suivante un rang trop tôt sur une ligne
+  que la première avait allongée (`[A2][A]` à la place de `[Dm][A2]`, vu rouge).
+- **Chant présent deux fois dans la même tonalité, ou repris dans une fusion** : le volet est le même pour les deux
+  (un par chant et par tonalité), et « Essayer » écrivait dans le texte du premier avec les lignes du second ; quand le
+  culte n'en a retouché qu'un, l'idée tombait sur la ligne voisine ou n'écrivait rien. **Décision déléguée (19/12)** :
+  pas de bouton dans ce cas (`useIcisDuLouange` : un groupe qui réunit les blocs de deux en-têtes n'a pas de position).
+  Raison : on ne sait pas dans quel texte écrire, et le Crayon, lui, sait (il part de la ligne touchée). Dans deux
+  tonalités, chaque passage a son volet et le bouton reste. Pour défaire : un volet par passage du chant dans la
+  setlist (voir « Reste à décider »).
+- **Ligne hors du texte** : depuis BC-8 un endroit se pose sans retrouver sa section ; une ligne au-delà de la fin du
+  texte levait une erreur. `appliquerDansLaSource` la saute.
+- **Une seule écriture du geste** : `poserLIdee` (`src/lib/harmonie/appliquer.ts`) pose tous les endroits d'une idée, du
+  dernier au premier, et lit la tonalité dans le texte qu'elle réécrit ; la setlist et le chant seul l'appellent.
+- **Tests** : « le bouton tient dans sa carte » se mesure à 320 px de large, FR et 中文 (le plus petit appareil des
+  tests fait 412 px) ; l'accord posé se cherche par son nom exact sur la page, pas par un morceau de texte.
+
+Vérifié sans rien corriger :
+- **Tonalité** : la carte dit l'idée dans la tonalité jouée, ma partition la reçoit dans celle du chant (`keyOverride`
+  d'une setlist, tonalité recommandée d'un chant seul ; capo, 升调 et tonalité de l'appareil passent par le même
+  calcul, relu). Vu rouge en remplaçant le calcul par 0.
+- **Section répétée** : un bloc du volet par section, les idées de son premier passage ; l'idée vaut pour toutes ses
+  répétitions, aucune section n'est copiée (voulu).
+- **Motif qui s'allonge, plusieurs endroits par ligne** : contrôle hors navigateur sur les 384 chants (10 147 idées,
+  3 574 qui s'allongent) : poser du dernier au premier donne le même texte qu'une pose simultanée, sauf le cas
+  ci-dessous.
+- **Gardes** : pas de bouton sur un scan 简谱, quand je lis la partition d'un autre, quand je lis l'origine alors que
+  j'ai la mienne, ni dans une setlist ouverte depuis sa copie hors ligne ; chacune vue rouge en la retirant. Réseau
+  coupé après l'ouverture : l'idée passe par l'écriture du Crayon, donc par sa file d'attente (relu, pas testé pour ce
+  geste).
+
+Reste à décider (Timothée), rien de bloquant :
+1. **Trois accords « 1 » de suite** (16 idées sur 10 147, une seule règle, « 6m pour le 1 répété ») : les deux endroits
+   se chevauchent et « Essayer » écrit `D – Bm – Bm` là où la carte ne montre que `D – D2 → D – Bm`. Comportement de
+   l'ancien site, laissé tel quel. Proposition : ne poser que l'endroit que la carte montre quand deux se chevauchent.
+2. **Réseau lent** : après « Essayer », la page garde les anciens accords jusqu'au retour de l'écriture, sans signe
+   « en cours » (le volet est fermé). Proposition : montrer l'idée tout de suite, comme le calque 简谱 depuis BC-7.
+3. **Un volet par passage du chant dans la setlist** plutôt qu'un par chant et par tonalité : « Essayer » reviendrait
+   pour un chant joué deux fois dans la même tonalité, et la carte « Vers le chant suivant » dirait le bon chant la
+   seconde fois (aujourd'hui elle dit celui qui suit la première). Touche le volet de BC-7 : lot à part.
+4. **`tests/accords-toucher-agencement.spec.ts:105`** est rouge depuis BC-7a (il cherche le bouton « Harmonie » du
+   site, retiré) : vérifié rouge sur `0f9f6fd9`. À porter dans l'app (`ouvrirIdeesApp`) ou à retirer.
+
 ### Hors du lot
 
 - Ouvrir GCC Louange à la présidence (question ouverte ci-dessous) ; modifier pour tout le culte depuis l'app ;

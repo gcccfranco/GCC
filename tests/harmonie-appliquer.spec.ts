@@ -3,7 +3,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { parseChordPro } from "../src/lib/chordpro/parser";
 import { lireFamille } from "../src/lib/harmonie/fiches";
-import { appliquerDansLaSource } from "../src/lib/harmonie/appliquer";
+import { appliquerDansLaSource, poserLIdee } from "../src/lib/harmonie/appliquer";
 import { apercuDuChangement, suggestionsPour } from "../src/lib/harmonie/suggestions";
 import { transitionEntre } from "../src/lib/harmonie/transitions";
 import { modulationProposee } from "../src/lib/harmonie/modulation";
@@ -51,6 +51,28 @@ test("un endroit dont la section n'est pas celle du texte se pose quand même, p
   // Sans ligne connue ni section retrouvée : rien n'est écrit.
   const sansLigne = { ...e, sectionUid: "verse-1-7", section: 7, places: e.places.map((p) => ({ ...p, srcLine: undefined })) };
   expect(appliquerDansLaSource(CHANT, sansLigne, ["Em7", "A"])).toBe(CHANT);
+});
+
+// BC-8, relecture : un endroit venu d'un autre texte (ligne au-delà de la fin) ne casse rien et n'écrit rien.
+test("un endroit dont la ligne est hors du texte ne s'écrit pas", () => {
+  const e = s1.endroits[0];
+  const ailleurs = { ...e, sectionUid: "verse-1-7", section: 7, places: e.places.map((p) => ({ ...p, srcLine: 400 })) };
+  expect(appliquerDansLaSource(CHANT, ailleurs, ["Em7", "A"])).toBe(CHANT);
+});
+
+// BC-8 : « Essayer » pose toute l'idée (un changement par endroit), dite dans la tonalité jouée, dans le texte resté dans la sienne.
+test("toute une idée, dite dans une autre tonalité : deux endroits de la même ligne, écrits dans la tonalité du texte", () => {
+  const chant = `{title: B}\n{key: D}\n\n{start_of_verse: Couplet}\nOui [A]à Toi [Bm]seul, oui [A]à Toi [Bm]seul\n{end_of_verse}\n`;
+  // Joué en C (deux demi-tons plus bas) : le volet lit « G – Am » deux fois, et dit son idée en C.
+  const enC = parseChordPro(chant.replace("{key: D}", "{key: C}").replace(/\[A\]/g, "[G]").replace(/\[Bm\]/g, "[Am]"));
+  const s = suggestionsPour(enC.sections, "C", fiches).find((x) => x.fiche.id === "passage/2-5-mineur")!;
+  expect(s.endroits.map((e) => e.places.map((p) => `${p.srcLine}:${p.accord}`)), "deux endroits dans la ligne").toEqual([["4:0", "4:1"], ["4:2", "4:3"]]);
+  const changements = s.endroits.map((endroit) => ({ endroit, apres: apercuDuChangement(s, "C", endroit)!.apresListe }));
+  expect(changements[0].apres).toEqual(["Bm7b5", "E7", "Am"]);
+  // Du dernier au premier : le premier endroit garde ses rangs, bien que le second allonge la ligne.
+  expect(poserLIdee(chant, changements, "C")).toContain("Oui [C#m7b5]à Toi [F#7][Bm]seul, oui [C#m7b5]à Toi [F#7][Bm]seul");
+  // Sans tonalité écrite, on ne sait pas de combien ramener : rien n'est écrit.
+  expect(poserLIdee(chant.replace("{key: D}\n", ""), changements, "C")).toBe(chant.replace("{key: D}\n", ""));
 });
 
 test("un motif qui s'allonge ajoute ses accords à la suite", () => {

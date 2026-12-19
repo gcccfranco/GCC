@@ -18,7 +18,7 @@ import { useMesPartitions } from "@/lib/partition/useMesPartitions";
 import { pastillesDuPlan, type PastillePassage } from "@/lib/setlist/passages";
 import { idDeSection, structUidAt } from "@/lib/setlist/sectionOrigins";
 import { semitonesTo } from "@/lib/transpose";
-import { appliquerDansLaSource } from "@/lib/harmonie/appliquer";
+import { poserLIdee } from "@/lib/harmonie/appliquer";
 import { compter } from "@/lib/usage";
 import type { ChordProLine } from "@/types/chordPro";
 import type { ElementTrait } from "@/types/partition";
@@ -255,11 +255,11 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
     },
     /** BC-7b : les accords du calque 简谱 retouchés, dans ma partition. */
     onJianpu: (_ou, next) => void ecrire({ jianpuChords: next }),
-    /** BC-8 : « Essayer dans Ma version » : l'idée, dite dans la tonalité du volet, se pose dans le texte que je lis. */
-    onEssayer: ({ tonalite, changements }) => {
-      const cle = ast?.metadata.key;
-      if (sourceLue === undefined || !cle) return;
-      const prochain = changements.slice().reverse().reduce((src, c) => appliquerDansLaSource(src, c.endroit, c.apres, semitonesTo(cle, tonalite), cle), sourceLue);
+    /** BC-8 : « Essayer dans Ma version » : l'idée, dite dans la tonalité du volet, se pose dans le texte que je lis.
+     *  Pas pendant une écriture (relecture) : le texte lu n'a pas encore l'idée d'avant, la suivante l'effacerait. */
+    onEssayer: enregistrement ? undefined : ({ tonalite, changements }) => {
+      if (sourceLue === undefined) return;
+      const prochain = poserLIdee(sourceLue, changements, tonalite);
       if (prochain !== sourceLue) void ecrire({ content: prochain === origine ? null : prochain });
     },
   };
