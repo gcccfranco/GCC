@@ -293,8 +293,8 @@ test("11 Adapter : toucher une écriture ouvre le pavé sur la bonne étiquette,
 
   const retouche = page.locator('[data-jianpu-retouche="1"]');
   await expect(retouche).toHaveText("A7");
-  const last = db.writes.filter((w) => w.path === ADAPTER_DOC).at(-1);
-  expect((last!.data.items as { jianpuChords?: unknown }[])[0].jianpuChords).toEqual({ changed: { "1": "A7" } });
+  // Le scan montre la retouche avant la fin de l'écriture (BC-7b) : on attend l'écriture.
+  await expect.poll(() => (db.writes.filter((w) => w.path === ADAPTER_DOC).at(-1)?.data.items as { jianpuChords?: unknown }[] | undefined)?.[0].jianpuChords).toEqual({ changed: { "1": "A7" } });
   // L'écriture retouchée a sa gomme, au même endroit (elle efface le G7 gravé).
   await expect(page.locator("[data-jianpu-gomme]")).toHaveCount(1);
   const [e, g] = await page.evaluate(() => {

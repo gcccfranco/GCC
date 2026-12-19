@@ -4,7 +4,7 @@ import { musicien, signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { ligneHistorique, ouvrirPartitions } from "./helpers/setlist";
 import { loadChords, toucherScan } from "./helpers/jianpu";
 import { readFileSync } from "node:fs";
-import { attendreMiseEnPage, fermerBarre, lireCompteur, onStage } from "./helpers/louange";
+import { attendreMiseEnPage, fermerBarre, lireCompteur, onStage, toucherCentre } from "./helpers/louange";
 import { ouvrirApp } from "./helpers/musiciens";
 
 // Lot 9, tranche « 简谱 » (docs/spec-harmonie.md) : retoucher un accord sur le
@@ -292,7 +292,14 @@ async function accordDuScan(page: Page, texte: string, y: number) {
   const touchables = page.locator(`[data-jianpu-label] [data-accord-touchable="${texte}"]:not([aria-hidden=true] *)`);
   await expect(touchables.first()).toBeVisible({ timeout: 15_000 });
   const h = JSON.parse(readFileSync("public/jianpu/chords.json", "utf8"))[SCAN].h as number;
-  const n = await touchables.evaluateAll((els, [y, h]) => els.findIndex((el) => Math.abs(parseFloat((el.closest("[data-jianpu-label]") as HTMLElement).style.top) - ((y - 6) / h) * 100) < 0.05), [y, h]);
+  // Le bon accord, et celui qu'un doigt touche vraiment : en deux colonnes, le lecteur montre la page par tranches,
+  // et une copie rognée de l'étiquette peut se trouver sous une autre.
+  const n = await touchables.evaluateAll((els, [y, h]) => els.findIndex((el) => {
+    if (Math.abs(parseFloat((el.closest("[data-jianpu-label]") as HTMLElement).style.top) - ((y - 6) / h) * 100) >= 0.05) return false;
+    el.scrollIntoView({ block: "center" }); // elementFromPoint ne voit que la fenêtre (page du site, qui défile)
+    const b = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+  }), [y, h]);
   expect(n, `l'accord ${texte} à y = ${y}`).toBeGreaterThanOrEqual(0);
   return touchables.nth(n);
 }
@@ -314,6 +321,9 @@ async function verifierIciDuScan(page: Page, langue: "fr" | "zh", capturePath?: 
 for (const langue of ["fr", "zh"] as const) {
   test(`AL-1, GCC Louange (${langue}) : un accord du Refrain sur le scan ouvre le panneau avec « Ici », sans « Ensuite » ; « Ici » ouvre le volet au bloc du Refrain`, async ({ page }) => {
     await ouvrirDansLApp(page, langue, "D");
+    // Les îlots repliés : en grand écran, le curseur de page couvre le bas du scan, où est le Refrain.
+    await toucherCentre(page);
+    await expect(page.locator("[data-ilots]")).toHaveClass(/pointer-events-none/);
     await verifierIciDuScan(page, langue, `test-results/captures-al1/${test.info().project.name}-${langue}.png`);
   });
 }
