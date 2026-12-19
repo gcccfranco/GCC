@@ -12,7 +12,7 @@ import { ouvrirApp, ouvrirIdeesApp } from "./helpers/musiciens";
 const csv = (rows: string[][]) => rows.map((r) => r.map((c) => `"${c}"`).join(",")).join("\n");
 const CULTE = csv([
   ["2026 DATE", "Présidence", "Choristes", "", "Pianiste", "Guitariste", "Batterie", "Sono", "PPT", "Orateur", "Traducteur", "Sainte cène"],
-  ["20/09", "Paul W.", "", "", "Jo L.", "Éloïse M.", "Yiyi C.", "", "", "Hewei", "", ""],
+  ["20/09", "Basile K.", "", "", "Jo L.", "Éloïse M.", "Yiyi C.", "", "", "Hewei", "", ""],
 ]);
 
 const JO: FakeProfile = { uid: "uid-jo", email: "jo@example.com", firstName: "Jo", lastName: "L.", planningName: "Jo L.", ...musicien("piano") };
@@ -33,7 +33,7 @@ async function ouvrirChant(page: Page, qui: FakeProfile, docs: Record<string, Re
   });
   const setlist: Record<string, Record<string, unknown>> = cle ? {
     [`setlists/${SETLIST_F}`]: {
-      title: "Culte en fa", leader: "Paul W.", category: "Culte Francophone", date: "2099-09-20", language: "fr", notes: "", ownerId: "uid-owner", isPrivate: false,
+      title: "Culte en fa", leader: "Basile K.", category: "Culte Francophone", date: "2099-09-20", language: "fr", notes: "", ownerId: "uid-owner", isPrivate: false,
       items: [{ songSlug: "hosanna", position: 1, keyOverride: cle, showChords: true, showPinyin: true, useJianpu: false, structureOverride: null, sectionNotes: {}, notes: "" }],
     },
   } : {};

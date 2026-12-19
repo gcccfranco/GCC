@@ -13,7 +13,6 @@ import { parseChordPro } from "@/lib/chordpro/parser";
 import type { PartitionDeChant } from "@/lib/firebase/partitions";
 import { historyAuthor } from "@/lib/firebase/setlistHistory";
 import type { UserProfile } from "@/types/user";
-import { aDesRetouches } from "@/lib/jianpu/retouches";
 import { lire, resoudreConflit, type Lecture } from "@/lib/partition/lecture";
 import { useMesPartitions } from "@/lib/partition/useMesPartitions";
 import { pastillesDuPlan, type PastillePassage } from "@/lib/setlist/passages";
@@ -63,7 +62,8 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
     ...(lecture?.source ? { contentOverride: lecture.source } : {}),
     structureOverride: structure,
     ...(structure && mienne?.sectionOrigins ? { sectionOrigins: mienne.sectionOrigins } : {}),
-    ...(aDesRetouches(mienne?.jianpuChords) ? { jianpuChords: mienne!.jianpuChords } : {}),
+    // BC-7b : le calque de la partition lue (la mienne ou une partagée) ; l'origine n'en a pas.
+    ...(lecture?.jianpuChords ? { jianpuChords: lecture.jianpuChords } : {}),
   };
 
   const [cible, setCible] = useState<Cible | null>(null);
@@ -249,7 +249,8 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
     /** BC-7c : régler un conflit de ma partition, la même écriture qu'avait le site (`resoudreConflit`). */
     onConflit: (_slug, index, choix) => {
       if (!lecture?.modifiable) return;
-      mp.enregistrer(resoudreConflit(lecture, index, choix)).catch(() => dire(t("maPartition.erreurEnregistrement")));
+      const p = resoudreConflit(lecture, index, choix, mp.lireLocale(slug) ?? undefined);
+      if (p) mp.enregistrer(p).catch(() => dire(t("maPartition.erreurEnregistrement")));
     },
     /** BC-7b : les accords du calque 简谱 retouchés, dans ma partition. */
     onJianpu: (_ou, next) => void ecrire({ jianpuChords: next }),

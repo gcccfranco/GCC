@@ -369,9 +369,6 @@ test.describe("idées d'harmonie, dans GCC Louange (BC-7a)", () => {
   };
 
   async function ouvrirLaFeuille(page: Page) {
-    // Dès 768 px, le volet de l'app est une fenêtre qu'un toucher hors d'elle ferme (louange-harmonie.spec.ts) : le panneau
-    // d'un accord, posé à côté, la referme. La feuille du téléphone garde le comportement de l'ancienne page du site.
-    test.skip(page.viewportSize()!.width >= 768, "feuille du téléphone ; la fenêtre de l'app se ferme au toucher dehors (constat BC-7a)");
     await page.route(/docs\.google\.com\/spreadsheets/, (route) => {
       const sheet = new URL(route.request().url()).searchParams.get("sheet");
       return route.fulfill({ status: 200, contentType: "text/csv", body: sheet === "Franco_Louange" ? CULTE : "" });

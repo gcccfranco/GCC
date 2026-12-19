@@ -346,6 +346,17 @@ function PanneauOuvert({ ouvert, louange, fermer, signaler }: { ouvert: Ouvert; 
 function Feuille({ louange, ...props }: Omit<React.ComponentProps<typeof PanneauAccord>, "variante"> & { onFermer: () => void; louange?: boolean }) {
   const { t } = useTranslation();
   useStandaloneScrollLock(true);
+  // Échap en capture, comme la bulle : par-dessus la fenêtre des idées de GCC Louange (BC-7a), il ferme la feuille seule.
+  const { onFermer } = props;
+  useEffect(() => {
+    const surTouche = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onFermer();
+    };
+    window.addEventListener("keydown", surTouche, true);
+    return () => window.removeEventListener("keydown", surTouche, true);
+  }, [onFermer]);
   return (
     <Drawer open onOpenChange={(o) => !o && props.onFermer()}>
       <DrawerContent className={`max-h-[88vh] md:mx-auto md:max-w-xl${louange ? " z-[10000]" : ""}`} overlayClassName={louange ? "z-[10000]" : undefined} data-accord-panneau="feuille">

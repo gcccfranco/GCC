@@ -452,8 +452,9 @@ restent (elles suivent `NEXT_PUBLIC_APP_MUSICIENS`), aucun interrupteur, la modu
   dont le culte avait retouché un accord du scan le montre donc aussi dans l'app.
 - **Note quand Paroles est pris en arrivant sur un scan** (décision déléguée, 19/12) : « Sur la 简谱, seuls les
   accords se modifient : prends Accord, ou affiche les paroles. » (简谱上只能修改和弦：选「和弦」，或显示歌词。), avec
-  « Afficher les paroles ». L'ancienne note « La 简谱 est une image… » reste pour un lecteur qui ne sait pas écrire le
-  calque (le mode louange du site, tant qu'il existe).
+  « Afficher les paroles ». L'ancienne note « La 简谱 est une image… » (`performance.retouche.scan`) ne s'affiche plus :
+  les deux lecteurs de l'app savent écrire le calque et le site ne passe pas `retouche` ; code et libellé morts,
+  signalés (relecture).
 - **Le pavé** (`JianpuChordSheet`) s'ouvre au-dessus du lecteur (`surLecteur`, comme la feuille d'une ligne).
 - **Tests** : `app-musiciens-retouche` (setlist : FR et 中文, Paroles pris puis scan, hors du Crayon) et
   `app-musiciens-chant-seul` (FR et 中文, relu au rechargement ; partition partagée lue : Accord grisé) ; « rien n'est
@@ -468,17 +469,41 @@ restent (elles suivent `NEXT_PUBLIC_APP_MUSICIENS`), aucun interrupteur, la modu
   les traits, la mention reste sans boutons. Mêmes gardes que les lignes (`blocageRetouche`) ; setlist et chant seul.
 - **La mention garde sa place dans le Crayon** quand elle a ses boutons (`SongView` : elle n'était rendue que hors du
   Crayon). Crayon pris sans le droit d'écrire (partition d'un autre…), elle s'efface comme avant.
-- **Code mort repris** : `onConflit` de `SongView` (sans appelant depuis BC-6) et `resoudreConflit` (`lecture.ts`)
-  servent de nouveau. Restent morts (BC-6) : `onPasserAuCulte`, `onEssayer` et les autres de la liste de BC-6 ; BC-7a en
+- **Code mort repris** : `onConflit` de `SectionView` et `resoudreConflit` (`lecture.ts`) servent de nouveau ; celui de
+  `SongView` (le composant, qui le relaie) reste sans appelant (relecture). Restent morts (BC-6) : `onPasserAuCulte`, `onEssayer` et les autres de la liste de BC-6 ; BC-7a en
   ajoute (liste dans « BC-7a »).
 - **Tests** : `app-musiciens-retouche` (setlist, FR « Garder la mienne », 中文 « 采用诗歌的版本 ») et
   `app-musiciens-chant-seul` (chant seul, FR et 中文, « Prendre celle du chant ») ; « rien n'est écrit dans la setlist »
   vérifié ; 4 sur 4 vus rouges sur le code d'avant.
 
+### BC-7 : relecture (19/12/2026), corrections
+
+Relecteur une fois sur le lot (`d5d1146..7f08dc8`) : rien de bloquant, aucune écriture possible dans `setlists/` depuis
+l'app, aucune garde contournable. Corrigé :
+- **Calque, écriture lente** : une retouche du scan partait des accords reçus en props, en retard d'une écriture ; deux
+  retouches rapprochées pouvaient perdre la première. `JianpuSheet` part de la dernière retouche envoyée tant que les
+  props ne l'ont pas rattrapée (`memesRetouches`), et la montre tout de suite. Deux tests du Crayon du site attendent
+  maintenant l'écriture (`expect.poll`) au lieu de la lire au moment où le scan change.
+- **Conflit, lecture périmée** : `resoudreConflit` repart de ma partition locale (`lireLocale`, traits tout juste écrits
+  compris) ; si son texte a changé depuis la lecture (un conflit réglé à l'instant), rien ne s'écrit, la page relit.
+- **Version lue** : le lecteur montrait mes accords du calque quelle que soit la version lue. Il montre ceux de la
+  partition lue (la mienne ou une partagée, `Lecture.jianpuChords`), ceux du culte, aucun pour l'origine.
+- **Mise en page** : la mention de conflit prenait ses deux boutons en entrant dans le Crayon (la page mesurée sans
+  eux pouvait déborder). Dans le lecteur de l'app, elle garde la place des boutons, invisibles, hors du Crayon
+  (`reserverConflit`), mesure comprise.
+- **Fenêtre des idées dès 768 px** (constat de BC-7a, qu'un `test.skip` cachait) : toucher le panneau d'un accord ne
+  la ferme plus, et Échap ferme d'abord ce panneau (bulle ou feuille). `accords-toucher` tourne de nouveau partout.
+- **Noms** : un nom réel de membre retiré de `site-sans-harmonie` et de `harmonie-idees` (inventés à la place).
+- **Signalés, laissés** : `performance.retouche.scan` et `withMyJianpuItem` (plus appelé par la page, encore par
+  `withChosenItem`) ; le compteur `cmd.setlist.idees` (`usageCles.ts`) n'est plus émis. Tous les scans ont un calque
+  (`index.json` et `chords.json` : 191 chacun), Accord n'est donc jamais allumé sans rien à toucher.
+- **À regarder au simulateur** : en prenant Accord sur un scan, le rail des étiquettes de section disparaît (le scan se
+  décale ou change d'échelle) et le calque passe en lettres, comme sur le site avant.
+
 ### Hors du lot
 
 - Ouvrir GCC Louange à la présidence (question ouverte ci-dessous) ; modifier pour tout le culte depuis l'app ;
-  les accords du calque 简谱 ; la planche « paroles qui remplissent la page » (iPad).
+  la planche « paroles qui remplissent la page » (iPad). (Les accords du calque 简谱, d'abord hors du lot, sont BC-7b.)
 
 ### Critères de succès
 

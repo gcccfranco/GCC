@@ -191,6 +191,7 @@ export function HarmonieDuChant(props: Props) {
  *  coupe la partition. Toucher ailleurs ou Échap le ferme (`PerformanceMode`, `VoletHarmonieLouange`). */
 function Fenetre(props: Props & { titreId: string }) {
   const { t } = useTranslation();
+  const { fermer: fermerAccord } = useOuvrirAccord();
   const dernier = useRef(new DOMRect());
   // R4 : lus une fois par ouverture. `grand` : déplaçable ; `aCote` : à côté du texte de la section (sinon placement d'avant : sous le nom ou l'étiquette).
   const cleOuverture = props.passage?.cle;
@@ -261,7 +262,10 @@ function Fenetre(props: Props & { titreId: string }) {
         className="z-[10000] flex max-h-[calc(var(--radix-popover-content-available-height)-2px)] w-[min(26rem,calc(100vw-1rem))] flex-col border-border bg-background p-0 dark:bg-[hsl(var(--raised))] print:hidden"
         onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => { e.preventDefault(); props.ancre?.focus({ preventScroll: true }); }}
-        onInteractOutside={(e) => { if (enDeplacement.current) e.preventDefault(); }}
+        // Le panneau d'un accord touché dans une carte se pose à côté : le toucher ne ferme pas la fenêtre (BC-7a,
+        // les idées ne se lisent plus que dans GCC Louange) ; Échap ferme d'abord ce panneau.
+        onInteractOutside={(e) => { if (enDeplacement.current || (e.target as HTMLElement | null)?.closest?.("[data-accord-panneau]")) e.preventDefault(); }}
+        onEscapeKeyDown={(e) => { if (document.querySelector("[data-accord-panneau]")) { e.preventDefault(); fermerAccord(); } }}
       >
         <div data-harmonie-entete onPointerDown={grand ? tirer : undefined} style={grand ? { touchAction: "none" } : undefined} className={grand ? "cursor-grab active:cursor-grabbing" : undefined}>
           <EnTeteFeuille titre={t("harmonie.titreChant")} titreId={props.titreId} onFermer={props.onClose} labelFermer={t("harmonie.fermer")} className="px-4 pb-2 pt-3" />

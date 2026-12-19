@@ -251,6 +251,13 @@ type JianpuSheetProps = {
   surLecteur?: boolean;
 };
 
+/** Mêmes retouches, quel que soit l'ordre des clés (la base relue les range autrement). */
+function memesRetouches(a: JianpuChords | undefined, b: JianpuChords | undefined): boolean {
+  const canon = (r: JianpuChords | undefined) =>
+    JSON.stringify({ changed: Object.entries(r?.changed ?? {}).sort(([x], [y]) => Number(x) - Number(y)), added: (r?.added ?? []).map((x) => [x.page, x.x, x.y, x.c]) });
+  return canon(a) === canon(b);
+}
+
 /** Partition 简谱 en image. Les chiffres, durées, points d'octave et
  *  liaisons viennent du scan d'origine : ils sont justes par construction
  *  et le restent dans toutes les tonalités (le 简谱 est invariant par
@@ -259,7 +266,7 @@ type JianpuSheetProps = {
  *  Le calque est en HTML positionné en pourcentage de l'image, pas en
  *  PNG pré-rendu : 124 chants × 12 tonalités serait intenable, et la
  *  transposition doit rester instantanée. */
-export function JianpuSheet({ entry, title, slug, layout = "flow", playedKey: demandee, originalKey, capo = 0, pageIndex, chordEdits, onEditChords, tranche, volets, surLecteur }: JianpuSheetProps) {
+export function JianpuSheet({ entry, title, slug, layout = "flow", playedKey: demandee, originalKey, capo = 0, pageIndex, chordEdits: chordEditsRecus, onEditChords, tranche, volets, surLecteur }: JianpuSheetProps) {
   const { t, i18n } = useTranslation();
   const fit = layout === "fit";
   const chords = useJianpuChords(slug);
@@ -270,6 +277,11 @@ export function JianpuSheet({ entry, title, slug, layout = "flow", playedKey: de
   // CL-3 : le calque suit la bascule Lettres | Chiffres du compte ; en retouche, les lettres (édition).
   const notationCompte = useNotationDuCompte();
   const notation = onEditChords ? "lettres" : notationCompte;
+  // BC-7b : la dernière retouche envoyée vaut tant que les props ne l'ont pas rattrapée (écriture lente, file hors
+  // ligne) : la suivante part d'elle, sinon un accord changé juste avant reviendrait.
+  const [envoyee, setEnvoyee] = useState<JianpuChords | undefined>(undefined);
+  if (envoyee && (!onEditChords || memesRetouches(envoyee, chordEditsRecus))) setEnvoyee(undefined);
+  const chordEdits = envoyee ?? chordEditsRecus;
   // Retouches (lot 9) : l'accord retouché remplace le gravé partout où le
   // calque parle de lui, y compris dans l'ordre de peinture.
   const retouches = chordEdits?.changed ?? {};
@@ -407,6 +419,7 @@ export function JianpuSheet({ entry, title, slug, layout = "flow", playedKey: de
   const accordAffiche = accordVise.trim() ? transposeLabel(accordVise, chordSemitones, chordKey) : "";
 
   function poser(next: JianpuChords) {
+    setEnvoyee(next);
     onEditChords?.(next);
     setCible(null);
   }

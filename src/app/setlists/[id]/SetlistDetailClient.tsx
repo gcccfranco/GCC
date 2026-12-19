@@ -69,7 +69,6 @@ import { PartagerMaPartition } from "@/components/partition/PartagerMaPartition"
 import {
   songVersionView,
   withChosenItem,
-  withMyJianpuItem,
   withMineStructureItem,
   type SongVersionView,
 } from "@/lib/setlist/versionChoice";
@@ -477,7 +476,10 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     const l = lectureNeuve(item);
     if (!l) return withChosenItem(item, viewOf(item), itemsDe(item));
     const source = l.source ?? undefined;
-    return withMyJianpuItem((item.contentOverride ?? undefined) === source ? item : { ...item, contentOverride: source }, itemsDe(item));
+    const lu = (item.contentOverride ?? undefined) === source ? item : { ...item, contentOverride: source };
+    // BC-7b : le calque 简谱 de la partition lue (la mienne, une partagée), celui du culte, ou aucun pour l'origine.
+    if (l.valeur === "origine") { const { jianpuChords: _sans, ...sans } = lu; return sans; }
+    return l.jianpuChords ? { ...lu, jianpuChords: l.jianpuChords } : lu;
   }
   async function choisirLecture(itemIndex: number, valeur: string) {
     const slug = setlist!.items[itemIndex].songSlug;
@@ -2624,7 +2626,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
             onConflit: (slug, index, choix) => {
               const l = lectures[slug];
               if (!l?.modifiable) return;
-              mesPartitions.enregistrer(resoudreConflit(l, index, choix)).catch(() => flashFeedback(t("maPartition.erreurEnregistrement")));
+              const p = resoudreConflit(l, index, choix, mesPartitions.lireLocale(slug) ?? undefined);
+              if (p) mesPartitions.enregistrer(p).catch(() => flashFeedback(t("maPartition.erreurEnregistrement")));
             },
             // BC-7b : les accords du calque 简谱, dans ma partition (`demanderDestination` : « moi » dans l'app).
             onJianpu: (ou, next) => {

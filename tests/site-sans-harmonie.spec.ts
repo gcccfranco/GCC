@@ -17,7 +17,7 @@ test.use({ baseURL: BASE_URL_NAV2 });
 
 const ID = "setlist-site-sans-harmonie";
 /** Pianiste : avant BC-7a, elle avait tout Harmonie sur le site. Elle a créé la setlist (le Crayon le montre). */
-const PIANISTE: FakeProfile = { uid: "uid-sans-harmonie", email: "sans-harmonie@example.com", firstName: "Oriane", lastName: "T.", planningName: "Oriane T.", ...musicien("piano", "guitare") };
+const PIANISTE: FakeProfile = { uid: "uid-sans-harmonie", email: "sans-harmonie@example.com", firstName: "Bérangère", lastName: "Z.", planningName: "Bérangère Z.", ...musicien("piano", "guitare") };
 const FR = "abba-pere";
 const ZH = "一切歌颂赞美";
 const SCAN = "为我而来";
@@ -26,7 +26,7 @@ const item = (slug: string, position: number, keyOverride: string | null = null)
   ({ songSlug: slug, position, keyOverride, showChords: true, showPinyin: true, useJianpu: false, structureOverride: null, sectionNotes: {}, notes: "" });
 const setlist = (slugs: string[], cle: string | null = null) => ({
   [`setlists/${ID}`]: {
-    title: "Culte sans harmonie", leader: "Oriane T.", category: "Culte Francophone", date: "2099-06-07", language: "mixed", notes: "",
+    title: "Culte sans harmonie", leader: "Bérangère Z.", category: "Culte Francophone", date: "2099-06-07", language: "mixed", notes: "",
     ownerId: PIANISTE.uid, isPrivate: false, items: slugs.map((s, i) => item(s, i + 1, cle)),
   },
 });

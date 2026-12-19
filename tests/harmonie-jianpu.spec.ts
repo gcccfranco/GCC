@@ -119,7 +119,7 @@ test("Crayon, pour tout le culte : toucher un accord imprimé le change, et l'hi
   await expect(retouche).toHaveText("Em7");
   await capture(page, "jianpu-accord-change");
 
-  expect(scanItem(db).jianpuChords).toEqual({ changed: { "0": "Em7" } });
+  await expect.poll(() => scanItem(db)?.jianpuChords).toEqual({ changed: { "0": "Em7" } });
 
   // Même phrase que les autres retouches d'Adapter.
   await (await ligneHistorique(page, /Modifiée par Ruth K\./)).click();
@@ -136,7 +136,7 @@ test("Crayon, pour tout le culte : un accord touché puis effacé disparaît du 
 
   await expect(page.locator('[data-jianpu-retouche="1"]')).toHaveText("");
   await capture(page, "jianpu-accord-efface");
-  expect(scanItem(db).jianpuChords).toEqual({ changed: { "1": "" } });
+  await expect.poll(() => scanItem(db)?.jianpuChords).toEqual({ changed: { "1": "" } });
 });
 
 test("Crayon, pour tout le culte : toucher la ligne d'accords en ajoute un à la hauteur des autres", async ({ page }) => {
@@ -157,6 +157,7 @@ test("Crayon, pour tout le culte : toucher la ligne d'accords en ajoute un à la
 
   // Stocké en tonalité d'origine (G) : A jouée en A s'écrit G sur la gravure.
   // x : le clic en pixels d'écran, ramené aux pixels du scan, s'arrondit (798 pour 800).
+  await expect.poll(() => scanItem(db)?.jianpuChords).toBeTruthy(); // l'accord s'affiche avant la fin de l'écriture (BC-7b)
   const ajouts = (scanItem(db).jianpuChords as { added: { x: number }[] }).added;
   expect(ajouts).toHaveLength(1);
   expect(ajouts[0]).toMatchObject({ page: 0, y: 1163, c: "G" });
@@ -172,7 +173,7 @@ test("retouche transposée : saisie dans la tonalité jouée, stockée dans cell
   await pave(page, "F", "♯", "m");
 
   await expect(page.locator('[data-jianpu-retouche="0"]')).toHaveText("F#m");
-  expect(scanItem(db).jianpuChords).toEqual({ changed: { "0": "Em" } });
+  await expect.poll(() => scanItem(db)?.jianpuChords).toEqual({ changed: { "0": "Em" } });
   await capture(page, "jianpu-retouche-transposee");
 });
 

@@ -999,13 +999,16 @@ interface SectionViewProps {
   /** Conflit « Le chant a changé ici » : sans elle, les deux versions se montrent sans boutons. GCC Louange (BC-7c) la
    *  donne Crayon ouvert sur « Modifier accords et paroles » seulement : la mention garde alors sa place dans le Crayon. */
   onConflit?: (index: number, choix: "mienne" | "chant") => void;
+  /** BC-7c : la mention garde la place de ses boutons, invisibles, quand ils ne s'offrent pas (lecteur de GCC Louange) :
+   *  sa hauteur ne change pas en entrant dans le Crayon, et la page mesurée sans eux reste juste. */
+  reserverConflit?: boolean;
   /** Crayon, pour qui règle le culte : « Passer au culte » sous chaque ligne que j'ai retouchée (`srcLine`). */
   onPasserAuCulte?: (srcLine: number) => void;
   /** Passage retouché seul (UP-4) : « Refrain · 2ᵉ fois » prend la place du nom de la section. */
   libelle?: string;
 }
 
-export function SectionView({ section, language, showChords, showPinyin, useJianpu, hideLyrics = false, note, nuance, keyChange, songSourceLabel, typography = "web", disposition = "classique", onLineSelect, nuanceSize = "sm", repeat = 1, occurrenceUids, couleurDe, slug, marques, onConflit, onPasserAuCulte, libelle }: SectionViewProps) {
+export function SectionView({ section, language, showChords, showPinyin, useJianpu, hideLyrics = false, note, nuance, keyChange, songSourceLabel, typography = "web", disposition = "classique", onLineSelect, nuanceSize = "sm", repeat = 1, occurrenceUids, couleurDe, slug, marques, onConflit, reserverConflit, onPasserAuCulte, libelle }: SectionViewProps) {
   const isPdfTypo = typography === "pdf";
   const { t, i18n } = useTranslation();
   const isZh = language === "zh";
@@ -1083,11 +1086,17 @@ export function SectionView({ section, language, showChords, showPinyin, useJian
             {(!enCrayon || onConflit) && m?.conflit?.debut && (
               <div key="conflit" data-conflit-mention data-copy-ignore className="my-1 flex flex-wrap items-center gap-2 text-xs print:hidden">
                 <span className="font-semibold">{t("maPartition.conflit")}</span>
-                {onConflit && (
+                {onConflit ? (
                   <>
                     <button type="button" className={bouton} onClick={() => onConflit(m.conflit!.index, "mienne")}>{t("maPartition.garderLaMienne")}</button>
                     <button type="button" className={bouton} onClick={() => onConflit(m.conflit!.index, "chant")}>{t("maPartition.prendreCelleDuChant")}</button>
                   </>
+                ) : reserverConflit && (
+                  // La place des boutons, sans eux : ni vus, ni lus, ni touchables.
+                  <span aria-hidden className="invisible contents">
+                    <span className={`${bouton} inline-flex items-center`}>{t("maPartition.garderLaMienne")}</span>
+                    <span className={`${bouton} inline-flex items-center`}>{t("maPartition.prendreCelleDuChant")}</span>
+                  </span>
                 )}
               </div>
             )}

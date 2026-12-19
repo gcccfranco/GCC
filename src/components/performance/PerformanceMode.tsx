@@ -155,6 +155,7 @@ function BlockRenderer({
   onLigne,
   onJianpu,
   onConflit,
+  reserverConflit,
 }: {
   block: PerformanceBlock;
   showChordsGlobal: boolean;
@@ -188,6 +189,8 @@ function BlockRenderer({
   onJianpu?: (next: JianpuChords) => void;
   /** BC-7c : Crayon, outil Accord ou Paroles : « Garder la mienne » / « Prendre celle du chant » sous un conflit. */
   onConflit?: (index: number, choix: "mienne" | "chant") => void;
+  /** BC-7c : la mention de conflit garde la place de ses boutons (lecteur qui sait régler un conflit). */
+  reserverConflit?: boolean;
 }) {
   const { t } = useTranslation();
   if (block.kind === "song-header") {
@@ -246,6 +249,7 @@ function BlockRenderer({
       marques={marques}
       onLineSelect={onLigne}
       onConflit={onConflit}
+      reserverConflit={reserverConflit}
       libelle={block.retouche ? t("maPartition.passage.note", { nom: formatSectionName(block.retouche.origine, t), rang: rangLibelle(block.retouche.rang, t) }) : undefined}
     />
     </NomsTouchables>
@@ -2874,6 +2878,7 @@ export function PerformanceMode({
                   transitionApres={structureMode ? transitionApres(i) : undefined}
                   tempoChant={structureMode ? tempoDuChant(i) : undefined}
                   marques={marquesDe(block)}
+                  reserverConflit={!!retouche?.onConflit}
                 />
               )}
             </div>
@@ -2914,6 +2919,7 @@ export function PerformanceMode({
                       disposition={disposition}
                       showPinyinGlobal={showPinyin}
                       marques={marquesDe(block)}
+                      reserverConflit={!!retouche?.onConflit}
                     />
                   )}
                 </div>
@@ -2992,6 +2998,7 @@ export function PerformanceMode({
                     retouche.onLigne({ slug: block.songSlug!, position, sectionUid, unique: affichageVu === "unique", cible: outilRetouche, cle }, ligne);
                   };
                 })()}
+                reserverConflit={!!retouche?.onConflit}
                 onConflit={(() => {
                   // BC-7c : seulement Crayon ouvert sur Accord ou Paroles (un toucher de travers en jouant ne décide rien).
                   if (!annotateMode || !outilRetouche || !retouche?.onConflit || block.kind !== "section" || !block.songSlug || blocageRetouche(block.songSlug)) return undefined;

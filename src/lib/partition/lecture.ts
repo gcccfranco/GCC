@@ -1,5 +1,7 @@
 import { fusionner, resoudre, type Fusion } from "@/lib/partition/fusion";
 import type { PartitionDeChant } from "@/lib/firebase/partitions";
+import type { JianpuChords } from "@/types/setList";
+import { aDesRetouches } from "@/lib/jianpu/retouches";
 
 // Ma partition, lecture (docs/spec-ma-partition.md, « Lecture ») : quelle partition se lit pour un chant, et ce que
 // la page en montre. Fonction pure ; l'écran (menu « Je lis », signes) et les pages de setlist et de chant s'en servent.
@@ -33,6 +35,8 @@ export type Lecture = {
   fusion?: Fusion;
   /** Conflits résolubles ici (ma partition seulement). */
   modifiable: boolean;
+  /** BC-7b : les accords du calque 简谱 retouchés de la partition lue (la mienne ou une partagée), s'il y en a. */
+  jianpuChords?: JianpuChords;
 };
 
 function marquesDe(f: Fusion | null, mien: boolean): Marques {
@@ -104,10 +108,15 @@ export function lire(a: {
     mienne: valeur === "mienne" ? p : undefined,
     fusion,
     modifiable: valeur === "mienne",
+    ...(aDesRetouches(p.jianpuChords) ? { jianpuChords: p.jianpuChords } : {}),
   };
 }
 
-/** Ma partition réécrite une fois le conflit `index` réglé (« Garder la mienne » / « Prendre celle du chant »). */
-export function resoudreConflit(l: Lecture, index: number, choix: "mienne" | "chant"): PartitionDeChant {
-  return { ...l.mienne!, ...resoudre(l.fusion!, index, choix) };
+/** Ma partition réécrite une fois le conflit `index` réglé (« Garder la mienne » / « Prendre celle du chant »).
+ *  `locale` (BC-7c) : ma partition telle qu'elle est maintenant, écritures en route comprises (`lireLocale`) ; ses
+ *  traits et réglages sont gardés. Son texte a changé depuis la lecture (un conflit réglé à l'instant, pas encore relu) :
+ *  `null`, rien à écrire, la page relit d'abord (le conflit touché n'est peut-être plus le même). */
+export function resoudreConflit(l: Lecture, index: number, choix: "mienne" | "chant", locale?: PartitionDeChant): PartitionDeChant | null {
+  if (locale && (locale.content !== l.mienne!.content || locale.base !== l.mienne!.base)) return null;
+  return { ...(locale ?? l.mienne!), ...resoudre(l.fusion!, index, choix) };
 }
