@@ -344,6 +344,19 @@ site. Trois réponses possibles, par geste :
 Autre point : tant que `NEXT_PUBLIC_APP_MUSICIENS` est éteint, la setlist du site n'a pas de bouton vers GCC Louange
 (voir la première décision de BC-6).
 
+**Décidé le 19/12/2026** (Timothée, ses mots : « Pour le essayer je pense qu'on le laisse sur l'application des
+musiciens. On abandonne les 3 gestes et on activera quand on mettre le site en ligne ») :
+
+- **« Essayer » une idée d'harmonie** : pas rendu au site ; c'est l'affaire de GCC Louange. État au 19/12 : le geste
+  n'existe pas dans l'app non plus (`onEssayer` de `HarmonieDuChant` n'a plus d'appelant depuis BC-6,
+  `appliquerDansLaSource` est gardé et testé). **Question ouverte** : le construire dans le volet Harmonie de l'app
+  (« Essayer dans Ma version », écrit dans ma partition, pour moi seul) est un lot à part, sur spec et go.
+- **Abandonnés** : « Passer au culte », la tonalité retenue dans ma partition sur la page du chant, le PDF « Ma
+  version ». « Revenir à la présidence » reste abandonné aussi (non retenu le 18/12, pas redemandé). Leur code mort,
+  listé sous BC-6, reste signalé et n'est pas supprimé sans demande.
+- **`NEXT_PUBLIC_APP_MUSICIENS`** : allumé au moment de la mise en ligne, pas avant ; le bouton de la setlist du site
+  vers GCC Louange arrive avec. Variable de Vercel, à poser par Timothée ou sur son ordre.
+
 ### BC-7 : Harmonie quitte le site, deux gestes reviennent dans l'app (spec du 18/12/2026, go le 18/12, faite le 19/12)
 
 Réponse de Timothée à « Reste à décider » (18/12/2026, ses mots) : « Je pense que sur GCC l'harmonie tu peux la supprimer
