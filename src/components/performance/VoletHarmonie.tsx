@@ -13,6 +13,7 @@ import type { SongContent } from "@/lib/api/songs";
 import { ChantDesAccords, type IciDuChant } from "@/components/accords/AccordsProvider";
 import { HarmonieDuChant } from "@/components/harmonie/HarmonieDuChant";
 import { useAccesHarmonie, useInstrument } from "@/lib/harmonie/useHarmonie";
+import type { Endroit } from "@/lib/harmonie/motifs";
 import { getTransposedKey } from "@/lib/transpose";
 import { compter } from "@/lib/usage";
 
@@ -25,7 +26,10 @@ export const lireAccordsToucher = (uid: string | null) => { try { return localSt
 export const ecrireAccordsToucher = (uid: string | null, v: boolean) => { try { localStorage.setItem(cleAccords(uid), v ? "1" : "0"); } catch { /* stockage refusé : réglage pour la séance seulement */ } };
 
 export type VoletOuvert = { slug: string; titre: string; sections: ChordProSection[]; tonalite: string; tonaliteOrigine: string; uid: string; cle: number; ancre: HTMLElement | null; /** « Ici » : l'idée nommée, dépliée au besoin (BC-7a, comme sur l'ancienne page du site). */ idee?: string;
-  /** Le chant qui suit dans la setlist : la carte « Vers le chant suivant » (BC-7, Timothée 19/12/2026). */ suivant?: { titre: string; tonalite: string } };
+  /** Le chant qui suit dans la setlist : la carte « Vers le chant suivant » (BC-7, Timothée 19/12/2026). */ suivant?: { titre: string; tonalite: string };
+  /** BC-8 : la position du chant dans la setlist (« Essayer dans Ma version ») ; absente pour un chant lu sur son scan 简谱, dont le texte n'est pas montré. */ position?: number };
+/** BC-8 : une idée à poser dans ma partition : un changement par endroit de la section, accords dits dans `tonalite`. */
+export type IdeeEssayee = { slug: string; position: number; tonalite: string; changements: { endroit: Endroit; apres: string[] }[] };
 
 /** Le nom ou l'étiquette de section touché en dernier (pointerdown) : la fenêtre s'y accroche. Au clavier, le focus. */
 const NOMS = "[data-section-nom-bouton], [data-jianpu-etiquette]";
@@ -62,7 +66,9 @@ export function useIcisDuLouange(blocks: { kind: string }[], contents: Record<st
       const n = i >= 0 ? entetes[i + 1] : undefined;
       return n ? { titre: n.title, tonalite: getTransposedKey(n.songKey, -capo) } : undefined;
     };
-    for (const b of blocks as SectionBlock[]) {
+    let entete: SongHeaderBlock | undefined;
+    for (const b of blocks as (SectionBlock | SongHeaderBlock)[]) {
+      if (b.kind === "song-header") { entete = b; continue; }
       if (b.kind !== "section" || !b.songSlug) continue;
       const k = groupe(b);
       let ici = m.get(k);
@@ -71,12 +77,13 @@ export function useIcisDuLouange(blocks: { kind: string }[], contents: Record<st
         const tonalite = getTransposedKey(b.keyChange ?? b.songKey, -(b.capo ?? 0));
         const sections: ChordProSection[] = [];
         const tonaliteOrigine = contents[slug]?.ast.metadata.key ?? tonalite;
+        const position = entete?.songSlug === slug ? entete.position : undefined;
         ici = {
           sections,
           tonalite,
           tonaliteOrigine,
           // eslint-disable-next-line react-hooks/purity -- `Date.now()` part au toucher (ouverture de la feuille), pas pendant le rendu
-          ouvrir: (uid, idee) => { compter("cmd.louange.harmonie"); ouvrir({ slug, titre: b.songTitle, sections, tonalite, tonaliteOrigine, uid, idee, cle: Date.now(), ancre: ancreDuToucher(), suivant: suivantDe(slug, b.capo) }); },
+          ouvrir: (uid, idee) => { compter("cmd.louange.harmonie"); ouvrir({ slug, titre: b.songTitle, sections, tonalite, tonaliteOrigine, uid, idee, cle: Date.now(), ancre: ancreDuToucher(), suivant: suivantDe(slug, b.capo), position }); },
         };
         m.set(k, ici);
       }
@@ -147,7 +154,7 @@ export function ScanTouchable({ block, children }: { block: JianpuSheetBlock; ch
 }
 
 /** Le volet, par-dessus la page : fenêtre accrochée au nom touché (≥ 768 px), sinon feuille à mi-hauteur. */
-export function VoletHarmonieLouange({ volet, onClose }: { volet: VoletOuvert | null; onClose: () => void }) {
+export function VoletHarmonieLouange({ volet, onClose, onEssayer }: { volet: VoletOuvert | null; onClose: () => void; /** BC-8 : pose l'idée dans ma partition ; absent, pas de bouton. */ onEssayer?: (idee: IdeeEssayee) => void }) {
   const acces = useAccesHarmonie();
   const [instrument] = useInstrument(acces);
   const grand = useAuMoinsMd();
@@ -189,6 +196,7 @@ export function VoletHarmonieLouange({ volet, onClose }: { volet: VoletOuvert | 
       ancre={volet.ancre}
       passage={{ uid: volet.uid, cle: volet.cle, idee: volet.idee, miHauteur: !fenetre }}
       suivant={volet.suivant}
+      onEssayer={onEssayer && volet.position !== undefined ? (_s, changements) => onEssayer({ slug: volet.slug, position: volet.position!, tonalite: volet.tonalite, changements }) : undefined}
       louange
       sansFormes
     />

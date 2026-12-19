@@ -93,6 +93,7 @@ import { EditLineSheet, type EditLineTarget } from "@/components/setlists/EditLi
 import { PdfChoiceSheet, type PdfVersion } from "@/components/pdf/PdfChoiceSheet";
 import { pdfFileName, type PdfStyle } from "@/lib/pdfStylePref";
 import { itemAst } from "@/lib/chordpro/itemContent";
+import { appliquerDansLaSource } from "@/lib/harmonie/appliquer";
 import { useZoneAssezLarge } from "@/hooks/useColonneHarmonie";
 import { semitonesTo, getTransposedKey } from "@/lib/transpose";
 import { MargeAffichage, BOUTON_LECTURE } from "@/components/song/MargeAffichage";
@@ -2628,6 +2629,15 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
               if (!l?.modifiable) return;
               const p = resoudreConflit(l, index, choix, mesPartitions.lireLocale(slug) ?? undefined);
               if (p) mesPartitions.enregistrer(p).catch(() => flashFeedback(t("maPartition.erreurEnregistrement")));
+            },
+            // BC-8 : « Essayer dans Ma version » : l'idée, dite dans la tonalité du volet, se pose dans la source que je lis.
+            onEssayer: ({ slug, position, tonalite, changements }) => {
+              const i = setlist.items.findIndex((it) => it.songSlug === slug && it.position === position);
+              const source = i >= 0 ? sourceForItem(setlist.items[i]) : null;
+              const cle = i >= 0 ? itemAst(withChosen(setlist.items[i]), contents[slug])?.metadata.key : undefined;
+              if (!source || !cle) return;
+              // Du dernier au premier : les accords en trop d'un remplacement décalent les rangs des suivants d'une ligne.
+              void applyNewSource(i, changements.slice().reverse().reduce((src, c) => appliquerDansLaSource(src, c.endroit, c.apres, semitonesTo(cle, tonalite), cle), source));
             },
             // BC-7b : les accords du calque 简谱, dans ma partition (`demanderDestination` : « moi » dans l'app).
             onJianpu: (ou, next) => {

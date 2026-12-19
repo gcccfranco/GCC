@@ -44,7 +44,9 @@ export function appliquerDansLaSource(
   // réécrit chaque ligne qu'il touche, jamais une seule.
   const ast = parseChordPro(source);
   const section = ast.sections.find((s) => s.uid === endroit.sectionUid) ?? ast.sections[endroit.section];
-  if (!section) return source;
+  // BC-8 : dans le lecteur, l'endroit vient d'un passage (identifiant d'occurrence) ; la section n'est alors qu'un
+  // secours, pour un accord qui ne porte pas sa ligne.
+  if (!section && places.some((p) => p.srcLine === undefined)) return source;
 
   const versLaSource = demiTons ? nouveaux.map((c) => transposeChord(c, -demiTons, tonaliteSource)) : nouveaux;
   // Les accords en trop (le motif s'allonge) rejoignent le dernier remplacé.
@@ -55,7 +57,7 @@ export function appliquerDansLaSource(
   const lignes = source.split("\n");
   const parLigne = new Map<number, Map<number, string[]>>();
   places.forEach((place, k) => {
-    const srcLine = place.srcLine ?? section.lines[place.ligne]?.srcLine;
+    const srcLine = place.srcLine ?? section?.lines[place.ligne]?.srcLine;
     if (srcLine === undefined) return;
     const dansLaLigne = parLigne.get(srcLine) ?? new Map<number, string[]>();
     dansLaLigne.set(place.accord, parPlace[k]);

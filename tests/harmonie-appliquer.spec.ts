@@ -42,6 +42,17 @@ test("la suggestion se pose à son endroit, et nulle part ailleurs", () => {
   expect(pose.split("\n").length, "aucune ligne ajoutée ni perdue").toBe(CHANT.split("\n").length);
 });
 
+// BC-8 : dans le lecteur de GCC Louange, les sections sont des passages (identifiant d'occurrence, rang dans l'ordre joué).
+test("un endroit dont la section n'est pas celle du texte se pose quand même, par la ligne de ses accords", () => {
+  const e = s1.endroits[0];
+  expect(e.places.every((p) => p.srcLine !== undefined)).toBe(true);
+  const pose = appliquerDansLaSource(CHANT, { ...e, sectionUid: "verse-1-7", section: 7 }, ["Em7", "A"]);
+  expect(pose).toContain("[D]Ma parole [Em7]tient [A]debout");
+  // Sans ligne connue ni section retrouvée : rien n'est écrit.
+  const sansLigne = { ...e, sectionUid: "verse-1-7", section: 7, places: e.places.map((p) => ({ ...p, srcLine: undefined })) };
+  expect(appliquerDansLaSource(CHANT, sansLigne, ["Em7", "A"])).toBe(CHANT);
+});
+
 test("un motif qui s'allonge ajoute ses accords à la suite", () => {
   // B1 : « 1 → 6m » devient « 1 – 5/7 → 6m » : trois accords à la place de deux.
   const chant = `{title: B}\n{key: D}\n\n{start_of_verse: Couplet}\n[D]Une ligne [Bm]qui descend\n{end_of_verse}\n`;

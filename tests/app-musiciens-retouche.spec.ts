@@ -804,3 +804,58 @@ test.describe("GCC Louange, BC-7c : régler un conflit dans une setlist", () => 
   }
 });
 
+
+// BC-8 (docs/spec-ma-version-gcc-louange.md) : « Essayer dans Ma version » revient dans le volet Harmonie de l'app. L'idée
+// se pose dans ma partition, pour moi ; mêmes gardes que le Crayon ; pas sur un scan 简谱.
+test.describe("GCC Louange, BC-8 : Essayer dans Ma version, dans le volet Harmonie d'une setlist", () => {
+  const volet = (page: Page) => page.locator("[data-idees-harmonie]");
+  const essayer = (page: Page, zh = false) => volet(page).getByRole("button", { name: zh ? "在我的版本中试试" : "Essayer dans Ma version", exact: true });
+  const sansAccords = (source: string) => source.replace(/\[[^\]]*\]/g, "");
+  const ouvrirVolet = async (page: Page) => {
+    await onStage(page, "[data-section-nom-bouton]").first().click();
+    await expect(volet(page).locator("[data-suggestion]").first()).toBeVisible();
+  };
+
+  for (const zh of [false, true]) {
+    test(`chant ${zh ? "中文" : "FR"} : le bouton pose l'idée dans ma partition, paroles intactes ; le volet se ferme, la setlist n'est pas écrite`, async ({ page }) => {
+      const slug = zh ? ZH : FR;
+      const origine = readFileSync(`content/songs/${slug}.cho`, "utf8");
+      const db = await ouvrir(page, zh ? 2 : 1, { zh });
+      await ouvrirVolet(page);
+      const bouton = essayer(page, zh).first();
+      await expect(bouton).toBeVisible();
+      const b = (await bouton.boundingBox())!;
+      expect(b.x, "le bouton tient dans l'écran").toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width).toBeLessThanOrEqual(page.viewportSize()!.width + 0.5);
+      await capture(page, `bc8-essayer-${zh ? "zh" : "fr"}`);
+      await bouton.click();
+      await expect(volet(page)).toHaveCount(0);
+      await expect.poll(() => typeof db.doc(MA_PARTITION(slug))?.content).toBe("string");
+      const mienne = String(db.doc(MA_PARTITION(slug))!.content);
+      expect(mienne, "des accords ont changé").not.toBe(origine);
+      expect(sansAccords(mienne), "les paroles et le reste du chant ne bougent pas").toBe(sansAccords(origine));
+      expect(db.doc(MA_PARTITION(slug))!.ownerUid).toBe(MOI.uid);
+      expect(ecrituresSetlist(db), "aucune écriture de setlist").toEqual([]);
+      await capture(page, `bc8-pose-${zh ? "zh" : "fr"}`);
+    });
+  }
+
+  test("chant lu sur son scan 简谱 : le volet montre les idées, sans « Essayer »", async ({ page }) => {
+    const db = await ouvrir(page, 2, { scan: true });
+    await onStage(page, "[data-jianpu-etiquette]").first().click();
+    await expect(volet(page).locator("[data-suggestion]").first()).toBeVisible();
+    await expect(essayer(page)).toHaveCount(0);
+    expect(db.writes.filter((w) => w.path.startsWith("partitions"))).toEqual([]);
+  });
+
+  test("je lis le chant d'origine alors que j'ai ma partition : pas de « Essayer » (le texte lu l'écraserait)", async ({ page }) => {
+    const mienne = ABBA.replace("planait", "voguait");
+    await ouvrir(page, 1, { docs: {
+      [MA_PARTITION(FR)]: { ownerUid: MOI.uid, ownerName: MOI.planningName, base: ABBA, content: mienne, structure: null, key: null, traits: [], sharedWith: [], sharedTraits: false, updatedAt: new Date("2026-11-02T10:00:00Z") },
+      [`partitions/${MOI.uid}__choix`]: { choices: { [FR]: "origine" }, partageTout: [] },
+    } });
+    await expect(onStage(page, "[data-copy-line]").filter({ hasText: "planait" }).first()).toBeVisible();
+    await ouvrirVolet(page);
+    await expect(essayer(page)).toHaveCount(0);
+  });
+});

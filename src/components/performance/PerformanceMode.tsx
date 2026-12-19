@@ -96,7 +96,7 @@ import { getFontScalePref, setFontScalePref, MIN_FONT_SCALE, MAX_FONT_SCALE } fr
 import { useAuth } from "@/lib/firebase/auth";
 import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie";
 import { AccordsProvider } from "@/components/accords/AccordsProvider";
-import { ecrireAccordsToucher, ecrireReglageIdees, FournisseurIcis, FournisseurNoms, lireAccordsToucher, lireReglageIdees, NomsTouchables, ScanTouchable, useIcisDuLouange, VoletHarmonieLouange, type VoletOuvert } from "./VoletHarmonie";
+import { ecrireAccordsToucher, ecrireReglageIdees, FournisseurIcis, FournisseurNoms, lireAccordsToucher, lireReglageIdees, NomsTouchables, ScanTouchable, useIcisDuLouange, VoletHarmonieLouange, type IdeeEssayee, type VoletOuvert } from "./VoletHarmonie";
 import { NotationAccordsProvider } from "@/components/song/NotationAccordsProvider";
 import { tonaliteDesEtiquettes } from "@/lib/harmonie/suites";
 import type { JianpuChords, SetlistItem } from "@/types/setList";
@@ -528,6 +528,8 @@ export type RetoucheLecteur = {
   onJianpu?: (ou: { slug: string; position: number }, next: JianpuChords) => void;
   /** BC-7c : régler le conflit `index` de ma partition de ce chant (« Garder la mienne » / « Prendre celle du chant »). */
   onConflit?: (slug: string, index: number, choix: "mienne" | "chant") => void;
+  /** BC-8 : « Essayer dans Ma version » du volet Harmonie : l'idée se pose dans ma partition. */
+  onEssayer?: (idee: IdeeEssayee) => void;
 };
 
 /** Hauteur / largeur de la page de scan d'un bloc 简谱 (C8, scan couché au téléphone). */
@@ -3547,7 +3549,12 @@ export function PerformanceMode({
         {contenuOutils}
       </MenuLouange>
 
-      <VoletHarmonieLouange volet={peutHarmonie && !annotateMode ? voletHarmonie : null} onClose={() => setVoletHarmonie(null)} />
+      <VoletHarmonieLouange
+        volet={peutHarmonie && !annotateMode ? voletHarmonie : null}
+        onClose={() => setVoletHarmonie(null)}
+        // BC-8 : mêmes gardes que le Crayon (ma partition lue, je lis la mienne) ; le volet se ferme, les accords changés se voient.
+        onEssayer={retouche?.onEssayer && voletHarmonie && !blocageRetouche(voletHarmonie.slug) ? (idee) => { retouche.onEssayer!(idee); setVoletHarmonie(null); } : undefined}
+      />
     </div>
     {/* App Musiciens : les calques sont hors de la racine, que l'épinglage d'un panneau fait glisser et qui ne couvre pas
         les panneaux de la coquille. */}

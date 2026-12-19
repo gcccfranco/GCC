@@ -385,3 +385,30 @@ for (const zh of [false, true]) {
   });
 }
 
+
+// BC-8 : « Essayer dans Ma version », dans le volet Harmonie d'un chant seul.
+test.describe("GCC Louange, BC-8 : Essayer dans Ma version, chant seul", () => {
+  const volet = (page: Page) => page.locator("[data-idees-harmonie]");
+  const essayer = (page: Page) => volet(page).getByRole("button", { name: "Essayer dans Ma version", exact: true });
+
+  test("le bouton pose l'idée dans ma partition, paroles intactes, et le volet se ferme", async ({ page }) => {
+    const db = await ouvrir(page);
+    await expect(onStage(page, "[data-copy-line]").filter({ hasText: "planait" }).first()).toBeVisible({ timeout: 20_000 });
+    await onStage(page, "[data-section-nom-bouton]").first().click();
+    await expect(volet(page).locator("[data-suggestion]").first()).toBeVisible();
+    await essayer(page).first().click();
+    await expect(volet(page)).toHaveCount(0);
+    await expect.poll(() => typeof db.doc(MA_PARTITION(FR))?.content).toBe("string");
+    const mienne = String(db.doc(MA_PARTITION(FR))!.content);
+    const sansAccords = (source: string) => source.replace(/\[[^\]]*\]/g, "");
+    expect(mienne).not.toBe(ABBA);
+    expect(sansAccords(mienne)).toBe(sansAccords(ABBA));
+  });
+
+  test("chant lu sur son scan 简谱 : pas de « Essayer »", async ({ page }) => {
+    await ouvrir(page, ZH, {}, false, true);
+    await onStage(page, "[data-jianpu-etiquette]").first().click();
+    await expect(volet(page).locator("[data-suggestion]").first()).toBeVisible();
+    await expect(essayer(page)).toHaveCount(0);
+  });
+});
