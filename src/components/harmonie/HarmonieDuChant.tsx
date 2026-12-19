@@ -536,8 +536,9 @@ function Contenu({ slug, titre, sections, tonalite, tonaliteOrigine, instrument,
 
   return (
     <NotationAccordsContext.Provider value={notationCtx}>
-    {/* JV-5a : feuille à mi-hauteur, pleine hauteur sous l'écran : 50 dvh de marge pour que le dernier bloc monte en haut. */}
-    <div className={`min-h-0 overflow-y-auto overscroll-contain px-4 ${passage?.miHauteur && disposition !== "colonne" ? "pb-[50dvh]" : "pb-8"}`}>
+    {/* JV-5a : feuille à mi-hauteur, pleine hauteur sous l'écran : 50 dvh de marge pour que le dernier bloc monte en haut,
+        plus la zone sûre du bas (BC-7, simulateur : le dernier bouton finissait sous la barre d'accueil de l'iPhone). */}
+    <div className={`min-h-0 overflow-y-auto overscroll-contain px-4 ${passage?.miHauteur && disposition !== "colonne" ? "pb-[calc(50dvh+env(safe-area-inset-bottom))]" : "pb-8"}`}>
       {!sansTitre && <p className="mb-3 text-sm text-muted-foreground">{titre}</p>}
       {blocs.some((b) => b.idees.length > 0) && (
         <p className="-mt-1 mb-3">
