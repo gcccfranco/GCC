@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { musicien, signInAs, type FakeProfile } from "./helpers/fakeSession";
+import { musicien, type FakeProfile } from "./helpers/fakeSession";
+import { ouvrirIdeesApp } from "./helpers/musiciens";
 
 // Lot DA / DA-3 (docs/spec-dictionnaire-accords.md, Q13, Q16) : l'agencement du panneau d'un accord et de la
 // bulle d'aide, sur les cinq projets (SPECS_GRAND_ECRAN). Ne fait que les captures — rangées dans
@@ -107,9 +108,8 @@ test("idées d'harmonie : l'accord proposé, puis son panneau (captures)", async
     const sheet = new URL(route.request().url()).searchParams.get("sheet");
     return route.fulfill({ status: 200, contentType: "text/csv", body: sheet === "Franco_Louange" ? CULTE : "" });
   });
-  await sansAide(page);
-  await signInAs(page, AMBROISE, {}, "/songs/au-nom-de-jesus");
-  await page.getByTestId("barre-outils").getByRole("button", { name: "Harmonie", exact: true }).click();
+  // Lot BC, BC-7a : les idées ont quitté la page du chant du site ; elles se lisent dans GCC Louange.
+  await ouvrirIdeesApp(page, AMBROISE, "au-nom-de-jesus");
   const accord = page.locator("[data-idees-harmonie] [data-suggestion] [data-accord-touchable]").first();
   await expect(accord).toBeVisible();
   await accord.scrollIntoViewIfNeeded();
