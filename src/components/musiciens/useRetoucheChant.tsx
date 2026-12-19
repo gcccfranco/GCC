@@ -81,7 +81,7 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
   useEffect(() => () => clearTimeout(minuterieRetour.current), []);
 
   /** Réécrit ma partition (créée au besoin), puis je la lis. `base` = le chant d'origine quand le texte change. */
-  async function ecrire(patch: Partial<Pick<PartitionDeChant, "content" | "structure" | "sectionOrigins">>): Promise<boolean> {
+  async function ecrire(patch: Partial<Pick<PartitionDeChant, "content" | "structure" | "sectionOrigins" | "jianpuChords">>): Promise<boolean> {
     if (!uid || origine === undefined) return false;
     // Lecture de ma partition pas aboutie : on ne réécrit rien (le document existant perdrait son texte, ses traits et son partage).
     if (!mp.charges[slug]) { dire(t("maPartition.erreurEnregistrement")); return false; }
@@ -246,6 +246,8 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
       const p = mp.partagees.find((x) => x.slug === slug && x.ownerUid === lecture?.valeur);
       if (p) mp.garderUneCopie(p, historyAuthor(profile)?.name ?? "").catch(() => dire(t("maPartition.erreurEnregistrement")));
     },
+    /** BC-7b : les accords du calque 简谱 retouchés, dans ma partition. */
+    onJianpu: (_ou, next) => void ecrire({ jianpuChords: next }),
   };
 
   const feuilles = (

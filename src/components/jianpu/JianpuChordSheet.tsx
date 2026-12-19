@@ -19,6 +19,7 @@ export function JianpuChordSheet({
   onValider,
   onEffacer,
   onFermer,
+  surLecteur,
 }: {
   /** Accord visé, dans la tonalité jouée ; absent = nouvel accord. */
   accord?: string;
@@ -28,12 +29,14 @@ export function JianpuChordSheet({
   /** Absent : rien à effacer (place libre sur une ligne d'accords). */
   onEffacer?: () => void;
   onFermer: () => void;
+  /** Ouverte depuis le lecteur de GCC Louange (BC-7b) : au-dessus de lui, comme la feuille d'une ligne. */
+  surLecteur?: boolean;
 }) {
   const { t } = useTranslation();
   useStandaloneScrollLock(true);
   return (
     <Drawer open onOpenChange={(o) => !o && onFermer()}>
-      <DrawerContent className="max-h-[88vh] pb-[calc(0.75rem+var(--sab,0px))] md:max-w-lg md:mx-auto">
+      <DrawerContent className={`max-h-[88vh] pb-[calc(0.75rem+var(--sab,0px))] md:max-w-lg md:mx-auto ${surLecteur ? "z-[10011]" : ""}`} overlayClassName={surLecteur ? "z-[10010]" : undefined} data-pave-jianpu>
         <DrawerHeader className="pb-1">
           <DrawerTitle className="flex items-center justify-between gap-2">
             <span>{t("setlists.contentEdit.addChord", { defaultValue: "Accord" })}</span>

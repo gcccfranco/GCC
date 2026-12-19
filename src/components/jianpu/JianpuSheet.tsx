@@ -247,6 +247,8 @@ type JianpuSheetProps = {
   tranche?: TrancheFenetre;
   /** Flux d'un scan certifié, vue Partitions : deux colonnes de demi-lignes (`voletsDemiLignes`) au lieu des pages. Ignoré en `fit`. */
   volets?: Volets;
+  /** Dans le lecteur de GCC Louange (BC-7b) : le pavé d'accord s'ouvre au-dessus de lui. */
+  surLecteur?: boolean;
 };
 
 /** Partition 简谱 en image. Les chiffres, durées, points d'octave et
@@ -257,7 +259,7 @@ type JianpuSheetProps = {
  *  Le calque est en HTML positionné en pourcentage de l'image, pas en
  *  PNG pré-rendu : 124 chants × 12 tonalités serait intenable, et la
  *  transposition doit rester instantanée. */
-export function JianpuSheet({ entry, title, slug, layout = "flow", playedKey: demandee, originalKey, capo = 0, pageIndex, chordEdits, onEditChords, tranche, volets }: JianpuSheetProps) {
+export function JianpuSheet({ entry, title, slug, layout = "flow", playedKey: demandee, originalKey, capo = 0, pageIndex, chordEdits, onEditChords, tranche, volets, surLecteur }: JianpuSheetProps) {
   const { t, i18n } = useTranslation();
   const fit = layout === "fit";
   const chords = useJianpuChords(slug);
@@ -938,6 +940,7 @@ export function JianpuSheet({ entry, title, slug, layout = "flow", playedKey: de
           onValider={enregistrer}
           onEffacer={accordAffiche ? effacer : undefined}
           onFermer={() => setCible(null)}
+          surLecteur={surLecteur}
         />
       )}
     </div>

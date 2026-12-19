@@ -80,7 +80,7 @@ export function BarreAnnotation(p: {
    *  échange les outils de trait contre « Accord » et « Paroles » : la barre n'a pas la place des trois ensemble
    *  (24 px libres au téléphone, 29 sur tablette, mesurés le 18/12/2026). `outil` : celui qui est pris, `null` quand on
    *  trace ; « dernier » reprend le dernier pris ; `bloque` : la page ne se retouche pas (le lecteur dit pourquoi). */
-  retouche?: { outil: CibleCrayon | null; onOutil: (o: CibleCrayon | null | "dernier") => void; bloque: boolean };
+  retouche?: { outil: CibleCrayon | null; onOutil: (o: CibleCrayon | null | "dernier") => void; bloque: boolean; /** BC-7b : page de scan, seul Accord s'y prend. */ sansParoles?: boolean };
 }) {
   const { t } = useTranslation();
   const { barreRef, barreBasRef } = p;
@@ -374,10 +374,10 @@ export function BarreAnnotation(p: {
           type="button"
           data-outil-retouche={o}
           aria-pressed={r.outil === o}
-          disabled={r.bloque}
+          disabled={r.bloque || (o === "paroles" && !!r.sansParoles)}
           onClick={() => r.onOutil(o)}
           className={`flex h-11 min-w-11 items-center justify-center rounded-lg font-semibold disabled:opacity-40 ${colonne ? "px-0 text-[11px]" : "px-3 text-sm"} ${
-            r.outil === o ? "bg-[color:var(--couleur-icones)] text-background" : `text-[color:var(--couleur-icones)] ${r.bloque ? "" : "hover:bg-muted/60 active:bg-muted"}`
+            r.outil === o ? "bg-[color:var(--couleur-icones)] text-background" : `text-[color:var(--couleur-icones)] ${r.bloque || (o === "paroles" && r.sansParoles) ? "" : "hover:bg-muted/60 active:bg-muted"}`
           }`}
         >
           {t(`maPartition.crayon.${o}`)}

@@ -26,13 +26,13 @@ const lignes = (page: Page, dans = "") => onStage(page, `${dans} [data-ligne-cra
 const versions = (page: Page) => page.locator("[data-je-joue-partition]");
 
 /** Ouvre le chant seul dans l'app, en paroles (les scans 简谱 s'affichent par défaut). */
-async function ouvrir(page: Page, slug = FR, docs: Record<string, Record<string, unknown>> = {}, zh = false): Promise<FakeDb> {
-  await page.addInitScript((z) => {
-    localStorage.setItem("jianpu-sheet-pref", "never");
+async function ouvrir(page: Page, slug = FR, docs: Record<string, Record<string, unknown>> = {}, zh = false, scan = false): Promise<FakeDb> {
+  await page.addInitScript(([z, sc]) => {
+    localStorage.setItem("jianpu-sheet-pref", sc ? "always" : "never");
     // La ligne d'aide de la première ouverture (BC-4) a son test dans app-musiciens-retouche.
     localStorage.setItem("perf-retouche-aide-vue", "1");
     if (z) localStorage.setItem("i18nextLng", "zh-CN");
-  }, zh);
+  }, [zh, scan]);
   return ouvrirApp(page, MOI, docs, `/musiciens/chants/${encodeURIComponent(slug)}`);
 }
 async function entrerCrayon(page: Page) {
@@ -310,4 +310,56 @@ test.describe("GCC Louange, BC-2 : chant seul, lire et retoucher ma version", ()
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await expect.poll(() => String(db.doc(MA_PARTITION(FR))?.content ?? "")).toContain("flottait");
   });
+});
+
+// BC-7b (docs/spec-ma-version-gcc-louange.md) : sur le scan 简谱 d'un chant joué seul, Accord retouche les accords du
+// calque dans ma partition ; Paroles reste grisé. Mêmes gardes que les lignes : je lis la partition d'un autre, rien.
+const CALQUE = (JSON.parse(readFileSync("public/jianpu/chords.json", "utf8")) as Record<string, { w: number; h: number; labels: { x: number; y: number; w: number; h: number }[] }>)[ZH];
+/** Touche une étiquette du calque visible au milieu de la fenêtre lue ; rend son rang. */
+async function toucherCalque(page: Page): Promise<number> {
+  const zone = onStage(page, "[data-jianpu-retouche-zone]").first();
+  await expect(zone).toBeVisible();
+  const z = (await zone.boundingBox())!;
+  const f = (await onStage(page, "[data-jianpu-fenetre]").first().boundingBox())!;
+  const y = (l: { y: number; h: number }) => z.y + ((l.y + l.h / 2) / CALQUE.h) * z.height;
+  const n = CALQUE.labels.findIndex((l) => y(l) > f.y + f.height * 0.3 && y(l) < f.y + f.height * 0.7);
+  expect(n).toBeGreaterThanOrEqual(0);
+  const l = CALQUE.labels[n];
+  await page.mouse.click(z.x + ((l.x + l.w / 2) / CALQUE.w) * z.width, y(l));
+  return n;
+}
+
+for (const zh of [false, true]) {
+  test(`BC-7b, chant seul sur son scan (${zh ? "中文" : "FR"}) : un accord du calque se supprime pour moi, il reste effacé en rouvrant le chant`, async ({ page }) => {
+    const db = await ouvrir(page, ZH, {}, zh, true);
+    await expect(onStage(page, "[data-jianpu-fenetre]").first()).toBeVisible({ timeout: 20_000 });
+    await entrerCrayon(page);
+    await bascule(page).click();
+    await expect(outil(page, "accord")).toBeEnabled();
+    await expect(outil(page, "paroles")).toBeDisabled();
+    const n = await toucherCalque(page);
+    const pave = page.getByRole("dialog");
+    await pave.getByRole("button", { name: zh ? "删除和弦" : "Supprimer l'accord" }).click();
+    await expect(pave).toBeHidden();
+    await expect.poll(() => db.doc(MA_PARTITION(ZH))?.jianpuChords).toEqual({ changed: { [String(n)]: "" } });
+    expect(db.writes.filter((w) => w.path.startsWith("setlists")), "aucune setlist").toEqual([]);
+    await termine(page);
+    await page.reload();
+    await attendreLecteur(page);
+    await expect(page.locator(`[data-performance-mode] [data-jianpu-retouche="${n}"]`).first()).toHaveText("");
+  });
+}
+
+test("BC-7b, chant seul sur son scan : je lis la partition qu'on m'a partagée, Accord est grisé et rien ne s'écrit", async ({ page }) => {
+  const db = await ouvrir(page, ZH, {
+    [`partitions/${AUTRE.uid}__${ZH}`]: partition(AUTRE, ZH, { sharedWith: [MOI.uid] }),
+    [CHOIX]: { choices: { [ZH]: AUTRE.uid }, partageTout: [] },
+  }, false, true);
+  await expect(onStage(page, "[data-jianpu-fenetre]").first()).toBeVisible({ timeout: 20_000 });
+  await entrerCrayon(page);
+  await bascule(page).click();
+  await expect(outil(page, "accord")).toBeDisabled();
+  await expect(page.locator('[data-note-retouche="partagee"]')).toBeVisible();
+  await expect(onStage(page, "[data-jianpu-retouche-zone]")).toHaveCount(0);
+  expect(db.writes.filter((w) => w.path.startsWith("partitions/" + MOI.uid))).toEqual([]);
 });

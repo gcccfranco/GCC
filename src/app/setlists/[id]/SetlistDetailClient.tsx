@@ -2620,6 +2620,11 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
               const i = setlist.items.findIndex((it) => it.songSlug === slug);
               if (i >= 0) garderCopie(i);
             },
+            // BC-7b : les accords du calque 简谱, dans ma partition (`demanderDestination` : « moi » dans l'app).
+            onJianpu: (ou, next) => {
+              const i = setlist.items.findIndex((it) => it.songSlug === ou.slug && it.position === ou.position);
+              if (i >= 0) handleEditJianpu(i, next);
+            },
           } : undefined}
           onPartager={app && user && !horsLigne ? (slug) => setPartageDe({ slug, ouvert: true }) : undefined}
           onOuvrirSetlist={(autre) => router.push(app ? `/musiciens/setlists/${autre}` : `/setlists/${autre}?louange=1`)}

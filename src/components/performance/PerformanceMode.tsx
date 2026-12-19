@@ -99,7 +99,7 @@ import { AccordsProvider } from "@/components/accords/AccordsProvider";
 import { ecrireAccordsToucher, ecrireReglageIdees, FournisseurIcis, FournisseurNoms, lireAccordsToucher, lireReglageIdees, NomsTouchables, ScanTouchable, useIcisDuLouange, VoletHarmonieLouange, type VoletOuvert } from "./VoletHarmonie";
 import { NotationAccordsProvider } from "@/components/song/NotationAccordsProvider";
 import { tonaliteDesEtiquettes } from "@/lib/harmonie/suites";
-import type { SetlistItem } from "@/types/setList";
+import type { JianpuChords, SetlistItem } from "@/types/setList";
 import type { SongContent } from "@/lib/api/songs";
 import { compter } from "@/lib/usage";
 
@@ -153,6 +153,7 @@ function BlockRenderer({
   tranche,
   marques,
   onLigne,
+  onJianpu,
 }: {
   block: PerformanceBlock;
   showChordsGlobal: boolean;
@@ -182,6 +183,8 @@ function BlockRenderer({
   marques?: Marques;
   /** Lot BC : Crayon, outil Accord ou Paroles : chaque ligne devient touchable (jamais dans la copie de mesure). */
   onLigne?: (ligne: ChordProLine, sectionUid?: string) => void;
+  /** BC-7b : Crayon, outil Accord, sur un scan 简谱 : un accord du calque touché ouvre le pavé ; la retouche va à ma partition. */
+  onJianpu?: (next: JianpuChords) => void;
 }) {
   const { t } = useTranslation();
   if (block.kind === "song-header") {
@@ -208,6 +211,9 @@ function BlockRenderer({
         pageIndex={block.pageIndex}
         layout={fit ? "fit" : "flow"}
         tranche={fit ? tranche : undefined}
+        chordEdits={block.chordEdits}
+        onEditChords={onJianpu}
+        surLecteur
       />
       </ScanTouchable>
     );
@@ -506,6 +512,8 @@ export type RetoucheLecteur = {
   onLigne: (ou: LigneTouchee, ligne: ChordProLine) => void;
   /** Je lis la partition d'un autre : en garder une copie, qui devient la mienne (elle seule se retouche). */
   onGarderCopie: (slug: string) => void;
+  /** BC-7b : les accords du calque 简谱 retouchés (outil Accord sur un scan), à écrire dans ma partition. */
+  onJianpu?: (ou: { slug: string; position: number }, next: JianpuChords) => void;
 };
 
 /** Hauteur / largeur de la page de scan d'un bloc 简谱 (C8, scan couché au téléphone). */
@@ -2459,7 +2467,12 @@ export function PerformanceMode({
     if (lu && lu !== "mienne" && l!.options.some((o) => o.type === "mienne")) return "autre";
     return null;
   };
-  const blocagePage = !retouche || !outilRetouche ? null : fitPage ? "scan" : blocageRetouche(slugAnnote);
+  // BC-7b : sur un scan, l'outil Accord retouche les accords du calque (si le lecteur sait les écrire) ; Paroles reste
+  // sans objet (« scan »). Ce qui bloque le chant (partition d'un autre, la mienne pas lue…) passe d'abord.
+  const accordsDuScan = fitPage && !!retouche?.onJianpu;
+  const blocagePage = !retouche || !outilRetouche ? null
+    : fitPage ? blocageRetouche(slugAnnote) ?? (outilRetouche === "paroles" || !accordsDuScan ? "scan" : null)
+    : blocageRetouche(slugAnnote);
   /** « Garder une copie » de la partition partagée que je lis. J'en ai déjà une : la copie la remplace, on le demande. */
   const garderCopieLue = async (slug: string) => {
     const l = lectures?.[slug];
@@ -2470,7 +2483,7 @@ export function PerformanceMode({
   const noteRetouche = ((): { texte: string; action?: string; agir?: () => void } | null => {
     if (blocagePage === "indispo") return { texte: t("performance.crayonIndispo") };
     if (blocagePage === "pasIci") return { texte: t("performance.retouche.pasIci") };
-    if (blocagePage === "scan") return { texte: t("performance.retouche.scan"), action: t("performance.retouche.afficherParoles"), agir: () => onJianpuPrefChange(prefDepuisInterrupteur(false)) };
+    if (blocagePage === "scan") return { texte: t(accordsDuScan ? "performance.retouche.scanParoles" : "performance.retouche.scan"), action: t("performance.retouche.afficherParoles"), agir: () => onJianpuPrefChange(prefDepuisInterrupteur(false)) };
     if (blocagePage === "plan") return { texte: t("performance.retouche.plan"), action: t("performance.retouche.afficherParoles"), agir: () => changeAffichage("played") };
     // BC-4 : rien ne bloque, c'est la première fois : ce que font les deux outils.
     if (!blocagePage) return aideRetouche && outilRetouche ? { texte: t("performance.retouche.aide"), action: t("performance.retouche.compris"), agir: () => setAideRetouche(false) } : null;
@@ -2973,6 +2986,12 @@ export function PerformanceMode({
                     retouche.onLigne({ slug: block.songSlug!, position, sectionUid, unique: affichageVu === "unique", cible: outilRetouche, cle }, ligne);
                   };
                 })()}
+                onJianpu={(() => {
+                  // BC-7b : outil Accord sur un scan, mêmes gardes que les lignes (ma partition lue, je lis la mienne).
+                  if (!annotateMode || outilRetouche !== "accord" || !retouche?.onJianpu || block.kind !== "jianpu-sheet" || blocageRetouche(block.songSlug)) return undefined;
+                  const ou = { slug: block.songSlug, position: block.position };
+                  return (next: JianpuChords) => { setAideRetouche(false); retouche.onJianpu!(ou, next); };
+                })()}
                 tranche={tranche && block.kind === "jianpu-sheet" ? { ...tranche, ...bornesX(block.entry.pages[block.pageIndex]?.w ?? 0, jianpuMarges?.[block.songSlug]?.[block.pageIndex]) } : undefined}
               />
             );
@@ -3420,7 +3439,7 @@ export function PerformanceMode({
             doigtLibre={doigtLibre}
             onDoigtLibre={reglerDoigtLibre}
             etat={etatTraits}
-            retouche={retouche ? { outil: outilRetouche, onOutil: (o) => prendreOutilRetouche(o === "dernier" ? dernierOutilRetouche.current : o), bloque: !!blocagePage } : undefined}
+            retouche={retouche ? { outil: outilRetouche, onOutil: (o) => prendreOutilRetouche(o === "dernier" ? dernierOutilRetouche.current : o), bloque: !!blocagePage && !(blocagePage === "scan" && accordsDuScan), sansParoles: accordsDuScan } : undefined}
           />
         ) : app ? (
           <Ilots

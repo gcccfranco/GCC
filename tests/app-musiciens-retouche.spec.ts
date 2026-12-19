@@ -69,6 +69,24 @@ async function entrerCrayon(page: Page) {
 }
 const termine = (page: Page) => page.locator("[data-crayon-barre]").getByRole("button", { name: /^(Terminé|完成)$/ }).click();
 const ecrituresSetlist = (db: FakeDb) => db.writes.filter((w) => w.path.startsWith("setlists"));
+/** BC-7b : touche une étiquette du calque 简谱 de `slug` (positions de `public/jianpu/chords.json`) visible au milieu de la
+ *  fenêtre lue (le téléphone n'en montre qu'une tranche ; le haut et le bas portent les îlots). Rend son rang. */
+async function toucherCalque(page: Page, slug: string): Promise<number> {
+  const calque = (JSON.parse(readFileSync("public/jianpu/chords.json", "utf8")) as Record<string, { w: number; h: number; labels: { x: number; y: number; w: number; h: number }[] }>)[slug];
+  const zone = onStage(page, "[data-jianpu-retouche-zone]").first();
+  await expect(zone).toBeVisible();
+  const z = (await zone.boundingBox())!;
+  const f = (await onStage(page, "[data-jianpu-fenetre]").first().boundingBox())!;
+  const haut = f.y + f.height * 0.3, bas = f.y + f.height * 0.7;
+  const n = calque.labels.findIndex((l) => {
+    const y = z.y + ((l.y + l.h / 2) / calque.h) * z.height;
+    return y > haut && y < bas;
+  });
+  expect(n, "une étiquette du calque au milieu de la fenêtre").toBeGreaterThanOrEqual(0);
+  const l = calque.labels[n];
+  await page.mouse.click(z.x + ((l.x + l.w / 2) / calque.w) * z.width, z.y + ((l.y + l.h / 2) / calque.h) * z.height);
+  return n;
+}
 
 test("BC-5, paroles en chinois : un caractère ajouté ou retiré ne décale pas les accords posés après lui", () => {
   const ligne = parseEditableLine("[E]一切[B]歌颂赞美[A]都归我主", "zh");
@@ -185,20 +203,58 @@ test.describe("GCC Louange, BC-1 : retoucher une ligne dans une setlist", () => 
     expect(db.writes.filter((w2) => w2.path.startsWith("partitions") || w2.path.startsWith("setlists"))).toEqual([]);
   });
 
-  test("page de scan 简谱 : Accord et Paroles sont grisés, la raison est écrite, un bouton passe la page en paroles", async ({ page }) => {
-    await ouvrir(page, 2, { scan: true });
-    await expect(onStage(page, "[data-jianpu-fenetre], [data-trait-scan]").first()).toBeVisible({ timeout: 20_000 });
+  // BC-7b (docs/spec-ma-version-gcc-louange.md) : sur un scan 简谱, Accord retouche les accords du calque, pour moi ;
+  // Paroles reste grisé (le scan est une image).
+  for (const zh of [false, true]) {
+    test(`BC-7b, page de scan 简谱 (${zh ? "中文" : "FR"}) : Accord s'allume, Paroles reste grisé ; un accord du calque touché se change dans ma partition, la setlist n'est pas écrite`, async ({ page }) => {
+      const db = await ouvrir(page, 2, { scan: true, zh });
+      await expect(onStage(page, "[data-jianpu-fenetre]").first()).toBeVisible({ timeout: 20_000 });
+      await entrerCrayon(page);
+      await bascule(page).click();
+      await expect(outil(page, "accord")).toBeEnabled();
+      await expect(outil(page, "accord")).toHaveAttribute("aria-pressed", "true");
+      await expect(outil(page, "paroles")).toBeDisabled();
+      await expect(page.locator("[data-note-retouche]")).toHaveCount(0);
+      await capture(page, `bc7b-scan-${zh ? "zh" : "fr"}`);
+      const n = await toucherCalque(page, ZH);
+      const pave = page.getByRole("dialog");
+      await expect(pave).toBeVisible();
+      await capture(page, `bc7b-pave-${zh ? "zh" : "fr"}`);
+      // « Supprimer l'accord » : l'accord gravé disparaît du scan, pour moi.
+      await pave.getByRole("button", { name: zh ? "删除和弦" : "Supprimer l'accord" }).click();
+      await expect(pave).toBeHidden();
+      await expect.poll(() => db.doc(MA_PARTITION(ZH))?.jianpuChords).toEqual({ changed: { [String(n)]: "" } });
+      await expect(page.locator(`[data-performance-mode] [data-jianpu-retouche="${n}"]`).first()).toHaveText("");
+      expect(db.doc(MA_PARTITION(ZH))!.content ?? null, "le texte de ma partition n'est pas touché").toBeNull();
+      expect(ecrituresSetlist(db), "aucune écriture de setlist").toEqual([]);
+    });
+  }
+
+  test("BC-7b, Paroles pris puis page de scan : la note dit que seuls les accords se modifient, Accord ou « Afficher les paroles »", async ({ page }) => {
+    const db = await ouvrir(page, 1, { scan: true });
+    await expect(lignes(page).or(onStage(page, "[data-copy-line]")).first()).toBeVisible();
     await entrerCrayon(page);
     await bascule(page).click();
-    await expect(outil(page, "accord")).toBeDisabled();
-    await expect(outil(page, "paroles")).toBeDisabled();
+    await outil(page, "paroles").click();
+    await expect(outil(page, "paroles")).toHaveAttribute("aria-pressed", "true");
+    const scan = onStage(page, "[data-jianpu-fenetre]");
+    for (let k = 0; k < 12 && !(await scan.count()); k++) await page.keyboard.press("ArrowRight");
+    await expect(scan.first()).toBeVisible();
     const note = page.locator('[data-note-retouche="scan"]');
-    // BC-5 : « Paroles » est aussi le nom de l'outil grisé à côté ; la note dit pourquoi et quoi faire.
-    await expect(note).toContainText("La 简谱 est une image : affiche les paroles pour modifier.");
-    await note.getByRole("button", { name: "Afficher les paroles" }).click();
+    await expect(note).toContainText("Sur la 简谱, seuls les accords se modifient : prends Accord, ou affiche les paroles.");
+    await expect(note.getByRole("button", { name: "Afficher les paroles" })).toBeVisible();
+    await expect(outil(page, "paroles")).toBeDisabled();
+    await outil(page, "accord").click();
     await expect(page.locator("[data-note-retouche]")).toHaveCount(0);
-    await expect(outil(page, "accord")).toBeEnabled();
-    await expect(lignes(page).first()).toBeVisible();
+    await expect(onStage(page, "[data-jianpu-retouche-zone]").first()).toBeVisible();
+    expect(db.writes.filter((w) => w.path.startsWith("partitions") || w.path.startsWith("setlists"))).toEqual([]);
+  });
+
+  test("BC-7b, hors du Crayon : toucher un accord du scan n'ouvre pas le pavé et rien ne s'écrit", async ({ page }) => {
+    const db = await ouvrir(page, 2, { scan: true });
+    await expect(onStage(page, "[data-jianpu-fenetre]").first()).toBeVisible({ timeout: 20_000 });
+    await expect(onStage(page, "[data-jianpu-retouche-zone]")).toHaveCount(0);
+    expect(db.writes.filter((w) => w.path.startsWith("partitions"))).toEqual([]);
   });
 
   test("BC-5, vue Plan : Accord et Paroles sont grisés, la note le dit, « Afficher les paroles » rend les lignes", async ({ page }) => {

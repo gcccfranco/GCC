@@ -1,4 +1,4 @@
-import type { SetlistItem, SectionNuance } from "@/types/setList";
+import type { SetlistItem, SectionNuance, JianpuChords } from "@/types/setList";
 import type { ChordProSection, ChordProAST } from "@/types/chordPro";
 import type { SongContent } from "@/lib/api/songs";
 import { transposeAST, transposeSection, transposerVers } from "@/lib/transposeAST";
@@ -110,6 +110,8 @@ export type JianpuSheetBlock = {
   setlistKey?: string;
   /** Rang du chant dans la setlist, repris par l'en-tête au-dessus du scan. */
   position: number;
+  /** Accords retouchés sur le calque (BC-7b) : ceux de l'item lu, ma partition ou celle du culte. */
+  chordEdits?: JianpuChords;
   /** Tempo du `.cho` (♩), repris par l'en-tête au-dessus du scan. */
   tempo?: number;
   time?: string;
@@ -395,6 +397,7 @@ export function buildPerformanceBlocks(
           capo: capo || undefined,
           setlistKey: personalKey ? setlistKey : undefined,
           position: item.position,
+          ...(item.jianpuChords ? { chordEdits: item.jianpuChords } : {}),
           tempo: ast.metadata.tempo ?? undefined,
           time: ast.metadata.time ?? undefined,
           steps,

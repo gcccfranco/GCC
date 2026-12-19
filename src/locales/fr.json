@@ -877,6 +877,7 @@
       "bouton": "Modifier accords et paroles",
       "tracer": "Revenir aux traits",
       "scan": "La 简谱 est une image : affiche les paroles pour modifier.",
+      "scanParoles": "Sur la 简谱, seuls les accords se modifient : prends Accord, ou affiche les paroles.",
       "plan": "Affiche les paroles pour modifier.",
       "afficherParoles": "Afficher les paroles",
       "partagee": "Tu lis la partition de {{nom}} : garde une copie pour la modifier.",
