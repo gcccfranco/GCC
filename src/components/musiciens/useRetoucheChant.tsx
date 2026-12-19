@@ -14,7 +14,7 @@ import type { PartitionDeChant } from "@/lib/firebase/partitions";
 import { historyAuthor } from "@/lib/firebase/setlistHistory";
 import type { UserProfile } from "@/types/user";
 import { aDesRetouches } from "@/lib/jianpu/retouches";
-import { lire, type Lecture } from "@/lib/partition/lecture";
+import { lire, resoudreConflit, type Lecture } from "@/lib/partition/lecture";
 import { useMesPartitions } from "@/lib/partition/useMesPartitions";
 import { pastillesDuPlan, type PastillePassage } from "@/lib/setlist/passages";
 import { idDeSection, structUidAt } from "@/lib/setlist/sectionOrigins";
@@ -245,6 +245,11 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
     onGarderCopie: () => {
       const p = mp.partagees.find((x) => x.slug === slug && x.ownerUid === lecture?.valeur);
       if (p) mp.garderUneCopie(p, historyAuthor(profile)?.name ?? "").catch(() => dire(t("maPartition.erreurEnregistrement")));
+    },
+    /** BC-7c : régler un conflit de ma partition, la même écriture qu'avait le site (`resoudreConflit`). */
+    onConflit: (_slug, index, choix) => {
+      if (!lecture?.modifiable) return;
+      mp.enregistrer(resoudreConflit(lecture, index, choix)).catch(() => dire(t("maPartition.erreurEnregistrement")));
     },
     /** BC-7b : les accords du calque 简谱 retouchés, dans ma partition. */
     onJianpu: (_ou, next) => void ecrire({ jianpuChords: next }),

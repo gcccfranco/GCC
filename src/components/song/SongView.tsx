@@ -996,7 +996,8 @@ interface SectionViewProps {
   slug?: string;
   /** Ma partition : signes des lignes, par `srcLine` (`data-marque` sur la ligne). */
   marques?: Marques;
-  /** Conflit « Le chant a changé ici » : sans elle, les deux versions se montrent sans boutons. */
+  /** Conflit « Le chant a changé ici » : sans elle, les deux versions se montrent sans boutons. GCC Louange (BC-7c) la
+   *  donne Crayon ouvert sur « Modifier accords et paroles » seulement : la mention garde alors sa place dans le Crayon. */
   onConflit?: (index: number, choix: "mienne" | "chant") => void;
   /** Crayon, pour qui règle le culte : « Passer au culte » sous chaque ligne que j'ai retouchée (`srcLine`). */
   onPasserAuCulte?: (srcLine: number) => void;
@@ -1079,7 +1080,7 @@ export function SectionView({ section, language, showChords, showPinyin, useJian
         // changent : la ligne mémoïsée n'est ni démontée ni remesurée en entrant dans le Crayon ou en en sortant.
         return (
           <Fragment key={i}>
-            {!enCrayon && m?.conflit?.debut && (
+            {(!enCrayon || onConflit) && m?.conflit?.debut && (
               <div key="conflit" data-conflit-mention data-copy-ignore className="my-1 flex flex-wrap items-center gap-2 text-xs print:hidden">
                 <span className="font-semibold">{t("maPartition.conflit")}</span>
                 {onConflit && (

@@ -1,8 +1,8 @@
 # Ma version dans GCC Louange (BC)
 
-Statut : **BC-1 à BC-6 faites le 18/12/2026** (table d'Avancement en fin de document). **BC-7** (Harmonie quitte le
-site, calque 简谱 et conflits dans l'app) : spec écrite le 18/12/2026, en attente du go. Reste le regard de Timothée sur son
-Mac pour BC-6 et la mise en ligne, sur un ordre à part. Le cadrage du
+Statut : **BC-1 à BC-6 faites le 18/12/2026, BC-7 (a, b, c) faite le 19/12/2026** sur le go de Timothée (table
+d'Avancement en fin de document). Reste le regard de Timothée sur son Mac pour BC-6 et BC-7 (sessions cloud, rien vu au
+simulateur) et la mise en ligne, sur un ordre à part. Le cadrage du
 17/12 (ci-dessous) reste valable ; la spec complète commence à « Spec du 18/12/2026 ».
 
 ## Demande (Timothée, 17/12/2026, mots gardés)
@@ -344,7 +344,7 @@ site. Trois réponses possibles, par geste :
 Autre point : tant que `NEXT_PUBLIC_APP_MUSICIENS` est éteint, la setlist du site n'a pas de bouton vers GCC Louange
 (voir la première décision de BC-6).
 
-### BC-7 : Harmonie quitte le site, deux gestes reviennent dans l'app (spec du 18/12/2026, en attente du go)
+### BC-7 : Harmonie quitte le site, deux gestes reviennent dans l'app (spec du 18/12/2026, go le 18/12, faite le 19/12)
 
 Réponse de Timothée à « Reste à décider » (18/12/2026, ses mots) : « Je pense que sur GCC l'harmonie tu peux la supprimer
 et juste laisser harmonie pour les musiciens et je suis ok pour le 2 et 3 ».
@@ -460,6 +460,21 @@ restent (elles suivent `NEXT_PUBLIC_APP_MUSICIENS`), aucun interrupteur, la modu
   écrit dans la setlist » vérifié. Six vus rouges sur le code d'avant ; le septième (hors du Crayon, rien de
   touchable) couvre une garde déjà juste.
 
+### BC-7c : régler un conflit dans l'app (19/12/2026)
+
+- **Fait** : Crayon ouvert sur « Modifier accords et paroles » (Accord ou Paroles pris), la mention « Le chant a changé
+  ici » porte « Garder la mienne » et « Prendre celle du chant » ; un appui réécrit ma partition par `resoudreConflit`
+  (`lecture.ts`), la même écriture qu'avait le site (`partitions/`, jamais `setlists/`). Hors du Crayon, ou Crayon sur
+  les traits, la mention reste sans boutons. Mêmes gardes que les lignes (`blocageRetouche`) ; setlist et chant seul.
+- **La mention garde sa place dans le Crayon** quand elle a ses boutons (`SongView` : elle n'était rendue que hors du
+  Crayon). Crayon pris sans le droit d'écrire (partition d'un autre…), elle s'efface comme avant.
+- **Code mort repris** : `onConflit` de `SongView` (sans appelant depuis BC-6) et `resoudreConflit` (`lecture.ts`)
+  servent de nouveau. Restent morts (BC-6) : `onPasserAuCulte`, `onEssayer` et les autres de la liste de BC-6 ; BC-7a en
+  ajoute (liste dans « BC-7a »).
+- **Tests** : `app-musiciens-retouche` (setlist, FR « Garder la mienne », 中文 « 采用诗歌的版本 ») et
+  `app-musiciens-chant-seul` (chant seul, FR et 中文, « Prendre celle du chant ») ; « rien n'est écrit dans la setlist »
+  vérifié ; 4 sur 4 vus rouges sur le code d'avant.
+
 ### Hors du lot
 
 - Ouvrir GCC Louange à la présidence (question ouverte ci-dessous) ; modifier pour tout le culte depuis l'app ;
@@ -500,3 +515,4 @@ restent (elles suivent `NEXT_PUBLIC_APP_MUSICIENS`), aucun interrupteur, la modu
 | 18/12/2026 | BC-6 : retrait du site | (ce commit) | Go de Timothée pour cette tranche, avec la décision du 18/12 (le site lit toujours la version du culte). Retirés du site : « Pour moi » du Crayon (page du chant, page de la setlist), le menu « Je lis », le partage ; restent « Adapter » (le Crayon de qui règle la setlist), pour tout le culte, sans question. Décisions déléguées et code laissé mort : « BC-6 : le retrait du site ». **Session cloud : ni Mac ni simulateur, rien vu sur iPhone ni iPad.** Tests : `tests/site-version-du-culte.spec.ts` (10 tests, Navigation 2.0 : un par chose retirée, absente du site et présente dans l'app ; la décision du 18/12 en FR et ZH), vue rouge sur le code d'avant (10 sur 10) puis verte ; les specs du site « pour moi » (`ma-partition-*`, `setlist-version`, `harmonie-ma-version`, `-setlist`, `-regroupees`, `-jianpu`, `adapter-sections`, `pdf-ma-version`, `barre-chant`, `setlist-hors-ligne`) deviennent des tests d'absence ou du Crayon du culte ; ce que l'app sait faire y est porté (`ma-partition-rangement`, `-partage`, signes de `-lecture`, `louange-passage-unique`, traits partagés). Relecture une fois : aucun bloquant, six points corrigés (absences ancrées sur la lecture de la partition, Crayon fermé quand le droit tombe, rubrique « Reste à décider »). Passe finale sur cinq dispositions : 4 496 tests, 17 échecs, soit 11 fois les trois rouges d'avant le lot (`louange-role-regle:83` et `:173`, `louange-sections-uniques:301`), 4 fois un test des traits partagés lancé dans sa version d'avant son passage à l'app (vert ensuite, 5 sur 5), et 2 verts relancés seuls (`annotations-forscore:959`, `jianpu-integration:99`). `setlist-version:245`, rouge avant, a été réécrit avec le fichier et passe. Rouges d'avant relevés en plus, vérifiés sur le code d'avant : `page-chant-a6:110` (téléphone), `look-louange:327` (tablette, FR et ZH). Reste : le regard de Timothée sur son Mac, « Reste à décider », la mise en ligne. |
 | 19/12/2026 | BC-7a : Harmonie quitte le site | (ce commit) | Go de Timothée pour BC-7 (« Go BC-7 »). Retirés des pages chant et setlist du site : bouton et puce « Harmonie », colonne et feuille des idées, ligne « Idées d'harmonie » de la marge, « Ici », nom de section touchable, étiquettes du scan ; « Accords » reste. Dans l'app : « Ici » déplie l'idée nommée. Détail, pertes et code mort : « BC-7a ». **Session cloud : ni Mac ni simulateur.** Tests : `site-sans-harmonie` (14 tests sur téléphone et tablette, absences rouges sur le code d'avant) ; 18 specs voisines converties ou portées : 366 réussis, 0 échec sur téléphone et tablette ; ordinateur et 1 440 px sur les specs de barre : 84 réussis. |
 | 19/12/2026 | BC-7b : accords du calque 简谱, pour moi, dans l'app | (ce commit) | Crayon › Accord sur un scan : le pavé, la retouche dans ma partition (`jianpuChords`), jamais dans la setlist ; Paroles grisé ; mêmes gardes que BC-1 ; setlist et chant seul. Le lecteur dessine maintenant les retouches du calque. Détail : « BC-7b ». **Session cloud : ni Mac ni simulateur.** Tests : 7 ajoutés (FR et 中文, setlist et chant seul), 6 vus rouges ; voisines (`app-musiciens-*`, `harmonie-jianpu`, `jianpu-sheet`, `louange-jianpu-*`, `setlist-version`) sur téléphone et tablette : 443 réussis, 0 échec. |
+| 19/12/2026 | BC-7c : régler un conflit dans l'app | (ce commit) | « Garder la mienne » et « Prendre celle du chant » sous « Le chant a changé ici », Crayon ouvert sur Accord ou Paroles seulement ; écriture `resoudreConflit` dans ma partition ; setlist et chant seul. **Session cloud : ni Mac ni simulateur.** Tests : 4 ajoutés (FR et 中文), vus rouges ; voisines (`app-musiciens-retouche`, `-chant-seul`, `ma-partition-lecture`, `site-version-du-culte`) sur téléphone et tablette : 157 réussis, 1 échec passé relancé (BC-7c FR, tablette, 3 sur 3 puis 34 sur 34 ; délai d'écriture porté à 15 s). Passe finale et relecture : ligne suivante. |

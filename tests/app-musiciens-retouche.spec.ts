@@ -751,3 +751,37 @@ test.describe("GCC Louange, BC-1 : retoucher une ligne dans une setlist", () => 
     });
   }
 });
+
+// BC-7c (docs/spec-ma-version-gcc-louange.md) : sous « Le chant a changé ici », « Garder la mienne » et « Prendre celle
+// du chant », Crayon ouvert sur « Modifier accords et paroles » seulement ; hors du Crayon, la mention sans boutons.
+test.describe("GCC Louange, BC-7c : régler un conflit dans une setlist", () => {
+  // Le culte et moi avons changé la même ligne (le chant dit « planait »).
+  const CULTE = ABBA.replace("planait sur la", "glissait sur la");
+  const MIENNE = ABBA.replace("planait sur la", "flottait sur la");
+  const conflit = {
+    [`setlists/${ID}`]: { ...docs[`setlists/${ID}`], items: [{ ...item(FR, 1), contentOverride: CULTE }, item(ZH, 2)] },
+    [MA_PARTITION(FR)]: { ownerUid: MOI.uid, ownerName: MOI.planningName, base: ABBA, content: MIENNE, structure: null, key: null, traits: [], sharedWith: [], sharedTraits: false, updatedAt: new Date("2026-11-02T10:00:00Z") },
+  };
+  const mention = (page: Page) => onStage(page, "[data-conflit-mention]");
+
+  for (const [zh, bouton, garde] of [[false, "Garder la mienne", "flottait"], [true, "采用诗歌的版本", "glissait"]] as const) {
+    test(`${zh ? "中文, « 采用诗歌的版本 »" : "FR, « Garder la mienne »"} : hors du Crayon la mention seule ; Crayon › Accord, le bouton règle le conflit dans ma partition, la setlist n'est pas écrite`, async ({ page }) => {
+      const db = await ouvrir(page, 1, { docs: conflit, zh });
+      await allerAuPassage(page, "verse-2-1");
+      await expect(mention(page)).toContainText(zh ? "此处的诗歌已有更新" : "Le chant a changé ici");
+      await expect(mention(page).getByRole("button"), "hors du Crayon, pas de boutons").toHaveCount(0);
+      await entrerCrayon(page);
+      await expect(mention(page).getByRole("button"), "Crayon, outil des traits : pas de boutons").toHaveCount(0);
+      await bascule(page).click();
+      await expect(mention(page).getByRole("button")).toHaveCount(2);
+      await capture(page, `bc7c-conflit-${zh ? "zh" : "fr"}`);
+      await mention(page).getByRole("button", { name: bouton }).click();
+      await expect.poll(() => String(db.doc(MA_PARTITION(FR))?.content ?? ""), { timeout: 15_000 }).toContain(`qui [D]${garde} sur la`);
+      expect(String(db.doc(MA_PARTITION(FR))!.base), "la couche du dessous devient celle du culte").toContain("glissait sur la");
+      await expect(mention(page)).toHaveCount(0);
+      await expect(onStage(page, "[data-copy-line]").filter({ hasText: `${garde} sur la` }).first()).toBeVisible();
+      expect(ecrituresSetlist(db), "aucune écriture de setlist").toEqual([]);
+    });
+  }
+});
+

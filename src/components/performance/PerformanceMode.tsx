@@ -154,6 +154,7 @@ function BlockRenderer({
   marques,
   onLigne,
   onJianpu,
+  onConflit,
 }: {
   block: PerformanceBlock;
   showChordsGlobal: boolean;
@@ -185,6 +186,8 @@ function BlockRenderer({
   onLigne?: (ligne: ChordProLine, sectionUid?: string) => void;
   /** BC-7b : Crayon, outil Accord, sur un scan 简谱 : un accord du calque touché ouvre le pavé ; la retouche va à ma partition. */
   onJianpu?: (next: JianpuChords) => void;
+  /** BC-7c : Crayon, outil Accord ou Paroles : « Garder la mienne » / « Prendre celle du chant » sous un conflit. */
+  onConflit?: (index: number, choix: "mienne" | "chant") => void;
 }) {
   const { t } = useTranslation();
   if (block.kind === "song-header") {
@@ -242,6 +245,7 @@ function BlockRenderer({
       slug={block.songSlug}
       marques={marques}
       onLineSelect={onLigne}
+      onConflit={onConflit}
       libelle={block.retouche ? t("maPartition.passage.note", { nom: formatSectionName(block.retouche.origine, t), rang: rangLibelle(block.retouche.rang, t) }) : undefined}
     />
     </NomsTouchables>
@@ -514,6 +518,8 @@ export type RetoucheLecteur = {
   onGarderCopie: (slug: string) => void;
   /** BC-7b : les accords du calque 简谱 retouchés (outil Accord sur un scan), à écrire dans ma partition. */
   onJianpu?: (ou: { slug: string; position: number }, next: JianpuChords) => void;
+  /** BC-7c : régler le conflit `index` de ma partition de ce chant (« Garder la mienne » / « Prendre celle du chant »). */
+  onConflit?: (slug: string, index: number, choix: "mienne" | "chant") => void;
 };
 
 /** Hauteur / largeur de la page de scan d'un bloc 简谱 (C8, scan couché au téléphone). */
@@ -2985,6 +2991,12 @@ export function PerformanceMode({
                     setAideRetouche(false);
                     retouche.onLigne({ slug: block.songSlug!, position, sectionUid, unique: affichageVu === "unique", cible: outilRetouche, cle }, ligne);
                   };
+                })()}
+                onConflit={(() => {
+                  // BC-7c : seulement Crayon ouvert sur Accord ou Paroles (un toucher de travers en jouant ne décide rien).
+                  if (!annotateMode || !outilRetouche || !retouche?.onConflit || block.kind !== "section" || !block.songSlug || blocageRetouche(block.songSlug)) return undefined;
+                  const slug = block.songSlug;
+                  return (index: number, choix: "mienne" | "chant") => retouche.onConflit!(slug, index, choix);
                 })()}
                 onJianpu={(() => {
                   // BC-7b : outil Accord sur un scan, mêmes gardes que les lignes (ma partition lue, je lis la mienne).

@@ -74,7 +74,7 @@ import {
   type SongVersionView,
 } from "@/lib/setlist/versionChoice";
 import { useMesPartitions } from "@/lib/partition/useMesPartitions";
-import { lire, type Lecture } from "@/lib/partition/lecture";
+import { lire, resoudreConflit, type Lecture } from "@/lib/partition/lecture";
 import type { PartitionDeChant } from "@/lib/firebase/partitions";
 import type { ElementTrait } from "@/types/partition";
 import { BarreCrayon, type CibleCrayon } from "@/components/partition/BarreCrayon";
@@ -2619,6 +2619,12 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
             onGarderCopie: (slug) => {
               const i = setlist.items.findIndex((it) => it.songSlug === slug);
               if (i >= 0) garderCopie(i);
+            },
+            // BC-7c : « Garder la mienne » / « Prendre celle du chant », la même écriture qu'avait le site (`resoudreConflit`).
+            onConflit: (slug, index, choix) => {
+              const l = lectures[slug];
+              if (!l?.modifiable) return;
+              mesPartitions.enregistrer(resoudreConflit(l, index, choix)).catch(() => flashFeedback(t("maPartition.erreurEnregistrement")));
             },
             // BC-7b : les accords du calque 简谱, dans ma partition (`demanderDestination` : « moi » dans l'app).
             onJianpu: (ou, next) => {

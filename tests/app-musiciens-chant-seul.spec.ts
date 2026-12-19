@@ -363,3 +363,25 @@ test("BC-7b, chant seul sur son scan : je lis la partition qu'on m'a partagée, 
   await expect(onStage(page, "[data-jianpu-retouche-zone]")).toHaveCount(0);
   expect(db.writes.filter((w) => w.path.startsWith("partitions/" + MOI.uid))).toEqual([]);
 });
+
+// BC-7c : chant seul, le chant a changé (sa ligne n'est plus celle de ma base) là où j'avais changé la mienne.
+for (const zh of [false, true]) {
+  test(`BC-7c, chant seul (${zh ? "中文" : "FR"}) : le conflit se règle par ses deux boutons, Crayon › Paroles ; hors du Crayon, la mention seule`, async ({ page }) => {
+    const YIQIE = readFileSync(`content/songs/${ZH}.cho`, "utf8");
+    const docs = { [MA_PARTITION(ZH)]: partition(MOI, ZH, { base: YIQIE.replace("我们高声", "我们大声"), content: YIQIE.replace("我们高声", "我们同声") }) };
+    const db = await ouvrir(page, ZH, docs, zh);
+    const mention = onStage(page, "[data-conflit-mention]");
+    await expect(mention).toContainText(zh ? "此处的诗歌已有更新" : "Le chant a changé ici");
+    await expect(mention.getByRole("button")).toHaveCount(0);
+    await entrerCrayon(page);
+    await bascule(page).click();
+    await outil(page, "paroles").click();
+    await expect(mention.getByRole("button")).toHaveCount(2);
+    await mention.getByRole("button", { name: zh ? "采用诗歌的版本" : "Prendre celle du chant" }).click();
+    await expect.poll(() => String(db.doc(MA_PARTITION(ZH))?.content ?? ""), { timeout: 15_000 }).toContain("我们高声");
+    expect(String(db.doc(MA_PARTITION(ZH))!.content)).not.toContain("我们同声");
+    await expect(mention).toHaveCount(0);
+    expect(db.writes.filter((w) => w.path.startsWith("setlists"))).toEqual([]);
+  });
+}
+
