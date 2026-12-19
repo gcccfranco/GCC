@@ -969,6 +969,8 @@ test.describe("GCC Louange, BC-8 : Essayer dans Ma version, dans le volet Harmon
         expect(c.x, "la carte tient dans l'écran").toBeGreaterThanOrEqual(0);
         expect(c.x + c.width).toBeLessThanOrEqual(320.5);
       }
+      // La feuille à mi-hauteur a sa moitié basse sous l'écran : la première carte monte en haut, où elle se voit.
+      await boutons.first().locator("xpath=ancestor::*[@data-suggestion][1]").evaluate((el) => el.scrollIntoView({ block: "start" }));
       await capture(page, `bc8-320-${zh ? "zh" : "fr"}`);
     });
   }
