@@ -776,8 +776,9 @@ test.describe("GCC Louange, BC-7c : régler un conflit dans une setlist", () => 
       await expect(mention(page).getByRole("button")).toHaveCount(2);
       await capture(page, `bc7c-conflit-${zh ? "zh" : "fr"}`);
       await mention(page).getByRole("button", { name: bouton }).click();
-      await expect.poll(() => String(db.doc(MA_PARTITION(FR))?.content ?? ""), { timeout: 15_000 }).toContain(`qui [D]${garde} sur la`);
-      expect(String(db.doc(MA_PARTITION(FR))!.base), "la couche du dessous devient celle du culte").toContain("glissait sur la");
+      // L'écriture se voit à la couche du dessous, qui devient celle du culte (« Garder la mienne » laisse mon texte tel quel).
+      await expect.poll(() => String(db.doc(MA_PARTITION(FR))?.base ?? ""), { timeout: 15_000, message: "la couche du dessous devient celle du culte" }).toContain("glissait sur la");
+      expect(String(db.doc(MA_PARTITION(FR))!.content)).toContain(`qui [D]${garde} sur la`);
       await expect(mention(page)).toHaveCount(0);
       await expect(onStage(page, "[data-copy-line]").filter({ hasText: `${garde} sur la` }).first()).toBeVisible();
       expect(ecrituresSetlist(db), "aucune écriture de setlist").toEqual([]);
