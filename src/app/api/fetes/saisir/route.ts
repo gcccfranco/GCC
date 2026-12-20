@@ -5,6 +5,7 @@ import { loadPlanningData } from "@/lib/planning/names";
 import { nowIsoParis } from "@/lib/evenements/agenda";
 import { saisirChants } from "@/lib/fetes/serveur";
 import { BACK_OFFICE } from "@/lib/backOffice";
+import { enregistrerSetlistFete } from "@/lib/server/repo/setlists";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,7 +25,9 @@ export async function POST(req: NextRequest) {
       throw new HttpError(400, "Requête incomplète");
     }
     const { edd } = await loadPlanningData();
-    return NextResponse.json(await saisirChants(adminDb(), user, programme, passage, edd, nowIsoParis().slice(0, 10)));
+    return NextResponse.json(await saisirChants(
+      adminDb(), user, programme, passage, edd, nowIsoParis().slice(0, 10), enregistrerSetlistFete,
+    ));
   } catch (e) {
     return errorResponse(e);
   }

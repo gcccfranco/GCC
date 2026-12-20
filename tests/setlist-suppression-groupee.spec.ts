@@ -77,20 +77,18 @@ async function planningVide(page: Page) {
   );
 }
 
-/** Les règles refusent la suppression (403) des chemins donnés, comme pour une
- *  setlist qu'on n'a pas le droit d'effacer. Depuis la corbeille (SC2), « supprimer »
- *  est un PATCH de `supprimeeLe` / `supprimeePar` : c'est lui qui est refusé. Le reste
- *  de la base continue de répondre. Rend la liste des suppressions refusées, dans
- *  l'ordre : refusées, elles n'arrivent jamais jusqu'à `db.writes`. */
+/** L'API refuse (403) la mise à la corbeille des chemins donnés. Le reste de la
+ *  base continue de répondre. Les chemins refusés n'arrivent jamais à `db.writes`. */
 async function refuserLesSuppressions(
   page: Page,
   refusee: (path: string) => boolean = () => true,
 ): Promise<string[]> {
   const refuses: string[] = [];
-  await page.route(/firestore\.googleapis\.com/, (route) => {
+  await page.route(/\/api_test\/setlists\/[^/?]+\/corbeille(?:\?.*)?$/, (route) => {
     const request = route.request();
-    const path = decodeURIComponent(new URL(request.url()).pathname.split("/documents/")[1] ?? "");
-    if (request.method() !== "PATCH" || !refusee(path)) return route.fallback();
+    const id = decodeURIComponent(new URL(request.url()).pathname.split("/").slice(-2, -1)[0] ?? "");
+    const path = `setlists/${id}`;
+    if (request.method() !== "POST" || !refusee(path)) return route.fallback();
     refuses.push(path);
     return route.fulfill({
       status: 403,
@@ -406,8 +404,8 @@ test("une suppression refusée au milieu : les autres partent, la ratée est nom
   await expect(bandeau(page)).toHaveText(/2 setlists mises à la corbeille/);
   await expect(resultat(page)).toContainText("Répétition du 17 janvier");
   await expect(resultat(page)).toContainText("n'a pas pu être supprimée.");
-  // Trois PATCH sont bien partis : deux acceptés, un refusé.
-  expect(ecrituresSetlists(db)).toEqual(["PATCH setlists/s1", "PATCH setlists/s3"]);
+  // Trois requêtes de mise à la corbeille sont bien parties : deux acceptées, une refusée.
+  expect(ecrituresSetlists(db)).toEqual(["POST setlists/s1", "POST setlists/s3"]);
   expect(refuses).toEqual(["setlists/s2"]);
   // La ratée reste cochée, le mode reste ouvert : réessayer est un seul appui.
   await expect(page.getByRole("checkbox", { name: "Répétition du 17 janvier" })).toBeChecked();
@@ -423,7 +421,7 @@ test("un refus d'entrée n'arrête pas le lot : les suivantes partent quand mêm
   await confirmer(page);
 
   await expect(lignes(page)).toHaveCount(3);
-  expect(ecrituresSetlists(db)).toEqual(["PATCH setlists/s2", "PATCH setlists/s3"]);
+  expect(ecrituresSetlists(db)).toEqual(["POST setlists/s2", "POST setlists/s3"]);
   expect(refuses).toEqual(["setlists/s1"]);
   await expect(page.getByRole("checkbox", { name: "Répétition du 10 janvier" })).toBeChecked();
 });
@@ -446,5 +444,5 @@ test("en 中文, la confirmation et le résultat sont traduits", async ({ page }
 
   await expect(lignes(page)).toHaveCount(4);
   await expect(bandeau(page)).toHaveText(/1 个歌单已移到回收站/);
-  expect(ecrituresSetlists(db)).toEqual(["PATCH setlists/s3"]);
+  expect(ecrituresSetlists(db)).toEqual(["POST setlists/s3"]);
 });

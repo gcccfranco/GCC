@@ -1,9 +1,5 @@
 import { delaiMax } from "@/lib/delaiMax";
-import { FS_BASE, authHeader } from "@/lib/firebase/setlists";
-
-function docId(userId: string, setlistId: string, pageKey: string) {
-  return `${userId}__${setlistId}__${pageKey}`;
-}
+import { checkPostgresApi, fetchPostgresApi } from "./api";
 
 /**
  * Charge les traits vectoriels (champ `strokes`, JSON sérialisé).
@@ -12,22 +8,26 @@ function docId(userId: string, setlistId: string, pageKey: string) {
  * l'appelant n'initialise pas la page à vide et n'enregistre rien, sinon le premier trait écraserait les anciens.
  */
 export async function loadAnnotation(
-  userId: string,
+  _userId: string,
   setlistId: string,
   pageKey: string,
 ): Promise<string | null> {
-  const headers = await authHeader();
-  const id = docId(userId, setlistId, pageKey);
-  const res = await fetch(`${FS_BASE}/annotations/${encodeURIComponent(id)}`, {
-    headers,
-    signal: delaiMax(10_000),
-  });
+  const res = await fetchPostgresApi(
+    `/api_test/annotations/${encodeURIComponent(setlistId)}/${encodeURIComponent(pageKey)}`,
+    {
+      signal: delaiMax(10_000),
+    },
+  );
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`Annotations illisibles (HTTP ${res.status})`);
-  const raw = await res.json();
-  return (raw.fields?.strokes?.stringValue as string) ?? null;
+  await checkPostgresApi(res);
+  const data = await res.json() as { strokes?: unknown };
+  if (data.strokes !== null && typeof data.strokes !== "string") {
+    throw new Error("Annotation invalide reçue de l'API");
+  }
+  return data.strokes ?? null;
 }
 
+<<<<<<< HEAD
 /** Supprime l'ancien document d'annotation (repris dans ma partition). */
 export async function deleteAnnotation(userId: string, setlistId: string, pageKey: string): Promise<void> {
   const headers = await authHeader();
@@ -37,4 +37,36 @@ export async function deleteAnnotation(userId: string, setlistId: string, pageKe
     signal: delaiMax(10_000),
   });
   if (!res.ok && res.status !== 404) throw new Error(`Annotation non supprimée (HTTP ${res.status})`);
+=======
+export async function saveAnnotation(
+  _userId: string,
+  setlistId: string,
+  pageKey: string,
+  strokesJson: string,
+): Promise<void> {
+  try {
+    const res = await fetchPostgresApi(
+      `/api_test/annotations/${encodeURIComponent(setlistId)}/${encodeURIComponent(pageKey)}`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ strokes: strokesJson }),
+      },
+    );
+    await checkPostgresApi(res);
+  } catch {
+    // Annotations are best-effort
+  }
+}
+
+export async function deleteAnnotation(
+  _userId: string,
+  setlistId: string,
+  pageKey: string,
+): Promise<void> {
+  const res = await fetchPostgresApi(
+    `/api_test/annotations/${encodeURIComponent(setlistId)}/${encodeURIComponent(pageKey)}`,
+    { method: "DELETE" },
+  );
+  await checkPostgresApi(res);
+>>>>>>> df5223d5 (Ton message de commit)
 }

@@ -102,10 +102,11 @@ async function capture(page: Page, name: string) {
   if (dir) await page.screenshot({ path: `${dir}/${name}-${test.info().project.name}.png` });
 }
 
-/** La lecture des prochaines setlists (la cloche lit aussi `setlists`, par `createdAt` ; « Les plus
- *  chantés », agencement v18 A8, les lit par `date` sans tri). */
-const lectureDesProchaines = (r: Request) =>
-  r.url().includes(":runQuery") && !!r.postData()?.includes('"setlists"') && !!r.postData()?.includes('"orderBy":[{"field":{"fieldPath":"date"}');
+/** La lecture des prochaines setlists, bornée par date (la cloche utilise `since`). */
+const lectureDesProchaines = (r: Request) => {
+  const url = new URL(r.url());
+  return url.pathname === "/api_test/setlists" && url.searchParams.has("from");
+};
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(AUJOURDHUI);
@@ -161,17 +162,15 @@ test.describe("Chants en deux volets (ordinateur, tablette couchée)", () => {
   });
 
   test("la lecture est bornée : date ≥ aujourd'hui, triée par date, 30 au plus", async ({ page }) => {
-    const requetes: unknown[] = [];
+    const requetes: URL[] = [];
     page.on("request", (r) => {
-      if (lectureDesProchaines(r)) requetes.push(r.postDataJSON());
+      if (lectureDesProchaines(r)) requetes.push(new URL(r.url()));
     });
     await signInAs(page, MUSICIEN, SETLISTS, "/songs");
     await expect(cartes(page)).toHaveCount(3);
     expect(requetes).toHaveLength(1);
-    const q = (requetes[0] as { structuredQuery: Record<string, unknown> }).structuredQuery;
-    expect(q.limit).toBe(30);
-    expect(q.orderBy).toEqual([{ field: { fieldPath: "date" }, direction: "ASCENDING" }]);
-    expect(q.where).toEqual({ fieldFilter: { field: { fieldPath: "date" }, op: "GREATER_THAN_OR_EQUAL", value: { stringValue: "2026-10-03" } } });
+    expect(requetes[0].searchParams.get("max")).toBe("30");
+    expect(requetes[0].searchParams.get("from")).toBe("2026-10-03");
   });
 
   test("un chant de carte s'ouvre à droite dans la tonalité de la setlist ; le retour ramène « Choisis un chant »", async ({ page }) => {

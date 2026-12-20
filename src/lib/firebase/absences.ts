@@ -1,63 +1,67 @@
-import { FS_BASE, authHeader, lireRequete, checkRest, toFsFields, fromFsValue, type RawDoc } from "./setlists";
+import { checkPostgresApi, fetchPostgresApi } from "./api";
 import { viderGardesTableau } from "@/lib/tableauDeBord/gardes";
 import type { Absence } from "@/types/absence";
 
-// Congés et absences (SC3, docs/spec-createur-corbeille-absences.md) : users/{uid}/absences/{id},
-// en REST comme le reste. Droits : firestore.rules (faitDesPlannings, absenceValide) et
-// src/lib/access.ts (canSaisirAbsence, canVoirAbsencesDeTous).
-
-function fromFsAbsence(raw: RawDoc, uid: string): Absence {
-  const data = Object.fromEntries(Object.entries(raw.fields ?? {}).map(([k, v]) => [k, fromFsValue(v)]));
-  const motif = typeof data.motif === "string" && data.motif ? data.motif : undefined;
-  return { id: raw.name.split("/").pop()!, uid, du: (data.du as string) ?? "", au: (data.au as string) ?? "", ...(motif ? { motif } : {}) };
+function fromApiAbsence(value: unknown): Absence {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Absence invalide reçue de l'API");
+  }
+  const data = value as Record<string, unknown>;
+  const { id, uid, du, au } = data;
+  if (typeof id !== "string" || typeof uid !== "string" || typeof du !== "string" || typeof au !== "string") {
+    throw new Error("Absence invalide reçue de l'API");
+  }
+  return {
+    id,
+    uid,
+    du,
+    au,
+    ...(typeof data.motif === "string" && data.motif ? { motif: data.motif } : {}),
+  };
 }
 
 /** Les absences d'une personne, par date de début. */
 export async function listerAbsences(uid: string): Promise<Absence[]> {
-  const headers = await authHeader();
-  const res = await fetch(`${FS_BASE}/users/${uid}:runQuery`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...headers },
-    body: JSON.stringify({
-      structuredQuery: {
-        from: [{ collectionId: "absences" }],
-        orderBy: [{ field: { fieldPath: "du" }, direction: "ASCENDING" }],
-      },
-    }),
-  });
-  await checkRest(res);
-  const rows = (await res.json()) as Array<{ document?: RawDoc }>;
-  return rows.filter((r) => r.document).map((r) => fromFsAbsence(r.document!, uid));
+  const res = await fetchPostgresApi(`/api_test/absences?uid=${encodeURIComponent(uid)}`);
+  await checkPostgresApi(res);
+  const rows = await res.json() as unknown;
+  if (!Array.isArray(rows)) throw new Error("Liste d'absences invalide reçue de l'API");
+  return rows.map(fromApiAbsence);
 }
 
 /** Ajoute une absence (identifiant automatique) et rend son identifiant. */
 export async function ajouterAbsence(uid: string, v: { du: string; au: string; motif?: string }): Promise<string> {
-  const headers = await authHeader();
-  const fields: Record<string, unknown> = { du: v.du, au: v.au };
-  if (v.motif?.trim()) fields.motif = v.motif.trim();
-  const res = await fetch(`${FS_BASE}/users/${uid}/absences`, {
+  const res = await fetchPostgresApi("/api_test/absences", {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...headers },
-    body: JSON.stringify({ fields: toFsFields(fields) }),
+    body: JSON.stringify({ uid, du: v.du, au: v.au, motif: v.motif?.trim() || undefined }),
   });
-  viderGardesTableau(); // lot LF, docs/spec-lectures-firestore.md
-  await checkRest(res);
-  return ((await res.json()) as RawDoc).name.split("/").pop()!;
+  await checkPostgresApi(res);
+  const data: unknown = await res.json();
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("Identifiant d'absence invalide reçu de l'API");
+  }
+  const id = (data as Record<string, unknown>).id;
+  if (typeof id !== "string") {
+    throw new Error("Identifiant d'absence invalide reçu de l'API");
+  }
+  viderGardesTableau();
+  return id;
 }
 
 export async function supprimerAbsence(uid: string, id: string): Promise<void> {
-  const headers = await authHeader();
-  const res = await fetch(`${FS_BASE}/users/${uid}/absences/${id}`, { method: "DELETE", headers });
-  viderGardesTableau(); // lot LF, docs/spec-lectures-firestore.md
-  await checkRest(res);
+  const res = await fetchPostgresApi(
+    `/api_test/absences/${encodeURIComponent(uid)}/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+  );
+  await checkPostgresApi(res);
+  viderGardesTableau();
 }
 
-/** Les absences de tout le monde d'un coup (collection group) : réservé à qui fait les plannings. Refus → []. */
+/** Les absences de tout le monde d'un coup : réservé à qui fait les plannings. */
 export async function listerToutesAbsences(): Promise<Absence[]> {
-  const docs = await lireRequete("", { from: [{ collectionId: "absences", allDescendants: true }] });
-  return (docs ?? []).map((d) => {
-    // users/{uid}/absences/{id} : l'uid se lit dans le chemin du document.
-    const segments = d.name.split("/documents/")[1]?.split("/") ?? [];
-    return fromFsAbsence(d, segments[1] ?? "");
-  });
+  const res = await fetchPostgresApi("/api_test/absences");
+  await checkPostgresApi(res);
+  const rows = await res.json() as unknown;
+  if (!Array.isArray(rows)) throw new Error("Liste d'absences invalide reçue de l'API");
+  return rows.map(fromApiAbsence);
 }

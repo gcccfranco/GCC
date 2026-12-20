@@ -22,23 +22,15 @@ import {
   type ServiceRole,
   type UserProfile,
 } from "@/types/user";
+import { isAdminEmail } from "./adminEmails";
 
-// Comptes administrateurs (doivent aussi figurer dans firestore.rules)
-export const ADMIN_EMAILS = [
-  "tc328829@gmail.com",
-  "gcccfranco@gmail.com",
-  "david.code999@gmail.com",
-];
+export { ADMIN_EMAILS, isAdminEmail } from "./adminEmails";
 
 type AuthUser = { uid: string; email?: string | null };
 
 /** Une adresse d'admin, quelle que soit sa casse — seule comparaison à utiliser,
  *  client comme serveur (audit du 19/09/2026 : deux routes comparaient sans
  *  mettre en minuscules). */
-export function isAdminEmail(email: string | null | undefined): boolean {
-  return !!email && ADMIN_EMAILS.includes(email.toLowerCase());
-}
-
 export function isAdminUser(user: { email?: string | null } | null): boolean {
   return isAdminEmail(user?.email);
 }

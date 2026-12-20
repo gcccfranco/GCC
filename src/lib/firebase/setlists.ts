@@ -8,8 +8,6 @@ import { SERVICE_LIEUX } from "@/types/user";
 import { BACK_OFFICE } from "@/lib/backOffice";
 import type { FSSetlist } from "@/types/setList";
 import { effacerCopie, lireCopie } from "@/lib/setlist/copieHorsLigne";
-import { ecrireCopieListe, lireCopieListe } from "@/lib/setlist/copieListe";
-import { repairCopyIds } from "@/lib/setlist/sectionOrigins";
 import type { SetlistVersions } from "@/types/setlistVersions";
 
 // ─── Categories ───────────────────────────────────────────────────────────────
@@ -33,9 +31,7 @@ export const ALL_CATEGORIES = [...RESTRICTED_CATEGORIES, ...FREE_CATEGORIES];
  *  `ALL_CATEGORIES` (statistiques, prochaines setlists, profil) ne changent pas. */
 export const FETE_CATEGORIES = ["Noël", "Pâques"] as const;
 
-// ─── Firestore REST API ───────────────────────────────────────────────────────
-// Using the REST API instead of the Firebase SDK to avoid WebChannel
-// connectivity issues in certain browser environments.
+// ─── Firestore REST helpers for collections not yet migrated ──────────────────
 
 export const FS_BASE = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents`;
 
@@ -113,25 +109,6 @@ export function fromFsValue(v: unknown): unknown {
 
 export type RawDoc = { name: string; fields: Record<string, unknown>; createTime?: string };
 
-function fromFsDoc(raw: RawDoc): FSSetlist {
-  const id = raw.name.split("/").pop()!;
-  const data = Object.fromEntries(
-    Object.entries(raw.fields).map(([k, v]) => [k, fromFsValue(v)])
-  );
-  const setlist = { id, ...data } as FSSetlist;
-  if (!Array.isArray(setlist.items)) return setlist;
-  // Copies d'Adapter enregistrées avec l'id de leur original (11-25/10/2026) :
-  // réparées à la lecture, jamais réécrites ici.
-  return {
-    ...setlist,
-    items: setlist.items.map((item) =>
-      item.contentOverride && item.sectionOrigins
-        ? { ...item, contentOverride: repairCopyIds(item.contentOverride, item.sectionOrigins) }
-        : item
-    ),
-  };
-}
-
 export async function checkRest(res: Response): Promise<void> {
   if (!res.ok) {
     const json = await res.json().catch(() => ({}));
@@ -140,6 +117,64 @@ export async function checkRest(res: Response): Promise<void> {
         `Erreur Firestore (HTTP ${res.status})`
     );
   }
+}
+
+const API_SETLISTS = "/api_test/setlists";
+
+export async function fetchSetlistsApi(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  for (const [name, value] of Object.entries(await authHeader())) headers.set(name, value);
+  return fetch(`${API_SETLISTS}${path}`, { ...init, headers });
+}
+
+export async function checkSetlistsApi(res: Response): Promise<void> {
+  if (!res.ok) {
+    const payload = await res.json().catch(() => null) as { error?: unknown } | null;
+    throw new Error(
+      typeof payload?.error === "string" ? payload.error : `Erreur API setlists (HTTP ${res.status})`,
+    );
+  }
+}
+
+function dateApiValue(value: unknown): Date | null {
+  if (value == null) return null;
+  const date = value instanceof Date ? value : new Date(String(value));
+  if (Number.isNaN(date.getTime())) throw new Error("Date de setlist invalide reçue de l'API");
+  return date;
+}
+
+function fromApiSetlist(value: unknown): FSSetlist {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Setlist invalide reçue de l'API");
+  }
+  const data = value as Record<string, unknown>;
+  if (typeof data.id !== "string" || !Array.isArray(data.items)) {
+    throw new Error("Setlist incomplète reçue de l'API");
+  }
+  return {
+    ...data,
+    id: data.id,
+    createdAt: dateApiValue(data.createdAt),
+    ...(data.updatedAt != null ? { updatedAt: dateApiValue(data.updatedAt) ?? undefined } : {}),
+  } as FSSetlist;
+}
+
+async function setlistsFromApi(res: Response): Promise<FSSetlist[]> {
+  const payload: unknown = await res.json();
+  if (!Array.isArray(payload)) throw new Error("Liste de setlists invalide reçue de l'API");
+  return payload.map(fromApiSetlist);
+}
+
+const CLIENT_SETLIST_FIELDS = [
+  "title", "leader", "category", "date", "language", "notes", "moment", "items", "isDraft",
+  "isPrivate", "editeurs", "rolesPartage",
+] as const;
+
+function setlistClientFields(data: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(CLIENT_SETLIST_FIELDS.flatMap((field) =>
+    Object.prototype.hasOwnProperty.call(data, field) ? [[field, data[field]]] : [],
+  ));
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
@@ -158,83 +193,21 @@ const horsCorbeille = (s: FSSetlist): boolean => !s.supprimeeLe;
 
 // ─── CRUD ─────────────────────────────────────────────────────────────────────
 
-// Lecture de `getSetlists` (lot LF, LF1, docs/spec-lectures-firestore.md) : une copie de la liste sur
-// l'appareil (`copieListe.ts`), mise à jour par une requête delta sur `majLe` plutôt que par une relecture de
-// toute la collection. Lecture complète sans copie, ou si la dernière a plus de 24 h (elle rattrape les
-// suppressions définitives faites ailleurs). En mémoire : la promesse, 60 s, propre au compte (uid courant),
-// jamais pour un échec (refus ou exception) ; vidée par toute écriture de ce module (la copie reste, la delta
-// suivante part sans attendre). Pas de borne par date : les appelants (historique, statistiques, catalogue)
+// En mémoire : la promesse, 60 s, propre au compte (uid courant), jamais pour un échec ; vidée par toute
+// écriture de ce module. Pas de borne par date : les appelants (historique, statistiques, catalogue)
 // lisent toute la liste.
 const CACHE_SETLISTS_MS = 60_000;
-const COMPLETE_MAX_MS = 24 * 60 * 60_000;
-const MARGE_DELTA_MS = 10 * 60_000; // horloges des appareils
 let cacheSetlists: { uid: string | null; at: number; promesse: Promise<FSSetlist[] | null> } | null = null;
 
 function viderCacheSetlists(): void {
   cacheSetlists = null;
 }
 
-const gardee = (s: FSSetlist): boolean => !s.isPrivate && !s.isDraft && sansFetes(s) && horsCorbeille(s);
-const parCreation = (a: FSSetlist, b: FSSetlist): number => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0);
-
-/** Une requête sur `setlists` : les documents et le `readTime` (celui de la première ligne qui en a un ; à défaut
- *  l'heure de l'appareil notée juste avant l'envoi). Null si la réponse est refusée. */
-async function requeteSetlists(
-  structuredQuery: Record<string, unknown>,
-  headers: Record<string, string>,
-): Promise<{ docs: FSSetlist[]; readTime: number } | null> {
-  const avant = Date.now();
-  const res = await fetch(`${FS_BASE}:runQuery`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...headers },
-    body: JSON.stringify({ structuredQuery }),
-  });
+async function lireSetlists(): Promise<FSSetlist[] | null> {
+  const res = await fetchSetlistsApi("");
   if (!res.ok) return null;
-  const rows = await res.json() as Array<{ document?: RawDoc; readTime?: string }>;
-  const lu = rows.find((r) => r.readTime)?.readTime;
-  const readTime = lu && !Number.isNaN(Date.parse(lu)) ? Date.parse(lu) : avant;
-  return { docs: rows.filter((r) => r.document).map((r) => fromFsDoc(r.document!)), readTime };
-}
-
-/** Une lecture partie avant une déconnexion ou un changement de compte ne réécrit pas la copie qui vient
- *  d'être effacée. */
-const memeCompte = (uid: string | null): boolean => !!uid && auth.currentUser?.uid === uid;
-
-async function lireSetlists(uid: string | null): Promise<FSSetlist[] | null> {
-  const headers = await authHeader();
-  // IndexedDB en échec : on retombe sur la lecture complète, sans rien montrer.
-  const copie = uid ? await lireCopieListe(uid).catch(() => null) : null;
-
-  if (copie && Date.now() - copie.completeLe < COMPLETE_MAX_MS) {
-    const delta = await requeteSetlists({
-      from: [{ collectionId: "setlists" }],
-      where: {
-        fieldFilter: {
-          field: { fieldPath: "majLe" },
-          op: "GREATER_THAN",
-          value: { timestampValue: new Date(copie.lueLe - MARGE_DELTA_MS).toISOString() },
-        },
-      },
-    }, headers);
-    if (!delta) return null;
-    const parId = new Map(copie.setlists.map((s) => [s.id, s]));
-    for (const s of delta.docs) {
-      if (gardee(s)) parId.set(s.id, s);
-      else parId.delete(s.id);
-    }
-    const liste = [...parId.values()].sort(parCreation);
-    if (memeCompte(uid)) await ecrireCopieListe({ uid: uid!, lueLe: delta.readTime, completeLe: copie.completeLe, setlists: liste }).catch(() => {});
-    return liste;
-  }
-
-  const complete = await requeteSetlists({
-    from: [{ collectionId: "setlists" }],
-    orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
-  }, headers);
-  if (!complete) return null;
-  const liste = complete.docs.filter(gardee);
-  if (memeCompte(uid)) await ecrireCopieListe({ uid: uid!, lueLe: complete.readTime, completeLe: complete.readTime, setlists: liste }).catch(() => {});
-  return liste;
+  return (await setlistsFromApi(res))
+    .filter((s) => !s.isPrivate && !s.isDraft && sansFetes(s) && horsCorbeille(s));
 }
 
 export async function getSetlists(strict = false): Promise<FSSetlist[]> {
@@ -245,7 +218,7 @@ export async function getSetlists(strict = false): Promise<FSSetlist[]> {
     if (!memoire && strict) throw new Error("lecture des setlists impossible");
     return memoire ? [...memoire] : [];
   }
-  const entree = { uid, at: Date.now(), promesse: lireSetlists(uid) };
+  const entree = { uid, at: Date.now(), promesse: lireSetlists() };
   cacheSetlists = entree;
   const clear = () => { if (cacheSetlists === entree) cacheSetlists = null; };
   try {
@@ -265,27 +238,13 @@ export async function getSetlists(strict = false): Promise<FSSetlist[]> {
  *  `strict` : un refus (jeton expiré, règle) lève au lieu de rendre `[]` — « Pour quel
  *  service ? » (lot U5 bis) ne doit pas re-proposer un service déjà préparé. */
 export async function getSetlistsFrom(today: string, max = 30, { strict = false } = {}): Promise<FSSetlist[]> {
-  const headers = await authHeader();
-  const res = await fetch(`${FS_BASE}:runQuery`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...headers },
-    body: JSON.stringify({
-      structuredQuery: {
-        from: [{ collectionId: "setlists" }],
-        where: {
-          fieldFilter: { field: { fieldPath: "date" }, op: "GREATER_THAN_OR_EQUAL", value: { stringValue: today } },
-        },
-        orderBy: [{ field: { fieldPath: "date" }, direction: "ASCENDING" }],
-        limit: max,
-      },
-    }),
-  });
+  const query = new URLSearchParams({ from: today, max: String(max) });
+  const res = await fetchSetlistsApi(`?${query}`);
   if (!res.ok) {
-    if (strict) await checkRest(res);
+    if (strict) await checkSetlistsApi(res);
     return [];
   }
-  const rows = (await res.json()) as Array<{ document?: RawDoc }>;
-  return rows.filter((r) => r.document).map((r) => fromFsDoc(r.document!)).filter((s) => sansFetes(s) && horsCorbeille(s));
+  return (await setlistsFromApi(res)).filter((s) => sansFetes(s) && horsCorbeille(s));
 }
 
 /** Setlists datées de `depuis` (« AAAA-MM-JJ ») ou après, ni privées ni brouillons : celles du
@@ -293,22 +252,9 @@ export async function getSetlistsFrom(today: string, max = 30, { strict = false 
  *  à `getSetlists`, lève si la lecture échoue : un widget dit alors « Lecture impossible »,
  *  jamais « Pas de setlist ». */
 export async function getSetlistsDepuis(depuis: string): Promise<FSSetlist[]> {
-  const headers = await authHeader();
-  const res = await fetch(`${FS_BASE}:runQuery`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...headers },
-    body: JSON.stringify({
-      structuredQuery: {
-        from: [{ collectionId: "setlists" }],
-        where: { fieldFilter: { field: { fieldPath: "date" }, op: "GREATER_THAN_OR_EQUAL", value: { stringValue: depuis } } },
-      },
-    }),
-  });
-  await checkRest(res);
-  const rows = await res.json() as Array<{ document?: RawDoc }>;
-  return rows
-    .filter((r) => r.document)
-    .map((r) => fromFsDoc(r.document!))
+  const res = await fetchSetlistsApi(`?${new URLSearchParams({ depuis })}`);
+  await checkSetlistsApi(res);
+  return (await setlistsFromApi(res))
     .filter((s) => !s.isPrivate && !s.isDraft && sansFetes(s) && horsCorbeille(s));
 }
 
@@ -319,52 +265,18 @@ export async function getSetlistsDepuis(depuis: string): Promise<FSSetlist[]> {
  *  ~0 lecture quand rien de neuf). Chaque requête est mono-champ → pas d'index
  *  composite requis. */
 export async function getSetlistsSince(sinceMs: number, max: number): Promise<FSSetlist[]> {
-  const headers = await authHeader();
-  const queryByField = async (field: "createdAt" | "updatedAt"): Promise<FSSetlist[]> => {
-    const structuredQuery: Record<string, unknown> = {
-      from: [{ collectionId: "setlists" }],
-      orderBy: [{ field: { fieldPath: field }, direction: "DESCENDING" }],
-      limit: max,
-    };
-    if (sinceMs > 0) {
-      structuredQuery.where = {
-        fieldFilter: {
-          field: { fieldPath: field },
-          op: "GREATER_THAN",
-          value: { timestampValue: new Date(sinceMs).toISOString() },
-        },
-      };
-    }
-    const res = await fetch(`${FS_BASE}:runQuery`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify({ structuredQuery }),
-    });
-    if (!res.ok) return [];
-    const rows = (await res.json()) as Array<{ document?: RawDoc }>;
-    return rows.filter((r) => r.document).map((r) => fromFsDoc(r.document!));
-  };
-
-  const [created, updated] = await Promise.all([
-    queryByField("createdAt"),
-    queryByField("updatedAt"),
-  ]);
-  const byId = new Map<string, FSSetlist>();
-  for (const s of [...created, ...updated]) byId.set(s.id, s);
-  return [...byId.values()].filter((s) => !s.isPrivate && !s.isDraft && sansFetes(s) && horsCorbeille(s));
+  const query = new URLSearchParams({ since: String(sinceMs), max: String(max) });
+  const res = await fetchSetlistsApi(`?${query}`);
+  if (!res.ok) return [];
+  return (await setlistsFromApi(res)).filter((s) => !s.isPrivate && !s.isDraft && sansFetes(s) && horsCorbeille(s));
 }
 
 /** Les setlists dont `uid` est de l'équipe (`editeurs`), brouillons écartés. Refiltrée par
  *  l'appelant : la requête n'est pas crue sur parole. */
 export async function getSetlistsPartagees(uid: string): Promise<FSSetlist[]> {
-  const docs = await lireRequete("", {
-    from: [{ collectionId: "setlists" }],
-    where: {
-      fieldFilter: { field: { fieldPath: "editeurs" }, op: "ARRAY_CONTAINS", value: { stringValue: uid } },
-    },
-  });
-  return (docs ?? [])
-    .map(fromFsDoc)
+  const res = await fetchSetlistsApi("/partagees");
+  if (!res.ok) return [];
+  return (await setlistsFromApi(res))
     .filter((s) => !s.isDraft && !!s.editeurs?.includes(uid) && sansFetes(s) && horsCorbeille(s));
 }
 
@@ -372,39 +284,20 @@ export async function getSetlistsPartagees(uid: string): Promise<FSSetlist[]> {
  *  (la requête n'est pas crue sur parole). Sans l'interrupteur du back-office : rien (CF24). */
 export async function getSetlistsDeFete(programme: string): Promise<FSSetlist[]> {
   if (!BACK_OFFICE) return [];
-  const docs = await lireRequete("", {
-    from: [{ collectionId: "setlists" }],
-    where: {
-      fieldFilter: { field: { fieldPath: "fete.programme" }, op: "EQUAL", value: { stringValue: programme } },
-    },
-  });
-  return (docs ?? [])
-    .map(fromFsDoc)
+  const res = await fetchSetlistsApi(`?${new URLSearchParams({ fete: programme })}`);
+  if (!res.ok) return [];
+  return (await setlistsFromApi(res))
     .filter((s) => !s.isDraft && s.fete?.programme === programme && horsCorbeille(s));
 }
 
 export async function getMySetlists(uid: string, strict = false): Promise<FSSetlist[]> {
-  // No orderBy to avoid requiring a composite index on (ownerId, createdAt).
-  // Sorting is done client-side instead.
-  const docs = await lireRequete("", {
-    from: [{ collectionId: "setlists" }],
-    where: {
-      fieldFilter: {
-        field: { fieldPath: "ownerId" },
-        op: "EQUAL",
-        value: { stringValue: uid },
-      },
-    },
-  });
-  if (!docs && strict) throw new Error("lecture des setlists impossible");
-  return (docs ?? [])
-    .map(fromFsDoc)
-    .filter((s) => s.isPrivate === true && !s.isDraft && sansFetes(s) && horsCorbeille(s))
-    .sort((a, b) => {
-      const aTs = a.createdAt?.getTime() ?? 0;
-      const bTs = b.createdAt?.getTime() ?? 0;
-      return bTs - aTs;
-    });
+  const res = await fetchSetlistsApi("/mine");
+  if (!res.ok) {
+    if (strict) await checkSetlistsApi(res);
+    return [];
+  }
+  return (await setlistsFromApi(res))
+    .filter((s) => s.ownerId === uid && s.isPrivate === true && !s.isDraft && sansFetes(s) && horsCorbeille(s));
 }
 
 /** Échec de lecture dû au réseau (fetch qui lève, réponse 5xx, délai dépassé) : le seul cas où la copie hors ligne sert. */
@@ -417,18 +310,16 @@ export async function getSetlist(id: string): Promise<FSSetlist | null> {
   let res: Response;
   try {
     const headers = await withTimeout(authHeader(), DELAI_LECTURE_MS, "Délai dépassé (jeton)");
-    res = await fetch(`${FS_BASE}/setlists/${id}`, { headers, signal: delaiMax(DELAI_LECTURE_MS) });
+    res = await fetch(`${API_SETLISTS}/${encodeURIComponent(id)}`, { headers, signal: delaiMax(DELAI_LECTURE_MS) });
   } catch (e) {
     throw new ErreurReseau(e instanceof Error ? e.message : "réseau");
   }
-  // 404 = inexistante, 403 = accès refusé par les rules (setlist privée d'un
-  // autre) → null. Toute autre erreur (réseau, 5xx) est levée pour que
-  // l'appelant puisse proposer de réessayer au lieu d'afficher « introuvable ».
+  // 404/403 = inexistante ou inaccessible → null. Toute erreur réseau/5xx est
+  // levée pour que l'appelant puisse proposer de réessayer au lieu d'afficher « introuvable ».
   if (res.status === 404 || res.status === 403) return null;
-  if (res.status >= 500) throw new ErreurReseau(`Erreur Firestore (HTTP ${res.status})`);
-  await checkRest(res);
-  const raw = await res.json() as RawDoc;
-  const setlist = fromFsDoc(raw);
+  if (res.status >= 500) throw new ErreurReseau(`Erreur API setlists (HTTP ${res.status})`);
+  await checkSetlistsApi(res);
+  const setlist = fromApiSetlist(await res.json());
   return sansFetes(setlist) && horsCorbeille(setlist) ? setlist : null;
 }
 
@@ -464,33 +355,28 @@ export async function lireCopieDuCompte(id: string) {
 export async function createSetlist(
   data: Omit<FSSetlist, "id" | "createdAt">
 ): Promise<string> {
-  const headers = await authHeader();
-  const fields = {
-    ...toFsFields(data as Record<string, unknown>),
-    createdAt: { timestampValue: new Date().toISOString() },
-    majLe: { timestampValue: new Date().toISOString() },
-  };
-
   const res = await withTimeout(
-    fetch(`${FS_BASE}/setlists`, {
+    fetchSetlistsApi("", {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify({ fields }),
+      body: JSON.stringify(setlistClientFields(data as Record<string, unknown>)),
+      signal: delaiMax(20_000),
     }),
     20_000,
-    "Délai dépassé — vérifie ta connexion internet et réessaie."
+    "Délai dépassé — vérifie ta connexion internet et réessaie.",
   );
 
   viderCacheSetlists(); // même en cas d'échec : l'écriture a pu passer
-  await checkRest(res);
-  const doc = await res.json() as RawDoc;
-  return doc.name.split("/").pop()!;
+  await checkSetlistsApi(res);
+  const result = await res.json() as { id?: unknown };
+  if (typeof result.id !== "string") throw new Error("L'API n'a pas renvoyé l'identifiant de la setlist");
+  return result.id;
 }
 
 export async function updateSetlist(
   id: string,
   data: Partial<Omit<FSSetlist, "id" | "createdAt">>
 ): Promise<void> {
+<<<<<<< HEAD
   const headers = await authHeader();
   const fields = {
     ...toFsFields(data as Record<string, unknown>),
@@ -506,43 +392,36 @@ export async function updateSetlist(
 >>>>>>> 45ebfbdb (feat: add Docker support and Firebase configuration for GCCLouange application)
     .map((f) => `updateMask.fieldPaths=${encodeURIComponent(f)}`)
     .join("&");
+=======
+>>>>>>> df5223d5 (Ton message de commit)
   const res = await withTimeout(
-    fetch(`${FS_BASE}/setlists/${id}?${mask}`, {
+    fetchSetlistsApi(`/${encodeURIComponent(id)}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify({ name: docName, fields }),
+      body: JSON.stringify(setlistClientFields(data as Record<string, unknown>)),
+      signal: delaiMax(20_000),
     }),
     20_000,
-    "Délai dépassé — vérifie ta connexion internet et réessaie."
+    "Délai dépassé — vérifie ta connexion internet et réessaie.",
   );
 
   viderCacheSetlists(); // même en cas d'échec : l'écriture a pu passer
-  await checkRest(res);
+  await checkSetlistsApi(res);
 }
 
-const MASQUE_CORBEILLE = ["supprimeeLe", "supprimeePar", "majLe"]
-  .map((f) => `updateMask.fieldPaths=${f}`)
-  .join("&");
-
-/** Met une setlist à la corbeille (SC2.1) : deux champs et `majLe` (synchro de la liste), pas de `updatedAt` (la
- *  setlist n'a pas été modifiée, et la cloche ne doit pas la signaler). Se défait par `restaurerSetlist`. */
+/** Met une setlist à la corbeille (SC2.1) : deux champs, pas de `updatedAt` (la setlist n'a pas été
+ *  modifiée, et la cloche ne doit pas la signaler). Se défait par `restaurerSetlist`. */
 export async function mettreALaCorbeille(id: string, uid: string): Promise<void> {
-  const headers = await authHeader();
-  const docName = `projects/gcclouange/databases/(default)/documents/setlists/${id}`;
+  void uid;
   const res = await withTimeout(
-    fetch(`${FS_BASE}/setlists/${id}?${MASQUE_CORBEILLE}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify({
-        name: docName,
-        fields: { ...toFsFields({ supprimeeLe: new Date().toISOString(), supprimeePar: uid }), majLe: { timestampValue: new Date().toISOString() } },
-      }),
+    fetchSetlistsApi(`/${encodeURIComponent(id)}/corbeille`, {
+      method: "POST",
+      signal: delaiMax(20_000),
     }),
     20_000,
-    "Délai dépassé — vérifie ta connexion internet et réessaie."
+    "Délai dépassé — vérifie ta connexion internet et réessaie.",
   );
   viderCacheSetlists(); // même en cas d'échec : l'écriture a pu passer
-  await checkRest(res);
+  await checkSetlistsApi(res);
 }
 
 /** Comme `deleteSetlists` : séquentiel, continue après un échec, rend les réussies et les ratées. */
@@ -563,50 +442,35 @@ export async function mettreALaCorbeilleGroupe(ids: string[], uid: string): Prom
 /** Sort une setlist de la corbeille (SC2.4) : le masque nomme les deux champs, le corps n'en porte
  *  aucun, Firestore les retire ; seul `majLe` est écrit. */
 export async function restaurerSetlist(id: string): Promise<void> {
-  const headers = await authHeader();
-  const docName = `projects/gcclouange/databases/(default)/documents/setlists/${id}`;
   const res = await withTimeout(
-    fetch(`${FS_BASE}/setlists/${id}?${MASQUE_CORBEILLE}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify({ name: docName, fields: { majLe: { timestampValue: new Date().toISOString() } } }),
+    fetchSetlistsApi(`/${encodeURIComponent(id)}/corbeille`, {
+      method: "DELETE",
+      signal: delaiMax(20_000),
     }),
     20_000,
-    "Délai dépassé — vérifie ta connexion internet et réessaie."
+    "Délai dépassé — vérifie ta connexion internet et réessaie.",
   );
   viderCacheSetlists(); // même en cas d'échec : l'écriture a pu passer
-  await checkRest(res);
+  await checkSetlistsApi(res);
 }
 
 /** Les setlists à la corbeille, la plus récemment supprimée d'abord. Même requête que `getSetlists` ;
  *  l'appelant garde celles que la personne pourrait supprimer. */
 export async function getCorbeille(): Promise<FSSetlist[]> {
-  const docs = await lireRequete("", {
-    from: [{ collectionId: "setlists" }],
-    orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
-  });
-  return (docs ?? [])
-    .map(fromFsDoc)
+  const res = await fetchSetlistsApi("/corbeille");
+  if (!res.ok) return [];
+  return (await setlistsFromApi(res))
     .filter((s) => !!s.supprimeeLe && !s.isDraft && sansFetes(s))
     .sort((a, b) => (b.supprimeeLe ?? "").localeCompare(a.supprimeeLe ?? ""));
 }
 
 export async function deleteSetlist(id: string): Promise<void> {
-  const headers = await authHeader();
-  const res = await fetch(`${FS_BASE}/setlists/${id}`, { method: "DELETE", headers });
+  const res = await fetchSetlistsApi(`/${encodeURIComponent(id)}`, { method: "DELETE" });
   // Sans ce contrôle, un refus des règles (403) se résolvait comme une
   // réussite : la fiche redirigeait vers une liste où la setlist était encore
   // là (docs/spec-suppression-groupee.md, R2).
   viderCacheSetlists(); // même en cas d'échec : l'écriture a pu passer
-  await checkRest(res);
-  // Suppression définitive : l'id sort de la copie de la liste (best effort ; sinon la lecture complète de 24 h).
-  const uid = auth.currentUser?.uid;
-  if (uid) {
-    try {
-      const copie = await lireCopieListe(uid);
-      if (copie) await ecrireCopieListe({ ...copie, setlists: copie.setlists.filter((s) => s.id !== id) });
-    } catch { /* la copie est un confort */ }
-  }
+  await checkSetlistsApi(res);
 }
 
 /** Supprime plusieurs setlists l'une après l'autre, et **continue après un
@@ -634,17 +498,14 @@ export async function duplicateSetlist(
   uid: string,
   title: string
 ): Promise<string> {
-  return createSetlist({
-    title,
-    leader: source.leader,
-    category: source.category,
-    date: source.date,
-    moment: source.moment,
-    language: source.language,
-    notes: source.notes,
-    items: source.items,
-    isDraft: false,
-    isPrivate: true,
-    ownerId: uid,
+  void uid;
+  const res = await fetchSetlistsApi(`/${encodeURIComponent(source.id)}/duplicate`, {
+    method: "POST",
+    body: JSON.stringify({ title }),
   });
+  viderCacheSetlists();
+  await checkSetlistsApi(res);
+  const result = await res.json() as { id?: unknown };
+  if (typeof result.id !== "string") throw new Error("L'API n'a pas renvoyé l'identifiant de la copie");
+  return result.id;
 }

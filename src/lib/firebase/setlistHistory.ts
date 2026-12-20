@@ -1,5 +1,5 @@
 import { auth } from "@/lib/firebase/config";
-import { FS_BASE, authHeader, checkRest, fromFsValue, toFsFields, type RawDoc } from "@/lib/firebase/setlists";
+import { checkSetlistsApi, fetchSetlistsApi } from "@/lib/firebase/setlists";
 import { diffSetlists, mergeChanges, type HistoryChange, type SectionsOf, type SetlistSnapshot } from "@/lib/setlist/history";
 import type { UserProfile } from "@/types/user";
 
@@ -26,44 +26,31 @@ const newEntryId = (author: HistoryAuthor) => `${Date.now().toString(36)}-${auth
 
 /** Entrées les plus récentes d'abord (`limit` absent : toutes). */
 export async function getSetlistHistory(setlistId: string, limit?: number): Promise<HistoryEntry[]> {
-  const res = await fetch(`${FS_BASE}/setlists/${setlistId}:runQuery`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...(await authHeader()) },
-    body: JSON.stringify({
-      structuredQuery: {
-        from: [{ collectionId: "history" }],
-        orderBy: [{ field: { fieldPath: "at" }, direction: "DESCENDING" }],
-        ...(limit ? { limit } : {}),
-      },
-    }),
-  });
-  await checkRest(res);
-  const rows = (await res.json()) as Array<{ document?: RawDoc }>;
-  return rows.flatMap(({ document }) => {
-    if (!document) return [];
-    const data = Object.fromEntries(Object.entries(document.fields).map(([k, v]) => [k, fromFsValue(v)]));
-    return [{
-      id: document.name.split("/").pop()!,
-      authorUid: String(data.authorUid ?? ""),
-      authorName: String(data.authorName ?? ""),
-      at: new Date(data.at as string | Date),
-      changes: (data.changes as HistoryChange[] | null) ?? [],
-    }];
-  });
+  const query = limit ? `?${new URLSearchParams({ limit: String(limit) })}` : "";
+  const res = await fetchSetlistsApi(`/${encodeURIComponent(setlistId)}/history${query}`);
+  await checkSetlistsApi(res);
+  const rows = await res.json() as {
+    id: string;
+    authorUid: string | null;
+    authorName: string | null;
+    at: string | Date | null;
+    changes: HistoryChange[] | null;
+  }[];
+  return rows.map((row) => ({
+    id: row.id,
+    authorUid: row.authorUid ?? "",
+    authorName: row.authorName ?? "",
+    at: new Date(row.at ?? 0),
+    changes: row.changes ?? [],
+  }));
 }
 
 async function writeEntry(setlistId: string, entryId: string, author: HistoryAuthor, changes: HistoryChange[]) {
-  const res = await fetch(`${FS_BASE}/setlists/${setlistId}/history/${entryId}`, {
+  const res = await fetchSetlistsApi(`/${encodeURIComponent(setlistId)}/history/${encodeURIComponent(entryId)}`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json", ...(await authHeader()) },
-    body: JSON.stringify({
-      fields: {
-        ...toFsFields({ authorUid: author.uid, authorName: author.name, changes }),
-        at: { timestampValue: new Date().toISOString() },
-      },
-    }),
+    body: JSON.stringify({ authorUid: author.uid, authorName: author.name, changes }),
   });
-  await checkRest(res);
+  await checkSetlistsApi(res);
 }
 
 /** Nom affiché : celui du planning (« Ruth K. »), sinon prénom + initiale, sinon vide (« Quelqu'un » à l'affichage). */

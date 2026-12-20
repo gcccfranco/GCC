@@ -114,6 +114,7 @@ type Docs = Record<string, Record<string, Record<string, unknown>>>;
 /** Une transaction refuse une lecture faite après une écriture, comme celle du SDK Admin. */
 function fausseBase(docs: Docs) {
   const ecrits: { chemin: string; data: Record<string, unknown>; op: "set" | "update" }[] = [];
+  const lecturesTransaction: string[] = [];
   const ref = (nom: string, id: string) => ({
     _nom: nom, _id: id,
     get: async () => ({ exists: id in (docs[nom] ?? {}), data: () => docs[nom]?.[id] }),
@@ -133,6 +134,7 @@ function fausseBase(docs: Docs) {
       const tx = {
         get: async (r: ReturnType<typeof ref>) => {
           if (ecrit) throw new Error("lecture après écriture");
+          lecturesTransaction.push(`${r._nom}/${r._id}`);
           return r.get();
         },
         set: (r: ReturnType<typeof ref>, data: Record<string, unknown>) => { ecrit = true; ecrire(r, data, "set"); },
@@ -141,7 +143,7 @@ function fausseBase(docs: Docs) {
       return fn(tx);
     },
   } as unknown as FirebaseFirestore.Firestore;
-  return { db, ecrits, docs };
+  return { db, ecrits, docs, lecturesTransaction };
 }
 
 const T = (uid: string) => ({ nom: uid, uid });
@@ -248,6 +250,17 @@ test.describe("CF-B · contexte, droits, saisir, musiques (CF1, CF16-CF18, CF23)
     await saisirChants(db, app("mei"), "noel-2026", "aaaaaaaa", EDD, AVANT);
     expect(ecrits.filter((e) => e.chemin.startsWith("setlists/")).map((e) => e.op)).toEqual(["set", "update"]);
     expect(docs.setlists["noel-2026-aaaaaaaa"].leader).toBe("Ruth K."); // le leader n'est pas réécrit
+  });
+
+  test("saisir via PostgreSQL ne relit pas la setlist dans Firestore", async () => {
+    const { db, lecturesTransaction } = base();
+    const aPersister: unknown[] = [];
+    await saisirChants(db, app("ruth"), "noel-2026", "aaaaaaaa", EDD, AVANT, async (setlist) => {
+      aPersister.push(setlist);
+    });
+    expect(lecturesTransaction).toEqual(["programmes/noel-2026"]);
+    expect(aPersister).toHaveLength(1);
+    expect(aPersister[0]).toMatchObject({ id: "noel-2026-aaaaaaaa", title: "Noël 2026 · Gp Paix" });
   });
 
   test("saisir : une setlist posée d'avance sous l'identifiant du passage (non fête, ou à un propriétaire) n'est pas reprise → 409", async () => {

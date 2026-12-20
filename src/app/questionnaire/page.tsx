@@ -146,7 +146,6 @@ export default function QuestionnairePage() {
   const { t } = useTranslation();
   const { user, profile, loading } = useProfile();
   const [answers, setAnswers] = useState<SurveyAnswers>({});
-  const [createdAt, setCreatedAt] = useState<Date | null>(null);
   const [loadingAnswers, setLoadingAnswers] = useState(true);
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -163,7 +162,6 @@ export default function QuestionnairePage() {
       .then((r) => {
         if (!r) return;
         setAnswers(r.answers);
-        setCreatedAt(r.createdAt);
         setDone(r.submitted);
         setResumed(!r.submitted);
       })
@@ -216,10 +214,8 @@ export default function QuestionnairePage() {
   async function persist(submitted: boolean): Promise<void> {
     await saveSurveyResponse(
       user!.uid,
-      { authorName, authorEmail: user!.email ?? "", answers, submitted },
-      createdAt
+      { authorName, authorEmail: user!.email ?? "", answers, submitted }
     );
-    if (!createdAt) setCreatedAt(new Date());
   }
 
   function goTo(next: number) {

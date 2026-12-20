@@ -1,4 +1,4 @@
-import { FS_BASE, authHeader, lireRequete, checkRest, fromFsValue, type RawDoc } from "./setlists";
+import { checkPostgresApi, fetchPostgresApi } from "./api";
 
 // Lecture des notifications « cloche » (collection écrite côté serveur, cf.
 // src/lib/push/notifications.ts). Même chemin léger et incrémental que
@@ -17,39 +17,32 @@ export interface PushNotif {
   createdAt: Date | null;
 }
 
-function fromFsNotif(raw: RawDoc): PushNotif {
-  const id = raw.name.split("/").pop()!;
-  const data = Object.fromEntries(
-    Object.entries(raw.fields ?? {}).map(([k, v]) => [k, fromFsValue(v)])
-  );
+function fromApiNotif(value: unknown): PushNotif {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Notification invalide reçue de l'API");
+  }
+  const data = value as Record<string, unknown>;
+  const createdAt = data.createdAt == null ? null : new Date(String(data.createdAt));
+  if (createdAt && Number.isNaN(createdAt.getTime())) throw new Error("Date de notification invalide reçue de l'API");
   return {
-    id,
-    title: (data.title as string) ?? "",
-    body: (data.body as string) ?? "",
-    url: (data.url as string) ?? "/",
+    id: String(data.id ?? ""),
+    title: String(data.title ?? ""),
+    body: String(data.body ?? ""),
+    url: String(data.url ?? "/"),
     kind: (data.kind as PushNotif["kind"]) ?? "manual",
-    recipients: (data.recipients as string[]) ?? [],
-    everyone: (data.everyone as boolean) ?? false,
-    createdAt: (data.createdAt as Date | null) ?? null,
+    recipients: Array.isArray(data.recipients) ? data.recipients.filter((uid): uid is string => typeof uid === "string") : [],
+    everyone: data.everyone === true,
+    createdAt,
   };
 }
 
 export async function getNotifsSince(sinceMs: number, max: number): Promise<PushNotif[]> {
-  const structuredQuery: Record<string, unknown> = {
-    from: [{ collectionId: "notifications" }],
-    orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
-    limit: max,
-  };
-  if (sinceMs > 0) {
-    structuredQuery.where = {
-      fieldFilter: {
-        field: { fieldPath: "createdAt" },
-        op: "GREATER_THAN",
-        value: { timestampValue: new Date(sinceMs).toISOString() },
-      },
-    };
-  }
-  return ((await lireRequete("", structuredQuery)) ?? []).map(fromFsNotif);
+  const params = new URLSearchParams({ since: String(sinceMs), max: String(max) });
+  const res = await fetchPostgresApi(`/api_test/notifications?${params}`);
+  await checkPostgresApi(res);
+  const rows = await res.json() as unknown;
+  if (!Array.isArray(rows)) throw new Error("Liste de notifications invalide reçue de l'API");
+  return rows.map(fromApiNotif);
 }
 
 /** Les `max` derniers envois de Notifier (`kind: "manual"`, « Derniers envois », B11). Une égalité
@@ -57,22 +50,10 @@ export async function getNotifsSince(sinceMs: number, max: number): Promise<Push
  *  dans la console) ; Firestore ne renvoie que les envois manuels (un document par envoi), triés
  *  ici. Le filtre est rejoué ici, comme `listReunionsDu`. Une lecture refusée lève une erreur. */
 export async function getEnvoisManuels(max: number): Promise<PushNotif[]> {
-  const res = await fetch(`${FS_BASE}:runQuery`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...(await authHeader()) },
-    body: JSON.stringify({
-      structuredQuery: {
-        from: [{ collectionId: "notifications" }],
-        where: { fieldFilter: { field: { fieldPath: "kind" }, op: "EQUAL", value: { stringValue: "manual" } } },
-      },
-    }),
-  });
-  await checkRest(res);
-  const rows = (await res.json()) as Array<{ document?: RawDoc }>;
-  return rows
-    .filter((r) => r.document)
-    .map((r) => fromFsNotif(r.document!))
-    .filter((n) => n.kind === "manual")
-    .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0))
-    .slice(0, max);
+  const params = new URLSearchParams({ max: String(max) });
+  const res = await fetchPostgresApi(`/api_test/notifications/envois-manuels?${params}`);
+  await checkPostgresApi(res);
+  const rows = await res.json() as unknown;
+  if (!Array.isArray(rows)) throw new Error("Liste d'envois manuels invalide reçue de l'API");
+  return rows.map(fromApiNotif);
 }

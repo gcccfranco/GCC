@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { QUI, type MediaPassage, type Passage } from "../src/types/programme";
 import { FAMILLES, quiPermis } from "../src/lib/scene/saison";
-import { FETE_CATEGORIES, ALL_CATEGORIES, toFsFields } from "../src/lib/firebase/setlists";
+import { FETE_CATEGORIES, ALL_CATEGORIES } from "../src/lib/firebase/setlists";
 import { libelleQui, groupeDuQui } from "../src/lib/fetes/qui";
 import { nouvelIdPassage, validerMedias } from "../src/lib/fetes/passages";
 import {
@@ -340,13 +340,12 @@ test.describe("couleurs de Noël et de Pâques (CF26, décision 47)", () => {
 
 test.describe("getSetlistsDeFete (CF24)", () => {
   const doc = (id: string, o: Record<string, unknown>) =>
-    ({ document: { name: `projects/p/databases/(default)/documents/setlists/${id}`, fields: toFsFields(o) } });
+    ({ id, items: [], ...o });
   const lignes = [
     doc("a", { isDraft: false, fete: { programme: "noel-2026", passage: "p1", qui: "Gp Paix" } }),
     doc("brouillon", { isDraft: true, fete: { programme: "noel-2026", passage: "p2", qui: "Gp Paix" } }),
     doc("autre-fete", { isDraft: false, fete: { programme: "paques-2026", passage: "p3", qui: "Franco" } }),
     doc("ordinaire", { isDraft: false }),
-    {},
   ];
 
   /** Recharge le module avec l'interrupteur voulu (la constante est lue à l'import) et un `fetch` simulé. */

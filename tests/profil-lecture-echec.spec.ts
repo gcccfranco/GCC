@@ -14,12 +14,12 @@ const TEXTES = {
   "zh-CN": { illisible: "暂时无法读取你的资料（网络或数据库不可用）。", reessayer: "重试", complete: "请完善个人资料以查看你服事的歌单。" },
 } as const;
 
-/** Connecte le compte, puis fait répondre `statut` à GET users/{uid} tant que `etat.actif` ; renvoie l'état. */
+/** Connecte le compte, puis fait répondre `statut` à GET /api_test/users/{uid} tant que `etat.actif` ; renvoie l'état. */
 async function ouvrir(page: Page, langue: keyof typeof TEXTES, statut: number, chemin: string) {
   await page.addInitScript((l) => { try { localStorage.setItem("i18nextLng", l); } catch {} }, langue);
   await signInAs(page, CLEMENCE, {}, "/guide");
   const etat = { actif: true };
-  await page.route(new RegExp(`firestore\\.googleapis\\.com/.*/documents/users/${CLEMENCE.uid}$`), (route) => {
+  await page.route(new RegExp(`/api_test/users/${CLEMENCE.uid}$`), (route) => {
     if (route.request().method() !== "GET" || !etat.actif) return route.fallback();
     return route.fulfill({ status: statut, contentType: "application/json", body: JSON.stringify({ error: { code: statut, message: "x" } }) });
   });

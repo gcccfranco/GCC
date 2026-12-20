@@ -2,6 +2,9 @@
 // Serveur uniquement.
 
 import { adminAuth, adminDb } from "./admin";
+import { inArray } from "drizzle-orm";
+import { notifPrefs } from "@/db/schema";
+import { db as postgresDb } from "@/lib/server/db";
 import { normalizeName } from "@/lib/planning/names";
 import { ADMIN_EMAILS } from "@/lib/access";
 import { BACK_OFFICE } from "@/lib/backOffice";
@@ -155,10 +158,9 @@ export async function uidsForCategories(
  *  manuels. Serveur uniquement (Admin). */
 export async function filterUidsByNotifPref(uids: string[], type: NotifType): Promise<string[]> {
   if (!uids.length) return [];
-  const db = adminDb();
-  const snaps = await db.getAll(...uids.map((u) => db.collection("notifPrefs").doc(u)));
-  // On garde tout uid qui n'a pas EXPLICITEMENT mis ce type à false.
-  return snaps.filter((s) => !(s.exists && s.data()?.[type] === false)).map((s) => s.id);
+  const rows = await postgresDb.select().from(notifPrefs).where(inArray(notifPrefs.id, uids));
+  const byUid = new Map(rows.map((row) => [row.id, row]));
+  return uids.filter((uid) => byUid.get(uid)?.[type] !== false);
 }
 
 /** Langue de chaque uid pour les envois automatiques (notifPrefs/{uid}.lang,
@@ -166,8 +168,10 @@ export async function filterUidsByNotifPref(uids: string[], type: NotifType): Pr
 export async function loadNotifLangs(uids: string[]): Promise<Map<string, NotifLang>> {
   const out = new Map<string, NotifLang>();
   if (!uids.length) return out;
-  const db = adminDb();
-  const snaps = await db.getAll(...uids.map((u) => db.collection("notifPrefs").doc(u)));
-  for (const s of snaps) out.set(s.id, s.exists && s.data()?.lang === "zh-CN" ? "zh-CN" : "fr");
+  const rows = await postgresDb.select().from(notifPrefs).where(inArray(notifPrefs.id, uids));
+  const byUid = new Map(rows.map((row) => [row.id, row]));
+  for (const uid of uids) {
+    out.set(uid, byUid.get(uid)?.lang === "zh-CN" ? "zh-CN" : "fr");
+  }
   return out;
 }

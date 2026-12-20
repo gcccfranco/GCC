@@ -3,19 +3,10 @@
 import { useEffect, useState } from "react";
 import { createUserWithEmailAndPassword, type User } from "firebase/auth";
 import { auth } from "./config";
-import {
-  FS_BASE,
-  authHeader,
-  lireRequete,
-  checkRest,
-  toFsFields,
-  fromFsValue,
-  type RawDoc,
-} from "./setlists";
+import { checkPostgresApi, fetchPostgresApi } from "./api";
 import { useAuth } from "./auth";
 import { CLES_RESPONSABILITES } from "@/lib/acces/responsabilites";
-import { lireChampsGroupe } from "@/lib/groupes/organigramme";
-import type { ServiceRole, UserProfile } from "@/types/user";
+import type { UserProfile } from "@/types/user";
 import { viderGardesTableau } from "@/lib/tableauDeBord/gardes";
 
 export async function signUp(email: string, password: string): Promise<User> {
@@ -23,75 +14,42 @@ export async function signUp(email: string, password: string): Promise<User> {
   return cred.user;
 }
 
-// ─── Profils Firestore (collection users/{uid}) ──────────────────────────────
+// ─── Profils PostgreSQL (API authentifiée) ──────────────────────────────────
 
-function fromFsProfile(raw: RawDoc): UserProfile {
-  const uid = raw.name.split("/").pop()!;
-  const data = Object.fromEntries(
-    Object.entries(raw.fields ?? {}).map(([k, v]) => [k, fromFsValue(v)])
-  );
-  return {
-    uid,
-    email: (data.email as string) ?? "",
-    firstName: (data.firstName as string) ?? "",
-    lastName: (data.lastName as string) ?? "",
-    planningName: (data.planningName as string) ?? "",
-    serviceRoles: (data.serviceRoles as Record<string, ServiceRole[]>) ?? {},
-    annonces: (data.annonces as string[]) ?? [],
-    notify: (data.notify as string[]) ?? [],
-    coordination: (data.coordination as boolean) ?? false,
-    equipes: (data.equipes as boolean) ?? false,
-    plannings: (data.plannings as string[]) ?? [],
-    dansEquipes: (data.dansEquipes as string[]) ?? [],
-    referentDe: (data.referentDe as string[]) ?? [],
-    ...lireChampsGroupe(data),
-    // Lot AO : recopiés par le serveur seul.
-    sousEquipes: (data.sousEquipes as string[]) ?? [],
-    referentSous: (data.referentSous as string[]) ?? [],
-    lieuxLouange: (data.lieuxLouange as string[]) ?? [],
-    lieuxRegie: (data.lieuxRegie as string[]) ?? [],
-    joue: (data.joue as string[]) ?? [],
-    // Lot RS : écrit par les admins seuls.
-    responsabilites: (data.responsabilites as string[]) ?? [],
-    // Date d'inscription = createTime du document (créé à l'inscription) ; disponible
-    // rétroactivement pour tous les profils, contrairement à un champ écrit à la main.
-    createdAt: raw.createTime ? new Date(raw.createTime) : undefined,
-  };
+type ProfileResponse = Omit<UserProfile, "createdAt"> & { createdAt?: string | Date };
+
+function fromApiProfile(profile: ProfileResponse): UserProfile {
+  if (!profile.createdAt) return profile;
+  const createdAt = profile.createdAt instanceof Date ? profile.createdAt : new Date(profile.createdAt);
+  if (Number.isNaN(createdAt.getTime())) throw new Error("Date d'inscription invalide reçue de l'API");
+  return { ...profile, createdAt };
 }
 
 export async function getProfile(uid: string): Promise<UserProfile | null> {
-  const headers = await authHeader();
-  const res = await fetch(`${FS_BASE}/users/${uid}`, { headers });
+  const res = await fetchPostgresApi(`/api_test/users/${encodeURIComponent(uid)}`);
   if (res.status === 404) return null; // profil absent
-  if (!res.ok) throw new Error(`profil illisible (${res.status})`); // quota, 5xx : lecture en échec, pas une absence
-  const raw = (await res.json()) as RawDoc;
-  return fromFsProfile(raw);
+  await checkPostgresApi(res);
+  return fromApiProfile(await res.json() as ProfileResponse);
 }
 
 /** Ce qu'un formulaire envoie : l'uid et les seuls champs qu'il tient. `createdAt`
- *  est dérivé du createTime du document Firestore, jamais persisté. */
+ *  est en lecture seule et n'est jamais envoyé. */
 type ProfilePatch = { uid: string } & Partial<Omit<UserProfile, "uid" | "createdAt">>;
 
 function profilVide(uid: string): UserProfile {
   return { uid, email: "", firstName: "", lastName: "", planningName: "", serviceRoles: {}, annonces: [], notify: [], coordination: false, equipes: false, plannings: [] };
 }
 
-/** Écrit les champs donnés, et eux seuls (PATCH avec updateMask) ; crée le
- *  document s'il n'existe pas. Avant le 19/09/2026 le PATCH remplaçait le
- *  document entier : un admin qui enregistrait son profil perdait `equipes`,
- *  et `plannings`, que la page Profil n'envoie pas. */
+/** Écrit les seuls champs du formulaire ; la route préserve les champs non envoyés. */
 export async function saveProfile(patch: ProfilePatch): Promise<void> {
   const { uid, ...rest } = patch;
   const data = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
-  const mask = Object.keys(data).map((k) => `updateMask.fieldPaths=${k}`).join("&");
-  const headers = await authHeader();
-  const res = await fetch(`${FS_BASE}/users/${uid}?${mask}`, {
+  const res = await fetchPostgresApi(`/api_test/users/${encodeURIComponent(uid)}`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json", ...headers },
-    body: JSON.stringify({ fields: toFsFields(data) }),
+    body: JSON.stringify(data),
   });
   viderCacheProfils(); // même en cas d'échec : l'écriture a pu passer
-  await checkRest(res);
+  await checkPostgresApi(res);
   const avant = profileCache.get(uid) ?? profilVide(uid);
   profileCache.set(uid, { ...avant, ...data, uid } as UserProfile);
 }
@@ -115,10 +73,11 @@ export function viderCacheProfils(): void {
 }
 
 async function lireProfils(): Promise<UserProfile[] | null> {
-  const docs = await lireRequete("", { from: [{ collectionId: "users" }] });
-  if (!docs) return null;
-  return docs
-    .map(fromFsProfile)
+  const res = await fetchPostgresApi("/api_test/users");
+  await checkPostgresApi(res);
+  const profiles = await res.json() as ProfileResponse[];
+  return profiles
+    .map(fromApiProfile)
     .sort(
       (a, b) =>
         a.lastName.localeCompare(b.lastName, "fr") ||
@@ -151,24 +110,21 @@ export async function listProfiles(): Promise<UserProfile[]> {
 
 export async function getRegistrationOpen(): Promise<boolean> {
   // Lecture publique : la page d'inscription est consultée sans compte
-  const res = await fetch(`${FS_BASE}/config/app`);
-  if (!res.ok) return true; // doc absent → inscriptions ouvertes
-  const raw = (await res.json()) as RawDoc;
-  const v = raw.fields?.registrationOpen;
-  return v ? fromFsValue(v) !== false : true;
+  const res = await fetchPostgresApi("/api_test/config/registration");
+  await checkPostgresApi(res);
+  const data = await res.json() as { registrationOpen?: unknown };
+  if (typeof data.registrationOpen !== "boolean") {
+    throw new Error("État des inscriptions invalide reçu de l'API");
+  }
+  return data.registrationOpen;
 }
 
 export async function setRegistrationOpen(open: boolean): Promise<void> {
-  const headers = await authHeader();
-  const res = await fetch(
-    `${FS_BASE}/config/app?updateMask.fieldPaths=registrationOpen`,
-    {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify({ fields: { registrationOpen: { booleanValue: open } } }),
-    }
-  );
-  await checkRest(res);
+  const res = await fetchPostgresApi("/api_test/config/registration", {
+    method: "PUT",
+    body: JSON.stringify({ registrationOpen: open }),
+  });
+  await checkPostgresApi(res);
 }
 
 // ─── Hook useProfile (cache partagé entre composants) ────────────────────────

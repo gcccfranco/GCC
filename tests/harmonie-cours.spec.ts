@@ -130,7 +130,8 @@ test("« J'ai fini » n'écrit que ce chapitre dans coursProgres/<mon uid>, et t
   if (test.info().project.name === "ordinateur") await expect(progresEnTete).toHaveText("1 / 23 chapitres finis");
   const cours = () => db.writes.filter((w) => w.path.startsWith("coursProgres/"));
   await expect.poll(() => cours().map((w) => `${w.method} ${w.path}`)).toEqual([`PATCH coursProgres/${RUTH.uid}`]);
-  expect(Object.keys((cours()[0].data.fini ?? {}) as object), "ce seul chapitre").toEqual([ch1.id]);
+  expect(cours()[0].data, "seul le chapitre courant est envoyé").toMatchObject({ id: ch1.id });
+  expect(typeof cours()[0].data.date).toBe("string");
 
   await page.reload();
   await expect(page.getByText(/^Fini le /)).toBeVisible();
