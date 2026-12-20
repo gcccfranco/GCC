@@ -1009,6 +1009,35 @@ test.describe("GCC Louange, BC-8 : Essayer dans Ma version, dans le volet Harmon
     await expect(essayer(page).first(), "sur les paroles, « Essayer » est là").toBeVisible();
   });
 
+  // BC-8, point 6 (lu dans le code le 19/12 en suivant le refus du relais) : une écriture refusée restait dans la mémoire
+  // de la page ; le trait tracé ensuite, accepté, repartait d'elle et l'emportait dans ma partition, alors que la page
+  // avait dit « Échec de l'enregistrement » et ne la montrait pas.
+  test("« Essayer » refusé (403), puis un trait accepté : l'idée refusée ne part pas avec le trait", async ({ page }) => {
+    const db = await ouvrir(page);
+    await ouvrirVolet(page);
+    // La première écriture de ma partition est refusée, les suivantes passent.
+    let ecritures = 0;
+    await page.route(PARTITIONS, (route) => (route.request().method() !== "GET" && ecritures++ === 0
+      ? route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: 403, message: "refus" } }) })
+      : route.fallback()));
+    await essayer(page).first().click();
+    await expect(volet(page)).toHaveCount(0);
+    await expect(page.getByText("Échec de l'enregistrement")).toBeVisible();
+    expect(db.writes.filter((w) => w.path.startsWith("partitions")), "le refus n'a rien écrit").toEqual([]);
+    // Un trait sur une ligne, au Crayon : cette écriture-là est acceptée.
+    const ligne = onStage(page, "[data-copy-line]").filter({ hasText: "planait" }).first();
+    await expect(ligne).toBeVisible();
+    await entrerCrayon(page);
+    const b = (await ligne.boundingBox())!;
+    await page.mouse.move(b.x + 20, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 60, b.y + b.height / 2 + 2, { steps: 5 });
+    await page.mouse.move(b.x + 100, b.y + b.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(() => (db.doc(MA_PARTITION(FR))?.traits as unknown[] | undefined)?.length, { timeout: 20_000 }).toBe(1);
+    expect(db.doc(MA_PARTITION(FR))!.content ?? null, "le texte refusé n'est pas parti avec le trait").toBeNull();
+  });
+
   test("je lis le chant d'origine alors que j'ai ma partition : pas de « Essayer » (le texte lu l'écraserait)", async ({ page }) => {
     const mienne = ABBA.replace("planait", "voguait");
     await ouvrir(page, 1, { docs: {

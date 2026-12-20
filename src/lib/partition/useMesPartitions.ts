@@ -110,8 +110,24 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
     const neuve = !mesRef.current[p.slug];
     const ecrite = neuve ? { ...p, sharedWith: [...new Set([...p.sharedWith, ...choix.partageTout])] } : p;
     // Tenu à jour tout de suite : deux cases cochées vite repartent chacune de la partition déjà écrite.
-    mesRef.current = { ...mesRef.current, [p.slug]: { ...ecrite, updatedAt: new Date() } };
-    const etat = await enregistrerOuMettreEnFile(ecrite);
+    const avant = mesRef.current[p.slug];
+    const posee = { ...ecrite, updatedAt: new Date() };
+    mesRef.current = { ...mesRef.current, [p.slug]: posee };
+    let etat;
+    try {
+      etat = await enregistrerOuMettreEnFile(ecrite);
+    } catch (e) {
+      // Écriture refusée (ni réseau ni 5xx : rien en file) : la version refusée ne reste pas en mémoire, sinon l'écriture
+      // suivante (un trait, un partage) repartirait d'elle et l'emporterait (BC-8, point 6). Sauf si une écriture plus
+      // récente l'a déjà remplacée.
+      if (mesRef.current[p.slug] === posee) {
+        const reste = { ...mesRef.current };
+        if (avant) reste[p.slug] = avant;
+        else delete reste[p.slug];
+        mesRef.current = reste;
+      }
+      throw e;
+    }
     setMes((m) => ({ ...m, [p.slug]: { ...ecrite, updatedAt: new Date() } }));
     setEnAttente(etatEnregistrement(p.ownerUid).enAttente > 0);
     return etat;
