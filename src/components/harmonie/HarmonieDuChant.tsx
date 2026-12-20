@@ -546,8 +546,9 @@ function Contenu({ slug, titre, sections, tonalite, tonaliteOrigine, instrument,
         plus la zone sûre du bas (BC-7, simulateur : le dernier bouton finissait sous la barre d'accueil de l'iPhone).
         BC-8, simulateur : tirée en plein écran (`data-plein`), plus rien n'est sous l'écran et ces 50 dvh laissaient la
         moitié basse vide ; la marge se réduit au rythme de la feuille qui monte (même durée, même courbe que vaul), pour
-        que le bas de la liste ne saute pas. */}
-    <div className={`min-h-0 overflow-y-auto overscroll-contain px-4 ${passage?.miHauteur && disposition !== "colonne" ? "pb-[calc(50dvh+env(safe-area-inset-bottom))] transition-[padding] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-data-[plein]/feuille:pb-[calc(2rem+env(safe-area-inset-bottom))] motion-reduce:transition-none" : "pb-8"}`}>
+        que le bas de la liste ne saute pas. Point 8 : 0,75 rem d'air en plus à mi-hauteur, pour un bouton qui finit la liste
+        (« Ajouter une idée », au ras de la zone sûre sur l'iPhone 17e). */}
+    <div className={`min-h-0 overflow-y-auto overscroll-contain px-4 ${passage?.miHauteur && disposition !== "colonne" ? "pb-[calc(50dvh+0.75rem+env(safe-area-inset-bottom))] transition-[padding] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-data-[plein]/feuille:pb-[calc(2rem+env(safe-area-inset-bottom))] motion-reduce:transition-none" : "pb-8"}`}>
       {!sansTitre && <p className="mb-3 text-sm text-muted-foreground">{titre}</p>}
       {blocs.some((b) => b.idees.length > 0) && (
         <p className="-mt-1 mb-3">

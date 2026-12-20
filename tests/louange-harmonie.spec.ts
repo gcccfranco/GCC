@@ -149,8 +149,9 @@ for (const c of CHANTS) {
   });
 
   // BC-8, vu au simulateur (iPhone) : tirée en plein écran, la feuille gardait la marge basse de la mi-hauteur ; défilée
-  // jusqu'au bout, la moitié basse de l'écran restait vide sous le dernier bouton.
-  test(`chant ${c.langue.toUpperCase()} : feuille tirée en plein écran, pas de moitié d'écran vide sous le dernier bouton (téléphone)`, async ({ page }) => {
+  // jusqu'au bout, la moitié basse de l'écran restait vide sous le dernier bouton. Et à mi-hauteur (point 8, iPhone 17e),
+  // « Ajouter une idée », quand il finit la liste, s'arrêtait au ras de la zone sûre, sans air.
+  test(`chant ${c.langue.toUpperCase()} : feuille à mi-hauteur, 12 px d'air sous le dernier bouton ; tirée en plein écran, pas de moitié d'écran vide (téléphone)`, async ({ page }) => {
     test.skip(grandEcran(page), "fenêtre dès 768 px : pas de feuille à tirer");
     await ouvrirMode(page, AVEC_ACCES, c);
     await noms(page).first().click();
@@ -172,7 +173,7 @@ for (const c of CHANTS) {
       expect(haut).toBe(prec);
       expect(Math.abs(haut - ecran.height / 2)).toBeLessThan(ecran.height * 0.1);
     }).toPass({ timeout: 5_000, intervals: [200] });
-    expect(await basDuDernierBouton(), "à mi-hauteur, le dernier bouton est dans l'écran (au pixel près)").toBeLessThanOrEqual(ecran.height + 1);
+    expect(ecran.height - (await basDuDernierBouton()), "à mi-hauteur, 12 px d'air sous le dernier bouton (au pixel près)").toBeGreaterThanOrEqual(11);
     // Tirée par son en-tête jusqu'en haut (vaul ignore un glissement dans la demi-seconde qui suit l'ouverture).
     await page.waitForTimeout(600);
     const titre = (await volet(page).getByRole("heading").first().boundingBox())!;
