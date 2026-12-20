@@ -1442,11 +1442,13 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
 
   /** Réécrit ma partition de ce chant (`partitions/{uid}__{slug}`, créée au besoin) : `base` = la couche du dessous
    *  (celle du culte, sinon le .cho) quand le texte change, sinon celle d'avant — la fusion ne prend pas pour miennes des
-   *  lignes que le culte a changées depuis. Je la lis ensuite. */
+   *  lignes que le culte a changées depuis. Je la lis ensuite. `toutDeSuite` : la page la montre sans attendre le retour
+   *  de l'écriture (« Essayer », dont le volet est déjà fermé). */
   async function ecrireMaPartition(
     item: SetlistItem,
     patch: Partial<Pick<PartitionDeChant, "content" | "structure" | "sectionOrigins" | "jianpuChords">>,
     cle: string = "cmd.chant.maVersion",
+    toutDeSuite = false,
   ): Promise<boolean> {
     if (!user) return false;
     const slug = item.songSlug;
@@ -1470,7 +1472,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     };
     setSavingLine(true);
     try {
-      await mesPartitions.enregistrer(p);
+      await mesPartitions.enregistrer(p, toutDeSuite);
       // Un choix posé sur autre chose que ma partition cacherait ma retouche : je la lis.
       const choisi = mesPartitions.choix[slug];
       if (choisi && choisi !== "mienne") mesPartitions.choisir(slug, "mienne");
@@ -2631,11 +2633,15 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
               if (p) mesPartitions.enregistrer(p).catch(() => flashFeedback(t("maPartition.erreurEnregistrement")));
             },
             // BC-8 : « Essayer dans Ma version » : l'idée, dite dans la tonalité du volet, se pose dans la source que je lis.
-            // Pas pendant une écriture (relecture) : le texte lu n'a pas encore l'idée d'avant, la suivante l'effacerait.
+            // Montrée tout de suite (point 2) : le volet est fermé, rien d'autre ne dirait que l'écriture est en route.
+            // Pas pendant une écriture (relecture) : une retouche en route n'est pas encore dans le texte lu, la suivante
+            // l'effacerait ; et une idée montrée puis refusée partirait avec la suivante.
             onEssayer: savingLine ? undefined : ({ slug, position, tonalite, changements }) => {
-              const i = setlist.items.findIndex((it) => it.songSlug === slug && it.position === position);
-              const source = i >= 0 ? sourceForItem(setlist.items[i]) : null;
-              if (source) void applyNewSource(i, poserLIdee(source, changements, tonalite));
+              const item = setlist.items.find((it) => it.songSlug === slug && it.position === position);
+              const source = item ? sourceForItem(item) : null;
+              if (!item || !source) return;
+              const next = poserLIdee(source, changements, tonalite);
+              if (next !== source) void ecrireMaPartition(item, { content: next === sourceDuCulte(item) ? null : next }, "cmd.chant.maVersion", true);
             },
             // BC-7b : les accords du calque 简谱, dans ma partition (`demanderDestination` : « moi » dans l'app).
             onJianpu: (ou, next) => {

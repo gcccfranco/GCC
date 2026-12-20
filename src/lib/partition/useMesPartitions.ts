@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { enregistrerChoix, lireChoix, lireMesPartitions, lirePartition, lirePartitionsPartageesAvecMoi, type PartitionDeChant } from "@/lib/firebase/partitions";
 import { enregistrerOuMettreEnFile, etatEnregistrement, rejouerFile } from "@/lib/partition/fileEnAttente";
 import type { ChoixPartitions } from "@/types/partition";
@@ -11,6 +11,8 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
   const [partagees, setPartagees] = useState<PartitionDeChant[]>([]);
   const [choix, setChoix] = useState<ChoixPartitions>({ choices: {}, partageTout: [] });
   const [enAttente, setEnAttente] = useState(false);
+  // BC-8, point 2 : versions montrées tout de suite (« Essayer dans Ma version »), par-dessus `mes`, le temps de leur écriture.
+  const [montrees, setMontrees] = useState<Record<string, PartitionDeChant>>({});
   // Chants dont la lecture de ma partition a abouti (absente = lue, 404). Une lecture en échec n'y est pas : « pas lue » ≠ « pas de partition ».
   const [charges, setCharges] = useState<Record<string, boolean>>({});
   // Chants dont la lecture a échoué (≠ en cours) : relus seuls, après 5, 15 puis 45 s et à chaque retour du réseau.
@@ -32,6 +34,7 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- autre compte : tout se vide, puis le chargement démarre ici
     setCharges({});
     setEchecs([]);
+    setMontrees({});
     essais.current = 0;
     if (!uid) {
       mesRef.current = {};
@@ -105,18 +108,25 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
       .catch(() => { /* le choix reste affiché sur cette page ; il se reposera au prochain tap */ });
   }, [uid]);
 
-  /** Réécrit ma partition de ce chant (file locale si le réseau manque). Une partition neuve reçoit `partageTout`. */
-  const enregistrer = useCallback(async (p: PartitionDeChant) => {
+  /** Réécrit ma partition de ce chant (file locale si le réseau manque). Une partition neuve reçoit `partageTout`.
+   *  `toutDeSuite` : la page la montre sans attendre le retour de l'écriture, et revient à celle d'avant si elle est refusée. */
+  const enregistrer = useCallback(async (p: PartitionDeChant, toutDeSuite = false) => {
     const neuve = !mesRef.current[p.slug];
     const ecrite = neuve ? { ...p, sharedWith: [...new Set([...p.sharedWith, ...choix.partageTout])] } : p;
     // Tenu à jour tout de suite : deux cases cochées vite repartent chacune de la partition déjà écrite.
     const avant = mesRef.current[p.slug];
     const posee = { ...ecrite, updatedAt: new Date() };
     mesRef.current = { ...mesRef.current, [p.slug]: posee };
+    if (toutDeSuite) setMontrees((m) => ({ ...m, [p.slug]: posee }));
+    // Au retour de l'écriture : acceptée, `mes` la porte ; refusée, la page revient à ce qu'elle montrait.
+    const nePlusMontrer = () => {
+      if (toutDeSuite) setMontrees((m) => (m[p.slug] === posee ? Object.fromEntries(Object.entries(m).filter(([s]) => s !== p.slug)) : m));
+    };
     let etat;
     try {
       etat = await enregistrerOuMettreEnFile(ecrite);
     } catch (e) {
+      nePlusMontrer();
       // Écriture refusée (ni réseau ni 5xx : rien en file) : la version refusée ne reste pas en mémoire, sinon l'écriture
       // suivante (un trait, un partage) repartirait d'elle et l'emporterait (BC-8, point 6). Sauf si une écriture plus
       // récente l'a déjà remplacée.
@@ -129,6 +139,7 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
       throw e;
     }
     setMes((m) => ({ ...m, [p.slug]: { ...ecrite, updatedAt: new Date() } }));
+    nePlusMontrer();
     setEnAttente(etatEnregistrement(p.ownerUid).enAttente > 0);
     return etat;
   }, [choix.partageTout]);
@@ -188,5 +199,7 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
   /** Ma partition de ce chant telle qu'elle est maintenant (écritures en cours comprises), sans attendre le rendu. */
   const lireLocale = useCallback((slug: string) => mesRef.current[slug], []);
 
-  return { mes, charges, echecs, lireLocale, partagees, choix: choix.choices, partageTout: choix.partageTout, choisir, enregistrer, enAttente, partagerAvec, partagerTraits, partagerTout, garderUneCopie };
+  const vues = useMemo(() => (Object.keys(montrees).length ? { ...mes, ...montrees } : mes), [mes, montrees]);
+
+  return { mes: vues, charges, echecs, lireLocale, partagees, choix: choix.choices, partageTout: choix.partageTout, choisir, enregistrer, enAttente, partagerAvec, partagerTraits, partagerTout, garderUneCopie };
 }

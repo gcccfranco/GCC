@@ -825,6 +825,12 @@ test.describe("GCC Louange, BC-8 : Essayer dans Ma version, dans le volet Harmon
   const accord = (page: Page, nom: string, dans = "[data-section-uids]") => onStage(page, `${dans} [data-accord-touchable]`).filter({ hasText: new RegExp(`^${nom.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) });
   /** Les lignes que ma partition change au chant d'origine. */
   const lignesChangees = (mienne: string) => { const o = ABBA.split("\n"); return mienne.split("\n").flatMap((ligne, i) => (ligne === o[i] ? [] : [{ ligne, etait: o[i] }])); };
+  /** La carte « avant → après » de l'Intro (« [F#m]  [D]  [A] ») : « D – A → D – Dm – A » l'allonge ; « A → A2 » (l'accord
+   *  « 2 », qui prend aussi le D) touche l'accord d'après. */
+  const carteDe = async (page: Page, avant: string, apres: string) => {
+    for (const c of await cartes(page, volet(page).locator('[data-passage-uids~="intro-1-0"]')).all()) if ((await lire(c, "avant")).join(" ") === avant && (await lire(c, "apres")).join(" ") === apres) return c;
+    throw new Error(`pas de carte « ${avant} → ${apres} » dans l'Intro`);
+  };
   const poser = async (page: Page, db: FakeDb, carte: Locator) => {
     await carte.getByRole("button", { name: "Essayer dans Ma version", exact: true }).click();
     await expect(volet(page)).toHaveCount(0);
@@ -932,27 +938,56 @@ test.describe("GCC Louange, BC-8 : Essayer dans Ma version, dans le volet Harmon
   test("réseau lent : pas de « Essayer » tant que l'idée d'avant n'est pas écrite ; la suivante s'y ajoute, posée sur le texte du moment", async ({ page }) => {
     const db = await ouvrir(page);
     await ouvrirVolet(page);
-    // Deux idées de la même ligne (l'Intro, « [F#m]  [D]  [A] ») : « D – A → D – Dm – A » l'allonge ; « A → A2 » (l'accord « 2 »,
-    // qui prend aussi le D) touche l'accord d'après.
-    const carteDe = async (avant: string, apres: string) => {
-      for (const c of await cartes(page, volet(page).locator('[data-passage-uids~="intro-1-0"]')).all()) if ((await lire(c, "avant")).join(" ") === avant && (await lire(c, "apres")).join(" ") === apres) return c;
-      throw new Error(`pas de carte « ${avant} → ${apres} » dans l'Intro`);
-    };
+    // Deux idées de la même ligne (l'Intro) : la première l'allonge, la seconde touche l'accord d'après.
     let lacher = () => {};
     const retenue = new Promise<void>((r) => { lacher = r; });
     await page.route(PARTITIONS, async (route) => { if (route.request().method() !== "GET") await retenue; await route.fallback(); });
-    await (await carteDe("D A", "D Dm A")).getByRole("button", { name: "Essayer dans Ma version", exact: true }).click();
+    await (await carteDe(page, "D A", "D Dm A")).getByRole("button", { name: "Essayer dans Ma version", exact: true }).click();
     await expect(volet(page)).toHaveCount(0);
-    // L'écriture est en route, la page montre encore l'ancien texte : le volet se rouvre, sans bouton.
+    // L'écriture est en route : le volet se rouvre, sans bouton.
     await ouvrirVolet(page);
     await expect(essayer(page)).toHaveCount(0);
     lacher();
     // Écrite : le bouton revient dans le volet resté ouvert, et « A → A2 » vise le A d'après le Dm, pas le Dm.
     await expect(essayer(page).first()).toBeVisible();
-    await (await carteDe("A", "A2")).getByRole("button", { name: "Essayer dans Ma version", exact: true }).click();
+    await (await carteDe(page, "A", "A2")).getByRole("button", { name: "Essayer dans Ma version", exact: true }).click();
     await expect.poll(() => String(db.doc(MA_PARTITION(FR))?.content ?? "")).toContain("[F#m]  [D2]  [Dm][A2]");
     expect(ecrituresSetlist(db)).toEqual([]);
   });
+
+  // BC-8, point 2 (Timothée, 20/12/2026 : « Go pour les deux premiers points ») : sur réseau lent, la page gardait les
+  // anciens accords jusqu'au retour de l'écriture, volet fermé, sans rien dire. L'idée se voit tout de suite ; refusée,
+  // la page revient au texte d'avant.
+  for (const refus of [false, true]) {
+    test(`réseau lent, écriture ${refus ? "refusée (403) : l'idée se voit tout de suite, puis la page revient au texte d'avant" : "acceptée : l'idée se voit tout de suite, avant le retour de l'écriture"}`, async ({ page }) => {
+      const db = await ouvrir(page);
+      await ouvrirVolet(page);
+      await expect(accord(page, "Dm"), "le chant n'a pas de Dm").toHaveCount(0);
+      const ecrites = () => db.writes.filter((w) => w.path.startsWith("partitions"));
+      let lacher = () => {};
+      const retenue = new Promise<void>((r) => { lacher = r; });
+      await page.route(PARTITIONS, async (route) => {
+        if (route.request().method() === "GET") return route.fallback();
+        await retenue;
+        return refus ? route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: 403, message: "refus" } }) }) : route.fallback();
+      });
+      await (await carteDe(page, "D A", "D Dm A")).getByRole("button", { name: "Essayer dans Ma version", exact: true }).click();
+      await expect(volet(page)).toHaveCount(0);
+      // L'écriture est retenue : rien n'est écrit, et la page montre déjà l'idée.
+      await expect(accord(page, "Dm").first(), "l'idée se voit avant le retour de l'écriture").toBeVisible();
+      expect(ecrites(), "rien n'est encore écrit").toEqual([]);
+      lacher();
+      if (refus) {
+        await expect(page.getByText("Échec de l'enregistrement")).toBeVisible();
+        await expect(accord(page, "Dm"), "refusée : la page revient au texte d'avant").toHaveCount(0);
+        expect(ecrites(), "le refus n'a rien écrit").toEqual([]);
+      } else {
+        await expect.poll(() => String(db.doc(MA_PARTITION(FR))?.content ?? "")).toContain("[F#m]  [D]  [Dm][A]");
+        await expect(accord(page, "Dm").first(), "écrite : l'idée reste à l'écran").toBeVisible();
+      }
+      expect(ecrituresSetlist(db)).toEqual([]);
+    });
+  }
 
   for (const zh of [false, true]) {
     test(`écran de 320 px (${zh ? "中文" : "FR"}) : le bouton tient dans sa carte, la carte dans l'écran`, async ({ page }) => {

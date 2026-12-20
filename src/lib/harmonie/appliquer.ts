@@ -78,6 +78,16 @@ export function appliquerDansLaSource(
 export function poserLIdee(source: string, changements: { endroit: Endroit; apres: string[] }[], tonalite: string): string {
   const cle = parseChordPro(source).metadata.key;
   if (!cle) return source;
+  // Deux endroits qui partagent un accord (trois « 1 » de suite, pour « le 6m à la place du 1 répété ») : seul le premier
+  // se pose, celui que la carte montre ; les deux écrivaient « D – Bm – Bm » pour une carte qui dit « D – D → D – Bm ».
+  const pris = new Set<string>();
+  const poses = changements.filter(({ endroit }) => {
+    const places = endroit.places?.length ? endroit.places : [{ ligne: endroit.ligne, srcLine: undefined, accord: endroit.accord }];
+    const cles = places.map((p) => `${p.srcLine ?? `${endroit.sectionUid}/${p.ligne}`}:${p.accord}`);
+    if (cles.some((c) => pris.has(c))) return false;
+    cles.forEach((c) => pris.add(c));
+    return true;
+  });
   // Du dernier au premier : les accords en trop d'un remplacement décalent les rangs des suivants d'une ligne.
-  return changements.slice().reverse().reduce((src, c) => appliquerDansLaSource(src, c.endroit, c.apres, semitonesTo(cle, tonalite), cle), source);
+  return poses.slice().reverse().reduce((src, c) => appliquerDansLaSource(src, c.endroit, c.apres, semitonesTo(cle, tonalite), cle), source);
 }

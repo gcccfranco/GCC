@@ -453,6 +453,41 @@ test.describe("GCC Louange, BC-8 : Essayer dans Ma version, chant seul", () => {
     expect(typeof db.doc(MA_PARTITION(FR))?.content).toBe("string");
   });
 
+  // BC-8, point 2 (Timothée, 20/12/2026 : « Go pour les deux premiers points ») : l'idée se voit tout de suite, sans
+  // attendre le retour de l'écriture ; refusée, la page revient au texte d'avant.
+  for (const refus of [false, true]) {
+    test(`réseau lent, écriture ${refus ? "refusée (403) : l'idée se voit tout de suite, puis la page revient au texte d'avant" : "acceptée : l'idée se voit tout de suite, avant le retour de l'écriture"}`, async ({ page }) => {
+      const db = await ouvrir(page);
+      const dm = onStage(page, "[data-accord-touchable]").filter({ hasText: /^Dm$/ });
+      await onStage(page, "[data-section-nom-bouton]").first().click();
+      await expect(volet(page).locator("[data-suggestion]").first()).toBeVisible();
+      await expect(dm, "le chant n'a pas de Dm").toHaveCount(0);
+      // L'idée de l'Intro (« [F#m]  [D]  [A] ») qui pose un Dm : « D – A → D – Dm – A ».
+      const carte = volet(page).locator("[data-suggestion]").filter({ has: page.locator("[data-apres] .font-chord", { hasText: /^D\s*–\s*Dm\s*–\s*A$/ }) }).first();
+      let lacher = () => {};
+      const retenue = new Promise<void>((r) => { lacher = r; });
+      await page.route(PARTITIONS, async (route) => {
+        if (route.request().method() === "GET") return route.fallback();
+        await retenue;
+        return refus ? route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: 403, message: "refus" } }) }) : route.fallback();
+      });
+      await carte.getByRole("button", { name: "Essayer dans Ma version", exact: true }).click();
+      await expect(volet(page)).toHaveCount(0);
+      // L'écriture est retenue : rien n'est écrit, et la page montre déjà l'idée.
+      await expect(dm.first(), "l'idée se voit avant le retour de l'écriture").toBeVisible();
+      expect(db.doc(MA_PARTITION(FR)), "rien n'est encore écrit").toBeUndefined();
+      lacher();
+      if (refus) {
+        await expect(page.locator("[data-retour-chant]")).toContainText("Échec");
+        await expect(dm, "refusée : la page revient au texte d'avant").toHaveCount(0);
+        expect(db.doc(MA_PARTITION(FR)), "le refus n'a rien écrit").toBeUndefined();
+      } else {
+        await expect.poll(() => String(db.doc(MA_PARTITION(FR))?.content ?? "")).toContain("[F#m]  [D]  [Dm][A]");
+        await expect(dm.first(), "écrite : l'idée reste à l'écran").toBeVisible();
+      }
+    });
+  }
+
   test("chant lu sur son scan 简谱 : pas de « Essayer »", async ({ page }) => {
     await ouvrir(page, ZH, {}, false, true);
     await onStage(page, "[data-jianpu-etiquette]").first().click();

@@ -144,3 +144,24 @@ test("chaque transition renvoie à une fiche qui existe", () => {
     expect(ids.has(tr.ficheId), `${vers} → ${tr.ficheId}`).toBe(true);
   }
 });
+
+// BC-8, point 1 (Timothée, 20/12/2026 : « Go pour les deux premiers points ») : trois « 1 » de suite, la règle trouve deux
+// endroits qui se chevauchent (1er-2e, 2e-3e). « Essayer » les posait tous les deux et écrivait « D – Bm – Bm », là où la
+// carte ne montre que le premier (« D – D → D – Bm »). Seul l'endroit montré se pose ; un endroit qui ne touche à aucun
+// accord déjà pris se pose toujours.
+test("deux endroits qui se chevauchent : seul celui que la carte montre se pose", () => {
+  const poser = (ligne: string) => {
+    const chant = `{title: C}\n{key: D}\n\n{start_of_verse: Couplet}\n${ligne}\n[G]Et la [A]suite\n{end_of_verse}\n`;
+    const s = suggestionsPour(parseChordPro(chant).sections, "D", fiches).find((x) => x.fiche.id === "substitutions/6m-pour-1-repete")!;
+    const changements = s.endroits.map((endroit) => ({ endroit, apres: apercuDuChangement(s, "D", endroit)!.apresListe }));
+    return { endroits: s.endroits.map((e) => e.places.map((p) => p.accord).join("-")), montre: apercuDuChangement(s, "D")!.apres, pose: poserLIdee(chant, changements, "D").split("\n")[4] };
+  };
+  const trois = poser("[D]Un [D]deux [D]trois");
+  expect(trois.endroits, "deux endroits, qui partagent le deuxième accord").toEqual(["0-1", "1-2"]);
+  expect(trois.montre).toBe("D – Bm");
+  expect(trois.pose).toBe("[D]Un [Bm]deux [D]trois");
+  // Quatre de suite : le premier et le troisième endroits ne se touchent pas, ils se posent tous les deux.
+  const quatre = poser("[D]Un [D]deux [D]trois [D]quatre");
+  expect(quatre.endroits).toEqual(["0-1", "1-2", "2-3"]);
+  expect(quatre.pose).toBe("[D]Un [Bm]deux [D]trois [Bm]quatre");
+});

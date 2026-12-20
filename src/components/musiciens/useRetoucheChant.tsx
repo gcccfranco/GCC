@@ -81,8 +81,9 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
   };
   useEffect(() => () => clearTimeout(minuterieRetour.current), []);
 
-  /** Réécrit ma partition (créée au besoin), puis je la lis. `base` = le chant d'origine quand le texte change. */
-  async function ecrire(patch: Partial<Pick<PartitionDeChant, "content" | "structure" | "sectionOrigins" | "jianpuChords">>): Promise<boolean> {
+  /** Réécrit ma partition (créée au besoin), puis je la lis. `base` = le chant d'origine quand le texte change.
+   *  `toutDeSuite` : la page la montre sans attendre le retour de l'écriture (« Essayer », dont le volet est déjà fermé). */
+  async function ecrire(patch: Partial<Pick<PartitionDeChant, "content" | "structure" | "sectionOrigins" | "jianpuChords">>, toutDeSuite = false): Promise<boolean> {
     if (!uid || origine === undefined) return false;
     // Lecture de ma partition pas aboutie : on ne réécrit rien (le document existant perdrait son texte, ses traits et son partage).
     if (!mp.charges[slug]) { dire(t("maPartition.erreurEnregistrement")); return false; }
@@ -104,7 +105,7 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
         sharedWith: prev?.sharedWith ?? [],
         sharedTraits: prev?.sharedTraits ?? false,
         ...patch,
-      });
+      }, toutDeSuite);
       // Un choix posé sur autre chose que ma partition cacherait ma retouche : je la lis.
       const choisi = mp.choix[slug];
       if (choisi && choisi !== "mienne") mp.choisir(slug, "mienne");
@@ -256,11 +257,12 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
     /** BC-7b : les accords du calque 简谱 retouchés, dans ma partition. */
     onJianpu: (_ou, next) => void ecrire({ jianpuChords: next }),
     /** BC-8 : « Essayer dans Ma version » : l'idée, dite dans la tonalité du volet, se pose dans le texte que je lis.
-     *  Pas pendant une écriture (relecture) : le texte lu n'a pas encore l'idée d'avant, la suivante l'effacerait. */
+     *  Montrée tout de suite (point 2). Pas pendant une écriture (relecture) : une retouche en route n'est pas encore dans
+     *  le texte lu, la suivante l'effacerait ; et une idée montrée puis refusée partirait avec la suivante. */
     onEssayer: enregistrement ? undefined : ({ tonalite, changements }) => {
       if (sourceLue === undefined) return;
       const prochain = poserLIdee(sourceLue, changements, tonalite);
-      if (prochain !== sourceLue) void ecrire({ content: prochain === origine ? null : prochain });
+      if (prochain !== sourceLue) void ecrire({ content: prochain === origine ? null : prochain }, true);
     },
   };
 
