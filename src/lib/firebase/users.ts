@@ -19,10 +19,11 @@ export async function signUp(email: string, password: string): Promise<User> {
 type ProfileResponse = Omit<UserProfile, "createdAt"> & { createdAt?: string | Date };
 
 function fromApiProfile(profile: ProfileResponse): UserProfile {
-  if (!profile.createdAt) return profile;
-  const createdAt = profile.createdAt instanceof Date ? profile.createdAt : new Date(profile.createdAt);
+  const { createdAt: apiCreatedAt, ...rest } = profile;
+  if (!apiCreatedAt) return rest;
+  const createdAt = apiCreatedAt instanceof Date ? apiCreatedAt : new Date(apiCreatedAt);
   if (Number.isNaN(createdAt.getTime())) throw new Error("Date d'inscription invalide reçue de l'API");
-  return { ...profile, createdAt };
+  return { ...rest, createdAt };
 }
 
 export async function getProfile(uid: string): Promise<UserProfile | null> {

@@ -624,13 +624,19 @@ async function fakePostgresApi(page: Page, db: FakeDb, profile: FakeProfile): Pr
         value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 
       if (parts[0] === "users" && parts.length <= 2) {
-        const toProfile = (uid: string) => {
+        const toProfile = (
+          uid: string
+        ): (FakeProfile & { firstName: string; lastName: string; createdAt: string }) | null => {
           const data = db.doc(`users/${uid}`);
-          return data ? {
-            ...data,
+          if (!data) return null;
+          const profile = data as FakeProfile & { firstName: string; lastName: string };
+          return {
+            ...profile,
             uid,
-            createdAt: data.createdAt ?? "2026-01-01T00:00:00.000Z",
-          } : null;
+            createdAt: typeof data.createdAt === "string"
+              ? data.createdAt
+              : "2026-01-01T00:00:00.000Z",
+          };
         };
         if (parts.length === 1 && method === "GET") {
           if (profile.email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
