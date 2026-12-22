@@ -573,4 +573,6 @@ Format : `passage` est facultatif, une version ancienne du site l'ignore et mont
   dispositions, 1 019 passés, 62 ignorés, 5 échecs, tous `louange-sections-uniques:301`, déjà rouge sans ce lot (il attend
   encore le rôle « Présidence », retiré par `151c1e62`). `ma-partition-traits` (b) est instable en tablette couchée (1 essai
   sur 20 sans ce lot aussi). `annotations-colonnes` passe aussi avec la Navigation 2.0, regardée à l'œil sous Chromium. Relu en
-  fin de lot : six constats, corrigés ou écrits dans les limites. **Restes** : simulateur iOS non fait (session cloud).
+  fin de lot : six constats, corrigés ou écrits dans les limites. Retouche ensuite (une note ramenée pouvait être coupée
+  en deux, vu sur la capture du Mac) : specs de traits
+  repassées sur les cinq dispositions, 592 passés, 38 ignorés, 1 échec, le (b) instable ci-dessus. **Restes** : simulateur iOS non fait (session cloud).

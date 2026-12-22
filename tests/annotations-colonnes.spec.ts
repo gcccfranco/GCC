@@ -149,6 +149,10 @@ test("(b) tenirEnMarge : seule une note de marge tombée ailleurs est ramenée ;
   const [ancienne, neuf] = tenirEnMarge([trait([[600, 105], [640, 135]]), recent], [true, true], passage);
   expect(neuf).toBe(recent);
   expect(ancienne).toEqual(seule);
+  // Une note revient entière, même quand ses dernières lettres auraient pu être écrites là où elles tombent.
+  const mot = [[600, 640], [660, 700], [720, 760]].map(([x0, x1]) => trait([[x0, 105], [x1, 135]]));
+  const entiere = tenirEnMarge(mot, [true, true, true], { ...passage, ecrit: (i) => i > 0 }).map(boite);
+  expect(entiere.every((b) => b.right <= 470.01), "aucune lettre laissée dans l'autre colonne").toBe(true);
   // Un texte tapé près du bord et qui le dépasse reste où il est ; ramené, il garde sa taille (elle s'enregistrerait au glisser).
   const texte = (x: number): Stroke => ({ tool: "text", texte: "Doucement, voix seule", size: 17, color: "#000000", points: [[x, 120]] });
   const auBord = [texte(900)];
@@ -218,7 +222,7 @@ test("(e) une note écrite en haut du cadre d'une section, à côté de son titr
   await expect.poll(async () => (await boites(page)).some((b: Boite) => Math.abs(b[0] - x) <= 3 && Math.abs(b[1] - y) <= 3), { message: "le trait n'a pas sauté" }).toBe(true);
 });
 
-test("(g) un titre entouré avant la correction, accroché à la ligne de l'autre colonne, ne bouge pas sur sa page", async ({ page }) => {
+test("(g) un titre entouré et une note écrits avant la correction, accrochés aux lignes de l'autre colonne, ne bougent pas sur leur page", async ({ page }) => {
   test.setTimeout(60_000);
   test.skip(page.viewportSize()!.width < 1024, "deux colonnes seulement");
   const db = await ouvrir(page, "gloire-a-dieu", PLAN, []);
@@ -240,17 +244,28 @@ test("(g) un titre entouré avant la correction, accroché à la ligne de l'autr
   });
   const { lignes, titres } = await geometrie();
   const cercle = (t: { x: number; y: number }): [number, number][] => [[t.x, t.y], [t.x + 60, t.y - 2], [t.x + 60, t.y + 10], [t.x, t.y + 10], [t.x, t.y]];
-  const trouve = titres.map((t) => ({ t, m: decouper(cercle(t), lignes) })).find(({ m }) => m.length === 1 && lignes[m[0].ligne].right < titres[0].x);
-  test.skip(!trouve, "aucun titre de droite à la hauteur d'une ligne de gauche sur cette page");
-  const l = lignes[trouve!.m[0].ligne];
-  const traitAncien = { ancre: { section: l.section, ligne: l.ligne, car: 0 }, outil: "pen", couleur: "#be1e8c", epaisseur: 0.14, points: cercle(trouve!.t).flatMap(([x, y]) => [+((x - l.x) / l.em).toFixed(2), +((y - l.y) / l.em).toFixed(2)]) };
+  // Une note de cinq lettres dans le vide sous la colonne de droite, plus haute que l'interligne : l'ancienne règle la coupait en morceaux.
+  const milieu = page.viewportSize()!.width / 2;
+  const basDroite = Math.max(...lignes.filter((l) => l.left > milieu).map((l) => l.bottom));
+  const lettres = [0, 30, 60, 130, 190].map((dx): [number, number][] => [[milieu + 60 + dx, basDroite + 40], [milieu + 60 + dx, basDroite + 60], [milieu + 78 + dx, basDroite + 80], [milieu + 78 + dx, basDroite + 40]]);
+  // L'ancienne règle : la ligne par la hauteur d'abord (ni colonne ni cadre).
+  const morceaux = [...titres.map(cercle), ...lettres].flatMap((t) => decouper(t, lignes)).filter((m) => lignes[m.ligne].right < milieu);
+  test.skip(!morceaux.length, "rien à droite à la hauteur d'une ligne de gauche sur cette page");
+  const traits = morceaux.map(({ ligne, points }) => {
+    const l = lignes[ligne];
+    return { ancre: { section: l.section, ligne: l.ligne, car: 0 }, outil: "pen", couleur: "#be1e8c", epaisseur: 0.14, points: points.flatMap(([x, y]) => [+((x - l.x) / l.em).toFixed(2), +((y - l.y) / l.em).toFixed(2)]) };
+  });
   const doc = `partitions/${LENA.uid}__gloire-a-dieu`;
-  db.set(doc, { ...db.doc(doc)!, traits: [traitAncien] });
+  db.set(doc, { ...db.doc(doc)!, traits });
   await page.reload();
   await page.getByRole("button", { name: /Mode Louange/ }).click();
   await attendreMiseEnPage(page);
-  const { x, y } = trouve!.t;
-  await expect.poll(async () => (await boites(page)).some((b: Boite) => Math.abs(b[0] - x) <= 3 && Math.abs(b[1] - (y - 2)) <= 3), { message: "le titre reste entouré" }).toBe(true);
+  await expect.poll(async () => (await boites(page)).length).toBeGreaterThanOrEqual(morceaux.length);
+  const vues = await boites(page);
+  for (const { points } of morceaux) {
+    const [x, y] = [Math.min(...points.map((p) => p[0])), Math.min(...points.map((p) => p[1]))];
+    expect(vues.some((b) => Math.abs(b[0] - x) <= 3 && Math.abs(b[1] - y) <= 3), `le tracé en ${Math.round(x)},${Math.round(y)} n'a pas bougé`).toBe(true);
+  }
 });
 
 test("(h) une ligne d'accords seuls : un trait sur ses accords ne bouge pas, une note écrite loin à côté reste à l'écran", async ({ page }) => {

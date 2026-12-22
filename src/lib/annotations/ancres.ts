@@ -148,11 +148,12 @@ export function tenirEnMarge(strokes: Stroke[], notes: boolean[], { lignes, limi
     const b = signe(strokes[i]) ? { left: x, top: y, right: x, bottom: y } : boites[i];
     return b.right > Math.max(ecran.right, lignes.right) + 2 || b.bottom > Math.max(ecran.bottom, lignes.bottom) + 2 || b.left < Math.min(ecran.left, lignes.left) - 2 || b.top < Math.min(ecran.top, lignes.top) - 2;
   };
-  const dehors = strokes.map(({ points: [[x, y]] }, i) => notes[i] && (horsEcran(i) || ((x >= limite || autres.some((r) => dedans([x, y], r))) && !ecrit(i))));
-  // Les tracés sont dans l'ordre d'écriture : un tracé plus récent que toutes les notes à ramener ne bouge pas avec elles
-  // et ne les pousse pas (on écrit à côté sans que rien ne saute).
-  const dernier = dehors.lastIndexOf(true);
-  if (dernier < 0) return strokes;
+  const loin = strokes.map(({ points: [[x, y]] }, i) => notes[i] && (horsEcran(i) || x >= limite || autres.some((r) => dedans([x, y], r))));
+  const dehors = loin.map((l, i) => l && (horsEcran(i) || !ecrit(i)));
+  if (!dehors.includes(true)) return strokes;
+  // Les tracés sont dans l'ordre d'écriture : un tracé plus récent que tous ceux qui tombent ailleurs vient d'être écrit
+  // chez lui ; il ne bouge pas avec eux et ne les pousse pas (on écrit à côté sans que rien ne saute).
+  const dernier = loin.lastIndexOf(true);
   const ecart = (a0: number, a1: number, b0: number, b1: number) => Math.max(b0 - a1, a0 - b1);
   // Une note = des traits à la même hauteur et proches.
   const voisins = (i: number, j: number) => {
