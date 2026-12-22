@@ -1,9 +1,11 @@
 {title: 听啊！天使高声唱}
 {title_pinyin: Tīng a tiān shǐ gāo shēng chàng}
+{artist: HTBB 敬拜}
 {key: F}
 {tempo: 124}
 {language: zh}
 {themes: Noël, Adoration}
+{youtube: https://www.youtube.com/watch?v=Rdw__oJlxOQ}
 {source: 听啊！天使高声唱 (F).pdf}
 
 {start_of_intro: 前奏/Intro (x2)}
@@ -17,13 +19,12 @@
 [C]神人此后能和好   shén rén cǐ hòu néng hé hǎo
 [F/A]兴起[Bb]地上[C]众生灵   xīng qǐ dì shàng zhòng shēng líng
 [F/A]响应[Bb]天上[C]赞美声   xiǎng yìng tiān shàng zàn měi shēng
-[Bb]天唱地和[Gm]乐欢腾   tiān chàng dì hè lè huān téng
+[Bb]天唱地和[Gm]乐欢腾   tiān chàng dì hé lè huān téng
 [C]基督[F/A]降生[Bb]伯利[F]恒   jī dū jiàng shēng bó lì héng
 [Bb]听啊天使[Gm]高声唱   tīng a tiān shǐ gāo shēng chàng
 [C]荣耀[F]归于[Bb]新[C]生[F]王   róng yào guī yú xīn shēng wáng
 {end_of_verse}
 
-{needs_review: refrain, dernière phrase des deux lignes (les trois refrains) : le Bb est gravé entre 归 et 于, un peu plus près de 归 où il est posé ; à l'oreille il pourrait tomber sur 于}
 {start_of_chorus: 副歌 1/Refrain 1}
 [F]荣[Bb][Dm]耀，[C]荣耀，荣[F]耀[Bb]归于[Dm]真[C]神，   róng yào róng yào róng yào guī yú zhēn shén
 [F]荣[Bb][Dm]耀，[C]荣耀，荣[F]耀[Bb]归于[C]真[F]神！   róng yào róng yào róng yào guī yú zhēn shén
@@ -60,7 +61,6 @@
 [F/A]欢迎公义的太阳   huān yíng gōng yì de tài yáng
 [F]带来生命与亮光   dài lái shēng mìng yǔ liàng guāng
 [C]使人复活医人伤   shǐ rén fù huó yī rén shāng
-{needs_review: la partition grave 虚已撇下 (yǐ, « déjà ») ; écrit 虚己 (jǐ, « se dépouilla lui-même »), coquille probable}
 [F/A]虚己[Bb]撇下[C]他荣光   xū jǐ piē xià tā róng guāng
 [F/A]降生[Bb]救人[C]免死亡   jiàng shēng jiù rén miǎn sǐ wáng
 [Bb]降生使人[Gm]得重生   jiàng shēng shǐ rén dé chóng shēng
