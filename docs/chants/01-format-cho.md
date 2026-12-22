@@ -285,6 +285,7 @@ L'accord s'écrit **tel que gravé**, à l'orthographe près d'un même symbole 
 | 都交托 | dōu jiāo tuō |
 | 你名为 | nǐ míng wéi |
 | 心为我 | xīn wéi wǒ |
+| 天唱地和 | tiān chàng dì hè |
 
 ## Source
 
