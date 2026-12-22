@@ -390,7 +390,7 @@ async function tracer(page: Page, db: FakeDb, calques = 1) {
   await basculerAnnoter(page);
   await expect(calque(page)).toHaveCount(calques);
   const ecran = page.viewportSize()!;
-  // Sur une ligne de texte (le trait s'accroche au texte : un tracé à plus de 2 em de toute ligne est ignoré), la plus proche de 55 % de la hauteur.
+  // Sur une ligne de texte (le trait s'accroche au texte), la plus proche de 55 % de la hauteur.
   const y = await page.evaluate((cible) => {
     const lignes = [...document.querySelectorAll<HTMLElement>("[data-performance-mode] [data-trait-section]")].filter((e) => !e.closest("[aria-hidden=true]")).map((e) => e.getBoundingClientRect());
     lignes.sort((p, q) => Math.abs((p.top + p.bottom) / 2 - cible) - Math.abs((q.top + q.bottom) / 2 - cible));

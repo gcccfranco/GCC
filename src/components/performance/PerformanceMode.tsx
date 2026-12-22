@@ -1722,7 +1722,7 @@ export function PerformanceMode({
     for (const st of nouveau.strokes) {
       let traits = tableTraits.current.get(st);
       if (!traits) {
-        // shortcut: un tracé hors de toute ligne et de tout scan (en-tête, vide) ne s'ancre nulle part et se perd, à reprendre si on veut des traits libres sur la page.
+        // Page sans ligne ni scan : rien où s'accrocher, le tracé se perd.
         traits = ancrerTrace(st, racine, loupe);
         tableTraits.current.set(st, traits);
         neufs++;

@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState, useInsertionEffect } from "react";
-import { ancrer, ancrerSigne, decouper, estSigne, estTrait, projeter, projeterSigne, type Rect, type Repere } from "@/lib/annotations/ancres";
+import { ancrer, ancrerSigne, decouper, ecritEnMarge, ecritIci, estSigne, estTrait, projeter, projeterSigne, tenirEnMarge, type Rect, type Repere } from "@/lib/annotations/ancres";
 import type { AnnotationData, Stroke } from "@/lib/annotations/strokes";
 import type { ElementTrait, Signe, Trait } from "@/types/partition";
 
@@ -78,6 +78,81 @@ function caracterePlusProche(ligne: HTMLElement, x: number, y: number, mesure: M
 }
 
 const horsApercu = (el: Element) => !el.closest("[data-apercu-suivant]");
+/** Colonne de la page (`PageTexte`) et bloc du passage (`SectionView`) d'une ligne. */
+const colonneDe = (ligne: Element) => ligne.closest("[data-col-page]");
+const passageDe = (ligne: Element) => ligne.closest("[data-section]") ?? ligne;
+
+/** Boîtes de tout le texte d'un passage (paroles, accords, intitulé), rangée par rangée. */
+function boitesTexte(passage: Element, mesure: Mesure): Rect[] {
+  const out: Rect[] = [];
+  const w = document.createTreeWalker(passage, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (!(n as Text).data.trim()) continue;
+    const r = document.createRange();
+    r.selectNodeContents(n);
+    for (const b of r.getClientRects()) if (b.width > 1 && b.height > 1) out.push(mesure(b));
+  }
+  return out;
+}
+
+const union = (r: Rect[]): Rect => ({ left: Math.min(...r.map((b) => b.left)), top: Math.min(...r.map((b) => b.top)), right: Math.max(...r.map((b) => b.right)), bottom: Math.max(...r.map((b) => b.bottom)) });
+
+type Pose = { stroke: Stroke; ligne: HTMLElement; unite: number; origine: Origine };
+/** Les tracés accrochés à chaque passage de la page, notes de marge gardées chez elles (`tenirEnMarge`). */
+function tenirPassages(racine: HTMLElement, poses: Pose[], mesure: Mesure): Map<Stroke, Stroke> {
+  const out = new Map<Stroke, Stroke>();
+  if (!poses.length) return out;
+  const lignes = Array.from(racine.querySelectorAll<HTMLElement>("[data-trait-section]")).filter(horsApercu).map((el) => ({ el, r: mesure(el.getBoundingClientRect()) }));
+  const rects = lignes.map((l) => l.r);
+  const rang = new Map(lignes.map((l, i) => [l.el, i]));
+  // Une section sans ligne n'est pas un obstacle : un trait écrit dessus s'accroche à sa voisine (`decouper`).
+  const blocs = Array.from(new Set(lignes.map((l) => passageDe(l.el))), (el) => ({ el, colonne: colonneDe(el), r: mesure(el.getBoundingClientRect()) }));
+  // Une ligne d'accords seuls n'a pas de caractère où s'accrocher : le trait se lit depuis le début de la ligne, et sur ses
+  // accords il n'est pas en marge.
+  const accords = new Map<HTMLElement, Rect | null>();
+  const etendueAccords = (ligne: HTMLElement) => {
+    if (!accords.has(ligne)) {
+      const b = noeudsParoles(ligne).length ? [] : boitesTexte(ligne, mesure);
+      accords.set(ligne, b.length ? union(b) : null);
+    }
+    return accords.get(ligne)!;
+  };
+  // Une annotation recopiée (`ancrerSurPremiereLigne`) tient au début de la première ligne du chant sur la page, à n'importe
+  // quelle distance : elle garde sa place.
+  const premieres = new Map<string | undefined, HTMLElement>();
+  for (const { el } of lignes) if (!premieres.has(el.dataset.traitSlug)) premieres.set(el.dataset.traitSlug, el);
+  const recopiee = ({ ligne, origine: { slug, trait: { ancre } } }: Pose) => "car" in ancre && ancre.car === 0 && premieres.get(slug) === ligne;
+  const enMarge = (p: Pose) => {
+    const [[x, y]] = p.stroke.points;
+    const r = rects[rang.get(p.ligne)!];
+    if (recopiee(p) && (y < r.top - 2 * p.unite || y > r.bottom + 2 * p.unite)) return false;
+    const a = etendueAccords(p.ligne);
+    return a ? x < a.left - p.unite || x > a.right + p.unite || y < a.top - p.unite || y > a.bottom + p.unite : ecritEnMarge(p.origine.trait);
+  };
+  const parPassage = new Map<Element, Pose[]>();
+  for (const p of poses) {
+    const el = passageDe(p.ligne);
+    if (!parPassage.has(el)) parPassage.set(el, []);
+    parPassage.get(el)!.push(p);
+  }
+  for (const [el, siens] of parPassage) {
+    const colonne = colonneDe(el);
+    const siennes = union(rects.filter((_, i) => el.contains(lignes[i].el)));
+    const strokes = siens.map((p) => p.stroke);
+    const tenus = tenirEnMarge(strokes, siens.map(enMarge), {
+      lignes: siennes,
+      // Une colonne de droite vide ne compte pas : on y écrit librement, à la hauteur de la colonne de gauche.
+      limite: Math.min(...blocs.filter((b) => b.colonne !== colonne && b.r.left > siennes.left).map((b) => b.r.left)),
+      ecran: { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight },
+      autres: blocs.filter((b) => b.el !== el).map((b) => b.r),
+      ecrit: (i) => recopiee(siens[i]) || ecritIci(strokes[i].points, rects, rang.get(siens[i].ligne)!, estTrait(siens[i].origine.trait) ? 2 * siens[i].unite : Infinity),
+      textes: () => boitesTexte(el, mesure),
+      unite: siens[0].unite,
+    });
+    strokes.forEach((s, i) => out.set(s, tenus[i]));
+  }
+  return out;
+}
 
 /** Anciens → nouveau : un tracé écran (espace sans loupe) devient un ou plusieurs traits ancrés, un par ligne touchée.
  *  Un tracé qui commence sur l'image d'un scan s'ancre au scan ; sans ligne ni scan sous la page : rien (rendu vide). */
@@ -87,7 +162,8 @@ export function ancrerTrace(s: Stroke, racine: HTMLElement, loupe: Loupe): { slu
   const [x0, y0] = s.points[0];
   const dedans = (r: Rect) => x0 >= r.left && x0 <= r.right && y0 >= r.top && y0 <= r.bottom;
   const scans = Array.from(racine.querySelectorAll<HTMLElement>("[data-trait-scan]")).filter(horsApercu).map((el) => ({ el, r: mesure(el.getBoundingClientRect()) }));
-  const lignes = Array.from(racine.querySelectorAll<HTMLElement>("[data-trait-section]")).filter(horsApercu).map((el) => ({ el, r: mesure(el.getBoundingClientRect()) }));
+  const colonnes = new Map(Array.from(racine.querySelectorAll("[data-col-page]"), (el) => [el, mesure(el.getBoundingClientRect())]));
+  const lignes = Array.from(racine.querySelectorAll<HTMLElement>("[data-trait-section]")).filter(horsApercu).map((el) => ({ el, r: { ...mesure(el.getBoundingClientRect()), colonne: colonnes.get(colonneDe(el)!), cadre: mesure(passageDe(el).getBoundingClientRect()) } }));
   const surScan = scans.find((c) => dedans(c.r)) ?? (lignes.length ? undefined : scans[0]);
   if (surScan) {
     const { el, r } = surScan;
@@ -96,13 +172,9 @@ export function ancrerTrace(s: Stroke, racine: HTMLElement, loupe: Loupe): { slu
   }
   const out: { slug: string; trait: Trait | Signe }[] = [];
   for (const { ligne, points } of decouper(s.points, lignes.map((l) => l.r))) {
-    const { el, r } = lignes[ligne];
+    const { el } = lignes[ligne];
     const car = caracterePlusProche(el, points[0][0], points[0][1], mesure);
     const repere = repereTexte(el, car, mesure, loupe.zoom);
-    // shortcut: un morceau à plus de 2 em de sa ligne (en-tête, marge, page vide) n'est ancré nulle part et se perd, à reprendre si on veut des traits libres sur la page.
-    const loin = Math.min(...points.map(([, y]) => (y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0)));
-    // Un texte ou un tampon s'accroche à la ligne la plus proche, sans cette limite (AN-5).
-    if (!signe && loin > 2 * repere.unite) continue;
     const ancre = { section: el.dataset.traitSection ?? "", ligne: Number(el.dataset.traitLigne), car };
     out.push({ slug: el.dataset.traitSlug ?? "", trait: signe ? ancrerSigne({ ...s, points }, ancre, repere) : ancrer({ ...s, points } as Parameters<typeof ancrer>[0], ancre, repere) });
   }
@@ -193,6 +265,7 @@ export function useTraitsAncres({ racine, traits, actif, loupe }: { racine: () =
         const k = `${l.dataset.traitSlug}\n${l.dataset.traitScan}`;
         scans.set(k, [...(scans.get(k) ?? []), l]);
       }
+      const poses: Pose[] = [];
       for (const [slug, { miens, autres }] of Object.entries(traits)) {
         for (const [mien, liste] of [[true, miens], [false, autres]] as const) {
           for (const trait of liste.filter((e): e is Trait | Signe => estTrait(e) || estSigne(e))) {
@@ -204,13 +277,19 @@ export function useTraitsAncres({ racine, traits, actif, loupe }: { racine: () =
                 const r = mesure(cible.getBoundingClientRect());
                 repere = { x: r.left, y: r.top, unite: r.right - r.left };
               } else repere = repereTexte(cible, a.car, mesure, loupe.zoom);
-              if (!(repere.unite > 0)) continue;
+              if (!(repere.unite > 0) || !trait.points.length) continue;
               const stroke = trait.outil === "text" || trait.outil === "stamp" ? projeterSigne(trait, repere) : projeter(trait, repere);
-              strokes.push(stroke);
-              origines.set(stroke, { slug, trait, mien });
+              if ("scan" in a) { strokes.push(stroke); origines.set(stroke, { slug, trait, mien }); }
+              else poses.push({ stroke, ligne: cible, unite: repere.unite, origine: { slug, trait, mien } });
             }
           }
         }
+      }
+      const tenus = tenirPassages(el, poses, mesure);
+      for (const { stroke, origine } of poses) {
+        const tenu = tenus.get(stroke)!;
+        strokes.push(tenu);
+        origines.set(tenu, origine);
       }
     }
     // Les tracés sont en px de l'espace sans loupe ; la loupe est appliquée par le canvas.

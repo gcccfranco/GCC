@@ -3,24 +3,31 @@
 // l'image pour un scan 简谱. `Repere` = coin haut-gauche (px écran) du caractère ou de l'image, et l'unité en px écran.
 
 import type { ElementTrait, GenreTampon, Signe, TexteAncre, Tampon, Trait } from "@/types/partition";
-import type { Stroke, StrokeTool } from "./strokes";
+import { boiteSigne, type Stroke, type StrokeTool } from "./strokes";
 
 export type Rect = { left: number; top: number; right: number; bottom: number };
+/** Une ligne de paroles, la colonne de la page qui la porte (absente : une seule colonne) et le cadre de sa section. */
+export type LigneEcran = Rect & { colonne?: Pick<Rect, "left" | "right">; cadre?: Rect };
 export type Repere = { x: number; y: number; unite: number };
 type Point = [number, number];
 
-/** Découpe un tracé écran par ligne : chaque point va à la ligne qui le contient verticalement (à défaut, la plus
- *  proche ; à égalité verticale, la plus proche à l'horizontale : colonnes). Au changement de ligne, le point de
- *  jonction est repris dans les deux morceaux pour que le trait reste continu. */
-export function decouper(points: Point[], lignes: Rect[]): { ligne: number; points: Point[] }[] {
+const dedans = ([x, y]: Point, r: Rect) => x > r.left && x < r.right && y > r.top && y < r.bottom;
+
+/** Découpe un tracé écran par ligne : chaque point va d'abord à la colonne où il est (à défaut, la plus proche), puis à
+ *  la section dont le cadre le contient (sinon toutes), puis à la ligne qui le contient verticalement (à défaut, la plus
+ *  proche). La colonne passe devant : écrit dans le vide de la colonne de droite, un trait s'accrochait à la ligne de
+ *  même hauteur de la colonne de gauche. Au changement de ligne, le point de jonction est repris dans les deux morceaux
+ *  pour que le trait reste continu. */
+export function decouper(points: Point[], lignes: LigneEcran[]): { ligne: number; points: Point[] }[] {
   if (!lignes.length) return [];
   const dist = (v: number, a: number, b: number) => (v < a ? a - v : v > b ? v - b : 0);
   const choisir = ([x, y]: Point) => {
     let best = 0;
-    let bd: [number, number] = [Infinity, Infinity];
+    let bd = [Infinity, Infinity, Infinity, Infinity];
     lignes.forEach((r, i) => {
-      const d: [number, number] = [dist(y, r.top, r.bottom), dist(x, r.left, r.right)];
-      if (d[0] < bd[0] || (d[0] === bd[0] && d[1] < bd[1])) { best = i; bd = d; }
+      const d = [r.colonne ? dist(x, r.colonne.left, r.colonne.right) : 0, r.cadre && !dedans([x, y], r.cadre) ? 1 : 0, dist(y, r.top, r.bottom), dist(x, r.left, r.right)];
+      const k = d.findIndex((v, j) => v !== bd[j]);
+      if (k >= 0 && d[k] < bd[k]) { best = i; bd = d; }
     });
     return best;
   };
@@ -79,6 +86,112 @@ export function projeterSigne(t: Signe, r: Repere): Stroke {
     color: t.couleur,
     points: t.points.slice(0, 1).map(([x, y]) => [r.x + x * r.unite, r.y + y * r.unite]),
   };
+}
+
+/** Écrit à côté du texte (marge, vide sous la section) et non dessus : son premier point est à plus d'un em du caractère
+ *  le plus proche en largeur, ou à plus de deux en hauteur (au-delà de l'accord et de la rangée voisine). Lu sur le trait
+ *  enregistré, donc vrai là où il a été écrit, quelle que soit la page où il s'affiche. */
+export const ecritEnMarge = ({ points: [[x, y]] }: Pick<Trait, "points">): boolean => Math.abs(x) > 1 || Math.abs(y) > 2;
+
+/** Le tracé a-t-il pu être écrit là où il s'affiche ? Jusqu'au 21/12/2026, un tracé s'accrochait à la ligne de même hauteur,
+ *  même dans l'autre colonne, à `portee` px au plus (2 em ; sans limite pour un texte ou un tampon) : un titre entouré dans
+ *  la colonne de droite tient à une ligne de gauche. Vrai si cette règle donne `lignes[propre]` à chaque point (sauf le
+ *  dernier, partagé avec le morceau suivant), à 2 px près. Toujours vrai sur la page où il a été écrit. */
+export function ecritIci(points: Point[], lignes: Rect[], propre: number, portee: number): boolean {
+  const jeu = 2;
+  const dist = (v: number, a: number, b: number) => (v < a ? a - v : v > b ? v - b : 0);
+  const moi = lignes[propre];
+  const siens = points.length > 1 ? points.slice(0, -1) : points;
+  if (Math.min(...points.map(([, y]) => dist(y, moi.top, moi.bottom))) > portee + jeu) return false;
+  return siens.every(([x, y]) => {
+    const [dy, dx] = [dist(y, moi.top - jeu, moi.bottom + jeu), dist(x, moi.left - jeu, moi.right + jeu)];
+    return lignes.every((r, i) => {
+      const autre = dist(y, r.top + jeu, r.bottom - jeu);
+      return i === propre || autre > dy || (autre === dy && (dy > 0 || dist(x, r.left, r.right) >= dx));
+    });
+  });
+}
+
+/** Un passage de section à l'écran (px sans loupe) : ce qu'il faut pour garder une note de marge chez elle. */
+export type Passage = {
+  /** Étendue de ses lignes ; `right` = bord droit de la place où écrire. */
+  lignes: Rect;
+  /** Bord gauche de la colonne suivante (`Infinity` sans colonne à droite). */
+  limite: number;
+  ecran: Rect;
+  /** Les cadres des autres sections de la page. */
+  autres: Rect[];
+  /** Le tracé `i` a-t-il pu être écrit là où il s'affiche (`ecritIci`) ? Demandé seulement s'il tombe ailleurs. */
+  ecrit: (i: number) => boolean;
+  /** Boîtes du texte du passage (paroles, accords, intitulé), mesurées seulement s'il faut ramener une note. */
+  textes: () => Rect[];
+  /** Em des paroles. */
+  unite: number;
+};
+
+/** Garde les notes de marge d'un passage chez elles (`notes` : tracé par tracé, note de marge ou non). Une note écrite à
+ *  côté ou en dessous du texte suit sa ligne à la même distance ; sur une page plus étroite ou composée autrement, elle
+ *  tombait sur une autre section, sur la colonne voisine ou hors de l'écran. Celle-là seule est ramenée d'un bloc à droite
+ *  du texte de son passage, réduite si la place manque (de moitié au plus, sauf note plus large que la colonne ; un texte
+ *  ou un tampon garde sa taille, qui s'enregistrerait quand on le déplace). Un trait posé sur le texte ne bouge jamais, et
+ *  rien ne bouge sur la page où la note a été écrite. Affichage seulement : le trait enregistré ne change pas. */
+export function tenirEnMarge(strokes: Stroke[], notes: boolean[], { lignes, limite, ecran, autres, ecrit, textes, unite }: Passage): Stroke[] {
+  const signe = (s: Stroke) => s.tool === "text" || s.tool === "stamp";
+  const boites = strokes.map((s): Rect => {
+    if (signe(s)) return boiteSigne(s);
+    const [xs, ys] = [s.points.map((p) => p[0]), s.points.map((p) => p[1])];
+    return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
+  });
+  const horsEcran = (i: number) => {
+    // Un texte peut dépasser du bord là où il a été tapé : seul son point compte. Des lignes hors de l'écran gardent leurs notes.
+    const [[x, y]] = strokes[i].points;
+    const b = signe(strokes[i]) ? { left: x, top: y, right: x, bottom: y } : boites[i];
+    return b.right > Math.max(ecran.right, lignes.right) + 2 || b.bottom > Math.max(ecran.bottom, lignes.bottom) + 2 || b.left < Math.min(ecran.left, lignes.left) - 2 || b.top < Math.min(ecran.top, lignes.top) - 2;
+  };
+  const dehors = strokes.map(({ points: [[x, y]] }, i) => notes[i] && (horsEcran(i) || ((x >= limite || autres.some((r) => dedans([x, y], r))) && !ecrit(i))));
+  // Les tracés sont dans l'ordre d'écriture : un tracé plus récent que toutes les notes à ramener ne bouge pas avec elles
+  // et ne les pousse pas (on écrit à côté sans que rien ne saute).
+  const dernier = dehors.lastIndexOf(true);
+  if (dernier < 0) return strokes;
+  const ecart = (a0: number, a1: number, b0: number, b1: number) => Math.max(b0 - a1, a0 - b1);
+  // Une note = des traits à la même hauteur et proches.
+  const voisins = (i: number, j: number) => {
+    const [a, b] = [boites[i], boites[j]];
+    return ecart(a.top, a.bottom, b.top, b.bottom) <= 0.5 * unite && ((dehors[i] && dehors[j]) || ecart(a.left, a.right, b.left, b.right) <= 6 * unite);
+  };
+  const restants = new Set(strokes.map((_, i) => i).filter((i) => notes[i] && i <= dernier));
+  const ramenees: number[][] = [];
+  for (const depart of [...restants]) {
+    if (!restants.delete(depart)) continue;
+    const note = [depart];
+    for (const i of note) for (const j of [...restants]) if (voisins(i, j)) { restants.delete(j); note.push(j); }
+    if (note.some((i) => dehors[i])) ramenees.push(note);
+  }
+  const bougent = new Set(ramenees.flat());
+  const occupe = [...textes(), ...boites.filter((b, i) => i <= dernier && !bougent.has(i) && b.left < lignes.right)];
+  const poser = (note: number[]) => {
+    const [left, top] = [Math.min(...note.map((i) => boites[i].left)), Math.min(...note.map((i) => boites[i].top))];
+    const [l, h] = [Math.max(...note.map((i) => boites[i].right)) - left || 1, Math.max(...note.map((i) => boites[i].bottom)) - top || 1];
+    const haut = Math.max(lignes.top, Math.min(top, lignes.bottom - h));
+    const debut = Math.max(lignes.left, ...occupe.filter((m) => m.bottom > haut && m.top < haut + h).map((m) => m.right + unite / 2));
+    const k = note.length === 1 && signe(strokes[note[0]]) ? 1 : Math.min(1, Math.max(0.5, Math.min((lignes.right - debut) / l, (lignes.bottom - lignes.top) / h)), (lignes.right - lignes.left) / l);
+    const x0 = Math.max(lignes.left, Math.min(Math.max(left, debut), lignes.right - l * k));
+    const y0 = Math.max(lignes.top, Math.min(haut + (h * (1 - k)) / 2, lignes.bottom - h * k));
+    return { note, left, top, k, x0, y0, x1: x0 + l * k, y1: y0 + h * k };
+  };
+  // Deux notes qui se poseraient l'une sur l'autre reviennent ensemble, dans leur disposition d'origine.
+  let poses = ramenees.map(poser);
+  for (let a = 0; a < poses.length; a++) {
+    const b = poses.findIndex((q, i) => i > a && ecart(poses[a].x0, poses[a].x1, q.x0, q.x1) < 0 && ecart(poses[a].y0, poses[a].y1, q.y0, q.y1) < 0);
+    if (b < 0) continue;
+    poses = [poser([...poses[a].note, ...poses[b].note]), ...poses.filter((_, i) => i !== a && i !== b)];
+    a = -1;
+  }
+  const out = [...strokes];
+  for (const { note, left, top, k, x0, y0 } of poses) {
+    for (const i of note) out[i] = { ...strokes[i], size: signe(strokes[i]) ? strokes[i].size : strokes[i].size * k, points: strokes[i].points.map(([x, y]) => [x0 + (x - left) * k, y0 + (y - top) * k] as Point) };
+  }
+  return out;
 }
 
 const ancreConnue = (a: Record<string, unknown> | null | undefined): boolean => !!a && (a.scan === true ? typeof a.image === "number" : typeof a.section === "string" && typeof a.ligne === "number" && typeof a.car === "number");

@@ -998,7 +998,7 @@ test("(z) un « ff » posé loin du texte (à plus de 2 em sous la dernière lig
   const db = await ouvrirLouange(page, undefined, "1.6"); // texte grand : la dernière page est entamée à peine, même à 1 440 px
   await basculerAnnoter(page);
   while (await bouton(page, "Page suivante").isEnabled()) await bouton(page, "Page suivante").click();
-  // Sous la dernière ligne de la page : plus loin qu'un trait ne s'accroche (2 em). Les bords de l'écran sont des onglets de page.
+  // Sous la dernière ligne de la page, à plus de 2 em. Les bords de l'écran sont des onglets de page.
   const { x, y, em } = await onStage(page, "[data-trait-section]").evaluateAll((ls) => ({
     x: ls[0].getBoundingClientRect().left + 60,
     y: Math.max(...ls.map((l) => l.getBoundingClientRect().bottom)),

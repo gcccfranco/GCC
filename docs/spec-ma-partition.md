@@ -187,6 +187,42 @@ scan 简谱, l'ancre est le scan (coordonnées de l'image). Le format garde les 
   « Garder une copie » (ils restent sur la page de setlist).
 - Le mode louange montre aussi les signes de MP-2 (filet, double filet, souligné), laissés de côté en MP-2.
 
+### Notes de marge et colonnes (21/12/2026)
+
+**Constat de Timothée** (trois captures du 21/12, « Gloire à Dieu », Mac et iPad couché) : une note « Bb/C Bb F C »
+écrite à la main se pose sur le pré-refrain, sur le post-refrain ou à cheval entre deux colonnes, et sort de l'écran.
+
+**Cause** : `decouper` cherchait d'abord la ligne à la même hauteur, la colonne seulement ensuite. Une note écrite dans un
+vide de la colonne de droite (sous la dernière section, entre deux cadres) s'accrochait donc à la ligne de gauche de même
+hauteur, à plus de 20 em d'elle ; sur une page composée autrement, elle suivait cette ligne à cette distance.
+
+**Correction** :
+- **Au tracé** : la colonne d'abord (`[data-col-page]`), la section dont le cadre contient le point, puis la ligne la plus
+  proche.
+- **À l'affichage** (`tenirEnMarge`, `src/lib/annotations/ancres.ts`) : une note écrite à côté du texte (`ecritEnMarge`)
+  qui tomberait dans une autre section, dans la colonne voisine ou hors de l'écran est ramenée d'un bloc à droite du
+  texte de son passage, réduite si la place manque. Rien ne se réécrit dans la base.
+- **Ce qui ne bouge jamais** : un trait posé sur le texte ou sur ses accords ; tout tracé sur la page où il a été écrit,
+  même accroché autrefois à la ligne de l'autre colonne (`ecritIci` refait le calcul de l'ancienne règle) ; une annotation
+  recopiée (MP-6), qui tient au début de la première ligne du chant sur la page ; un tracé écrit après la note ramenée.
+
+**Décisions déléguées (session, 21/12)**, à corriger par Timothée d'un mot :
+- **Plus de limite de 2 em pour les traits** : au-delà, un trait disparaissait dès le stylet levé. Il s'accroche à la ligne
+  la plus proche de sa colonne, comme les textes et les tampons depuis AN-5.
+- **Réduction de moitié au plus** (sauf note plus large que la colonne) : en dessous, l'écriture ne se lit plus. Un texte
+  tapé ou un tampon garde sa taille : elle s'enregistrerait dès qu'on le déplace.
+- **Inchangé** : une note se montre à chaque passage de sa section (décision de Timothée du 11/11, confirmée le 21/11).
+
+**Limites** :
+- Une note mal accrochée avant le 21/12 garde sa place sur l'écran où elle a été écrite ; ailleurs, elle se lit à côté de la
+  ligne où elle est accrochée, pas de celle qu'on visait (cette place n'est pas enregistrée). La gommer et la réécrire la
+  remet sur la bonne section.
+- Une telle note qui tombe, sur un autre écran, à la hauteur d'un titre ou entre deux cadres ne se distingue pas d'un titre
+  entouré à cet endroit : elle y reste.
+- Si la ligne remplit la largeur (téléphone, 中文 sur tablette debout), la note réduite couvre la fin de sa propre ligne.
+- Une annotation recopiée, lue sur un écran d'une autre taille, peut être ramenée comme une note.
+- Scans 简谱 : inchangés.
+
 ### Ce qui ne change pas
 
 Export PDF (gelé), couleurs gelées, logo ; l'item de setlist et `contentOverride` ; les réglages par appareil autres
@@ -530,3 +566,11 @@ Format : `passage` est facultatif, une version ancienne du site l'ignore et mont
   déjà validés en UP-4/UP-5 apparaissent). Hors diff, vu par le relecteur : `rappel-ordre-joue:423` (trait de la
   page 2 après rechargement) rouge sur ordinateur et tablette, déjà rouge sur la base 415151e6. **Restes** : interface
   en 中文 du mode louange non capturée (« 副歌 · 第2次 ») ; badge de l'en-tête d'un scan 简谱 (`PageScan.tsx`) non posé.
+- 21/12/2026 : **notes de marge et colonnes** (constat de Timothée, § « Notes de marge et colonnes »), sur la branche
+  `affichage-mode-louange`. Code : `decouper`, `ecritEnMarge`, `ecritIci` et `tenirEnMarge` (`src/lib/annotations/ancres.ts`),
+  `ancrerTrace` et `tenirPassages` (`useTraitsAncres.ts`). Aucune écriture nouvelle, `firestore.rules` intact. Nouvelle
+  spec `annotations-colonnes` (FR et ZH, dans `SPECS_GRAND_ECRAN`). **Tests** : specs voisines sur les cinq
+  dispositions, 1 019 passés, 62 ignorés, 5 échecs, tous `louange-sections-uniques:301`, déjà rouge sans ce lot (il attend
+  encore le rôle « Présidence », retiré par `151c1e62`). `ma-partition-traits` (b) est instable en tablette couchée (1 essai
+  sur 20 sans ce lot aussi). `annotations-colonnes` passe aussi avec la Navigation 2.0, regardée à l'œil sous Chromium. Relu en
+  fin de lot : six constats, corrigés ou écrits dans les limites. **Restes** : simulateur iOS non fait (session cloud).

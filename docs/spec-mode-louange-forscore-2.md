@@ -565,7 +565,8 @@ MP-1 à MP-5 (faits) ; **PU-4 à PU-6 finis** (`PerformanceMode.tsx`, « Je joue
   la couleur des icônes telle que FS-A la garde déjà (4,5:1, plus strict que les 3:1 de la planche ; même couleur que les
   autres icônes du mode).
 - **Signes posés loin du texte** : un texte ou un tampon s'accroche à la ligne la plus proche dans la colonne, sans la
-  limite des 2 em des traits (un « ff » se pose souvent dans la marge) ; les traits gardent la limite.
+  limite des 2 em des traits (un « ff » se pose souvent dans la marge) ; les traits gardent la limite (levée pour
+  les traits aussi le 21/12/2026 : `spec-ma-partition.md`, « Notes de marge et colonnes »).
 - **Compatibilité du format** : `traitsValides` garde tel quel (objet opaque) un élément qu'il ne connaît pas et le
   réécrit à l'enregistrement ; il garde aussi les champs inconnus d'un trait connu. Motif : une version plus ancienne
   (copie en cache du service worker) qui réécrit la liste ne doit pas effacer les tampons ni la transparence. Fait en

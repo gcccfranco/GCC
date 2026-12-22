@@ -117,6 +117,8 @@ const SPECS_GRAND_ECRAN = [
   /ma-partition-traits\.spec\.ts/,
   // Annotations façon forScore, AN-3a (docs/spec-mode-louange-forscore-2.md) : la barre d'annotation attachée à la place de la barre de titre (deux barres au téléphone) sur les quatre dispositions.
   /annotations-forscore\.spec\.ts/,
+  // Notes de marge (docs/spec-ma-partition.md, 21/12/2026) : un trait reste dans la colonne de sa section, sur les quatre dispositions et à 1 440 px.
+  /annotations-colonnes\.spec\.ts/,
   // Lot pupitre, T1 (docs/spec-exemples-usage.md) : partitions pleine largeur en volet unique, vue Liste à 720 px, étiquettes de section, 简谱 ; deux volets inchangés.
   /pupitre-partitions\.spec\.ts/,
   // Lot CL, CL-1 (docs/spec-corrections-louange.md) : la vue Partitions, scan 简谱 en une colonne à toutes les largeurs (1 440 compris), calque calé sur l'image (JV-3 retiré).
