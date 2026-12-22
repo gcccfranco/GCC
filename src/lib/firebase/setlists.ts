@@ -1,5 +1,9 @@
+<<<<<<< HEAD
 import { delaiMax } from "@/lib/delaiMax";
 import { auth } from "@/lib/firebase/config";
+=======
+import { auth, FIREBASE_PROJECT_ID } from "@/lib/firebase/config";
+>>>>>>> 45ebfbdb (feat: add Docker support and Firebase configuration for GCCLouange application)
 import { SERVICE_LIEUX } from "@/types/user";
 import { BACK_OFFICE } from "@/lib/backOffice";
 import type { FSSetlist } from "@/types/setList";
@@ -33,7 +37,7 @@ export const FETE_CATEGORIES = ["Noël", "Pâques"] as const;
 // Using the REST API instead of the Firebase SDK to avoid WebChannel
 // connectivity issues in certain browser environments.
 
-export const FS_BASE = "https://firestore.googleapis.com/v1/projects/gcclouange/databases/(default)/documents";
+export const FS_BASE = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents`;
 
 export async function authHeader(): Promise<Record<string, string>> {
   if (!auth.currentUser) return {};
@@ -493,8 +497,13 @@ export async function updateSetlist(
     updatedAt: { timestampValue: new Date().toISOString() },
     majLe: { timestampValue: new Date().toISOString() },
   };
+<<<<<<< HEAD
   const docName = `projects/gcclouange/databases/(default)/documents/setlists/${id}`;
   const mask = [...Object.keys(data), "updatedAt", "majLe"]
+=======
+  const docName = `projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/setlists/${id}`;
+  const mask = [...Object.keys(data), "updatedAt"]
+>>>>>>> 45ebfbdb (feat: add Docker support and Firebase configuration for GCCLouange application)
     .map((f) => `updateMask.fieldPaths=${encodeURIComponent(f)}`)
     .join("&");
   const res = await withTimeout(

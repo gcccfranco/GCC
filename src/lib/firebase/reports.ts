@@ -8,6 +8,7 @@ import {
   type RawDoc,
 } from "./setlists";
 import { versDate } from "@/lib/utils/formatDate";
+import { FIREBASE_PROJECT_ID } from "./config";
 import type { Report, ReportKind, ReportStatus } from "@/types/report";
 import { viderGardesTableau } from "@/lib/tableauDeBord/gardes";
 
@@ -63,7 +64,7 @@ export async function compterEnAttente(collectionId: "reports" | "songProposals"
 
 export async function setReportStatus(id: string, status: ReportStatus): Promise<void> {
   const headers = await authHeader();
-  const docName = `projects/gcclouange/databases/(default)/documents/reports/${id}`;
+  const docName = `projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/reports/${id}`;
   const res = await fetch(`${FS_BASE}/reports/${id}?updateMask.fieldPaths=status`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", ...headers },
