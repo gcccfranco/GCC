@@ -1,0 +1,224 @@
+{
+  "exportedAt": "2026-12-22T22:58:50.466Z",
+  "projectId": "gcclouange",
+  "format": "ndjson",
+  "files": [
+    {
+      "source": "annotations",
+      "kind": "collection",
+      "documents": 147,
+      "expected": 147,
+      "ndjson": "annotations.ndjson"
+    },
+    {
+      "source": "backOffice",
+      "kind": "collection",
+      "documents": 1,
+      "expected": 1,
+      "ndjson": "backOffice.ndjson"
+    },
+    {
+      "source": "config",
+      "kind": "collection",
+      "documents": 1,
+      "expected": 1,
+      "ndjson": "config.ndjson"
+    },
+    {
+      "source": "coursProgres",
+      "kind": "collection",
+      "documents": 2,
+      "expected": 2,
+      "ndjson": "coursProgres.ndjson"
+    },
+    {
+      "source": "equipes",
+      "kind": "collection",
+      "documents": 13,
+      "expected": 13,
+      "ndjson": "equipes.ndjson"
+    },
+    {
+      "source": "evenements",
+      "kind": "collection",
+      "documents": 2,
+      "expected": 2,
+      "ndjson": "evenements.ndjson"
+    },
+    {
+      "source": "groupes",
+      "kind": "collection",
+      "documents": 3,
+      "expected": 3,
+      "ndjson": "groupes.ndjson"
+    },
+    {
+      "source": "harmonie",
+      "kind": "collection",
+      "documents": 0,
+      "expected": 0,
+      "ndjson": "harmonie.ndjson"
+    },
+    {
+      "source": "notifLog",
+      "kind": "collection",
+      "documents": 2430,
+      "expected": 2430,
+      "ndjson": "notifLog.ndjson"
+    },
+    {
+      "source": "notifPrefs",
+      "kind": "collection",
+      "documents": 70,
+      "expected": 70,
+      "ndjson": "notifPrefs.ndjson"
+    },
+    {
+      "source": "notifications",
+      "kind": "collection",
+      "documents": 1312,
+      "expected": 1312,
+      "ndjson": "notifications.ndjson"
+    },
+    {
+      "source": "onboarding",
+      "kind": "collection",
+      "documents": 69,
+      "expected": 69,
+      "ndjson": "onboarding.ndjson"
+    },
+    {
+      "source": "partitions",
+      "kind": "collection",
+      "documents": 26,
+      "expected": 26,
+      "ndjson": "partitions.ndjson"
+    },
+    {
+      "source": "petitDej",
+      "kind": "collection",
+      "documents": 20,
+      "expected": 20,
+      "ndjson": "petitDej.ndjson"
+    },
+    {
+      "source": "planningReleases",
+      "kind": "collection",
+      "documents": 6,
+      "expected": 6,
+      "ndjson": "planningReleases.ndjson"
+    },
+    {
+      "source": "plannings",
+      "kind": "collection",
+      "documents": 0,
+      "expected": 0,
+      "ndjson": "plannings.ndjson"
+    },
+    {
+      "source": "programmes",
+      "kind": "collection",
+      "documents": 2,
+      "expected": 2,
+      "ndjson": "programmes.ndjson"
+    },
+    {
+      "source": "pushSubscriptions",
+      "kind": "collection",
+      "documents": 43,
+      "expected": 43,
+      "ndjson": "pushSubscriptions.ndjson"
+    },
+    {
+      "source": "reports",
+      "kind": "collection",
+      "documents": 72,
+      "expected": 72,
+      "ndjson": "reports.ndjson"
+    },
+    {
+      "source": "reservations",
+      "kind": "collection",
+      "documents": 10,
+      "expected": 10,
+      "ndjson": "reservations.ndjson"
+    },
+    {
+      "source": "setlists",
+      "kind": "collection",
+      "documents": 208,
+      "expected": 208,
+      "ndjson": "setlists.ndjson"
+    },
+    {
+      "source": "songProposals",
+      "kind": "collection",
+      "documents": 15,
+      "expected": 15,
+      "ndjson": "songProposals.ndjson"
+    },
+    {
+      "source": "surveyResponses",
+      "kind": "collection",
+      "documents": 6,
+      "expected": 6,
+      "ndjson": "surveyResponses.ndjson"
+    },
+    {
+      "source": "usage",
+      "kind": "collection",
+      "documents": 2,
+      "expected": 2,
+      "ndjson": "usage.ndjson"
+    },
+    {
+      "source": "users",
+      "kind": "collection",
+      "documents": 74,
+      "expected": 74,
+      "ndjson": "users.ndjson"
+    },
+    {
+      "source": "creneaux",
+      "kind": "group",
+      "documents": 12,
+      "expected": 12,
+      "ndjson": "group__creneaux.ndjson"
+    },
+    {
+      "source": "dimanches",
+      "kind": "group",
+      "documents": 58,
+      "expected": 58,
+      "ndjson": "group__dimanches.ndjson"
+    },
+    {
+      "source": "history",
+      "kind": "group",
+      "documents": 308,
+      "expected": 308,
+      "ndjson": "group__history.ndjson"
+    },
+    {
+      "source": "inscriptions",
+      "kind": "group",
+      "documents": 6,
+      "expected": 6,
+      "ndjson": "group__inscriptions.ndjson"
+    },
+    {
+      "source": "rejets",
+      "kind": "group",
+      "documents": 1,
+      "expected": 1,
+      "ndjson": "group__rejets.ndjson"
+    },
+    {
+      "source": "versions",
+      "kind": "group",
+      "documents": 17,
+      "expected": 17,
+      "ndjson": "group__versions.ndjson"
+    }
+  ]
+}
