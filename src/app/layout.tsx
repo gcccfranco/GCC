@@ -28,6 +28,10 @@ export const metadata: Metadata = {
     // retirer, et que Timothée n'a pas voulu (21/09/2026). Repli assumé.
     statusBarStyle: "default",
   },
+  icons: {
+    icon: "/icon.png",
+    apple: "/apple-icon.png",
+  },
   formatDetection: { telephone: false },
 };
 
