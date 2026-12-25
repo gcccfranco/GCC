@@ -1,5 +1,5 @@
 {
-  "genereLe": "2026-12-21T14:34:10.104Z",
+  "genereLe": "2026-12-25T01:23:15.810Z",
   "fiches": [
     {
       "id": "substitutions/2m7-pour-4",
@@ -2407,6 +2407,7 @@
         "向主欢呼",
         "向我的神献上感谢",
         "君王就在这里",
+        "听啊！天使高声唱",
         "和散那",
         "哦十字架",
         "唯有耶稣",
@@ -4267,6 +4268,56 @@
           "slug": "君王就在这里",
           "section": "chorus-3-2",
           "nom": "副歌/Refrain"
+        },
+        {
+          "slug": "听啊！天使高声唱",
+          "section": "intro-1-0",
+          "nom": "前奏/Intro (x2)"
+        },
+        {
+          "slug": "听啊！天使高声唱",
+          "section": "verse-2-1",
+          "nom": "主歌 1/Couplet 1"
+        },
+        {
+          "slug": "听啊！天使高声唱",
+          "section": "chorus-3-2",
+          "nom": "副歌 1/Refrain 1"
+        },
+        {
+          "slug": "听啊！天使高声唱",
+          "section": "intro-4-3",
+          "nom": "间奏 1/Interlude 1"
+        },
+        {
+          "slug": "听啊！天使高声唱",
+          "section": "verse-5-4",
+          "nom": "主歌 2/Couplet 2"
+        },
+        {
+          "slug": "听啊！天使高声唱",
+          "section": "chorus-6-5",
+          "nom": "副歌 2/Refrain 2"
+        },
+        {
+          "slug": "听啊！天使高声唱",
+          "section": "intro-7-6",
+          "nom": "间奏 2/Interlude 2"
+        },
+        {
+          "slug": "听啊！天使高声唱",
+          "section": "verse-8-7",
+          "nom": "主歌 3/Couplet 3"
+        },
+        {
+          "slug": "听啊！天使高声唱",
+          "section": "chorus-9-8",
+          "nom": "副歌 3/Refrain 3"
+        },
+        {
+          "slug": "听啊！天使高声唱",
+          "section": "outro-10-9",
+          "nom": "尾声/Final"
         },
         {
           "slug": "和散那",
@@ -12035,6 +12086,7 @@
         "使命",
         "只需要你",
         "向主欢呼",
+        "听啊！天使高声唱",
         "如鹰展翅上腾",
         "恒久恒久以前",
         "我已得自由",
@@ -12619,6 +12671,26 @@
           "slug": "向主欢呼",
           "section": "chorus-3-2",
           "nom": "副歌/Refrain"
+        },
+        {
+          "slug": "听啊！天使高声唱",
+          "section": "intro-1-0",
+          "nom": "前奏/Intro (x2)"
+        },
+        {
+          "slug": "听啊！天使高声唱",
+          "section": "intro-4-3",
+          "nom": "间奏 1/Interlude 1"
+        },
+        {
+          "slug": "听啊！天使高声唱",
+          "section": "intro-7-6",
+          "nom": "间奏 2/Interlude 2"
+        },
+        {
+          "slug": "听啊！天使高声唱",
+          "section": "outro-10-9",
+          "nom": "尾声/Final"
         },
         {
           "slug": "如鹰展翅上腾",

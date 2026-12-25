@@ -27,17 +27,6 @@ export async function loadAnnotation(
   return data.strokes ?? null;
 }
 
-<<<<<<< HEAD
-/** Supprime l'ancien document d'annotation (repris dans ma partition). */
-export async function deleteAnnotation(userId: string, setlistId: string, pageKey: string): Promise<void> {
-  const headers = await authHeader();
-  const res = await fetch(`${FS_BASE}/annotations/${encodeURIComponent(docId(userId, setlistId, pageKey))}`, {
-    method: "DELETE",
-    headers,
-    signal: delaiMax(10_000),
-  });
-  if (!res.ok && res.status !== 404) throw new Error(`Annotation non supprimée (HTTP ${res.status})`);
-=======
 export async function saveAnnotation(
   _userId: string,
   setlistId: string,
@@ -68,5 +57,4 @@ export async function deleteAnnotation(
     { method: "DELETE" },
   );
   await checkPostgresApi(res);
->>>>>>> df5223d5 (Ton message de commit)
 }

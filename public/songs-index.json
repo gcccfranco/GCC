@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T14:34:08.115Z",
+  "generatedAt": "2026-12-25T01:23:14.556Z",
   "songs": [
     {
       "slug": "abba-pere",
@@ -11605,7 +11605,7 @@
       "appleMusicUrl": null,
       "hasJianpu": false,
       "jianpuKey": null,
-      "ajouteLe": "2026-12-20",
+      "ajouteLe": "2026-11-12",
       "sections": [
         {
           "id": "verse-1",
@@ -12600,6 +12600,87 @@
           "name": "主歌 1/Couplet 1",
           "type": "verse",
           "number": "1"
+        }
+      ]
+    },
+    {
+      "slug": "听啊！天使高声唱",
+      "title": "听啊！天使高声唱",
+      "titlePinyin": "Tīng a tiān shǐ gāo shēng chàng",
+      "artist": "HTBB 敬拜",
+      "language": "zh",
+      "originalKey": "F",
+      "recommendedKey": null,
+      "tempo": 124,
+      "themes": [
+        "noel",
+        "adoration"
+      ],
+      "youtubeUrl": "https://www.youtube.com/watch?v=Rdw__oJlxOQ",
+      "spotifyUrl": null,
+      "appleMusicUrl": null,
+      "hasJianpu": false,
+      "jianpuKey": null,
+      "ajouteLe": "2026-12-22",
+      "sections": [
+        {
+          "id": "intro-1",
+          "name": "前奏/Intro (x2)",
+          "type": "intro",
+          "suffix": "(x2)"
+        },
+        {
+          "id": "verse-2",
+          "name": "主歌 1/Couplet 1",
+          "type": "verse",
+          "number": "1"
+        },
+        {
+          "id": "chorus-3",
+          "name": "副歌 1/Refrain 1",
+          "type": "chorus",
+          "number": "1"
+        },
+        {
+          "id": "intro-4",
+          "name": "间奏 1/Interlude 1",
+          "type": "intro",
+          "number": "1"
+        },
+        {
+          "id": "verse-5",
+          "name": "主歌 2/Couplet 2",
+          "type": "verse",
+          "number": "2"
+        },
+        {
+          "id": "chorus-6",
+          "name": "副歌 2/Refrain 2",
+          "type": "chorus",
+          "number": "2"
+        },
+        {
+          "id": "intro-7",
+          "name": "间奏 2/Interlude 2",
+          "type": "intro",
+          "number": "2"
+        },
+        {
+          "id": "verse-8",
+          "name": "主歌 3/Couplet 3",
+          "type": "verse",
+          "number": "3"
+        },
+        {
+          "id": "chorus-9",
+          "name": "副歌 3/Refrain 3",
+          "type": "chorus",
+          "number": "3"
+        },
+        {
+          "id": "outro-10",
+          "name": "尾声/Final",
+          "type": "outro"
         }
       ]
     },

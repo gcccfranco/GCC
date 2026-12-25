@@ -1,9 +1,5 @@
-<<<<<<< HEAD
-import { delaiMax } from "@/lib/delaiMax";
-import { auth } from "@/lib/firebase/config";
-=======
 import { auth, FIREBASE_PROJECT_ID } from "@/lib/firebase/config";
->>>>>>> 45ebfbdb (feat: add Docker support and Firebase configuration for GCCLouange application)
+import { delaiMax } from "../delaiMax";
 import { SERVICE_LIEUX } from "@/types/user";
 import { BACK_OFFICE } from "@/lib/backOffice";
 import type { FSSetlist } from "@/types/setList";
@@ -372,28 +368,11 @@ export async function createSetlist(
   return result.id;
 }
 
+
 export async function updateSetlist(
   id: string,
   data: Partial<Omit<FSSetlist, "id" | "createdAt">>
 ): Promise<void> {
-<<<<<<< HEAD
-  const headers = await authHeader();
-  const fields = {
-    ...toFsFields(data as Record<string, unknown>),
-    updatedAt: { timestampValue: new Date().toISOString() },
-    majLe: { timestampValue: new Date().toISOString() },
-  };
-<<<<<<< HEAD
-  const docName = `projects/gcclouange/databases/(default)/documents/setlists/${id}`;
-  const mask = [...Object.keys(data), "updatedAt", "majLe"]
-=======
-  const docName = `projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/setlists/${id}`;
-  const mask = [...Object.keys(data), "updatedAt"]
->>>>>>> 45ebfbdb (feat: add Docker support and Firebase configuration for GCCLouange application)
-    .map((f) => `updateMask.fieldPaths=${encodeURIComponent(f)}`)
-    .join("&");
-=======
->>>>>>> df5223d5 (Ton message de commit)
   const res = await withTimeout(
     fetchSetlistsApi(`/${encodeURIComponent(id)}`, {
       method: "PATCH",
@@ -404,7 +383,7 @@ export async function updateSetlist(
     "Délai dépassé — vérifie ta connexion internet et réessaie.",
   );
 
-  viderCacheSetlists(); // même en cas d'échec : l'écriture a pu passer
+  viderCacheSetlists();
   await checkSetlistsApi(res);
 }
 
