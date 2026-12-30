@@ -1,5 +1,6 @@
 import { nextUid } from "@/lib/uid";
 import { ordreJoue } from "@/lib/chordpro/structure";
+import { distinguerPassages } from "@/lib/setlist/sectionOrigins";
 import { parseChordPro } from "@/lib/chordpro/parser";
 import { decalerModulations } from "@/lib/transpose";
 import type { JianpuChords, SetlistItem, SectionNuance } from "@/types/setList";
@@ -182,7 +183,7 @@ function toFormItem(
   adapted: { contentOverride?: string | null; sectionOrigins?: Record<string, string>; jianpuChords?: JianpuChords } = {}
 ): FormItem {
   const allSections = itemSections(song, adapted.contentOverride);
-  const orderedSections: SectionSummary[] = ordreJoue(allSections, structureOverride);
+  const orderedSections: SectionSummary[] = ordreJoue(allSections, distinguerPassages(structureOverride));
   const occ: Record<string, number> = {};
   return {
     uid: nextUid(),

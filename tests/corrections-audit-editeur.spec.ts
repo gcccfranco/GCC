@@ -309,3 +309,22 @@ test("n° 170 : le chant ajouté après une proposition insérée se place aprè
   await boutonAjouter(page, "Béni soit Ton Nom").click();
   await expect.poll(() => items(db).map((i) => i.songSlug || i.type), { timeout: 10_000 }).toEqual(["abba-pere", "proposition", "beni-soit-ton-nom", "一生爱你"]);
 });
+
+test("n° 214, ancienne setlist dont l'ordre est écrit sans rang : ✕ et une note ne touchent qu'un passage", async ({ page }) => {
+  const structureOverride = ["verse-2", "chorus-3", "verse-5", "chorus-3"];
+  const db = await ouvrir(page, setlist([ligne({ songSlug: "abba-pere", position: 1, structureOverride, sectionNotes: { "chorus-3": "Tout doux" } })]));
+  const [f] = buildFormItems(items(db), MAP) as FormItem[];
+  expect(new Set(f.sectionItems.map((s) => s.uid)).size).toBe(4);
+  expect(f.sectionItems.map((s) => s.note)).toEqual(["", "Tout doux", "", "Tout doux"]);
+  // Retirer le deuxième refrain garde le premier, avec sa note.
+  const [ecrit] = buildSetlistItems([{ ...f, sectionItems: f.sectionItems.filter((s) => s.uid !== f.sectionItems[3].uid) }]);
+  const [relu] = buildFormItems([ecrit], MAP) as FormItem[];
+  expect(relu.sectionItems.map((s) => [s.sectionId, s.note])).toEqual([["verse-2", ""], ["chorus-3", "Tout doux"], ["verse-5", ""]]);
+  // À l'écran : un ✕ ne retire qu'un refrain.
+  await reglerElement(page, "Abba Père");
+  const refrains = volet(page).getByRole("button", { name: /^Refrain, étape/ });
+  await expect(refrains).toHaveCount(2);
+  await refrains.last().click();
+  await volet(page).getByRole("button", { name: /^Retirer l'étape Refrain/ }).click();
+  await expect(refrains).toHaveCount(1);
+});

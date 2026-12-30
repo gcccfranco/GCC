@@ -63,8 +63,8 @@ simulateur »), sur `sous-domaines` ; rien vers `main`. 71 constats de l'audit d
 
 ## Reste ouvert
 
-- **214, éditeur de setlist** : une ancienne setlist dont l'ordre est écrit sans rang garde ce défaut dans l'éditeur
-  (`Reglages.tsx`) ; elle se corrige en réenregistrant l'ordre.
+- Rien : le n° 214 est corrigé aussi dans l'éditeur (30/12) ; une ancienne setlist y reçoit ses rangs à l'ouverture, et
+  s'écrit avec eux au premier enregistrement.
 
 ## À revoir sur l'iPhone et l'iPad
 
