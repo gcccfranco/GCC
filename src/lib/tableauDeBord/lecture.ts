@@ -77,7 +77,7 @@ function lectureGardee<T>(lire: (cle: string) => Promise<T>): (cle: string) => P
 export const lireEvenements: (today: string) => Promise<Evenement[]> = lectureGardee(() => listEvenements(false));
 
 /** Tous les profils : `listProfiles` est gardée 10 min par elle-même (lot LF, docs/spec-lectures-firestore.md). */
-export const lireProfils = () => listProfiles({ strict: true });
+export const lireProfils = () => listProfiles();
 
 /** Signalements et propositions de chants en attente (admins), lus une fois pour la pastille de Messages et pour À faire. */
 export const lireEnAttente: (uid: string) => Promise<{ signalements: number; propositions: number }> = lectureGardee(async () => {

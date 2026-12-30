@@ -39,20 +39,18 @@ async function ouvrirLigne(page: Page, i: Record<string, unknown>, passage: stri
 const partition = (slug: string) => `partitions/${PIANO.uid}__${slug}`;
 
 test("324 · un accord changé dans une ligne transposée : les autres gardent l'écriture du chant", async ({ page }) => {
-  const source = readFileSync("content/songs/abba-pere.cho", "utf8");
-  // En Bb, F#m s'affiche Gm ; relu depuis Bb sans mémoire il pourrait s'écrire autrement.
-  const { db, ligne, feuille } = await ouvrirLigne(page, item("abba-pere", { keyOverride: "Bb" }), "chorus-3-2");
+  // Joué en C, C#dim s'affiche G#dim ; relu depuis C, il revenait en Dbdim.
+  const slug = "我能给你什么";
+  const { db, ligne, feuille } = await ouvrirLigne(page, item(slug, { keyOverride: "C" }), "chorus-4-3");
   await ligne(0).click();
-  await expect(feuille).toBeVisible();
-  await feuille.getByRole("button", { name: "Eb", exact: true }).first().click();
-  await feuille.getByRole("button", { name: "7", exact: true }).click();
+  await feuille.getByRole("button", { name: "Am7", exact: true }).first().click();
+  await feuille.getByRole("button", { name: "m", exact: true }).click();
   await feuille.getByRole("button", { name: "Valider l'accord" }).click();
   await feuille.getByRole("button", { name: "Valider", exact: true }).click();
-  await expect.poll(() => db.doc(partition("abba-pere"))?.content).toBeTruthy();
-  const accords = (t: string) => new Set([...t.matchAll(/\[([^\]]+)\]/g)].map((m) => m[1].trim()).filter(Boolean));
-  const avant = accords(source);
-  const nouveaux = [...accords(JSON.stringify(db.doc(partition("abba-pere"))!.content))].filter((a) => /^[A-G]/.test(a) && !avant.has(a));
-  expect(nouveaux.length, `seul l'accord changé est neuf : ${nouveaux.join(" ")}`).toBeLessThanOrEqual(1);
+  await expect.poll(() => db.doc(partition(slug))?.content).toBeTruthy();
+  const ecrit = JSON.stringify(db.doc(partition(slug))!.content);
+  expect(ecrit).toContain("我[C#dim]所有[Dm]一切");
+  expect(ecrit).not.toContain("Dbdim");
 });
 
 const SCAN = "到各山岭去传扬";
@@ -129,7 +127,7 @@ test("241 · section modulée : le panneau chiffre l'accord dans la tonalité de
   const un = page.locator('[data-section-uids~="chorus-3-2"] [data-accord-touchable]').filter({ hasText: /^B$/ }).first();
   await un.click();
   await expect(CHIFFRES(page).locator("[data-accord-nom]")).toHaveText("B");
-  await expect(CHIFFRES(page)).toContainText(/degré 1|\b1\b/);
+  await expect(CHIFFRES(page)).toContainText("1 dans B");
 });
 
 // ── Idées d'harmonie : 238, 326, 327, 328 ───────────────────────────────────
