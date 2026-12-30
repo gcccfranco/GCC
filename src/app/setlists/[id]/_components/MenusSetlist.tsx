@@ -96,13 +96,13 @@ export function ActionsPartagees({
         </DropdownMenuItem>
       )}
       {canExporter && (
-        <DropdownMenuItem
-          disabled={!exportPret}
-          title={exportPret ? undefined : t("setlists.detail.exportFreeShowWait")}
-          onClick={onExporter}
-        >
+        <DropdownMenuItem disabled={!exportPret} onClick={onExporter}>
           <Download className="h-3.5 w-3.5 text-muted-foreground" />
-          {t("setlists.detail.exportFreeShow")}
+          <span>
+            {t("setlists.detail.exportFreeShow")}
+            {/* La raison se lit dans l'entrée : un `title` ne se voit pas au toucher. */}
+            {!exportPret && <span className="block text-xs">{t("setlists.detail.exportFreeShowWait")}</span>}
+          </span>
         </DropdownMenuItem>
       )}
       {(canChangerLien || canExporter) && <DropdownMenuSeparator />}

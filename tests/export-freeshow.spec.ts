@@ -94,6 +94,39 @@ test("la régie exporte : fichier 011126.project, deux chants dans l'ordre, chin
   expect(texte, "pinyin").toContain("yī shēng ài nǐ");
 });
 
+test("chants en cours de chargement : l'entrée grisée dit pourquoi", async ({ page }) => {
+  await page.route("**/api/song/**", () => {}); // jamais de réponse
+  await ouvrir(page, REGIE);
+  const entree = await menu(page);
+  await expect(entree).toBeDisabled();
+  await expect(entree).toContainText("Chargement des chants…");
+});
+
+test("un chant disparu du recueil n'empêche pas l'export, le message le nomme", async ({ page }) => {
+  await ouvrir(page, REGIE, setlist({
+    items: [item({ songSlug: "abba-pere", position: 1 }), item({ songSlug: "chant-disparu", position: 2 })],
+  }));
+  const entree = await menu(page);
+  await expect(entree).toBeEnabled();
+  const [download] = await Promise.all([page.waitForEvent("download"), entree.click()]);
+  expect(download.suggestedFilename()).toBe("011126.project");
+  await expect(page.getByText("Exporté sans les paroles d'un chant introuvable : chant-disparu.")).toBeVisible();
+});
+
+test("un chant mal chargé : pas de fichier à trou, puis l'export marche", async ({ page }) => {
+  let panne = true;
+  await page.route("**/api/song/abba-pere", (r) => (panne ? r.abort() : r.fallback()));
+  await ouvrir(page, REGIE);
+  const entree = await menu(page);
+  await expect(entree).toBeEnabled();
+  panne = false;
+  await entree.click();
+  await expect(page.getByText(/un chant n'a pas pu se charger \(Abba Père\)/)).toBeVisible();
+  const encore = await menu(page);
+  await expect(encore).toBeEnabled();
+  await Promise.all([page.waitForEvent("download"), encore.click()]);
+});
+
 test("pas de bouton pour un musicien ; l'admin sans rôle régie le voit", async ({ page }) => {
   await ouvrir(page, MUSICIEN);
   await expect(page.getByRole("heading", { name: "Culte du 1er novembre" })).toBeVisible();

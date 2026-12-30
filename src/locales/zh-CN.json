@@ -308,6 +308,8 @@
       "presentationUnlinked": "无人收到通知：司会的名字未关联任何账号。",
       "exportFreeShow": "导出到 FreeShow",
       "exportFreeShowWait": "正在加载歌曲…",
+      "exportFreeShowManquants": "未导出到 FreeShow，有诗歌无法加载：{{chants}}。请重试。",
+      "exportFreeShowSans": "已导出，但不含找不到的诗歌：{{chants}}。",
       "layout": {
         "label": "显示",
         "played": "完整顺序",

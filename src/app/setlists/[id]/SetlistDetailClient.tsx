@@ -1902,6 +1902,22 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     it.type === "fusion" && it.fusionSongs ? it.fusionSongs.map((fs) => fs.songSlug) : it.songSlug ? [it.songSlug] : [],
   );
   const aucunChantCharge = !slugsDeLaSetlist.some((slug) => !!contents[slug]);
+  /** Export FreeShow (FS1). Un chant mal chargé : on dit lequel et on le relit, pas de fichier à trou. Un chant qui n'existe
+   *  plus (absent de l'index) ne viendra jamais : le fichier part sans ses paroles, et le message le dit. */
+  function exporterPourFreeShow() {
+    if (!setlist) return;
+    const sansContenu = [...new Set(slugsDeLaSetlist)].filter((slug) => !contents[slug]);
+    const disparus = Object.keys(songsMap).length ? sansContenu.filter((slug) => !songsMap[slug]) : [];
+    const manquants = sansContenu.filter((slug) => !disparus.includes(slug));
+    if (manquants.length) {
+      flashFeedback(t("setlists.detail.exportFreeShowManquants", { chants: manquants.map((slug) => songsMap[slug]?.title ?? slug).join(", ") }), 8000);
+      void loadContents(setlist.items);
+      return;
+    }
+    compter("cmd.setlist.presentation");
+    exporterFreeShow(setlist, contents);
+    if (disparus.length) flashFeedback(t("setlists.detail.exportFreeShowSans", { chants: disparus.join(", ") }), 8000);
+  }
   /** Un chant de la vue Partitions qui n'a pas chargé : on relit le sien seul. */
   async function rechargerUnChant(slug: string) {
     const res = await fetchSongAST(slug);
@@ -2020,8 +2036,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       // Le champ du lien est dans l'en-tête déplié (T2, T3) : « Ajouter le lien » le déplie.
       onLien={() => { setEditionLien(true); setEnteteOuvert(true); }}
       canExporter={peutExporterFreeShow(user, profile, setlist)}
-      exportPret={tousLesChantsCharges}
-      onExporter={() => { compter("cmd.setlist.presentation"); exporterFreeShow(setlist, contents); }}
+      exportPret={!loadingContent}
+      onExporter={exporterPourFreeShow}
     />
   );
   const supprimer = <MenuSupprimer canDelete={canDelete} onSupprimer={() => setConfirmDelete(true)} />;

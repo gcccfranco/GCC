@@ -308,6 +308,8 @@
       "presentationUnlinked": "Personne n'a été prévenu : aucun compte relié au nom du président.",
       "exportFreeShow": "Exporter pour FreeShow",
       "exportFreeShowWait": "Chargement des chants…",
+      "exportFreeShowManquants": "FreeShow : un chant n'a pas pu se charger ({{chants}}). Réessaie.",
+      "exportFreeShowSans": "Exporté sans les paroles d'un chant introuvable : {{chants}}.",
       "layout": {
         "label": "Affichage",
         "played": "Tout le chant",
