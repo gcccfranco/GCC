@@ -113,19 +113,22 @@ export function NuanceFieldInput({
   );
 }
 
-/** Sélecteur de modulation (升调) : tonalité cible de la section, vide = aucune. */
+/** Sélecteur de modulation (升调) : tonalité cible de la section, vide = aucune. `tonalite` : celle du chant, dont le
+ *  mode décide de la liste (un chant mineur module vers une tonalité mineure). */
 export function KeyChangeFieldInput({
   value,
+  tonalite,
   onChange,
 }: {
   value: string;
+  tonalite?: string;
   onChange: (key: string) => void;
 }) {
   const { t } = useTranslation();
   return (
     <div className="px-2 pb-2 pl-7 space-y-1.5">
       <div className="flex flex-wrap gap-1">
-        {keyOptions(value).map((k) => (
+        {keyOptions(value, tonalite).map((k) => (
           <button
             key={k}
             type="button"
@@ -466,6 +469,7 @@ export function SectionStructureEditor({
 
 function SortableMixedRow({
   item,
+  tonalite,
   onRemove,
   onNoteChange,
   onTransitionChange,
@@ -474,6 +478,7 @@ function SortableMixedRow({
   onKeyChangeChange,
 }: {
   item: FusionMixedSectionForm;
+  tonalite?: string;
   onRemove: () => void;
   onNoteChange: (note: string) => void;
   onTransitionChange: (transition: string) => void;
@@ -543,7 +548,7 @@ function SortableMixedRow({
         />
       )}
       {expanded === "keyChange" && (
-        <KeyChangeFieldInput value={item.keyChange ?? ""} onChange={onKeyChangeChange} />
+        <KeyChangeFieldInput value={item.keyChange ?? ""} tonalite={tonalite} onChange={onKeyChangeChange} />
       )}
     </div>
   );
@@ -674,6 +679,7 @@ export function MixedStructureEditor({
               <SortableMixedRow
                 key={ms.uid}
                 item={ms}
+                tonalite={fusionItem.songs.find((s) => s.song.slug === ms.songSlug)?.song.originalKey}
                 onRemove={() => onChangeMixed(mixed.filter((_, i) => i !== idx))}
                 onNoteChange={(note) => {
                   const next = [...mixed];

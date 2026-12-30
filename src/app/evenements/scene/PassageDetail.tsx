@@ -53,7 +53,7 @@ function Chant({ item, songs }: { item: SetlistItem; songs: SongIndexEntry[] | n
   const slugs = item.type === "fusion" && item.fusionSongs?.length ? item.fusionSongs.map((f) => f.songSlug) : [item.songSlug]
   const titre = slugs.map((s) => song(s)?.title ?? s).join(" / ")
   const premier = song(slugs[0])
-  const ton = item.keyOverride ?? premier?.recommendedKey ?? premier?.originalKey
+  const ton = item.keyOverride ?? premier?.originalKey
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
       <span>{titre}</span>

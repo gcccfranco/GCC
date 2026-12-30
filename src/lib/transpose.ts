@@ -54,6 +54,21 @@ function indexToNote(index: number, useFlatKey: boolean, tonicIdx = -1): string 
   return SHARPS[i];
 }
 
+const LETTRES = "CDEFGAB";
+
+/**
+ * Nom de la tierce de l'accord quand la basse en est une (F#/A#, A/C#, Cm/Eb) : deux lettres au-dessus de la
+ * fondamentale, quelle que soit la tonalité (A/C# en Fa, jamais A/Db). `null` si la basse n'est pas la tierce, ou si ce
+ * nom serait E#, B#, Cb, Fb ou une double altération : la règle de la tonalité s'applique alors (C#/F).
+ * Miroir : `third_name` de `scripts/jianpu/overlay.py`.
+ */
+function nomDeTierce(fondamentale: string, qualite: string, basse: number): string | null {
+  const ecart = (basse - noteToIndex(fondamentale) + 12) % 12;
+  if (ecart !== (/^(m(?!aj)|-|dim|°|ø)/.test(qualite) ? 3 : 4)) return null;
+  const lettre = LETTRES[(LETTRES.indexOf(fondamentale[0]) + 2) % 7];
+  return [lettre, `${lettre}#`, `${lettre}b`].find((n) => !(n in EXTRAS) && noteToIndex(n) === basse) ?? null;
+}
+
 /**
  * Transpose a single chord string by `semitones`.
  * `targetKey` determines enharmonic preference (sharps vs flats).
@@ -86,7 +101,8 @@ export function transposeChord(chord: string, semitones: number, targetKey: stri
   if (rootIdx === -1) return chord;
 
   const newRoot = indexToNote(rootIdx + semitones, useFlatKey, tonicIdx);
-  // La basse suit l'orthographe de la fondamentale si celle-ci est bémolisée
+  // La tierce de l'accord s'épelle d'après la fondamentale (`nomDeTierce`) ; sinon,
+  // la basse suit l'orthographe de la fondamentale si celle-ci est bémolisée
   // (Eb7/Bb, pas Eb7/A#) ; sinon préférence de la tonalité, sans la règle des
   // degrés — B/D# doit rester D#, pas Eb.
   // Exception : le b7 de la tonalité (Gm/Bb en Do, pas Gm/A#), sauf s'il est la
@@ -97,7 +113,7 @@ export function transposeChord(chord: string, semitones: number, targetKey: stri
     bass !== undefined && tonicIdx !== -1 &&
     (bassIdx - tonicIdx + 12) % 12 === 10 && (bassIdx - rootNew + 12) % 12 !== 4;
   const newBass = bass
-    ? "/" + indexToNote(noteToIndex(bass) + semitones, useFlatKey || newRoot.endsWith("b") || flatSeventh)
+    ? "/" + (nomDeTierce(newRoot, quality, bassIdx) ?? indexToNote(bassIdx, useFlatKey || newRoot.endsWith("b") || flatSeventh))
     : "";
 
   return leftSlash + newRoot + quality + newBass + rightSlash;
@@ -285,6 +301,15 @@ export function getTransposedKey(originalKey: string, semitones: number): string
   const flatVersion  = FLATS[newIdx];
   const key = FLAT_KEYS.has(flatVersion) ? flatVersion : sharpVersion;
   return key;
+}
+
+/**
+ * Les modulations (升调) d'un chant joué en `vers` alors qu'elles ont été écrites pour `de` : elles suivent du même
+ * écart, un refrain un ton au-dessus le reste (docs/spec-corrections-audit-lot-4.md).
+ */
+export function decalerModulations(modulations: Record<string, string>, de: string, vers: string): Record<string, string> {
+  const ecart = semitonesTo(de, vers);
+  return ecart ? Object.fromEntries(Object.entries(modulations).map(([k, v]) => [k, v && getTransposedKey(v, ecart)])) : modulations;
 }
 
 /**

@@ -362,12 +362,14 @@ function BoutonChamp({
 function LigneParSection({
   item,
   sections,
+  tonalite,
   choisie,
   sansTransition,
   onPatch,
 }: {
   item: FormSectionItem;
   sections: SectionSummary[];
+  tonalite: string;
   choisie: boolean;
   sansTransition?: boolean;
   onPatch: (patch: Partial<FormSectionItem>) => void;
@@ -426,7 +428,7 @@ function LigneParSection({
         <AnnotationFieldInput kind="transition" value={item.transition ?? ""} onChange={(transition) => onPatch({ transition })} onClose={() => setOuvert(null)} />
       )}
       {ouvert === "keyChange" && (
-        <KeyChangeFieldInput value={item.keyChange ?? ""} onChange={(keyChange) => onPatch({ keyChange })} />
+        <KeyChangeFieldInput value={item.keyChange ?? ""} tonalite={tonalite} onChange={(keyChange) => onPatch({ keyChange })} />
       )}
     </div>
   );
@@ -436,6 +438,7 @@ function LigneParSection({
 export function ParSection({
   sections,
   sectionItems,
+  tonalite,
   onChange,
   choisie,
   sansTransition,
@@ -443,6 +446,8 @@ export function ParSection({
   /** Sections du chant, version adaptée comprise (`itemSections`). */
   sections: SectionSummary[];
   sectionItems: FormSectionItem[];
+  /** Tonalité du chant : son mode décide des modulations proposées. */
+  tonalite: string;
   onChange: (items: FormSectionItem[]) => void;
   choisie: string | null;
   sansTransition?: boolean;
@@ -458,6 +463,7 @@ export function ParSection({
             key={si.uid}
             item={si}
             sections={sections}
+            tonalite={tonalite}
             choisie={choisie === si.uid}
             sansTransition={sansTransition}
             onPatch={(patch) => {

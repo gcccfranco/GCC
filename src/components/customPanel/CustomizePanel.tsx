@@ -33,8 +33,6 @@ export interface CustomizeState {
 }
 
 interface CustomizePanelProps {
-  originalKey: string;
-  isZh: boolean;
   sections: ChordProSection[];
   state: CustomizeState;
   onChange: (s: CustomizeState) => void;
@@ -105,8 +103,6 @@ function SortableRow({
 // --- Panel principal ---
 
 export function CustomizePanel({
-  originalKey,
-  isZh,
   sections,
   state,
   onChange,
@@ -150,13 +146,9 @@ export function CustomizePanel({
     update({ structure: next });
   }
 
+  // La structure seule, ce que ce panneau montre : la tonalité et le reste se règlent ailleurs.
   function reset() {
-    onChange({
-      semitones: 0,
-      currentKey: originalKey,
-      showChords: true,
-      showPinyin: isZh,
-      useJianpu: false,
+    update({
       structure: sections.map((s, i) => ({
         uid: `${s.id}-${i}`,
         sectionId: s.id,

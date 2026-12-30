@@ -33,6 +33,7 @@ import {
   isFormTransition,
   buildFormItems,
   makeDefaultSections,
+  changerTonaliteFusion,
 } from "@/lib/setlist/formItems";
 import { champsChanges, garderSaisie, oublierSaisie, reprendre, type Champs, type SaisieGardee } from "@/lib/setlist/reprise";
 import { Bandeau } from "@/components/layout/Bandeau";
@@ -572,6 +573,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
     setItems((prev) =>
       prev.map((item) => {
         if (item.uid !== fusionUid || !isFormFusion(item)) return item;
+        if (update.keyOverride !== undefined) return changerTonaliteFusion(item, songUid, update.keyOverride);
         return { ...item, songs: item.songs.map((s) => (s.uid === songUid ? { ...s, ...update } : s)) };
       })
     );

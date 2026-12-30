@@ -12,6 +12,7 @@ import {
   type FormPropositionItem,
   type FormTransitionItem,
   type FusionMixedSectionForm,
+  changerTonalite,
 } from "@/lib/setlist/formItems";
 import { MixedStructureEditor, type LastPhraseTarget } from "@/components/setlists/SetlistFormRows";
 import { KeyPill } from "@/components/ui/key-pill";
@@ -105,7 +106,7 @@ export function VoletChant({
 
       <section className="space-y-2.5">
         <h3 className={titreDeSection}>{t("setlists.editeur.tonalite")}</h3>
-        <Tonalites song={item.song} keyOverride={item.keyOverride} onChange={(keyOverride) => onPatch({ keyOverride })} />
+        <Tonalites song={item.song} keyOverride={item.keyOverride} onChange={(keyOverride) => onPatch(changerTonalite(item, keyOverride))} />
       </section>
 
       {allSections.length > 1 && (
@@ -120,6 +121,7 @@ export function VoletChant({
             lastPhrase={lastPhrase}
           />
           <ParSection
+            tonalite={item.song.originalKey}
             sections={sections}
             sectionItems={item.sectionItems}
             onChange={(sectionItems) => onPatch({ sectionItems })}
@@ -192,6 +194,7 @@ function ChantDeFusion({
             }}
           />
           <ParSection
+            tonalite={item.song.originalKey}
             sections={sections}
             sectionItems={item.sectionItems}
             onChange={(sectionItems) => onPatch({ sectionItems })}

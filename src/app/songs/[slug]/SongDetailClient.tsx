@@ -28,7 +28,7 @@ import { transposeAST } from "@/lib/transposeAST";
 import { useScrollDirection } from "@/hooks/useScrollDirection";
 import { useDeuxVolets } from "@/hooks/useDeuxVolets";
 import { FondDeBarre } from "@/components/layout/FondDeBarre";
-import { keyLike, semitonesTo } from "@/lib/transpose";
+import { decalerModulations, keyLike, semitonesTo } from "@/lib/transpose";
 import { idDeSection } from "@/lib/setlist/sectionOrigins";
 import { useSearchParams } from "next/navigation";
 import type { SectionItem } from "@/types/song";
@@ -261,26 +261,30 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
       () => safeParseParam<string[] | null>(searchParams.get("structure"), null, estListeDeTextes),
       [searchParams]
     );
-    const structureOverride = structureDuLien ?? defaultStructure;
+    // La structure et les notes du lien ne servent que de départ (effet plus bas) : ensuite, le panneau Personnaliser commande.
+    const [lienPose, setLienPose] = useState(false);
+    const structureOverride = (!lienPose && structureDuLien) || defaultStructure;
 
-    const sectionsNote = useMemo(() => {
-      const defaultSectionsNote = Object.fromEntries(
-        customize.structure.map((s) => [s.uid, s.note]).filter(([, n]) => n)
-      );
-      return safeParseParam<Record<string, string>>(searchParams.get("sectionNotes"), defaultSectionsNote, estObjet);
-    }, [searchParams, customize.structure]);
+    const notesDuLien = useMemo(
+      () => safeParseParam<Record<string, string>>(searchParams.get("sectionNotes"), {}, estObjet),
+      [searchParams]
+    );
+    const sectionsNote = useMemo<Record<string, string>>(
+      () => (lienPose ? Object.fromEntries(customize.structure.map((s) => [s.uid, s.note]).filter(([, n]) => n)) : notesDuLien),
+      [lienPose, notesDuLien, customize.structure]
+    );
 
     const sectionsNuance = useMemo(
       () => safeParseParam<Record<string, SectionNuance>>(searchParams.get("sectionNuances"), {}, estObjet),
       [searchParams]
     );
 
-    const sectionsKeys = useMemo(
+    const modulationsDuLien = useMemo(
       () => safeParseParam<Record<string, string>>(searchParams.get('sectionKeys'), {}, estObjet),
       [searchParams]
     )
     useEffect(() => {
-      const base = structureOverride;
+      const base = structureDuLien ?? defaultStructure;
       const structure: SectionItem[] = base.map((uid: string, index: number) => {
         const sectionId = idDeSection(uid);
         const cleanUid = uid.match(/-\d+$/) ? uid : `${sectionId}-${index}`;
@@ -288,11 +292,12 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
           uid: cleanUid,
           sectionId,
           name: ast.sections.find((s) => s.id === sectionId)?.name ?? "",
-          note: sectionsNote[cleanUid] ?? sectionsNote[uid] ?? sectionsNote[sectionId] ?? "",
+          note: notesDuLien[cleanUid] ?? notesDuLien[uid] ?? notesDuLien[sectionId] ?? customize.structure.find((s) => s.uid === cleanUid)?.note ?? "",
         };
       });
       // eslint-disable-next-line react-hooks/set-state-in-effect -- structure reposée quand le chant ou la structure du lien change
       setCustomize(prev => ({...prev, structure: structure}))
+      setLienPose(true);
       // Rejoué quand la version adaptée arrive de la setlist : sa Dernière
       // phrase prend alors son nom dans le panneau.
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -304,6 +309,12 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
     const setlistKey = useMemo(
       () => safeParseParam<string>(searchParams.get("key"), setlistDOrigine ? originalKey : defaultKey, estTexte),
       [searchParams, setlistDOrigine, originalKey, defaultKey]
+    );
+
+    // Les modulations du lien sont écrites pour la tonalité de l'équipe : elles suivent celle qu'on choisit ici (comme PartitionView).
+    const sectionsKeys = useMemo(
+      () => decalerModulations(modulationsDuLien, setlistKey, customize.currentKey),
+      [modulationsDuLien, setlistKey, customize.currentKey]
     );
 
     // Tant que la tonalité de départ n'est pas appliquée, l'état porte encore la
@@ -353,6 +364,7 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
             structureOverride={structureOverride}
             sectionNotes={sectionsNote}
             sectionNuances={sectionsNuance}
+            sectionKeys={sectionsKeys}
             language={i18n.language}
             sectionStyle={style === "colors" ? "colors" : "classic"}
           />
@@ -601,8 +613,6 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
         {/* Panneau de personnalisation */}
         {showPanel && (
           <CustomizePanel
-            originalKey={originalKey}
-            isZh={isZh}
             sections={ast.sections}
             state={customize}
             onChange={setCustomize}

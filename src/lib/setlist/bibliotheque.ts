@@ -36,7 +36,8 @@ function pinyinColle(titlePinyin: string | null | undefined): string {
 }
 
 /** Réglages de recherche partagés par la page Chants et la bibliothèque de l'éditeur : titre, pinyin
- *  (avec tons, puis collé et sans tons), artiste ; `ignoreLocation` pour trouver un mot en fin de chaîne. */
+ *  (avec tons, puis collé et sans tons), artiste ; `ignoreLocation` pour trouver un mot en fin de chaîne,
+ *  `ignoreDiacritics` pour trouver « âme » en tapant « ame ». */
 export const OPTIONS_RECHERCHE_CHANTS: IFuseOptions<SongIndexEntry> = {
   keys: [
     "title",
@@ -46,6 +47,7 @@ export const OPTIONS_RECHERCHE_CHANTS: IFuseOptions<SongIndexEntry> = {
   ],
   threshold: 0.4,
   ignoreLocation: true,
+  ignoreDiacritics: true,
 };
 
 /** Chants à montrer : par pertinence s'il y a une recherche (mêmes clés et seuil

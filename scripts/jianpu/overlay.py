@@ -101,6 +101,22 @@ def transpose_note(note: str, semitones: int, target_key: str, bass: bool = Fals
 
 CHORD_RE = re.compile(r"^([A-G][#b]?)(.*)$")
 
+LETTERS = "CDEFGAB"
+MINOR_QUALITY = re.compile(r"^(m(?!aj)|-|dim|°|ø)")
+
+
+def third_name(root: str, quality: str, bass_idx: int) -> str | None:
+    """Nom de la tierce quand la basse en est une : deux lettres au-dessus de la
+    fondamentale (A/C# en Fa, jamais A/Db) ; `None` sinon, ou pour E#, B#, Cb,
+    Fb — miroir de `nomDeTierce` (src/lib/transpose.ts)."""
+    if (bass_idx - note_index(root)) % 12 != (3 if MINOR_QUALITY.match(quality) else 4):
+        return None
+    letter = LETTERS[(LETTERS.index(root[0]) + 2) % 7]
+    for name in (letter, letter + "#", letter + "b"):
+        if name not in ("E#", "B#", "Cb", "Fb") and note_index(name) % 12 == bass_idx:
+            return name
+    return None
+
 
 def transpose_chord(chord: str, semitones: int, target_key: str) -> str:
     # Parenthèses (accord optionnel sur la gravure) : transposer le contenu,
@@ -118,6 +134,11 @@ def transpose_chord(chord: str, semitones: int, target_key: str) -> str:
     if "/" in chord:
         left, right = chord.split("/", 1)
         new_left = transpose_chord(left, semitones, target_key)
+        m = CHORD_RE.match(new_left)
+        if m and semitones % 12 and re.fullmatch(r"[A-G][#b]?", right):
+            third = third_name(m[1], m[2], (note_index(right) + semitones) % 12)
+            if third:
+                return f"{new_left}/{third}"
         return f"{new_left}/{transpose_note(right, semitones, target_key, bass=True, root=new_left)}"
     m = CHORD_RE.match(chord)
     if not m:

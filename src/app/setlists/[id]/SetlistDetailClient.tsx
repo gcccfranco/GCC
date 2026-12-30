@@ -95,7 +95,7 @@ import { pdfFileName, type PdfStyle } from "@/lib/pdfStylePref";
 import { itemAst } from "@/lib/chordpro/itemContent";
 import { poserLIdee } from "@/lib/harmonie/appliquer";
 import { useZoneAssezLarge } from "@/hooks/useColonneHarmonie";
-import { semitonesTo, getTransposedKey } from "@/lib/transpose";
+import { decalerModulations, semitonesTo, getTransposedKey } from "@/lib/transpose";
 import { MargeAffichage, BOUTON_LECTURE } from "@/components/song/MargeAffichage";
 import { getPersonalKeys, setPersonalKey } from "@/lib/setlist/personalKeys";
 import { telechargerBlob, demanderPleinEcran } from "@/lib/telecharger";
@@ -1294,7 +1294,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   async function persistOverride(
     itemIndex: number,
     override: string | undefined,
-    extra?: Partial<SetlistItem>
+    extra?: Partial<SetlistItem> | ((frais: SetlistItem) => Partial<SetlistItem>)
   ): Promise<boolean> {
     if (!setlist) return false;
     setSavingLine(true);
@@ -1330,7 +1330,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       }
       const items = base.items.map((it, i) => {
         if (i !== itemIndex) return it;
-        const rest = { ...it, ...(extra ?? {}) };
+        const rest = { ...it, ...(typeof extra === "function" ? extra(it) : extra) };
         if (override === undefined) delete rest.contentOverride;
         else rest.contentOverride = override;
         return rest;
@@ -1358,12 +1358,16 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   }
 
   /** « Changer pour toute l'équipe » (armure, RU-4) : seule voie vers `keyOverride` depuis la lecture ; même motif que les
-   *  retouches (relecture fraîche, conflit, historique). La tonalité personnelle de ce chant est alors effacée. */
+   *  retouches (relecture fraîche, conflit, historique). Les modulations suivent du même écart. La tonalité personnelle de ce chant est alors effacée. */
   async function changerPourLEquipe(itemIndex: number, k: string) {
     if (!setlist || !canEdit) return;
     const item = setlist.items[itemIndex];
     const origine = itemAst(item, contents[item.songSlug])?.metadata.key;
-    if (await persistOverride(itemIndex, item.contentOverride ?? undefined, { keyOverride: k === origine ? null : k })) choisirTonalite(item.songSlug, null);
+    const changer = (frais: SetlistItem): Partial<SetlistItem> => ({
+      keyOverride: k === origine ? null : k,
+      ...(frais.sectionKeys && origine ? { sectionKeys: decalerModulations(frais.sectionKeys, frais.keyOverride ?? origine, k) } : {}),
+    });
+    if (await persistOverride(itemIndex, item.contentOverride ?? undefined, changer)) choisirTonalite(item.songSlug, null);
   }
 
   /** Réécrit mon document de versions — jamais la setlist : ni relecture,

@@ -1,6 +1,7 @@
 import { nextUid } from "@/lib/uid";
 import { ordreJoue } from "@/lib/chordpro/structure";
 import { parseChordPro } from "@/lib/chordpro/parser";
+import { decalerModulations } from "@/lib/transpose";
 import type { JianpuChords, SetlistItem, SectionNuance } from "@/types/setList";
 import type { SongIndexEntry, SectionSummary } from "@/types/song";
 
@@ -90,6 +91,25 @@ export function isFormProposition(item: FormListItem): item is FormPropositionIt
 /** Un chant seul (ni fusion, ni transition, ni proposition). */
 export function isFormChant(item: FormListItem): item is FormItem {
   return !isFormFusion(item) && !isFormTransition(item) && !isFormProposition(item);
+}
+
+/** La nouvelle tonalité d'un chant de l'éditeur ; ses modulations suivent du même écart. */
+export function changerTonalite(item: FormItem, keyOverride: string | null): Partial<FormItem> {
+  const [de, vers] = [item.keyOverride ?? item.song.originalKey, keyOverride ?? item.song.originalKey];
+  return { keyOverride, sectionItems: item.sectionItems.map((s) => ({ ...s, ...decalerModulations({ keyChange: s.keyChange }, de, vers) })) };
+}
+
+/** Même chose dans une fusion : les passages de ce chant dans le mélange suivent aussi. */
+export function changerTonaliteFusion(fusion: FormFusionItem, songUid: string, keyOverride: string | null): FormFusionItem {
+  const chant = fusion.songs.find((s) => s.uid === songUid);
+  if (!chant) return fusion;
+  const [de, vers] = [chant.keyOverride ?? chant.song.originalKey, keyOverride ?? chant.song.originalKey];
+  return {
+    ...fusion,
+    songs: fusion.songs.map((s) => (s === chant ? { ...s, ...changerTonalite(s, keyOverride) } : s)),
+    mixedStructure: fusion.mixedStructure?.map((m) =>
+      m.songSlug === chant.song.slug ? { ...m, ...decalerModulations({ keyChange: m.keyChange }, de, vers) } : m) ?? null,
+  };
 }
 
 export function makeDefaultSections(sections: SectionSummary[]): FormSectionItem[] {
