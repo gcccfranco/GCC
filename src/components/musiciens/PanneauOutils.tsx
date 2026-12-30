@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { useProfile } from "@/lib/firebase/users";
+import { datesServies, loadPlanningData } from "@/lib/planning/names";
 import { canSeeSetlist } from "@/lib/access";
 import { getSetlistsFrom } from "@/lib/firebase/setlists";
 import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie";
@@ -52,7 +53,10 @@ export function PanneauOutils({ epingle, onAnnoter, onMaVersion, idees, onMetron
     setCopie("enCours");
     try {
       const aujourdhui = aujourdhuiLocal();
-      const avenir = (await getSetlistsFrom(aujourdhui, 30, { strict: true })).filter((s) => !s.isDraft && (!s.isPrivate || s.ownerId === user.uid) && canSeeSetlist(user, profile, s));
+      // Comme « À venir » du panneau Setlists : le planning fait aussi voir les cultes où l'on sert.
+      const [lues, planning] = await Promise.all([getSetlistsFrom(aujourdhui, 30, { strict: true }), loadPlanningData().catch(() => null)]);
+      const dates = planning && profile?.planningName ? datesServies(planning, profile.planningName) : undefined;
+      const avenir = lues.filter((s) => !s.isDraft && (!s.isPrivate || s.ownerId === user.uid) && canSeeSetlist(user, profile, s, dates));
       setCopie(await copierAVenir(user.uid, avenir, manifest ?? {}));
     } catch {
       setCopie("echec");

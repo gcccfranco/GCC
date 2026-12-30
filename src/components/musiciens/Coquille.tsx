@@ -5,11 +5,11 @@ import { useRouter, useSelectedLayoutSegments } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { SetlistDetailClient } from "@/app/setlists/[id]/SetlistDetailClient";
 import { chargerIndexChants } from "@/hooks/useSongsIndex";
-import { adresseDernier, ecrirePanneau, lireDernier, lirePanneau, type PanneauGauche } from "@/lib/musiciens/memoire";
-import { ContexteCoquille, ContexteCouche, SignalPret, type AAjouter } from "./contexteCoquille";
+import { adresseDernier, ecrirePageDernier, ecrirePanneau, lireDernier, lirePageDernier, lirePanneau, rangJoue, type PanneauGauche } from "@/lib/musiciens/memoire";
+import { ContexteCoquille, ContexteCouche, SignalPret, type AAjouter, type AllerChant } from "./contexteCoquille";
 import { LecteurChantSeul } from "./LecteurChantSeul";
 import { PanneauChants } from "./PanneauChants";
-import { PanneauSetlists } from "./PanneauSetlists";
+import { itemJoue, PanneauSetlists } from "./PanneauSetlists";
 import { FournisseurPhase, SORTIE_PANNEAU, usePhase } from "./Presence";
 
 /** « Chargement… » qui n'apparaît que si l'attente dure (`attente-lente`). */
@@ -57,8 +57,8 @@ export function Coquille({ children }: { children: ReactNode }) {
   const [panneau, setPanneauEtat] = useState<PanneauGauche | null>(() => (lireEpingle() ? lirePanneau() : null));
   const [aAjouter, setAAjouter] = useState<AAjouter | null>(null);
   const [slugLu, setSlugLu] = useState<string | undefined>(undefined);
-  const allerChant = useRef<((id: string, rang: number) => boolean) | null>(null);
-  const poserAllerChant = useCallback((f: (id: string, rang: number) => boolean) => { allerChant.current = f; }, []);
+  const allerChant = useRef<AllerChant | null>(null);
+  const poserAllerChant = useCallback((f: AllerChant) => { allerChant.current = f; }, []);
   const setPanneau = useCallback((p: PanneauGauche | null) => {
     setPanneauEtat(p);
     ecrirePanneau(p);
@@ -95,6 +95,13 @@ export function Coquille({ children }: { children: ReactNode }) {
 
   const valeur = useMemo(() => ({ panneau, phase, rendu, epingle, setPanneau, setAAjouter, setSlugLu, poserAllerChant }), [panneau, phase, rendu, epingle, setPanneau, poserAllerChant]);
   const fermer = () => setPanneau(null);
+  /** La setlist jouée a changé en base : on la relit, l'ancienne restant affichée, et le lecteur rouvre sur ce chant à
+   *  cette page (lue sous `?chant=` et dans la page retenue par le nouveau lecteur). */
+  const relire = (id: string, rang: number, position: number, page: number) => {
+    ecrirePageDernier({ cle: `${id}|${position}`, page });
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}?chant=${rang}`);
+    setRelecture((n) => n + 1);
+  };
 
   return (
     <ContexteCoquille.Provider value={valeur}>
@@ -115,17 +122,26 @@ export function Coquille({ children }: { children: ReactNode }) {
             epingle={epingle || plein}
             plein={plein}
             setlistCourante={affiche?.type === "setlist" ? affiche.id : undefined}
+            slugJoue={affiche?.type === "setlist" ? slugLu : undefined}
             aAjouter={aAjouter ?? undefined}
             onFermer={fermer}
-            onAllerChant={(id, rang) => {
+            onAllerChant={(id, rang, item) => {
               // Épinglé, le panneau reste en place à l'ouverture de la setlist, depuis l'accueil aussi.
               if (surAccueil && epingle) setPanneau("setlists");
               else if (!surAccueil && !epingle) fermer();
-              if (!surAccueil && pret && allerChant.current?.(id, rang)) return;
+              if (!surAccueil && pret && allerChant.current?.(id, rang, item?.songSlug)) return;
+              // La setlist du lecteur n'est plus celle du panneau (un autre l'a changée) : même adresse, donc relecture.
+              if (item && cible?.type === "setlist" && id === cible.id) return relire(id, rang, item.position, 0);
               router.push(`/musiciens/setlists/${encodeURIComponent(id)}?chant=${rang}`);
             }}
-            // La setlist jouée a changé : on la relit (le lecteur repart de la setlist en base), l'ancienne restant affichée.
-            onModifiee={(id) => { if (cible?.type === "setlist" && id === cible.id) setRelecture((n) => n + 1); }}
+            onModifiee={(id, items) => {
+              if (cible?.type !== "setlist" || id !== cible.id) return;
+              // Le lecteur reste sur le chant lu, à sa page.
+              const lu = itemJoue(items, rangJoue(id), slugLu);
+              const page = lirePageDernier();
+              if (lu) relire(id, lu.rang, lu.item.position, page?.cle.startsWith(`${id}|`) ? page.page : 0);
+              else setRelecture((n) => n + 1);
+            }}
           />
         )}
       </FournisseurPhase>

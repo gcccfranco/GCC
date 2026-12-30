@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { useProfile } from "@/lib/firebase/users";
-import { createSetlist, getMySetlists, getSetlist, getSetlists, getSetlistsFrom, modifierSetlist, updateSetlist } from "@/lib/firebase/setlists";
+import { createSetlist, getMySetlists, getSetlist, getSetlists, getSetlistsFrom, modifierSetlist } from "@/lib/firebase/setlists";
 import { canEditSetlist, canSeeSetlist, creatableCategories } from "@/lib/access";
 import { datesServies, loadPlanningData } from "@/lib/planning/names";
 import { aujourdhuiLocal } from "@/lib/setlist/liste";
@@ -26,27 +26,38 @@ const DOSSIERS: Dossier[] = ["aVenir", "passees", "miennes"];
 const PASSEES_MAX = 40;
 
 const estChant = (it: SetlistItem) => it.type !== "transition" && it.type !== "proposition" && !!it.songSlug;
-/** Rang d'un chant pour le lecteur (`?chant=<n>`, useEntreeLouange) : parmi les items qui ne sont ni transition ni
- *  proposition, dans l'ordre de la setlist. Une fusion compte, même si le panneau ne l'affiche pas. */
-const rangLecteur = (items: SetlistItem[], it: SetlistItem) => items.filter((x) => x.type !== "transition" && x.type !== "proposition").indexOf(it) + 1;
+/** Les items que le lecteur compte (`?chant=<n>`, useEntreeLouange) : ni transition ni proposition, dans l'ordre de la
+ *  setlist. Une fusion compte, même si le panneau ne l'affiche pas. */
+const itemsLecteur = (items: SetlistItem[]) => items.filter((x) => x.type !== "transition" && x.type !== "proposition");
+const rangLecteur = (items: SetlistItem[], it: SetlistItem) => itemsLecteur(items).indexOf(it) + 1;
+/** L'item que joue le lecteur, cherché dans cette version de la setlist : le lecteur peut en avoir une autre (un chant
+ *  inséré, un ordre changé). Même chant, au plus près de son rang `joue` ; chant inconnu : l'item de ce rang. */
+export function itemJoue(items: SetlistItem[], joue: number, slug: string | undefined): { item: SetlistItem; rang: number } | null {
+  const comptes = itemsLecteur(items).map((item, i) => ({ item, rang: i + 1 }));
+  if (!slug) return comptes[joue - 1] ?? null;
+  return comptes.filter(({ item }) => item.songSlug === slug || item.fusionSongs?.some((f) => f.songSlug === slug))
+    .sort((a, b) => Math.abs(a.rang - joue) - Math.abs(b.rang - joue))[0] ?? null;
+}
 const memeChant = (a: SetlistItem) => (b: SetlistItem) => b.songSlug === a.songSlug && b.position === a.position;
 
 /** Panneau Setlists (D2, D10, T4) : dossiers automatiques (À venir, Passées, Mes setlists), sans nouvelle donnée ;
  *  setlist ouverte (toucher un chant l'ouvre dans le lecteur), renommer, réordonner, ajouter un chant (feuille à
  *  deux volets), créer une setlist (privée, dans « Mes setlists »). Écritures par `src/lib/firebase/setlists.ts`. */
-export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjouter, onFermer, onAllerChant, onModifiee }: {
+export function PanneauSetlists({ epingle, plein = false, setlistCourante, slugJoue, aAjouter, onFermer, onAllerChant, onModifiee }: {
   epingle: boolean;
   /** Écran d'accueil de l'app (D13) : le panneau seul, sur toute la largeur au téléphone, sans bouton Fermer. */
   plein?: boolean;
   /** Setlist jouée par le lecteur : elle s'ouvre directement dans le panneau. */
   setlistCourante?: string;
+  /** Le chant qu'y joue le lecteur. */
+  slugJoue?: string;
   /** Menu du chant, « Ajouter à une setlist… » (T6) : une setlist ouverte offre d'y ajouter ce chant. */
   aAjouter?: { slug: string; titre: string; cle?: string | null };
   onFermer?: () => void;
   /** Ouvre le lecteur dans cette setlist, sur son n-ième chant (1-based). */
-  onAllerChant: (id: string, rang: number) => void;
+  onAllerChant: (id: string, rang: number, item?: SetlistItem) => void;
   /** Une setlist a été écrite (titre, ordre, chant ajouté). */
-  onModifiee?: (id: string) => void;
+  onModifiee?: (id: string, items: SetlistItem[]) => void;
 }) {
   const { t, i18n } = useTranslation();
   const { user, profile } = useProfile();
@@ -57,7 +68,13 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
   const [idDemande, setIdDemande] = useState<string | null>(setlistCourante ?? null);
   const [mode, setMode] = useState<"lire" | "ordre" | "renommer">("lire");
   const [ajout, setAjout] = useState(false);
-  const [ecriture, setEcriture] = useState<"" | "enCours" | "echec">("");
+  // Écritures en route, l'une après l'autre : deux « + » de suite partent chacun de la setlist que l'autre a écrite.
+  const [enCours, setEnCours] = useState(0);
+  const fileEcritures = useRef<Promise<unknown>>(Promise.resolve());
+  // Le dernier échec et ce qu'il visait (`null` : une création) : dit sur cette setlist, ou en haut du panneau si on l'a quittée.
+  const [echecEcriture, setEchecEcriture] = useState<{ id: string | null; titre: string } | null>(null);
+  // Compte les changements d'écran : une création qui aboutit après l'un d'eux n'ouvre pas sa setlist.
+  const ecran = useRef(0);
   // Nouvelle setlist : son nom se saisit dans le panneau (avant : `window.prompt`, une fenêtre du navigateur).
   const [creation, setCreation] = useState(false);
   // Le chant que joue le lecteur, surligné dans sa setlist ; il suit les tours de page (panneau épinglé).
@@ -95,27 +112,28 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
 
   // `data` en fonction : les chants s'écrivent depuis la setlist relue à l'instant, pas depuis la copie lue à
   // l'ouverture du panneau (ce qu'un autre y a ajouté entre-temps reste). `null` : rien à écrire, la copie est rafraîchie.
-  const ecrire = useCallback(async (s: FSSetlist, data: Partial<FSSetlist> | ((frais: FSSetlist) => Partial<FSSetlist> | null)) => {
-    setEcriture("enCours");
-    let maj: FSSetlist;
-    try {
-      if (typeof data === "function") {
-        const { setlist, ecrit } = await modifierSetlist(s.id, data);
-        if (!ecrit) { setOuverte(setlist); setEcriture(""); return false; }
-        maj = setlist;
-      } else {
-        await updateSetlist(s.id, data);
-        maj = { ...s, ...data };
+  // Au retour, la setlist ouverte n'est remplacée que si c'est encore celle-là.
+  const ecrire = useCallback((s: FSSetlist, data: Partial<FSSetlist> | ((frais: FSSetlist) => Partial<FSSetlist> | null)): Promise<boolean> => {
+    const poser = (maj: FSSetlist) => setOuverte((o) => (o?.id === maj.id ? maj : o));
+    setEchecEcriture(null);
+    setEnCours((n) => n + 1);
+    const suite = fileEcritures.current.then(async () => {
+      try {
+        const { setlist: maj, ecrit } = await modifierSetlist(s.id, typeof data === "function" ? data : () => data);
+        poser(maj);
+        if (!ecrit) return false;
+        setListes((l) => l && (Object.fromEntries(DOSSIERS.map((d) => [d, l[d].map((x) => (x.id === s.id ? maj : x))])) as Record<Dossier, FSSetlist[]>));
+        onModifiee?.(s.id, maj.items);
+        return true;
+      } catch {
+        setEchecEcriture({ id: s.id, titre: s.title });
+        return false;
+      } finally {
+        setEnCours((n) => n - 1);
       }
-      setOuverte(maj);
-      setListes((l) => l && (Object.fromEntries(DOSSIERS.map((d) => [d, l[d].map((x) => (x.id === s.id ? maj : x))])) as Record<Dossier, FSSetlist[]>));
-      setEcriture("");
-      onModifiee?.(s.id);
-      return true;
-    } catch {
-      setEcriture("echec");
-      return false;
-    }
+    });
+    fileEcritures.current = suite;
+    return suite;
   }, [onModifiee]);
 
   const deplacer = (i: number, sens: -1 | 1) => {
@@ -138,9 +156,10 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
     : Promise.resolve(false));
   const ajouter = (chant: SongIndexEntry) => ajouterSlug(chant.slug, chant.recommendedKey);
   const creer = async (titre: string) => {
-    if (!user || !titre) return;
-    setCreation(false);
-    setEcriture("enCours");
+    if (!user || !titre || enCours) return;
+    const depart = ecran.current;
+    setEchecEcriture(null);
+    setEnCours((n) => n + 1);
     try {
       const data: Omit<FSSetlist, "id" | "createdAt"> = {
         title: titre, leader: "", category: (profile && creatableCategories(profile)[0]) || "Culte Francophone", date: aujourdhuiLocal(),
@@ -149,17 +168,23 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
       const id = await createSetlist(data);
       const nouvelle: FSSetlist = { ...data, id, createdAt: new Date() };
       setListes((l) => l && { ...l, miennes: [nouvelle, ...l.miennes] });
+      // Le nom saisi reste tant que la setlist n'existe pas.
+      if (depart !== ecran.current) return;
+      setCreation(false);
       setDossier("miennes");
       setOuverte(nouvelle);
-      setEcriture("");
     } catch {
-      setEcriture("echec");
+      setEchecEcriture({ id: null, titre });
+    } finally {
+      setEnCours((n) => n - 1);
     }
   };
 
   const venuDeGcc = useLuAuNavigateur(depuisGcc, false);
   const langue = langueCourte(i18n.language);
+  const changerDEcran = () => { ecran.current += 1; setEchecEcriture(null); };
   const retour = () => {
+    changerDEcran();
     if (ajout) { setAjout(false); return; }
     if (ouverte) {
       // Setlist ouverte d'emblée (celle du lecteur) : le retour mène à son dossier, pas à la racine.
@@ -169,6 +194,14 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
     }
     setDossier(null);
   };
+  const alerteEchec = echecEcriture && (
+    <p role="alert" data-echec-ecriture className="px-4 py-2 text-[13px] text-[#f26969]">
+      {echecEcriture.id !== null && echecEcriture.id !== ouverte?.id ? `${echecEcriture.titre} : ` : ""}{t("appMusiciens.setlists.echecEcriture")}
+    </p>
+  );
+  const dejaDedans = !!aAjouter && chants.some((it) => it.songSlug === aAjouter.slug);
+  const echecIci = !!echecEcriture && echecEcriture.id === ouverte?.id;
+  const joueIci = ouverte && ouverte.id === setlistCourante ? itemJoue(ouverte.items, joue, slugJoue)?.item : undefined;
   const auRacine = !ouverte && dossier === null;
   const titre = ouverte ? titreAffiche(ouverte, langue) : dossier ? t(`appMusiciens.setlists.dossiers.${dossier}`) : t("appMusiciens.ilots.setlists");
   const bouton = "grid h-9 w-9 place-items-center rounded-full bg-[#2c2c2e] text-[#f2f2f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70";
@@ -189,27 +222,24 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
             <button type="submit" className="rounded-full bg-white px-4 text-[14px] font-semibold text-[#1c1c1e]">{t("appMusiciens.ok")}</button>
           </form>
         )}
-        {aAjouter && (() => {
-          const dedans = chants.some((it) => it.songSlug === aAjouter.slug);
-          return (
-            <button type="button" data-ajouter-ici disabled={dedans || !peutModifier || ecriture === "enCours"} onClick={() => void ajouterSlug(aAjouter.slug, aAjouter.cle)} className="mx-2 mb-3 flex min-h-11 w-[calc(100%-1rem)] items-center gap-2 rounded-[10px] bg-white px-3 text-left text-[14px] font-semibold text-[#1c1c1e] disabled:bg-[#2c2c2e] disabled:text-[#98989f]">
-              <Icone nom={dedans ? "coche" : "plus"} taille={18} />
-              <span className="min-w-0 flex-1 truncate">{t(dedans ? "appMusiciens.menuChant.dejaIci" : "appMusiciens.menuChant.ajouterIci", { titre: aAjouter.titre })}</span>
-            </button>
-          );
-        })()}
+        {aAjouter && (
+          <button type="button" data-ajouter-ici disabled={dejaDedans || !peutModifier || enCours > 0} onClick={() => void ajouterSlug(aAjouter.slug, aAjouter.cle)} className="mx-2 mb-3 flex min-h-11 w-[calc(100%-1rem)] items-center gap-2 rounded-[10px] bg-white px-3 text-left text-[14px] font-semibold text-[#1c1c1e] disabled:bg-[#2c2c2e] disabled:text-[#98989f]">
+            <Icone nom={dejaDedans ? "coche" : "plus"} taille={18} />
+            <span className="min-w-0 flex-1 truncate">{t(dejaDedans ? "appMusiciens.menuChant.dejaIci" : "appMusiciens.menuChant.ajouterIci", { titre: aAjouter.titre })}</span>
+          </button>
+        )}
         {chants.length === 0 && <p className="px-3 py-2 text-sm text-[#98989f]">{t("appMusiciens.setlists.vide")}</p>}
         <ol>
           {chants.map((it, i) => (
-            <li key={`${it.songSlug}-${it.position}`} data-chant-setlist={it.songSlug} aria-current={ouverte.id === setlistCourante && rangLecteur(ouverte.items, it) === joue ? "true" : undefined} className="flex items-center gap-1 rounded-[10px] aria-[current=true]:bg-[#3a3a3c] aria-[current=true]:font-bold">
-              <button type="button" disabled={mode === "ordre"} onClick={() => onAllerChant(ouverte.id, rangLecteur(ouverte.items, it))} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-[10px] px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-[#2c2c2e]">
+            <li key={`${it.songSlug}-${it.position}`} data-chant-setlist={it.songSlug} aria-current={it === joueIci ? "true" : undefined} className="flex items-center gap-1 rounded-[10px] aria-[current=true]:bg-[#3a3a3c] aria-[current=true]:font-bold">
+              <button type="button" disabled={mode === "ordre"} onClick={() => onAllerChant(ouverte.id, rangLecteur(ouverte.items, it), it)} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-[10px] px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-[#2c2c2e]">
                 <span className="w-5 shrink-0 text-right text-[13px] tabular-nums text-[#98989f]">{i + 1}</span>
                 <TitreChant slug={it.songSlug!} cle={it.keyOverride} />
               </button>
               {mode === "ordre" && (
                 <span className="flex shrink-0">
-                  <button type="button" data-monter onClick={() => deplacer(i, -1)} disabled={i === 0 || ecriture === "enCours"} aria-label={t("appMusiciens.setlists.monter")} className="grid h-11 w-10 place-items-center disabled:opacity-30"><Icone nom="chevron" className="rotate-180" /></button>
-                  <button type="button" data-descendre onClick={() => deplacer(i, 1)} disabled={i === chants.length - 1 || ecriture === "enCours"} aria-label={t("appMusiciens.setlists.descendre")} className="grid h-11 w-10 place-items-center disabled:opacity-30"><Icone nom="chevron" /></button>
+                  <button type="button" data-monter onClick={() => deplacer(i, -1)} disabled={i === 0 || enCours > 0} aria-label={t("appMusiciens.setlists.monter")} className="grid h-11 w-10 place-items-center disabled:opacity-30"><Icone nom="chevron" className="rotate-180" /></button>
+                  <button type="button" data-descendre onClick={() => deplacer(i, 1)} disabled={i === chants.length - 1 || enCours > 0} aria-label={t("appMusiciens.setlists.descendre")} className="grid h-11 w-10 place-items-center disabled:opacity-30"><Icone nom="chevron" /></button>
                 </span>
               )}
             </li>
@@ -222,7 +252,7 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
             <button type="button" data-action="renommer" onClick={() => setMode(mode === "renommer" ? "lire" : "renommer")} className="flex h-9 items-center rounded-full bg-[#2c2c2e] px-3 text-[14px] font-semibold">{t("appMusiciens.setlists.renommer")}</button>
           </div>
         )}
-        {ecriture === "echec" && <p role="alert" className="px-4 pt-3 text-[13px] text-[#f26969]">{t("appMusiciens.setlists.echecEcriture")}</p>}
+        {echecIci && !ajout && alerteEchec}
       </div>
     );
   } else if (echec) corps = <p className="px-4 py-3 text-sm text-[#98989f]">{t("appMusiciens.erreur")}</p>;
@@ -245,7 +275,7 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
     <ul className="px-2 pb-6">
       {listes[dossier].map((s) => (
         <li key={s.id}>
-          <button type="button" data-setlist={s.id} onClick={() => { setOuverte(s); setIdDemande(s.id); }} className={`flex min-h-12 w-full flex-col justify-center rounded-[10px] px-3 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-[#2c2c2e] ${s.id === setlistCourante ? "bg-[#3a3a3c] font-bold" : ""}`}>
+          <button type="button" data-setlist={s.id} onClick={() => { changerDEcran(); setOuverte(s); setIdDemande(s.id); }} className={`flex min-h-12 w-full flex-col justify-center rounded-[10px] px-3 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-[#2c2c2e] ${s.id === setlistCourante ? "bg-[#3a3a3c] font-bold" : ""}`}>
             <span className="truncate text-[15px] font-medium">{titreAffiche(s, langue)}</span>
             <span className="truncate text-[13px] text-[#98989f]">{[s.date ? formatDate(s.date, i18n.language) : "", t("appMusiciens.setlists.nombreChants", { count: s.items.filter(estChant).length })].filter(Boolean).join(" · ")}</span>
           </button>
@@ -259,8 +289,8 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
   const formulaireCreation = creation && (
     <form data-creer-setlist className="mx-4 mb-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); void creer(new FormData(e.currentTarget).get("titre")?.toString().trim() ?? ""); }}>
       <input name="titre" autoFocus required aria-label={t("appMusiciens.setlists.nomNouvelle")} placeholder={t("appMusiciens.setlists.nomNouvelle")} className="min-w-0 flex-1 basis-40 rounded-lg bg-[#2c2c2e] px-3 py-2 text-[15px] outline-none placeholder:text-[#98989f] focus-visible:ring-2 focus-visible:ring-white/70" />
-      <button type="submit" className="min-h-11 rounded-full bg-white px-4 text-[14px] font-semibold text-[#1c1c1e]">{t("appMusiciens.ok")}</button>
-      <button type="button" onClick={() => setCreation(false)} className="min-h-11 rounded-full bg-[#2c2c2e] px-4 text-[14px] font-semibold">{t("appMusiciens.annuler")}</button>
+      <button type="submit" disabled={enCours > 0} className="min-h-11 rounded-full bg-white px-4 text-[14px] font-semibold text-[#1c1c1e] disabled:opacity-50">{t("appMusiciens.ok")}</button>
+      <button type="button" onClick={() => { changerDEcran(); setCreation(false); }} className="min-h-11 rounded-full bg-[#2c2c2e] px-4 text-[14px] font-semibold">{t("appMusiciens.annuler")}</button>
     </form>
   );
 
@@ -292,8 +322,9 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
         <button type="button" data-dossier-racine onClick={() => setDossier(null)} className="mx-4 mb-1 self-start text-[13px] font-semibold text-[#98989f] underline-offset-2 hover:underline">{t("appMusiciens.setlists.tousDossiers")}</button>
       )}
       {formulaireCreation}
+      {!echecIci && alerteEchec}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{corps}{noteDossier}</div>
-      {ajout && ouverte && <FeuilleAjout setlist={ouverte} chants={chants} onAjouter={ajouter} onFermer={() => setAjout(false)} />}
+      {ajout && ouverte && <FeuilleAjout setlist={ouverte} chants={chants} onAjouter={ajouter} onFermer={() => setAjout(false)} alerte={echecIci ? alerteEchec : null} />}
     </PanneauLateral>
   );
 }
@@ -312,7 +343,7 @@ function TitreChant({ slug, cle }: { slug: string; cle?: string | null }) {
 
 /** Feuille « ajouter un chant » (planche, bande 3) : à gauche la setlist, à droite tous les chants avec recherche ; au
  *  téléphone un seul volet et un segmenté. Feuille centrée sombre sur voile. */
-function FeuilleAjout({ setlist, chants, onAjouter, onFermer }: { setlist: FSSetlist; chants: SetlistItem[]; onAjouter: (c: SongIndexEntry) => Promise<boolean>; onFermer: () => void }) {
+function FeuilleAjout({ setlist, chants, onAjouter, onFermer, alerte }: { setlist: FSSetlist; chants: SetlistItem[]; onAjouter: (c: SongIndexEntry) => Promise<boolean>; onFermer: () => void; alerte?: React.ReactNode }) {
   const { t, i18n } = useTranslation();
   const { songs } = useSongsIndex();
   const [requete, setRequete] = useState("");
@@ -348,6 +379,7 @@ function FeuilleAjout({ setlist, chants, onAjouter, onFermer }: { setlist: FSSet
           <h3 className="truncate text-[16px] font-bold">{titreAffiche(setlist, langueCourte(i18n.language))}</h3>
           <button type="button" onClick={onFermer} className="flex h-8 items-center gap-1 rounded-full bg-white px-3 text-[13px] font-bold text-[#1c1c1e]"><Icone nom="coche" taille={16} trait={2.4} />{t("appMusiciens.ok")}</button>
         </div>
+        {alerte}
         <div role="radiogroup" className="mx-3 mb-2 flex rounded-full bg-[#2c2c2e] p-0.5 md:hidden">
           {(["setlist", "chants"] as const).map((v) => (
             <button key={v} type="button" role="radio" aria-checked={volet === v} onClick={() => setVolet(v)} className={`h-[30px] flex-1 rounded-full text-[13px] font-semibold ${volet === v ? "bg-white text-[#1c1c1e]" : ""}`}>{t(`appMusiciens.setlists.volets.${v}`)}</button>

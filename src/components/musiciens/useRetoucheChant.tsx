@@ -89,6 +89,8 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
     if (!mp.charges[slug]) { dire(t("maPartition.erreurEnregistrement")); return false; }
     // Telle qu'elle est maintenant, écritures en route comprises (un trait tout juste tracé).
     const prev = mp.lireLocale(slug);
+    // Au retour, on ne ferme que les feuilles d'où l'écriture est partie, pas celle ouverte entre-temps.
+    const [cibleDepart, ordreDepart] = [cible, ordre];
     setEnregistrement(true);
     try {
       await mp.enregistrer({
@@ -109,8 +111,8 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
       // Un choix posé sur autre chose que ma partition cacherait ma retouche : je la lis.
       const choisi = mp.choix[slug];
       if (choisi && choisi !== "mienne") mp.choisir(slug, "mienne");
-      setCible(null);
-      setOrdre(null);
+      setCible((c) => (c === cibleDepart ? null : c));
+      setOrdre((o) => (o === ordreDepart ? null : o));
       compter("cmd.chant.maVersion");
       return true;
     } catch {
@@ -124,6 +126,8 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
   /** Une ligne touchée avec l'outil Accord ou Paroles du Crayon. */
   function toucher(ou: LigneTouchee, ligne: ChordProLine) {
     if (!ast || sourceLue === undefined || ligne.srcLine === undefined) return;
+    // Pas pendant une écriture : elle n'est pas encore dans le texte lu, la retouche suivante l'effacerait.
+    if (enregistrement) { dire(t("profile.saving")); return; }
     // Section jouée plusieurs fois par ma structure : la feuille propose « Seulement ce passage ».
     let repeatedSectionId: string | undefined;
     let structIndex: number | undefined;

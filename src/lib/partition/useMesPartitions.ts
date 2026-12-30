@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { enregistrerChoix, lireChoix, lireMesPartitions, lirePartition, lirePartitionsPartageesAvecMoi, type PartitionDeChant } from "@/lib/firebase/partitions";
-import { enregistrerOuMettreEnFile, etatEnregistrement, rejouerFile } from "@/lib/partition/fileEnAttente";
+import { enregistrerOuMettreEnFile, etatEnregistrement, partitionEnFile, rejouerFile } from "@/lib/partition/fileEnAttente";
 import type { ChoixPartitions } from "@/types/partition";
+
+/** Ma partition de ce chant. Une version encore dans la file prime sur celle de la base (elle est plus récente) : regardée
+ *  avant la lecture, car un rejeu peut la retirer de la file pendant que l'ancienne arrive, et après. Jamais d'erreur. */
+async function lireLaMienne(uid: string, slug: string): Promise<{ ok: boolean; p: PartitionDeChant | null }> {
+  const avant = partitionEnFile(uid, slug);
+  const lue = await lirePartition(uid, slug).then((p) => ({ ok: true, p }), () => ({ ok: false, p: null }));
+  const enFile = partitionEnFile(uid, slug) ?? avant;
+  return enFile ? { ok: true, p: enFile } : lue;
+}
 
 /** Mes partitions des chants `slugs`, celles qu'on m'a partagées, et mon choix « Je lis » (docs/spec-ma-partition.md).
  *  Une lecture qui échoue (hors ligne) laisse le chant d'origine : rien ne se perd, rien ne s'affiche de plus. */
@@ -50,7 +59,7 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
     setPartagees([]);
     setChoix({ choices: {}, partageTout: [] });
     Promise.all([
-      Promise.all(slugs.map((s) => lirePartition(uid, s).then((p) => ({ ok: true, p }), () => ({ ok: false, p: null as PartitionDeChant | null })))),
+      Promise.all(slugs.map((s) => lireLaMienne(uid, s))),
       lirePartitionsPartageesAvecMoi(uid).catch(() => [] as PartitionDeChant[]),
       lireChoix(uid).catch(() => null),
     ]).then(([lues, autres, c]) => {
@@ -62,6 +71,8 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
       setPartagees(autres.filter((p) => slugs.includes(p.slug)));
       if (c) setChoix(c);
       setEnAttente(etatEnregistrement(uid).enAttente > 0);
+      // Le réseau a pu revenir sans évènement `online` : la file se rejoue aussi à l'ouverture d'un chant.
+      if (etatEnregistrement(uid).enAttente) void rejouerFile(uid).then(() => { if (vivant) setEnAttente(etatEnregistrement(uid).enAttente > 0); });
     });
     return () => { vivant = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -72,7 +83,7 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
     if (!uid || !echecs.length) return;
     let vivant = true;
     const relire = () => {
-      void Promise.all(echecs.map((s) => lirePartition(uid, s).then((p) => ({ s, ok: true, p }), () => ({ s, ok: false, p: null as PartitionDeChant | null }))))
+      void Promise.all(echecs.map((s) => lireLaMienne(uid, s).then((l) => ({ s, ...l }))))
         .then((lues) => {
           if (!vivant) return;
           const reussies = lues.filter((l) => l.ok);
@@ -162,7 +173,7 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
     // Les partitions d'abord, `partageTout` ensuite : un échec en route laisse la case décochée, à retenter.
     for (const lue of await lireMesPartitions(uid)) {
       // La version de cette page prime : une retouche encore dans la file ne doit pas être écrasée par le serveur.
-      const p = mesRef.current[lue.slug] ?? lue;
+      const p = mesRef.current[lue.slug] ?? partitionEnFile(uid, lue.slug) ?? lue;
       // Écrit en direct : `enregistrer` ajouterait `partageTout` d'avant à une partition absente de `mes`.
       const ecrite = { ...p, sharedWith: oui ? [...new Set([...p.sharedWith, autre])] : p.sharedWith.filter((u) => u !== autre) };
       await enregistrerOuMettreEnFile(ecrite);

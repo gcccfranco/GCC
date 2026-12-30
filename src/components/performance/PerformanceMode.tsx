@@ -2399,9 +2399,9 @@ export function PerformanceMode({
   useEffect(() => { direSlugLu?.(slugLu); }, [direSlugLu, slugLu]);
   useEffect(() => {
     if (!couche?.active) return;
-    coquille?.poserAllerChant((id, rang) => {
+    coquille?.poserAllerChant((id, rang, slug) => {
       const cible = id === setlistLue ? chantsJoues[rang - 1] : undefined;
-      const page = cible ? pages.findIndex((p) => p.includes(cible.index)) : -1;
+      const page = cible && (!slug || cible.block.songSlug === slug) ? pages.findIndex((p) => p.includes(cible.index)) : -1;
       if (page >= 0) goToPage(page, pages.length);
       return page >= 0;
     });

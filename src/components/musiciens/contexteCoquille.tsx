@@ -9,6 +9,8 @@ import type { Phase } from "./Presence";
 /** Largeur d'un panneau de gauche épinglé : la page est poussée d'autant (D15). */
 export const LARGEUR_PANNEAU = 323;
 
+/** Va au n-ième chant de cette setlist si le lecteur la joue déjà et que ce chant est bien `slug` ; rend faux sinon. */
+export type AllerChant = (id: string, rang: number, slug?: string) => boolean;
 export type AAjouter = { slug: string; titre: string; cle?: string | null };
 type ValeurCoquille = {
   panneau: PanneauGauche | null;
@@ -20,8 +22,8 @@ type ValeurCoquille = {
   setAAjouter: (a: AAjouter | null) => void;
   /** Le chant lu, dit par le lecteur affiché : surligné dans le panneau Chants. */
   setSlugLu: (slug: string | undefined) => void;
-  /** Le lecteur y pose sa fonction : va au n-ième chant de cette setlist si le lecteur la joue déjà ; rend faux sinon. */
-  poserAllerChant: (f: (id: string, rang: number) => boolean) => void;
+  /** Le lecteur y pose sa fonction. */
+  poserAllerChant: (f: AllerChant) => void;
 };
 export const ContexteCoquille = createContext<ValeurCoquille | null>(null);
 /** `null` hors de l'app Musiciens (mode louange du site). */

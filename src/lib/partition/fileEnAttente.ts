@@ -35,6 +35,11 @@ function ecrireFile(uid: string, file: File): void {
   } catch { /* pas de stockage */ }
 }
 
+/** La version de ce chant qui attend dans la file, ou `null` : plus récente que celle de la base, elle prime sur elle. */
+export function partitionEnFile(uid: string, slug: string): PartitionDeChant | null {
+  return lireFile(uid)[idPartition(uid, slug)] ?? null;
+}
+
 /** Échec passager (réseau, délai, limitation de débit, 5xx) : à garder en file. Un autre 4xx est un refus. */
 function passager(e: unknown): boolean {
   const status = (e as ErreurEcriture).status;
