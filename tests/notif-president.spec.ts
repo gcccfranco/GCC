@@ -49,6 +49,15 @@ test("anti-doublon : une clé par setlist et par lien", () => {
   expect(a).not.toBe(presentationNotifKey("autre-setlist", CANVA));
 });
 
+/** Le lien enregistré : sous le titre, ou dans le menu « ⋯ » en deux volets. */
+async function verifierLien(page: import("@playwright/test").Page) {
+  const lien = page.getByRole("link", { name: "Présentation" });
+  const menu = page.getByRole("menuitem", { name: "Présentation", exact: true });
+  await expect(page.getByRole("textbox", { name: "Lien de la présentation" })).toHaveCount(0);
+  if (!(await lien.isVisible())) await page.getByRole("button", { name: "Plus d'actions" }).filter({ visible: true }).first().click();
+  await expect(lien.or(menu)).toHaveAttribute("href", CANVA);
+}
+
 test.describe("retour à la régie", () => {
   async function saveLink(page: import("@playwright/test").Page, response: Record<string, unknown>) {
     await signInAs(page, REGIE, { [`setlists/${SETLIST_ID}`]: setlist() }, `/setlists/${SETLIST_ID}`);
@@ -56,21 +65,23 @@ test.describe("retour à la régie", () => {
     await cliquerMenuSetlist(page, "Ajouter le lien de la présentation");
     await page.getByRole("textbox", { name: "Lien de la présentation" }).fill(CANVA);
     await page.getByRole("button", { name: "Enregistrer" }).click();
-    await expect(page.getByRole("link", { name: "Présentation" })).toHaveAttribute("href", CANVA);
   }
 
   test("le président a été prévenu", async ({ page }) => {
     await saveLink(page, { notified: 1, linked: true });
     await expect(page.getByText("Président prévenu.")).toBeVisible();
+    await verifierLien(page);
   });
 
   test("sans compte relié au nom du président, la régie le voit", async ({ page }) => {
     await saveLink(page, { notified: 0, linked: false });
     await expect(page.getByText("Personne n'a été prévenu : aucun compte relié au nom du président.")).toBeVisible();
+    await verifierLien(page);
   });
 
   test("rien à dire quand le lien n'a pas changé", async ({ page }) => {
     await saveLink(page, {});
     await expect(page.getByText(/prévenu/)).toHaveCount(0);
+    await verifierLien(page);
   });
 });
