@@ -511,6 +511,7 @@ test.describe("partage : la page d'une setlist (PS14, PS15)", () => {
 
   test("Joël (équipe) sur la privée : peut modifier, ne supprime pas, droits en toutes lettres", async ({ page }) => {
     await planningVide(page);
+    await page.clock.setFixedTime(new Date("2026-11-02T10:00:00")); // « Prévenir l'équipe » : service à venir seulement
     await signInAs(page, fp(JOEL), { ...ANNUAIRE, ...LISTE }, "/setlists/sl-priv");
     await deplier(page);
     await expect(page.getByText("Tu peux modifier")).toBeVisible();

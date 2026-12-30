@@ -178,6 +178,8 @@ const SPECS_GRAND_ECRAN = [
   /louange-je-joue\.spec\.ts/,
   /setlist-regie\.spec\.ts/,
   /setlist-partage\.spec\.ts/,
+  // Corrections du 30/12/2026, point 4 : le bandeau « modifiée entre-temps », dans l'éditeur en feuilles et en deux colonnes.
+  /setlist-deux-personnes\.spec\.ts/,
   /coup-d-oeil\.spec\.ts/,
   /equipes-page\.spec\.ts/,
   // Reprise R2 (docs/orchestration.md § 4) : le garde-fou mesuré des groupes (gris sur gris, marges, voisins, pages courtes).

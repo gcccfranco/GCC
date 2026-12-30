@@ -165,7 +165,7 @@ function jsValue(v: unknown): unknown {
   return null;
 }
 
-function jsFields(fields: FsFields): Record<string, unknown> {
+export function jsFields(fields: FsFields): Record<string, unknown> {
   return Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, jsValue(v)]));
 }
 

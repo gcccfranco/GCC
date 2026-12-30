@@ -36,6 +36,7 @@ import {
   changerTonaliteFusion,
 } from "@/lib/setlist/formItems";
 import { champsChanges, garderSaisie, oublierSaisie, reprendre, type Champs, type SaisieGardee } from "@/lib/setlist/reprise";
+import { formatJourMois } from "@/lib/utils/formatDate";
 import { Bandeau } from "@/components/layout/Bandeau";
 import { buildSetlistItems, detectSetlistLanguage } from "@/lib/setlist/buildSetlistItems";
 import { historyAuthor, recordCreation, recordHistory, type HistoryPass } from "@/lib/firebase/setlistHistory";
@@ -120,7 +121,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
   // téléphone et tablette en portrait : la liste en grand et des feuilles (T4).
   const deuxColonnes = useEditeurDeuxColonnes();
   const isEdit = mode === "edit";
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const { user, profile, loading: authLoading } = useProfile();
   const profileRef = useRef(profile);
@@ -176,6 +177,8 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
   const [autoSaveError, setAutoSaveError] = useState(false);
   // Quelqu'un d'autre a changé la même chose : la saisie attend un choix, plus rien ne s'écrit.
   const [conflit, setConflit] = useState(false);
+  // Le jour d'une saisie reprise d'une visite précédente, tant que son sort n'est pas réglé.
+  const [jourReprise, setJourReprise] = useState(initial?.reprise?.jour ?? null);
   const autoSaveIdRef = useRef<string | null>(null);
   useInsertionEffect(() => { autoSaveIdRef.current = autoSaveId; });
   // Id réellement publié (clic « Publier ») — distingue un brouillon publié d'un abandonné.
@@ -415,6 +418,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
   const connuRef = useRef<Champs>(initial?.reprise?.connu ?? initial?.lue ?? {});
   const tenteRef = useRef<Champs>({});
   const conflitRef = useRef(false);
+  const jourSaisieRef = useRef(jourReprise);
   const abandonRef = useRef(false);
   const uid = user?.uid;
 
@@ -430,7 +434,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
       const enregistre = JSON.parse(savedJsonRef.current) as Champs;
       /** La saisie reste à l'écran, et sur l'appareil si la page se ferme. */
       const attendre = () => {
-        if (uid) garderSaisie(uid, setlistId, { saisie: next, enregistre, connu: connuRef.current });
+        if (uid) garderSaisie(uid, setlistId, { saisie: next, enregistre, connu: connuRef.current, jour: jourSaisieRef.current ?? todayIso() });
       };
       if (conflitRef.current) { attendre(); return false; }
       if (!valid) return false;
@@ -438,7 +442,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
       setAutoSaving(true);
       try {
         const envoi: Champs = { ...champsChanges(next, enregistre), isDraft: false };
-        const ajoutes: FormListItem[] = [];
+        let nbAjoutes = 0;
         for (let essai = 1; ; essai++) {
           const { champs: distant, version } = distantRef.current;
           const r = reprendre(envoi, distant, connuRef.current, tenteRef.current);
@@ -454,7 +458,14 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
             const miens = envoi.items ?? [];
             envoi.items = [...miens, ...buildSetlistItems(formes).map((it, k) => ({ ...it, position: miens.length + k + 1 }))];
             connuRef.current = { ...connuRef.current, items: distant.items };
-            ajoutes.push(...formes);
+            nbAjoutes += formes.length;
+            // Au formulaire tout de suite : si l'envoi rate, le suivant les contient encore. L'historique, lui, les compte
+            // dans l'état de départ : ils ne sont pas à mon nom.
+            setItems((prev) => [...prev, ...formes]);
+            const etat = historyPassRef.current?.baseline ?? JSON.parse(baselineJsonRef.current);
+            const base = { ...etat, items: [...etat.items, ...envoi.items.slice(-formes.length)] };
+            baselineJsonRef.current = JSON.stringify(base);
+            if (historyPassRef.current) historyPassRef.current.baseline = base;
           }
           tenteRef.current = { ...tenteRef.current, ...envoi };
           try {
@@ -471,7 +482,10 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
         connuRef.current = { ...connuRef.current, ...envoi };
         tenteRef.current = {};
         if (uid) oublierSaisie(uid, setlistId);
-        savedJsonRef.current = ajoutes.length ? JSON.stringify({ ...next, items: envoi.items }) : json;
+        jourSaisieRef.current = null;
+        setJourReprise(null);
+        const ecrit = nbAjoutes && envoi.items ? { ...next, items: envoi.items } : next;
+        savedJsonRef.current = JSON.stringify(ecrit);
         savedOnceRef.current = true;
         ecrit = true;
         setLastSaved(new Date());
@@ -479,15 +493,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
         const author = historyAuthor(profileRef.current);
         if (author) {
           historyPassRef.current ??= { setlistId, author, baseline: JSON.parse(baselineJsonRef.current) };
-          await recordHistory(historyPassRef.current, next, sectionsOfRef.current);
-        }
-        if (ajoutes.length) {
-          // L'historique ne met pas ces chants à mon nom.
-          const etat = { ...historyPassRef.current?.baseline ?? JSON.parse(baselineJsonRef.current) };
-          etat.items = [...etat.items, ...(envoi.items ?? []).slice(-ajoutes.length)];
-          baselineJsonRef.current = JSON.stringify(etat);
-          if (historyPassRef.current) historyPassRef.current.baseline = etat;
-          setItems((prev) => [...prev, ...ajoutes]);
+          await recordHistory(historyPassRef.current, ecrit, sectionsOfRef.current);
         }
       } catch {
         setAutoSaveError(true);
@@ -499,9 +505,11 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
     return saveChainRef.current;
   }, [isEdit, setlistId, uid]);
 
-  /** « Garder la mienne » : ma saisie remplace, pour les champs que j'ai changés, ce qui est en base. */
+  /** « Garder la mienne » : ma saisie remplace, pour les champs que j'ai changés, ce qui est en base. Le reste de ce que
+   *  l'autre a changé reste un changement : y toucher ensuite redemandera. */
   function garderLaMienne() {
-    connuRef.current = distantRef.current.champs;
+    const miens = champsChanges(latestRef.current.payload, JSON.parse(savedJsonRef.current) as Champs);
+    connuRef.current = { ...connuRef.current, ...Object.fromEntries(Object.keys(miens).map((k) => [k, distantRef.current.champs[k as keyof Champs]])) };
     conflitRef.current = false;
     setConflit(false);
     void saveEdit();
@@ -516,9 +524,9 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
 
   useEffect(() => {
     if (!isEdit || invalidReason || payloadJson === savedJsonRef.current) return;
-    const timer = setTimeout(() => void saveEdit(), 2000);
+    const timer = setTimeout(() => void saveEdit(), jourReprise ? 0 : 2000); // une saisie reprise se compare tout de suite
     return () => clearTimeout(timer);
-  }, [isEdit, invalidReason, payloadJson, saveEdit]);
+  }, [isEdit, invalidReason, payloadJson, saveEdit, jourReprise]);
 
   // Quitter l'éditeur : le changement pas encore parti est envoyé, puis
   // l'équipe est prévenue si la setlist est prête (le serveur n'envoie qu'une fois).
@@ -756,7 +764,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
     statut: saveStatus(),
     alerte: conflit ? (
       <Bandeau ton="alerte" role="alert" testId="setlist-conflit">
-        <p>{t("setlists.form.conflit.texte")}</p>
+        <p>{jourReprise ? t("setlists.form.conflit.texteReprise", { jour: formatJourMois(jourReprise, i18n.language) }) : t("setlists.form.conflit.texte")}</p>
         <div className="mt-1 flex flex-wrap gap-x-5">
           <button type="button" onClick={garderLaMienne} className="min-h-11 font-semibold underline underline-offset-4">{t("setlists.form.conflit.mienne")}</button>
           <button type="button" onClick={prendreLAutre} className="min-h-11 font-semibold underline underline-offset-4">{t("setlists.form.conflit.autre")}</button>

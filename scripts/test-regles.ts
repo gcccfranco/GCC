@@ -16,7 +16,7 @@ const jeton = (uid: string) =>
   `${b64({ alg: "none", typ: "JWT" })}.${b64({ sub: uid, user_id: uid, email: `${uid}@example.com`, aud: PROJET, iss: `https://securetoken.google.com/${PROJET}`, iat: 0, exp: 9_999_999_999 })}.`;
 
 type Qui = string | null | "owner";
-/** `owner` : le serveur (règles contournées) ; `null` : sans compte ; sinon l'uid du membre. */
+/** `owner` : le serveur (hors règles) ; `null` : sans compte ; sinon l'uid du membre. */
 async function appel(qui: Qui, methode: string, chemin: string, corps?: unknown): Promise<{ statut: number; json: unknown }> {
   const auth = qui === "owner" ? "Bearer owner" : qui ? `Bearer ${jeton(qui)}` : null;
   const res = await fetch(`${DOCS}${chemin}`, {
@@ -53,7 +53,7 @@ beforeEach(async () => {
 
 async function deuxPartitions() {
   await ecrire("owner", "/partitions/anna__chant-1", { ownerUid: texte("anna"), sharedWith: liste("bruno") });
-  await ecrire("owner", "/partitions/anna__chant-2", { ownerUid: texte("anna"), sharedWith: liste() });
+  await ecrire("owner", "/partitions/anna__chant-2", { ownerUid: texte("anna") }); // jamais partagée : pas de liste
   await ecrire("owner", "/partitions/anna__choix", { partageTout: liste() });
   await ecrire("owner", "/partitions/bruno__chant-1", { ownerUid: texte("bruno"), sharedWith: liste() });
 }

@@ -353,6 +353,7 @@
       "conflit": {
         "statut": "Pas enregistré",
         "texte": "La setlist a été modifiée entre-temps. Tes changements ne sont pas encore enregistrés : choisis la version à garder.",
+        "texteReprise": "Tes changements du {{jour}} n'ont pas été enregistrés, et la setlist a été modifiée entre-temps : choisis la version à garder.",
         "mienne": "Garder la mienne",
         "autre": "Prendre l'autre"
       },

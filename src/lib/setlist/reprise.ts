@@ -51,6 +51,8 @@ export interface SaisieGardee {
   saisie: Champs;
   enregistre: Champs;
   connu: Champs;
+  /** Le jour de cette saisie (AAAA-MM-JJ) : une reprise le dit. */
+  jour: string;
 }
 
 const cle = (uid: string, id: string) => `gcc-setlist-saisie:${uid}:${id}`;

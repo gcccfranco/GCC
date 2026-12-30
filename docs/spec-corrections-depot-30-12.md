@@ -63,3 +63,7 @@ nouvelle lecture au chargement suivant leur création (quelques minutes).
 - **30/12/2026, point 10** : les sept fichiers et leurs tests retirés (`git grep` : aucun écran, aucun import dynamique).
   Les droits du Back-Office (`widgetsPermis`), encore utilisés, gardent leurs tests. Les huit specs touchées passent sur
   téléphone et tablette.
+- **30/12/2026, relecture** : deux défauts de l'éditeur corrigés, un test chacun. « Garder la mienne » ne vaut plus que pour
+  les champs que j'ai changés ; un chant ajouté par quelqu'un d'autre entre au formulaire dès qu'il est vu, donc un envoi
+  raté ne le perd plus. Une saisie reprise d'une visite précédente dit son jour, et se compare dès l'ouverture (décision
+  déléguée : pas de limite d'âge, une saisie ne se jette pas sans le demander).

@@ -123,5 +123,6 @@ export const champPresidence = (page: Page) => page.getByLabel(/^Présidence$/);
  *  Connexion ne reste pas dans l'historique, il sortait du site.) */
 export async function quitterParRetour(page: Page): Promise<void> {
   await fermerFeuille(page);
-  await page.locator("main").getByLabel("Retour", { exact: true }).filter({ visible: true }).first().click();
+  const fil = page.getByRole("navigation", { name: "Fil d'Ariane" }).getByRole("link"); // en deux colonnes
+  await page.locator("main").getByLabel("Retour", { exact: true }).or(fil).filter({ visible: true }).first().click();
 }

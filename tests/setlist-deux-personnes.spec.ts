@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
+import { jsFields, signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
 import { attendreEditeur, champNoteDuChant, champNotes, choisirTonalite, fermerFeuille, listeCourte } from "./helpers/editeurSetlist";
 import { champsChanges, reprendre } from "../src/lib/setlist/reprise";
 import type { SetlistItem } from "../src/types/setList";
@@ -70,6 +70,7 @@ test("la même chose changée des deux côtés : rien ne s'écrit, la saisie res
   page.on("dialog", (d) => void d.accept());
   await page.reload();
   await expect(champNotes(page)).toHaveValue("Ma note");
+  await expect(bandeau(page)).toContainText(/Tes changements du \d\d\/\d\d n'ont pas été enregistrés/);
   await expect(bandeau(page)).toBeVisible({ timeout: 10_000 });
   expect(db.doc(CHEMIN)?.notes).toBe("Note de l'autre");
   await bandeau(page).getByRole("button", { name: "Garder la mienne" }).click();
@@ -78,6 +79,42 @@ test("la même chose changée des deux côtés : rien ne s'écrit, la saisie res
   await page.getByRole("button", { name: "Terminé" }).click();
   await page.waitForURL((u) => u.pathname.replace(/\/$/, "") === `/${CHEMIN}`);
 });
+
+test("« Garder la mienne » ne vaut que pour ce que j'ai changé : le reste de l'autre redemande si j'y touche", async ({ page }) => {
+  const db = await ouvrir(page);
+  autre(db, { notes: "Note de l'autre", items: [item("一生爱你", 1), item("abba-pere", 2)] });
+  await champNotes(page).fill("Ma note");
+  await bandeau(page).getByRole("button", { name: "Garder la mienne" }).click({ timeout: 10_000 });
+  await expect.poll(() => db.doc(CHEMIN)?.notes).toBe("Ma note");
+  expect(slugs(db)).toEqual(["一生爱你", "abba-pere"]);
+  await choisirTonalite(page, "Abba Père", "B");
+  await fermerFeuille(page);
+  await expect(bandeau(page)).toBeVisible({ timeout: 10_000 });
+  expect(slugs(db), "l'ordre de l'autre n'est pas écrasé").toEqual(["一生爱你", "abba-pere"]);
+});
+
+for (const passee of [false, true]) {
+  test(`un chant ajouté par l'autre reste, même si l'envoi suivant rate (écriture ${passee ? "passée, réponse perdue" : "non passée"})`, async ({ page }) => {
+    const db = await ouvrir(page);
+    autre(db, { items: [...SETLIST.items, item("a-la-croix", 3)] });
+    let envois = 0;
+    await page.route(/documents\/setlists\/setlist-a-deux\?/, async (route) => {
+      // Le premier envoi est refusé (version périmée) ; le deuxième, qui reprend le chant, rate.
+      if (route.request().method() !== "PATCH" || ++envois !== 2) return route.fallback();
+      if (passee) autre(db, jsFields((route.request().postDataJSON() as { fields: Record<string, unknown> }).fields));
+      return route.abort();
+    });
+    await choisirTonalite(page, "Abba Père", "B");
+    await fermerFeuille(page);
+    await expect.poll(() => envois, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+    await expect(listeCourte(page).getByRole("button", { name: "À la croix", exact: true })).toBeVisible();
+    await champNotes(page).fill("Ensuite");
+    await expect.poll(() => db.doc(CHEMIN)?.notes, { timeout: 15_000 }).toBe("Ensuite");
+    expect(slugs(db)).toEqual(["abba-pere", "一生爱你", "a-la-croix"]);
+    expect((db.doc(CHEMIN)!.items as SetlistItem[])[0].keyOverride).toBe("B");
+    await expect(bandeau(page)).toHaveCount(0);
+  });
+}
 
 test("« Prendre l'autre » repart de la setlist enregistrée", async ({ page }) => {
   const db = await ouvrir(page);
