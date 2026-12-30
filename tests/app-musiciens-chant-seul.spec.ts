@@ -182,7 +182,7 @@ test.describe("GCC Louange, BC-2 : chant seul, lire et retoucher ma version", ()
     await sheet.locator("span", { hasText: /^Interlude$/ }).locator("..").locator("button").last().click();
     await sheet.getByRole("button", { name: "Enregistrer" }).click();
     await expect(sheet).toBeHidden();
-    await expect.poll(() => db.doc(MA_PARTITION(FR))?.structure).toEqual(["intro-1", "verse-2", "chorus-3", "verse-5", "bridge-6"]);
+    await expect.poll(() => db.doc(MA_PARTITION(FR))?.structure, "chaque passage garde son rang (audit, n° 214)").toEqual(["intro-1-0", "verse-2-1", "chorus-3-2", "verse-5-3", "bridge-6-4"]);
     expect(db.doc(MA_PARTITION(FR))!.content).toBeNull();
     // Le lecteur suit : plus d'interlude, sur aucune page.
     await page.keyboard.press("Home");

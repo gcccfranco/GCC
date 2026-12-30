@@ -229,7 +229,7 @@ export function BarreAnnotation(p: {
   // Un mot, pas une icône : une icône seule se lisait comme une seconde sortie. Colonne de 52 px et téléphone (rangée de
   // 396 px avec le bouton des signes) : petit mot, sur deux lignes au besoin, coupé n'importe où plutôt que de déborder.
   const etat = (
-    <span data-etat-traits={p.etat} className={colonne || tel ? `${tel && !colonne ? "w-12" : ""} px-0.5 text-center text-[11px] leading-tight text-muted-foreground [overflow-wrap:anywhere]` : "whitespace-nowrap px-1 text-xs text-muted-foreground"}>{texteEtat}</span>
+    <span data-etat-traits={p.etat} className={colonne || tel ? `${tel && !colonne ? "block w-12" : ""} px-0.5 text-center text-[11px] leading-tight text-muted-foreground [overflow-wrap:anywhere]` : `px-1 text-xs text-muted-foreground ${p.etat === "indisponible" ? "w-16 text-center leading-tight" : "whitespace-nowrap"}`}>{texteEtat}</span>
   );
 
   const rangs = tel ? INDICES_TELEPHONE : p.prereglages.map((_, i) => i);

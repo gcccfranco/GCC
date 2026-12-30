@@ -211,6 +211,10 @@ test("n° 345 : Crayon ouvert, un chant ajouté se dit indisponible, pas « Char
   await basculerAnnoter(page);
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("[data-etat-traits]")).toHaveAttribute("data-etat-traits", "indisponible");
+  // Le message ne pousse pas la sortie hors de l'écran (tablette debout) et n'est pas coupé.
+  const fin = (await bouton(page, "Terminé").boundingBox())!;
+  expect(fin.x + fin.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  expect(await page.locator("[data-etat-traits]").evaluate((e) => e.scrollWidth <= e.clientWidth && e.clientHeight < 44)).toBe(true);
   const { x, y } = await ligne(page);
   await page.mouse.move(x, y);
   await page.mouse.down();

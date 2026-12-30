@@ -1026,7 +1026,7 @@
       "clearConfirmTitlePlusieurs": "Effacer mes traits de ces {{nombre}} chants, toutes leurs pages ?",
       "clearConfirmBody": "Tu pourras les rendre avec Annuler.",
       "eraserSize": "Taille de la gomme",
-      "unavailable": "Traits indisponibles ici",
+      "unavailable": "Pas de traits ici",
       "fingerFree": "Le doigt ne dessine pas",
       "fingerNotice": "Le doigt tourne et zoome, le stylet dessine",
       "penName": "Stylo",
