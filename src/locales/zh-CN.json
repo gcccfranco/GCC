@@ -3926,6 +3926,10 @@
     },
     "recalcul": {
       "bouton": "按组织架构重新计算",
+      "referents_other": "{{count}} 位新负责人",
+      "referentsTexte": "组织架构将以下人员列为负责人：{{qui}}。负责人可以管理整个团队，请逐一核对后再确认。",
+      "referentsAction": "确认并重新计算",
+      "change": "组织架构刚刚有变动，请重新计算。",
       "question": "按组织架构重新计算？",
       "action": "重新计算",
       "aide": "为每个团队成员重新设定其所属团队和负责的团队：成员由此可以查看团队的会议和任务，负责人可以创建。",
@@ -4971,6 +4975,8 @@
       "bonsoir": "晚上好",
       "bonDimanche": "主日平安"
     },
+    "illisible": "暂时无法读取。",
+    "setlistIllisible": "暂时无法读取歌单。",
     "prochainService": "你的下一次服事",
     "setlistDu": "{{date}} 的歌单",
     "bientot": "教会近期活动",

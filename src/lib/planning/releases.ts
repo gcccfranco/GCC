@@ -104,21 +104,26 @@ export function droitsDePrevenir(
 const FS_DOCS =
   "https://firestore.googleapis.com/v1/projects/gcclouange/databases/(default)/documents"
 
+// Le dernier état lu de chaque année : ce qu'une lecture ratée rend, plutôt que « rien de publié ».
+const derniersPublies = new Map<string, string[]>()
+
 export async function getPublishedQuarters(key: string, year: number): Promise<string[]> {
   noterLecture()
+  const retenir = (publies: string[]) => { derniersPublies.set(`${key}_${year}`, publies); return publies }
   try {
     const res = await fetch(`${FS_DOCS}/planningReleases/${key}_${year}`, { cache: "no-store", signal: delaiMax(8_000) })
-    if (res.status === 404) return []
+    if (res.status === 404) return retenir([])
     if (!res.ok) throw new Error(`Publication ${key} ${year} : réponse ${res.status}`)
     const raw = (await res.json()) as {
       fields?: { published?: { arrayValue?: { values?: { stringValue?: string }[] } } }
     }
-    return (raw.fields?.published?.arrayValue?.values ?? [])
+    return retenir((raw.fields?.published?.arrayValue?.values ?? [])
       .map((v) => v.stringValue ?? "")
-      .filter(Boolean)
+      .filter(Boolean))
   } catch {
-    noterEchec(nomPublication(key, year), () => getPublishedQuarters(key, year))
-    return []
+    const connus = derniersPublies.get(`${key}_${year}`)
+    noterEchec(nomPublication(key, year), () => getPublishedQuarters(key, year), !!connus)
+    return connus ?? []
   }
 }
 

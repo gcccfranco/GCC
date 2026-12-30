@@ -13,6 +13,7 @@ import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie"
 import { serviceButtonFill } from "@/lib/serviceButton"
 import { langueSalle } from "@/lib/salles/salles"
 import { libelleSalle } from "@/lib/accueil/horaires"
+import { SetlistIllisible } from "./SetlistIllisible"
 import type { Creneau, LigneDimanche } from "@/lib/accueil/dimanche"
 import type { FSSetlist } from "@/types/setList"
 
@@ -32,12 +33,14 @@ function Point({ couleur }: { couleur: string }) {
   return <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: couleur }} />
 }
 
-export function ModeDimanche({ maintenant, ensuite, heure, setlistDuCulte, onEquipe, toutLeDimanche }: {
+export function ModeDimanche({ maintenant, ensuite, heure, setlistDuCulte, relireSetlist, onEquipe, toutLeDimanche }: {
   maintenant: Creneau | null
   ensuite: Creneau[]
   /** L'heure de l'appareil, « 10:50 ». */
   heure: string
   setlistDuCulte: FSSetlist | null
+  /** Les setlists n'ont pas pu être lues. */
+  relireSetlist?: () => void
   onEquipe: (l: LigneDimanche) => void
   toutLeDimanche: React.ReactNode
 }) {
@@ -99,6 +102,7 @@ export function ModeDimanche({ maintenant, ensuite, heure, setlistDuCulte, onEqu
             </button>
           )}
         </div>
+        {maintenant.cle === "culte" && !setlist && relireSetlist && <SetlistIllisible onRelire={relireSetlist} />}
       </article>
     )
   })()

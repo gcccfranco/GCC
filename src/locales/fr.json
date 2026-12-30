@@ -3977,6 +3977,11 @@
     },
     "recalcul": {
       "bouton": "Recalculer depuis l'organigramme",
+      "referents_one": "{{count}} nouveau référent",
+      "referents_other": "{{count}} nouveaux référents",
+      "referentsTexte": "L'organigramme nomme référents : {{qui}}. Un référent tient toute son équipe. Vérifie chaque nom avant de confirmer.",
+      "referentsAction": "Confirmer et recalculer",
+      "change": "L'organigramme vient de changer : relance le recalcul.",
       "question": "Recalculer depuis l'organigramme ?",
       "action": "Recalculer",
       "aide": "Repose, pour chaque membre d'une équipe, ses équipes et celles dont il est référent : c'est ce qui ouvre aux membres les réunions et les tâches de leur équipe, et aux référents leur création.",
@@ -5028,6 +5033,8 @@
       "bonsoir": "Bonsoir",
       "bonDimanche": "Bon dimanche"
     },
+    "illisible": "Lecture impossible pour l'instant.",
+    "setlistIllisible": "La setlist n'a pas pu être lue.",
     "prochainService": "Ton prochain service",
     "setlistDu": "Setlist du {{date}}",
     "bientot": "Bientôt dans l'église",

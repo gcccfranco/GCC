@@ -84,8 +84,9 @@ async function runQuery(parent: string, structuredQuery: Record<string, unknown>
   return (await lireRequete(parent, structuredQuery)) ?? [];
 }
 
-/** Tous les évènements lisibles : `publicOnly` (sans compte) = « pour = eglise » seulement. */
-export async function listEvenements(publicOnly: boolean): Promise<Evenement[]> {
+/** Tous les évènements lisibles : `publicOnly` (sans compte) = « pour = eglise » seulement. `strict` : une lecture
+ *  refusée lève au lieu de rendre une liste vide. */
+export async function listEvenements(publicOnly: boolean, { strict = false } = {}): Promise<Evenement[]> {
   const query: Record<string, unknown> = {
     from: [{ collectionId: "evenements" }],
     orderBy: [{ field: { fieldPath: "date" }, direction: "ASCENDING" }],
@@ -93,7 +94,9 @@ export async function listEvenements(publicOnly: boolean): Promise<Evenement[]> 
   if (publicOnly) {
     query.where = { fieldFilter: { field: { fieldPath: "pour" }, op: "EQUAL", value: { stringValue: "eglise" } } };
   }
-  return (await runQuery("", query)).map(fromFsEvenement);
+  const docs = await lireRequete("", query);
+  if (!docs && strict) throw new Error("Évènements illisibles");
+  return (docs ?? []).map(fromFsEvenement);
 }
 
 /** Réunions d'un même public (`equipe:da`…), dans le désordre (lot U6, R2) : une

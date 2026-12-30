@@ -6,6 +6,8 @@
 
 /** Échecs par source depuis le chargement, jamais remis à zéro. */
 const echecsParSource = new Map<string, number>()
+/** Échecs que rien n'a remplacés (ni copie en mémoire, ni dernière valeur connue). */
+const sansCopie = new Map<string, number>()
 const relectures = new Map<string, () => Promise<unknown>>()
 
 // Le passage du cron.
@@ -22,10 +24,11 @@ export function noterLecture(): void {
   tentatives++
 }
 
-/** Une lecture a échoué ; `relire` la refait. */
-export function noterEchec(source: string, relire: () => Promise<unknown>): void {
+/** Une lecture a échoué ; `relire` la refait ; `copie` : une valeur lue plus tôt a été rendue à la place. */
+export function noterEchec(source: string, relire: () => Promise<unknown>, copie = false): void {
   echecs.push(source)
   echecsParSource.set(source, (echecsParSource.get(source) ?? 0) + 1)
+  if (!copie) sansCopie.set(source, (sansCopie.get(source) ?? 0) + 1)
   relectures.set(source, relire)
 }
 
@@ -34,8 +37,8 @@ const somme = (sources: string[]) => sources.reduce((n, s) => n + (echecsParSour
 /** Nombre de lectures ratées : de ces sources, ou de toutes. */
 export const nbEchecs = (...sources: string[]): number => somme(sources.length ? sources : [...echecsParSource.keys()])
 
-/** Nombre de lectures ratées parmi celles de l'app (grilles et publication), seule source dès 2027. */
-export const nbEchecsDeLApp = (): number => somme([...echecsParSource.keys()].filter((s) => DE_L_APP.test(s)))
+/** Nombre de lectures de l'app (grilles et publication, seule source dès 2027) ratées et sans copie à montrer. */
+export const nbEchecsDeLApp = (): number => [...sansCopie].reduce((n, [s, x]) => n + (DE_L_APP.test(s) ? x : 0), 0)
 
 export function reinitialiserPassage(): void {
   tentatives = 0

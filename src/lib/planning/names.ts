@@ -51,7 +51,11 @@ export function loadPlanningData(): Promise<PlanningData> {
   return lectureEnCours
 }
 
-async function lirePlanningData(): Promise<PlanningData> {
+/** Le planning avec les brouillons de `aSuivre`, pour qui les remplit ou les publie (calendrier du Back-Office). */
+export const loadPlanningAvecBrouillons = (aSuivre: readonly string[]): Promise<PlanningData> =>
+  aSuivre.length ? lirePlanningData(aSuivre) : loadPlanningData()
+
+async function lirePlanningData(aSuivre: readonly string[] = []): Promise<PlanningData> {
   const echecsAvant = nbEchecsDeLApp()
   const [culte, dejeuner, petitDej, paix, fidelite, bonte, edd, campus, intergroupe, interfranco] =
     await Promise.all([
@@ -78,7 +82,7 @@ async function lirePlanningData(): Promise<PlanningData> {
   if (!BACK_OFFICE) return data
   const an = new Date().getFullYear()
   const [courante, suivante] = await Promise.all([trimestresPublies(an), trimestresPublies(an + 1)])
-  const lu = avecDimanchesSpeciaux(sansBrouillon(data, an, getCurrentTri(), { [an]: courante, [an + 1]: suivante }))
+  const lu = avecDimanchesSpeciaux(sansBrouillon(data, an, getCurrentTri(), { [an]: courante, [an + 1]: suivante }, aSuivre))
   return nbEchecsDeLApp() > echecsAvant ? { ...lu, incomplet: true } : lu
 }
 
@@ -94,9 +98,11 @@ export function sansBrouillon(
   data: PlanningData,
   anneeCourante: number,
   triCourant: string,
-  publies: Readonly<Record<number, Readonly<Record<string, readonly string[]>>>>
+  publies: Readonly<Record<number, Readonly<Record<string, readonly string[]>>>>,
+  /** Plannings dont le brouillon se garde : la personne les remplit ou les publie. */
+  aSuivre: readonly string[] = []
 ): PlanningData {
-  const garder = (rows: string[][], key: string) => rows.filter((r) => {
+  const garder = (rows: string[][], key: string) => aSuivre.includes(key) ? rows : rows.filter((r) => {
     const annee = getAnnee(r[0])
     const tri = getTri(r[0])
     return annee < PREMIERE_ANNEE_APP || annee < anneeCourante

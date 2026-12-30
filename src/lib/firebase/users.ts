@@ -149,12 +149,13 @@ async function lireProfils(): Promise<UserProfile[] | null> {
     );
 }
 
-/** Tous les profils, triés par nom — gardés 10 min en mémoire (lot LF). */
-export async function listProfiles(): Promise<UserProfile[]> {
+/** Tous les profils, triés par nom — gardés 10 min en mémoire (lot LF). `strict` : une lecture refusée lève. */
+export async function listProfiles({ strict = false } = {}): Promise<UserProfile[]> {
   const uid = auth.currentUser?.uid ?? null;
   const c = cacheProfils;
   if (c && c.uid === uid && Date.now() - c.at < CACHE_PROFILS_MS) {
     const memoire = await c.promesse;
+    if (!memoire && strict) throw new Error("Profils illisibles");
     return memoire ? [...memoire] : [];
   }
   const entree = { uid, at: Date.now(), promesse: lireProfils() };
@@ -162,7 +163,7 @@ export async function listProfiles(): Promise<UserProfile[]> {
   const clear = () => { if (cacheProfils === entree) cacheProfils = null; };
   try {
     const liste = await entree.promesse;
-    if (!liste) { clear(); return []; }
+    if (!liste) { clear(); if (strict) throw new Error("Profils illisibles"); return []; }
     return [...liste]; // une copie par appelant : un tri sur place ne touche pas les autres
   } catch (e) {
     clear();

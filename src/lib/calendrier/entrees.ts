@@ -106,7 +106,7 @@ type Utilisateur = { uid: string; email?: string | null };
 
 /** Ce que la page a lu, source par source. */
 export interface DonneesCalendrier {
-  /** Séances du planning (`setlistSeances`), trimestres non publiés compris. */
+  /** Séances du planning (`setlistSeances`) ; un trimestre non publié seulement pour qui le remplit ou le publie. */
   seances: SetlistSeance[];
   /** Mes services (`findMyServices` sur mon nom de planning). */
   mesServices: Pick<ServiceEntry, "date" | "service" | "moment">[];

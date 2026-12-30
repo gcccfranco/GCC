@@ -43,9 +43,12 @@ import {
 } from "@/lib/accueil/dimanche"
 import { groupeDe, groupePlanning } from "@/lib/groupes/organigramme"
 import { ModeDimanche } from "./ModeDimanche"
+import { SetlistIllisible } from "./SetlistIllisible"
+import { useRelue } from "./useRelue"
 import type { FSSetlist } from "@/types/setList"
 import type { Evenement } from "@/types/evenement"
 
+const lireEvenements = () => listEvenements(false, { strict: true })
 const locale = (lang: string) => (lang === "zh-CN" ? "zh-CN" : "fr-FR")
 const jourDe = (iso: string) => new Date(`${iso}T12:00:00`)
 const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -99,7 +102,11 @@ function BandeauARemplir() {
 }
 
 /** « Ton prochain service » : le prochain jour où je sers, tous mes rôles ; « Setlist du … », « Mes dates ». */
-function ProchainService({ prochain, aujourdhui, setlist }: { prochain: ServiceDuJour[]; aujourdhui: string; setlist: FSSetlist | null }) {
+function ProchainService({ prochain, aujourdhui, setlist, relireSetlist }: {
+  prochain: ServiceDuJour[]; aujourdhui: string; setlist: FSSetlist | null
+  /** Les setlists n'ont pas pu être lues : à dire, plutôt que de laisser croire qu'il n'y en a pas. */
+  relireSetlist?: () => void
+}) {
   const { t, i18n } = useTranslation()
   const date = prochain[0].date
   const jour = jourDe(date)
@@ -131,11 +138,13 @@ function ProchainService({ prochain, aujourdhui, setlist }: { prochain: ServiceD
           {t("nav2.mesDates")}
         </Link>
       </div>
+      {!setlist && relireSetlist && <SetlistIllisible onRelire={relireSetlist} />}
     </article>
   )
 }
 
-function CarteSimple({ testId, titre, texte, action }: { testId: string; titre: string; texte: string; action?: { href: string; label: string } }) {
+function CarteSimple({ testId, titre, texte, action, relire }: { testId: string; titre: string; texte: string; action?: { href: string; label: string }; relire?: () => void }) {
+  const { t } = useTranslation()
   return (
     <article data-testid={testId} className={`${CARTE} p-4`}>
       <p className="text-base font-bold">{titre}</p>
@@ -144,6 +153,11 @@ function CarteSimple({ testId, titre, texte, action }: { testId: string; titre: 
         <Link href={action.href} className="mt-3 inline-flex h-11 items-center rounded-full bg-foreground px-4 text-sm font-semibold text-background">
           {action.label}
         </Link>
+      )}
+      {relire && (
+        <button type="button" onClick={relire} className="mt-3 inline-flex h-11 items-center rounded-full bg-secondary px-4 text-sm font-semibold">
+          {t("common.retry")}
+        </button>
       )}
     </article>
   )
@@ -336,7 +350,7 @@ export function AccueilNav2() {
   const { t } = useTranslation()
   const { user, profile } = useProfile()
   const disposition = useDisposition()
-  const { aVenir, tous, aujourdhui, chargement, erreur, data, petitDejLu } = useServicesAVenir()
+  const { aVenir, tous, aujourdhui, chargement, erreur, data, petitDejLu, relire } = useServicesAVenir()
 
   useMinuteQuiPasse()
   const maintenantLu = maintenant()
@@ -355,11 +369,14 @@ export function AccueilNav2() {
 
   // La setlist du prochain service, si je peux l'ouvrir (règle de `/planning`) ; le dimanche, dès aujourd'hui (le culte).
   const depuis = modeDimanche ? aujourdhui : prochain.length ? prochain.map((s) => s.setlistDate ?? s.date).sort()[0] : null
-  const [setlists, setSetlists] = useState<FSSetlist[]>([])
-  useEffect(() => {
-    if (!user || !depuis) return
-    getSetlistsFrom(depuis).then((l) => setSetlists(l.filter((s) => !s.isPrivate && !s.isDraft))).catch(() => {})
-  }, [user, depuis])
+  const uid = user?.uid
+  const setlistsLues = useRelue(
+    uid && depuis ? `${uid}|${depuis}` : null,
+    () => getSetlistsFrom(depuis!, 30, { strict: true }).then((l) => l.filter((s) => !s.isPrivate && !s.isDraft)),
+    60_000,
+  )
+  const setlists = setlistsLues.valeur ?? []
+  const relireSetlist = setlistsLues.echec ? setlistsLues.relire : undefined
   const dates = data ? datesServies(data, profile?.planningName ?? "") : undefined
   const setlist = user && prochain.length
     ? prochain.map((s) => setlistDuService(setlists.filter((x) => canSeeSetlist(user, profile, x, dates)), s)).find(Boolean) ?? null
@@ -368,11 +385,9 @@ export function AccueilNav2() {
   const lisibles = user ? setlists.filter((x) => canSeeSetlist(user, profile, x, dates)) : []
   const setlistDuCulte = modeDimanche ? setlistDuService(lisibles, { date: aujourdhui, service: "Culte Franco", roles: [] }) ?? null : null
 
-  const [evenements, setEvenements] = useState<Evenement[] | null>(null)
-  useEffect(() => {
-    if (!BACK_OFFICE || !user) return
-    listEvenements(false).then(setEvenements).catch(() => {})
-  }, [user])
+  // Toute la collection : relue moins souvent que les setlists.
+  const evenementsLus = useRelue(BACK_OFFICE && uid ? uid : null, lireEvenements, 10 * 60_000)
+  const evenements = evenementsLus.valeur
   const prochainEvenement =
     evenements?.find((e) => canSeeEvenement(user, profile, e) && !estReunion(e) && !isInfo(e) && !isPast(e, aujourdhui) && !isExpired(e, aujourdhui)) ?? null
 
@@ -381,9 +396,9 @@ export function AccueilNav2() {
   const blocService = chargement ? (
     <Chargement testId="prochain-chargement" />
   ) : erreur ? (
-    <CarteSimple testId="prochain-erreur" titre={t("nav2.prochainService")} texte={t("moi.apercus.illisible")} />
+    <CarteSimple testId="prochain-erreur" titre={t("nav2.prochainService")} texte={t("nav2.illisible")} relire={relire} />
   ) : prochain.length ? (
-    <ProchainService prochain={prochain} aujourdhui={aujourdhui} setlist={setlist} />
+    <ProchainService prochain={prochain} aujourdhui={aujourdhui} setlist={setlist} relireSetlist={relireSetlist} />
   ) : !profile?.planningName?.trim() ? (
     <CarteSimple testId="carte-relier" titre={t("nav2.relier.titre")} texte={t("nav2.relier.texte")} action={{ href: "/profil", label: t("nav2.relier.action") }} />
   ) : (
@@ -407,6 +422,7 @@ export function AccueilNav2() {
         ensuite={ensuite}
         heure={heureLocale(maintenantLu)}
         setlistDuCulte={setlistDuCulte}
+        relireSetlist={relireSetlist}
         onEquipe={setOuverte}
         toutLeDimanche={<CeDimanche date={dimanche} lignes={lignes} onOuvrir={setOuverte} titre={t("nav2.dimanche.toutLeDimanche")} />}
       />
@@ -421,7 +437,8 @@ export function AccueilNav2() {
   )
   const aCote = (
     <>
-      {prochainEvenement && <Bientot evenement={prochainEvenement} />}
+      {prochainEvenement ? <Bientot evenement={prochainEvenement} />
+        : evenementsLus.echec && <CarteSimple testId="bientot-erreur" titre={t("nav2.bientot")} texte={t("nav2.illisible")} relire={evenementsLus.relire} />}
       {user && <CarteNotifications uid={user.uid} />}
     </>
   )

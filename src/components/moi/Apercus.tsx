@@ -70,25 +70,35 @@ const locale = (lang: string) => (lang === "zh-CN" ? "zh-CN" : "fr-FR");
 // ── Mes services ────────────────────────────────────────────────────────────────────────────
 
 /** Les services à venir de la personne, comme Mes services les lit (plannings, petits déj par le compte). */
-export function useServicesAVenir(): { aVenir: ServiceDuJour[]; tous: ServiceDuJour[]; aujourdhui: string; chargement: boolean; erreur: boolean; data: PlanningData | null; petitDejLu: boolean } {
-  const { user, profile, loading } = useProfile();
+export function useServicesAVenir(): { aVenir: ServiceDuJour[]; tous: ServiceDuJour[]; aujourdhui: string; chargement: boolean; erreur: boolean; data: PlanningData | null; petitDejLu: boolean; relire: () => void } {
+  const { user, profile, loading, echec: profilEnEchec, relire: relireProfil } = useProfile();
   const [data, setData] = useState<PlanningData | null>(null);
-  const [erreur, setErreur] = useState(false);
+  const [planningEnEchec, setPlanningEnEchec] = useState(false);
+  const [essai, setEssai] = useState(0);
   // Les petits déj (back-office) : lus avec le reste ; illisibles, ils ne cachent pas les cultes.
   const [petitDej, setPetitDej] = useState<LignePetitDej[] | null>(BACK_OFFICE ? null : []);
   const aujourdhui = todayIso();
   useEffect(() => {
     let vivant = true;
-    loadPlanningData().then((d) => { if (vivant) setData(d); }, () => { if (vivant) setErreur(true); });
+    loadPlanningData().then((d) => { if (vivant) { setData(d); setPlanningEnEchec(!!d.incomplet); } }, () => { if (vivant) setPlanningEnEchec(true); });
     if (BACK_OFFICE) lirePetitDej().then((l) => { if (vivant) setPetitDej(l); }, () => { if (vivant) setPetitDej([]); });
     return () => { vivant = false; };
-  }, []);
+  }, [essai]);
+  // Un planning illisible n'est pas « aucun service », ni un profil illisible « sans nom de planning ».
+  const erreur = planningEnEchec || (profilEnEchec && !profile);
+  useEffect(() => {
+    if (!planningEnEchec) return; // le profil, lui, se relit tout seul au retour du réseau
+    const relire = () => setEssai((n) => n + 1);
+    window.addEventListener("online", relire);
+    return () => window.removeEventListener("online", relire);
+  }, [planningEnEchec]);
+  const relire = () => { setEssai((n) => n + 1); if (profilEnEchec) relireProfil(); };
   const tous = useMemo(
     () => (data && petitDej && user && profile ? reunirServices(servicesDuCompte(data, petitDej, user.uid, profile.planningName ?? "")) : []),
     [data, user, profile, petitDej],
   );
   const chargement = !erreur && (!data || !petitDej || loading);
-  return { aVenir: tous.filter((s) => s.date >= aujourdhui), tous, aujourdhui, chargement, erreur, data, petitDejLu: BACK_OFFICE && !!petitDej };
+  return { aVenir: tous.filter((s) => s.date >= aujourdhui), tous, aujourdhui, chargement, erreur, data, petitDejLu: BACK_OFFICE && !!petitDej, relire };
 }
 
 export function ApercuServices() {

@@ -101,7 +101,7 @@ async function lireEnLigne(key: string, def: DefinitionGrille, hit: EnCache | un
     if ((generations.get(key) ?? 0) === generation) cache.set(key, { at: Date.now(), rows, ecrites })
     return { rows, ecrites, lue: true, copie: false }
   } catch {
-    noterEchec(nomGrille(key), () => lireGrille(key))
+    noterEchec(nomGrille(key), () => lireGrille(key), !!hit)
     return { rows: hit?.rows ?? [], ecrites: hit?.ecrites ?? new Set(), lue: false, copie: !!hit }
   }
 }

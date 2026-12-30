@@ -99,13 +99,14 @@ export function PlanningAccueil() {
   // « Pour moi » : le prochain service de la personne connectée (d'après son nom de
   // planning, et ses petits déj par son compte, U3) et les suivants — deux en grand, trois sur
   // tablette, aucun sur téléphone.
-  const planningDuCompte = useMemo((): PlanningData | null => {
-    if (!user || !profile) return null
+  // « Ce dimanche » lit les mêmes données, avec ou sans compte : un brouillon ne se montre à personne ici.
+  const visible = useMemo((): PlanningData => {
     const lu: PlanningData = { culte, dejeuner: dej, petitDej, paix, fidelite: fid, bonte, edd, campus, intergroupe, interfranco }
     // Lot U2 (Q4, Q5) : comme `loadPlanningData`, ni trimestre à venir non
     // publié, ni président de groupe fantôme un dimanche d'Interfranco ou d'Intergroupe.
     return BACK_OFFICE ? avecDimanchesSpeciaux(sansBrouillon(lu, new Date().getFullYear(), getCurrentTri(), publies)) : lu
-  }, [user, profile, culte, dej, petitDej, paix, fid, bonte, edd, campus, intergroupe, interfranco, publies])
+  }, [culte, dej, petitDej, paix, fid, bonte, edd, campus, intergroupe, interfranco, publies])
+  const planningDuCompte = user && profile ? visible : null
   const mesServices = useMemo(() => {
     if (!user || !profile || !planningDuCompte) return null
     return pourMoi(servicesDuCompte(planningDuCompte, lignesPetitDej, user.uid, profile.planningName ?? ""), aujourdhui, disposition === "tablette" ? 3 : 2)
@@ -155,12 +156,12 @@ export function PlanningAccueil() {
   const sun = currentSundayStr()
   const sunParts = sun.split("-")
 
-  const cRow = culte.find(r => r[0] === sun) ?? null
+  const cRow = visible.culte.find(r => r[0] === sun) ?? null
   const dRow = dej.find(r => r[0] === sun) ?? null
   const pdRow = petitDej.find(r => r[0] === sun) ?? null
-  const paixRow = paix.find(r => r[0] === sun) ?? null
-  const fidRow = fid.find(r => r[0] === sun) ?? null
-  const bonteRow = bonte.find(r => r[0] === sun) ?? null
+  const paixRow = visible.paix.find(r => r[0] === sun) ?? null
+  const fidRow = visible.fidelite.find(r => r[0] === sun) ?? null
+  const bonteRow = visible.bonte.find(r => r[0] === sun) ?? null
 
   // Dimanche d'Interfranco ou d'Intergroupe (jamais les deux) : ce service
   // remplace toute la section Groupes. Intergroupe a 3 choristes, Interfranco 2 ;

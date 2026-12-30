@@ -29,12 +29,13 @@ export function AFaire({ titre }: { titre: string }) {
   const { user, profile, loading } = useProfile();
   const montree = useBarreMontree();
   const [filtre, setFiltre] = useState<Filtre>("tout");
+  const [essai, setEssai] = useState(0);
   const today = todayIso();
   // Le profil se lit après le premier rendu : sans lui les droits seraient ceux d'un inconnu (et la lecture, gardée, le resterait).
   const { valeur, erreur } = useLecture(
     () => (loading ? new Promise<never>(() => {})
       : user ? lireAFaire(user, profile, today, nowIsoParis()) : Promise.reject(new Error("pas de compte"))),
-    `${user?.uid ?? ""}|${today}|${loading}`,
+    `${user?.uid ?? ""}|${today}|${loading}|${essai}`,
   );
 
   const choix = (
@@ -59,7 +60,10 @@ export function AFaire({ titre }: { titre: string }) {
       />
       <div className={`px-[var(--marge-page)] pb-10 ${montree ? "grid grid-cols-[minmax(0,1fr)_300px] items-start gap-8" : ""}`}>
         <div>
-          {incomplet && <p role="alert" className="mb-3 text-sm text-muted-foreground">{t("backOffice.aFaire.incomplet")}</p>}
+          {incomplet && <p role="alert" className="mb-3 text-sm text-muted-foreground">
+            {t("backOffice.aFaire.incomplet")}{" "}
+            <button type="button" onClick={() => setEssai((n) => n + 1)} className="font-semibold text-foreground underline underline-offset-2">{t("common.retry")}</button>
+          </p>}
           {!resultat ? (
             !erreur && <Squelette enTete={false} className="p-0" />
           ) : resultat.total === 0 ? (

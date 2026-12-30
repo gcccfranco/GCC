@@ -685,7 +685,7 @@ test.describe("planning/changements : la référence d'une publication notifiée
   });
   test("la grille n'envoie la référence que si la publication a notifié", () => {
     for (const page of ["src/app/planning/culte/page.tsx", "src/app/planning/groupes/page.tsx"]) {
-      expect(readFileSync(page, "utf8"), page).toContain("&& notified) setPublications");
+      expect(readFileSync(page, "utf8"), page).toMatch(/&& notified\) setPublication\(/);
     }
     expect(readFileSync("src/components/planning/BoutonPublication.tsx", "utf8")).toContain("data.notified === true");
   });

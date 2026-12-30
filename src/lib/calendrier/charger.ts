@@ -9,14 +9,15 @@
 // de la page, ligne du widget). Firestore en REST seulement. Le Sheet des évènements se lit à
 // part, par période affichée (lireSheetEvenements).
 
-import { canSeeEvenement, equipesDesTaches, estReunion } from "@/lib/access";
+import { canEditPlanning, canSeeEvenement, equipesDesTaches, estReunion, isAdminUser } from "@/lib/access";
 import { ORDRE_PASTILLES, type DonneesCalendrier, type ProfilCalendrier, type SourceCalendrier } from "@/lib/calendrier/entrees";
 import { getInscription, listEvenements } from "@/lib/firebase/evenements";
 import { listCreneaux, listProgrammes } from "@/lib/firebase/programmes";
 import { getSetlists } from "@/lib/firebase/setlists";
 import { listFois, listTachesSeules } from "@/lib/firebase/taches";
 import { lirePetitDej } from "@/lib/petitdej/lignes";
-import { findMyServices, loadPlanningData, setlistSeances } from "@/lib/planning/names";
+import { findMyServices, loadPlanningAvecBrouillons, loadPlanningData, setlistSeances } from "@/lib/planning/names";
+import { PUBLISHABLE_PLANNINGS, droitsDePublication } from "@/lib/planning/releases";
 import { editionsAffichees } from "@/lib/scene/fetes";
 import { planningsCasesVides } from "@/lib/tableauDeBord/donnees";
 import { lireGrilles } from "@/lib/tableauDeBord/lecture";
@@ -64,8 +65,13 @@ export async function chargerCalendrier(
     echecs.push(...sources);
     return vide;
   };
-  const [planning, evenements, taches, scene, petitDej, setlists, grilles] = await Promise.all([
+  // Le brouillon d'un trimestre se voit par qui le remplit ou le publie, avec ses cases vides ; « mes services » jamais.
+  const aSuivre = PUBLISHABLE_PLANNINGS
+    .filter((p) => canEditPlanning(user, profile, p.key) || droitsDePublication(p, isAdminUser(user), profile))
+    .map((p) => p.key);
+  const [planning, seances, evenements, taches, scene, petitDej, setlists, grilles] = await Promise.all([
     loadPlanningData().catch(sinon(null, "services")),
+    loadPlanningAvecBrouillons(aSuivre).then(setlistSeances, () => []),
     listEvenements(false).catch(sinon<Evenement[]>([], "evenements", "reunions")),
     Promise.all(equipes.map((e) => listTachesSeules(e).catch(sinon<Tache[]>([], "taches")))).then((l) => l.flat()),
     lireScene(today).catch(sinon([], "scene")),
@@ -79,7 +85,7 @@ export async function chargerCalendrier(
   const nom = profile?.planningName?.trim() ?? "";
   return {
     base: {
-      seances: planning ? setlistSeances(planning) : [],
+      seances,
       mesServices: planning && nom ? findMyServices(planning, nom) : [],
       evenements,
       taches,

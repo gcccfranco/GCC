@@ -72,6 +72,9 @@ export function useNotifications() {
   // Heure de la dernière passe réellement lancée (0 = aucune).
   const derniereRef = useRef(0);
 
+  // Le compte affiché : une relève partie avant un changement de compte ne doit rien poser après.
+  const uidRef = useRef<string | null>(null);
+
   const refresh = useCallback(async () => {
     if (!user || document.visibilityState !== "visible") return;
     derniereRef.current = Date.now();
@@ -83,6 +86,7 @@ export function useNotifications() {
         getSetlistsSince(since, MAX_ITEMS),
         getNotifsSince(user.uid, since, MAX_ITEMS),
       ]);
+      if (uidRef.current !== user.uid) return;
 
       const admin = isAdminUser(user);
       const cats = profile ? visibleCategories(profile) : [];
@@ -166,16 +170,19 @@ export function useNotifications() {
   }, [user, cleProfil]);
 
   useEffect(() => {
-    if (!user) {
+    const uid = user?.uid ?? null;
+    if (uidRef.current !== uid) {
+      uidRef.current = uid;
       itemsRef.current = [];
       latestTsRef.current = 0;
       derniereRef.current = 0;
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- compte quitté : tout se vide ; sinon la relève démarre ici
+      // Compte quitté ou changé : tout se vide.
       setItems([]);
       setUnreadCount(0);
-      return;
     }
+    if (!user) return;
     if (loading) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- la relève démarre ici
     refresh();
     const interval = setInterval(refresh, POLL_INTERVAL_MS);
     const onVisible = () => {
@@ -191,9 +198,10 @@ export function useNotifications() {
     };
   }, [user, loading, refresh]);
 
+  // « Vu » jusqu'à la plus récente des notifications chargées : celle arrivée depuis reste à lire.
   const markAllSeen = useCallback(() => {
     try {
-      localStorage.setItem(NOTIFICATIONS_LAST_SEEN_KEY, String(Date.now()));
+      localStorage.setItem(NOTIFICATIONS_LAST_SEEN_KEY, String(Math.max(readLastSeen(), latestTsRef.current)));
     } catch {
       /* stockage indisponible */
     }

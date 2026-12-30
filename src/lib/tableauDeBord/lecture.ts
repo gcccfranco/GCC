@@ -15,7 +15,7 @@ import { inscrireGarde, viderGardesTableau } from "./gardes";
 import { aFaire, type ResultatAFaire, type SourcesAFaire } from "./aFaire";
 import { equipesAFaire, estSienEvenement, planningsCasesVides, reunionsDuTableau } from "./donnees";
 import { fusionnerLignes } from "@/lib/planning/grilles";
-import { fetchGrille } from "@/lib/planning/grille";
+import { fetchGrilleStricte } from "@/lib/planning/grille";
 import { fetchFidelite, lireSheetDe } from "@/lib/planning/sheets";
 import { listEvenements } from "@/lib/firebase/evenements";
 import { getSetlistsDepuis } from "@/lib/firebase/setlists";
@@ -28,13 +28,13 @@ import type { UserProfile } from "@/types/user";
 
 /**
  * Les lignes de plannings par clé : la grille de l'app et le Google Sheet réunis dimanche
- * par dimanche, comme l'export (`exporter.tsx`). Sans données de secours : un planning
- * illisible n'invente aucun nom. Fidélité : ses guitares et batteries reprises du planning des
+ * par dimanche, comme l'export (`exporter.tsx`). Sans données de secours : une grille de l'app
+ * illisible fait échouer la lecture, jamais des cases vides inventées. Fidélité : ses guitares et batteries reprises du planning des
  * musiciens (lot F, D25), comme la page.
  */
 export async function lireGrilles(cles: string[]): Promise<Record<string, string[][]>> {
   return Object.fromEntries(await Promise.all(
-    [...new Set(cles)].map(async (k) => [k, k === "fidelite" ? await fetchFidelite() : fusionnerLignes(await fetchGrille(k), await lireSheetDe(k))] as const),
+    [...new Set(cles)].map(async (k) => [k, k === "fidelite" ? await fetchFidelite({ strict: true }) : fusionnerLignes(await fetchGrilleStricte(k), await lireSheetDe(k))] as const),
   ));
 }
 
@@ -74,10 +74,10 @@ function lectureGardee<T>(lire: (cle: string) => Promise<T>): (cle: string) => P
 }
 
 /** Les évènements lisibles (`listEvenements(false)`), lus une fois pour tous les widgets ; `today` borne la garde au jour. */
-export const lireEvenements: (today: string) => Promise<Evenement[]> = lectureGardee(() => listEvenements(false));
+export const lireEvenements: (today: string) => Promise<Evenement[]> = lectureGardee(() => listEvenements(false, { strict: true }));
 
 /** Tous les profils : `listProfiles` est gardée 10 min par elle-même (lot LF, docs/spec-lectures-firestore.md). */
-export const lireProfils = () => listProfiles();
+export const lireProfils = () => listProfiles({ strict: true });
 
 /** Signalements et propositions de chants en attente (admins), lus une fois pour la pastille de Messages et pour À faire. */
 export const lireEnAttente: (uid: string) => Promise<{ signalements: number; propositions: number }> = lectureGardee(async () => {
