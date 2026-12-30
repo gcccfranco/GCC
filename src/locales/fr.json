@@ -1089,6 +1089,7 @@
     "errorEmailInUse": "Un compte existe déjà avec cet email.",
     "errorEmailInvalid": "Adresse email invalide.",
     "errorGeneric": "Erreur lors de la création du compte. Réessaie.",
+    "errorProfil": "Ton compte est créé, mais ton profil n'est pas encore enregistré. Réessaie.",
     "closedTitle": "Inscriptions fermées",
     "closedText": "Les inscriptions ne sont plus ouvertes. Contacte Timothée si tu as besoin d'un compte.",
     "loginLink": "Se connecter",
@@ -3501,6 +3502,7 @@
     }
   },
   "harmonie": {
+    "nonEnregistre": "Changement non enregistré. Vérifie ta connexion, puis recommence.",
     "ideesDe": "Idées d'harmonie : {{nom}}",
     "ecoute": { "ecouter": "Écouter", "arreter": "Arrêter" },
     "rd2000": {

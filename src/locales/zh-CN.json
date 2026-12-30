@@ -1084,6 +1084,7 @@
     "errorEmailInUse": "该邮箱已注册账号。",
     "errorEmailInvalid": "邮箱地址无效。",
     "errorGeneric": "创建账号时出错，请重试。",
+    "errorProfil": "账号已创建，但个人资料尚未保存，请重试。",
     "closedTitle": "注册已关闭",
     "closedText": "注册已关闭。如需账号请联系 Timothée。",
     "loginLink": "登录",
@@ -3460,6 +3461,7 @@
     }
   },
   "harmonie": {
+    "nonEnregistre": "更改未保存。请检查网络后重试。",
     "ideesDe": "「{{nom}}」的和声建议",
     "ecoute": { "ecouter": "试听", "arreter": "停止" },
     "rd2000": {

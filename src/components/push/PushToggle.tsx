@@ -5,6 +5,7 @@ import { Bell, BellOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Switch } from "@/components/ui/switch";
 import { Bandeau } from "@/components/layout/Bandeau";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { Card, CardContent } from "@/components/ui/card";
 import { useProfile } from "@/lib/firebase/users";
 import {
@@ -22,7 +23,6 @@ import { BACK_OFFICE } from "@/lib/backOffice";
 import {
   NOTIF_TYPES,
   NOTIF_TYPE_LABELS,
-  DEFAULT_NOTIF_PREFS,
   type NotifPrefs,
   type NotifType,
 } from "@/types/user";
@@ -46,6 +46,7 @@ export function PushToggle() {
   const [error, setError] = useState("");
   // Préférences par type (chargées quand les notifs sont activées).
   const [prefs, setPrefs] = useState<NotifPrefs | null>(null);
+  const [prefsIllisibles, setPrefsIllisibles] = useState(false);
   const [prefBusy, setPrefBusy] = useState<NotifType | null>(null);
 
   useEffect(() => {
@@ -62,12 +63,12 @@ export function PushToggle() {
 
   // Charge les préférences par type une fois les notifs activées.
   useEffect(() => {
-    if (enabled && user && prefs === null) {
+    if (enabled && user && prefs === null && !prefsIllisibles) {
       getNotifPrefs(user.uid)
         .then(setPrefs)
-        .catch(() => setPrefs({ ...DEFAULT_NOTIF_PREFS }));
+        .catch(() => setPrefsIllisibles(true));
     }
-  }, [enabled, user, prefs]);
+  }, [enabled, user, prefs, prefsIllisibles]);
 
   if (!user) return null;
 
@@ -95,14 +96,15 @@ export function PushToggle() {
 
   async function togglePref(type: NotifType, next: boolean) {
     if (!user || !prefs) return;
-    const updated = { ...prefs, [type]: next };
-    setPrefs(updated); // optimiste
+    setPrefs({ ...prefs, [type]: next }); // optimiste
     setPrefBusy(type);
+    setError("");
     try {
-      await saveNotifPrefs(user.uid, updated);
+      await saveNotifPrefs(user.uid, { [type]: next });
       compter("cmd.compte.notifPrefs");
     } catch {
       setPrefs((p) => (p ? { ...p, [type]: !next } : p)); // rollback
+      setError(t("push.error"));
     } finally {
       setPrefBusy(null);
     }
@@ -154,6 +156,10 @@ export function PushToggle() {
               );
             })}
           </div>
+        )}
+
+        {supported && !needsInstall && !denied && enabled && !prefs && prefsIllisibles && (
+          <EchecLecture reessayer={() => setPrefsIllisibles(false)} className="mt-3" />
         )}
 
         {!supported && (

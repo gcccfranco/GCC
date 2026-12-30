@@ -308,6 +308,11 @@ export function PlanningNameField({
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Escape") close();
+                  // Entrée (« Rechercher » au clavier du téléphone) choisit le seul résultat ; elle n'envoie jamais le formulaire.
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    if (q && filtered.length === 1 && !e.nativeEvent.isComposing) selectName(filtered[0]);
+                  }
                 }}
                 placeholder={t("profile.fields.searchName")}
                 className="h-10 pl-8"

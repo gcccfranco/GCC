@@ -58,7 +58,7 @@ export default function ProfilPage() {
 
   // Initialisation du formulaire une fois le profil chargé
   useEffect(() => {
-    if (loading || form) return;
+    if (loading || form || echec) return; // lecture en échec : le formulaire attend le vrai profil
     if (profile) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- le formulaire se pose une fois, quand le profil arrive ; la personne le modifie ensuite
       setForm({
@@ -70,9 +70,9 @@ export default function ProfilPage() {
     } else {
       setForm(EMPTY_PROFILE_FORM);
     }
-  }, [loading, profile, form]);
+  }, [loading, profile, form, echec]);
 
-  if (loading || !user || !form) {
+  if (loading || !user) {
     return <Squelette />;
   }
 
@@ -80,6 +80,8 @@ export default function ProfilPage() {
   if (echec && !profile) {
     return <EcranProfilIllisible onReessayer={relire} />;
   }
+
+  if (!form) return <Squelette />;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

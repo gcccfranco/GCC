@@ -25,11 +25,13 @@ function fromFsResponse(raw: RawDoc): SurveyResponse {
   };
 }
 
-/** Réponse de la personne connectée (null si elle n'a pas encore répondu). */
+/** Réponse de la personne connectée (null si elle n'a pas encore répondu) ; lève si la lecture échoue : un formulaire
+ *  vide ouvert à tort écraserait la réponse déjà envoyée. */
 export async function getMySurveyResponse(uid: string): Promise<SurveyResponse | null> {
   const headers = await authHeader();
   const res = await fetch(`${FS_BASE}/surveyResponses/${uid}`, { headers });
-  if (!res.ok) return null;
+  if (res.status === 404) return null;
+  await checkRest(res);
   return fromFsResponse((await res.json()) as RawDoc);
 }
 

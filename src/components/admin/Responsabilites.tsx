@@ -11,7 +11,7 @@ import { Plus, Search, X } from "lucide-react";
 import { EnTetePage } from "@/components/layout/EnTetePage";
 import { Initiales } from "@/components/groupes/Initiales";
 import { RailEquipes } from "@/app/back-office/equipes/RailEquipes";
-import { changerResponsabilites, listProfiles, useProfile } from "@/lib/firebase/users";
+import { changerResponsabilite, listProfiles, useProfile } from "@/lib/firebase/users";
 import { listEquipes, majRattachement, saveEquipe } from "@/lib/firebase/equipes";
 import { ModifieEntreTemps } from "@/lib/firebase/programmes";
 import { ORGA, RESPONSABILITES_PLANNING, responsabilitesDe } from "@/lib/acces/responsabilites";
@@ -87,7 +87,7 @@ export function Responsabilites() {
         setErreur(t("responsabilites.erreur"));
       }
     } finally {
-      setEnCours(null);
+      setEnCours((c) => (c === cle ? null : c));
     }
   }
 
@@ -95,10 +95,8 @@ export function Responsabilites() {
   function ligneProfil(cleResp: string, titre: string): Ligne {
     const avec = (profils ?? []).filter((p) => responsabilitesDe(p).includes(cleResp as never));
     const poser = async (p: UserProfile, present: boolean) => {
-      const cles = present ? [...responsabilitesDe(p), cleResp] : responsabilitesDe(p).filter((c) => c !== cleResp);
-      await changerResponsabilites(p.uid, cles);
-      const suivantes = cles as string[];
-      setProfils((prev) => (prev ?? []).map((x) => (x.uid === p.uid ? { ...x, responsabilites: suivantes } : x)));
+      const responsabilites = await changerResponsabilite(p.uid, cleResp, present);
+      setProfils((prev) => (prev ?? []).map((x) => (x.uid === p.uid ? { ...x, responsabilites } : x)));
     };
     return {
       cle: cleResp,

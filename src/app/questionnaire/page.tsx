@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { TOUCHER_44, TOUCHER_PILULE } from "@/lib/toucher44";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, MessageSquareHeart, Star } from "lucide-react";
 import { useProfile } from "@/lib/firebase/users";
@@ -149,6 +150,8 @@ export default function QuestionnairePage() {
   const [answers, setAnswers] = useState<SurveyAnswers>({});
   const [createdAt, setCreatedAt] = useState<Date | null>(null);
   const [loadingAnswers, setLoadingAnswers] = useState(true);
+  // Lecture en échec : pas de formulaire vide enregistrable (il écraserait la réponse déjà envoyée).
+  const [illisible, setIllisible] = useState(false);
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -159,7 +162,7 @@ export default function QuestionnairePage() {
   const [resumed, setResumed] = useState(false);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || illisible) return;
     getMySurveyResponse(user.uid)
       .then((r) => {
         if (!r) return;
@@ -168,8 +171,9 @@ export default function QuestionnairePage() {
         setDone(r.submitted);
         setResumed(!r.submitted);
       })
+      .catch(() => setIllisible(true))
       .finally(() => setLoadingAnswers(false));
-  }, [user]);
+  }, [user, illisible]);
 
   // Les sections hors sujet sautent : quelqu'un qui ne coche pas « Mode Louange »
   // ne voit jamais le bloc correspondant (et l'étape disparaît s'il ne reste rien).
@@ -270,6 +274,15 @@ export default function QuestionnairePage() {
       <div className="min-w-0 space-y-4">{colonne}</div>
     </div>
   );
+
+  if (illisible) {
+    return (
+      <div className="relative min-h-screen pb-10">
+        {entete}
+        <EchecLecture reessayer={() => { setLoadingAnswers(true); setIllisible(false); }} className="px-[var(--marge-page)]" />
+      </div>
+    );
+  }
 
   if (done) {
     return (

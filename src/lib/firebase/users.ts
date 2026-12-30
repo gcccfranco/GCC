@@ -96,10 +96,33 @@ export async function saveProfile(patch: ProfilePatch): Promise<void> {
   profileCache.set(uid, { ...avant, ...data, uid } as UserProfile);
 }
 
-/** Lot RS : les responsabilités d'un compte, écrites par un admin (`allow update: if isAdmin()`), ce champ seul
- *  (updateMask). La liste part triée dans l'ordre de CLES_RESPONSABILITES, sans doublon ni clé inconnue. */
-export async function changerResponsabilites(uid: string, cles: readonly string[]): Promise<void> {
-  await saveProfile({ uid, responsabilites: CLES_RESPONSABILITES.filter((c) => cles.includes(c)) });
+/** Lot RS : pose ou retire UNE responsabilité d'un compte (un admin : `allow update: if isAdmin()`), ce champ seul
+ *  (updateMask), et rend la liste écrite. Le profil est relu et sa version sert de précondition : deux gestes rapprochés,
+ *  ou deux admins, ne s'annulent pas (le second relit puis réessaie). Liste triée, sans doublon ni clé inconnue. */
+export async function changerResponsabilite(uid: string, cle: string, present: boolean): Promise<string[]> {
+  for (let essai = 1; ; essai++) {
+    const headers = await authHeader();
+    const lu = await fetch(`${FS_BASE}/users/${uid}`, { headers });
+    await checkRest(lu);
+    const raw = (await lu.json()) as RawDoc & { updateTime?: string };
+    const siennes = fromFsProfile(raw).responsabilites ?? [];
+    const responsabilites = CLES_RESPONSABILITES.filter((c) => (c === cle ? present : siennes.includes(c)));
+    const version = raw.updateTime ? `&currentDocument.updateTime=${encodeURIComponent(raw.updateTime)}` : "";
+    const res = await fetch(`${FS_BASE}/users/${uid}?updateMask.fieldPaths=responsabilites${version}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify({ fields: toFsFields({ responsabilites }) }),
+    });
+    viderCacheProfils(); // même en cas d'échec : l'écriture a pu passer
+    if (res.status === 400 && essai < 4) {
+      const err = (await res.clone().json().catch(() => ({}))) as { error?: { status?: string } };
+      if (err.error?.status === "FAILED_PRECONDITION") continue; // changé entre-temps : on relit
+    }
+    await checkRest(res);
+    const enCache = profileCache.get(uid);
+    if (enCache) profileCache.set(uid, { ...enCache, responsabilites });
+    return responsabilites;
+  }
 }
 
 // Garde de `listProfiles` (lot LF, docs/spec-lectures-firestore.md) : la promesse, 10 min, propre au compte

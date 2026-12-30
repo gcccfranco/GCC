@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
@@ -43,6 +43,7 @@ export default function SignupPage() {
   const [planningData, setPlanningData] = useState<PlanningData | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const compte = useRef<Awaited<ReturnType<typeof signUp>> | null>(null);
   const [regOpen, setRegOpen] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -108,11 +109,12 @@ export default function SignupPage() {
     setError("");
     setLoading(true);
     try {
-      const user = await signUp(email.trim(), password);
+      // Second essai après un profil refusé : le compte existe déjà, il ne reste que le profil à écrire.
+      const user = (compte.current ??= await signUp(email.trim(), password));
       const { serviceRoles, ...sansRoles } = form;
       await saveProfile({
         uid: user.uid,
-        email: email.trim(),
+        email: user.email ?? email.trim(),
         ...(BACK_OFFICE ? sansRoles : { ...sansRoles, serviceRoles }),
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
@@ -124,7 +126,9 @@ export default function SignupPage() {
     } catch (e) {
       const code = (e as { code?: string }).code ?? "";
       setError(
-        code === "auth/email-already-in-use"
+        compte.current
+          ? t("signup.errorProfil")
+          : code === "auth/email-already-in-use"
           ? t("signup.errorEmailInUse")
           : code === "auth/invalid-email"
           ? t("signup.errorEmailInvalid")

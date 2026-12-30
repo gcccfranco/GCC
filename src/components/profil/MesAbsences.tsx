@@ -3,6 +3,7 @@
 import { langueCourte } from "@/lib/utils/formatDate";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { Plus, Trash2 } from "lucide-react";
 import { useProfile, listProfiles } from "@/lib/firebase/users";
 import { ajouterAbsence, listerAbsences, supprimerAbsence } from "@/lib/firebase/absences";
@@ -35,7 +36,8 @@ export function MesAbsences() {
 
   const [cible, setCible] = useState("");
   const [comptes, setComptes] = useState<UserProfile[]>([]);
-  const [absences, setAbsences] = useState<Absence[]>([]);
+  /** Ce qui est lu, par personne : une réponse tardive se range sous celle qu'elle concerne, jamais sous une autre. */
+  const [lues, setLues] = useState<Record<string, Absence[] | "echec">>({});
   const [ouvert, setOuvert] = useState(false);
   const [du, setDu] = useState("");
   const [au, setAu] = useState("");
@@ -55,21 +57,14 @@ export function MesAbsences() {
   }, [responsable]);
 
   const recharger = useCallback(async (uid: string) => {
-    try {
-      setAbsences(await listerAbsences(uid));
-    } catch {
-      setAbsences([]);
-    }
+    const lu = await listerAbsences(uid).catch(() => "echec" as const);
+    setLues((m) => ({ ...m, [uid]: lu }));
   }, []);
 
   useEffect(() => {
-    if (!uidCible) return;
-    let vivant = true;
-    listerAbsences(uidCible)
-      .then((l) => { if (vivant) setAbsences(l); })
-      .catch(() => { if (vivant) setAbsences([]); });
-    return () => { vivant = false; };
-  }, [uidCible]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement : l'état suit la requête lancée ici
+    if (uidCible) void recharger(uidCible);
+  }, [uidCible, recharger]);
 
   const autres = useMemo(
     () => comptes.filter((p) => p.uid !== user?.uid).sort((a, b) => nomAffiche(a).localeCompare(nomAffiche(b), "fr")),
@@ -80,7 +75,8 @@ export function MesAbsences() {
 
   const voirMotif = canVoirMotifAbsence(user, uidCible);
   const peutSaisir = canSaisirAbsence(user, profile, uidCible);
-  const aVenir = absences.filter((a) => a.au >= aujourdhui()).sort((a, b) => a.du.localeCompare(b.du));
+  const lecture = lues[uidCible];
+  const aVenir = (Array.isArray(lecture) ? lecture : []).filter((a) => a.au >= aujourdhui()).sort((a, b) => a.du.localeCompare(b.du));
   const periode = (a: Absence) => a.du === a.au
     ? t("absences.jour", { date: dateAbsence(a.du, langue) })
     : t("absences.periode", { du: dateAbsence(a.du, langue), au: dateAbsence(a.au, langue, langue === "zh") });
@@ -109,6 +105,7 @@ export function MesAbsences() {
   }
 
   async function supprimer(a: Absence) {
+    setEnvoi(true);
     setErreur("");
     try {
       await supprimerAbsence(uidCible, a.id);
@@ -116,6 +113,8 @@ export function MesAbsences() {
       await recharger(uidCible);
     } catch {
       setErreur(t("absences.erreur"));
+    } finally {
+      setEnvoi(false);
     }
   }
 
@@ -132,7 +131,8 @@ export function MesAbsences() {
           <ChampSelect
             id="absences-pour-qui"
             value={uidCible}
-            onChange={(e) => { setCible(e.target.value === user.uid ? "" : e.target.value); setOuvert(false); }}
+            disabled={envoi}
+            onChange={(e) => { setCible(e.target.value === user.uid ? "" : e.target.value); setOuvert(false); setErreur(""); }}
           >
             <option value={user.uid}>{t("absences.moi")}</option>
             {autres.map((p) => <option key={p.uid} value={p.uid}>{nomAffiche(p)}</option>)}
@@ -140,7 +140,11 @@ export function MesAbsences() {
         </div>
       )}
 
-      {aVenir.length === 0 ? (
+      {lecture === "echec" ? (
+        <EchecLecture reessayer={() => void recharger(uidCible)} />
+      ) : !lecture ? (
+        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+      ) : aVenir.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("absences.aucune")}</p>
       ) : (
         <ul className="divide-y divide-border">
@@ -156,6 +160,7 @@ export function MesAbsences() {
                   variant="ghost"
                   size="icon-lg"
                   aria-label={t("absences.supprimer", { periode: periode(a) })}
+                  disabled={envoi}
                   onClick={() => void supprimer(a)}
                   className="shrink-0 text-muted-foreground"
                 >
@@ -195,7 +200,7 @@ export function MesAbsences() {
             <Button type="button" disabled={!du || !au || au < du || envoi} onClick={() => void enregistrer()} className="h-10">
               {t("common.buttons.save")}
             </Button>
-            <Button type="button" variant="ghost" onClick={() => setOuvert(false)} className="h-10">
+            <Button type="button" variant="ghost" disabled={envoi} onClick={() => setOuvert(false)} className="h-10">
               {t("common.buttons.cancel")}
             </Button>
           </div>

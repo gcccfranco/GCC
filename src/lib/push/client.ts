@@ -67,31 +67,38 @@ export async function subscribeToPush(uid: string): Promise<void> {
   if (permission !== "granted") throw new Error("Permission refusée");
 
   const reg = await navigator.serviceWorker.ready;
+  const existant = await reg.pushManager.getSubscription();
   const sub =
-    (await reg.pushManager.getSubscription()) ??
+    existant ??
     (await reg.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(vapid),
     }));
 
-  const json = sub.toJSON();
-  const id = `${uid}__${await hashEndpoint(sub.endpoint)}`;
-  const headers = await authHeader();
-  const res = await fetch(`${FS_BASE}/pushSubscriptions/${id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json", ...headers },
-    body: JSON.stringify({
-      fields: toFsFields({
-        uid,
-        endpoint: sub.endpoint,
-        p256dh: json.keys?.p256dh ?? "",
-        auth: json.keys?.auth ?? "",
-        ua: navigator.userAgent,
-        createdAt: new Date().toISOString(),
+  try {
+    const json = sub.toJSON();
+    const id = `${uid}__${await hashEndpoint(sub.endpoint)}`;
+    const headers = await authHeader();
+    const res = await fetch(`${FS_BASE}/pushSubscriptions/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify({
+        fields: toFsFields({
+          uid,
+          endpoint: sub.endpoint,
+          p256dh: json.keys?.p256dh ?? "",
+          auth: json.keys?.auth ?? "",
+          ua: navigator.userAgent,
+          createdAt: new Date().toISOString(),
+        }),
       }),
-    }),
-  });
-  if (!res.ok) throw new Error("Enregistrement de l'abonnement échoué");
+    });
+    if (!res.ok) throw new Error("Enregistrement de l'abonnement échoué");
+  } catch (e) {
+    // Le serveur ne connaît pas l'appareil : sans ce retrait, l'app l'afficherait ensuite « Activées » (`isSubscribed`).
+    if (!existant) await sub.unsubscribe().catch(() => {});
+    throw e;
+  }
   compter("cmd.compte.push"); // un seul point pour le réglage du profil, l'invite et la visite
 }
 
