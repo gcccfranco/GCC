@@ -60,3 +60,6 @@ nouvelle lecture au chargement suivant leur création (quelques minutes).
 - **30/12/2026, point 3** : la cloche demande les notifications qui me visent et celles de tous (`requeteCloche`), une seule
   requête comme avant. Essayée dans l'émulateur (`scripts/test-regles.ts`) et au navigateur, avec et sans les index.
   **Index à créer par Timothée.**
+- **30/12/2026, point 10** : les sept fichiers et leurs tests retirés (`git grep` : aucun écran, aucun import dynamique).
+  Les droits du Back-Office (`widgetsPermis`), encore utilisés, gardent leurs tests. Les huit specs touchées passent sur
+  téléphone et tablette.

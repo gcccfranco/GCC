@@ -2,10 +2,6 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { referentLouange, signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
-import {
-  ajouterWidget, catalogue, changerReglages, changerTaille, deplacerWidget, dispositionAffichee, dispositionParDefaut, retirerWidget, VERSION_TABLEAU,
-} from "../src/lib/tableauDeBord/disposition";
-import { choisirReglage, groupesDeReglages } from "../src/lib/tableauDeBord/reglages";
 import { EQUIPES } from "../src/lib/equipes/table";
 import { COMITES } from "../src/lib/groupes/table";
 import {
@@ -59,7 +55,6 @@ const profil = (p: FakeProfile) =>
     serviceRoles: p.serviceRoles ?? {}, annonces: p.annonces ?? [], notify: p.notify ?? [], coordination: p.coordination,
     equipes: p.equipes ?? false, plannings: p.plannings ?? [], dansEquipes: p.dansEquipes, referentDe: p.referentDe,
   }) as UserProfile;
-const ids = (w: { id: string }[]) => w.map((x) => x.id);
 
 // ─── Jeu d'essai : jeudi 1er octobre 2026, dimanche courant = 4 octobre ──────────
 const CULTE_PLEIN = {
@@ -114,85 +109,16 @@ async function ouvrir(page: Page, qui: FakeProfile, docs: Record<string, Record<
 
 // Lot TB2, T9 : le même défaut pour tout le monde (admin compris), filtré par les droits de chaque widget.
 const DEFAUT_T9 = ["dimanche", "planning", "evenements", "afaire", "reunions", "comptes"];
-const TAILLES_T9: Record<string, string> = { dimanche: "s", planning: "l", evenements: "m", afaire: "m", reunions: "s", comptes: "s" };
 
-test.describe("Tableau de bord (TB2-c) : disposition par défaut (T9)", () => {
-  test("admin : les six, dans l'ordre de T9, aux tailles de T9, sans réglage", () => {
-    const d = dispositionParDefaut(user(ADMIN), null);
-    expect(ids(d)).toEqual(DEFAUT_T9);
-    expect(d.map((w) => w.taille)).toEqual(["s", "l", "m", "m", "s", "s"]);
-    expect(d.every((w) => Object.keys(w.reglages).length === 0)).toBe(true);
-  });
-
-  test("le défaut de chacun : les six filtrés par ses droits (widgetsPermis), dans le même ordre", () => {
-    for (const qui of [ALICE, LOUANGE, LES_DEUX, DA, ANNONCES]) {
-      const permis = widgetsPermis(user(qui), profil(qui));
-      const d = dispositionParDefaut(user(qui), profil(qui));
-      expect(ids(d), qui.uid).toEqual(DEFAUT_T9.filter((id) => permis.includes(id as never)));
-      expect(d.map((w) => w.taille), qui.uid).toEqual(ids(d).map((id) => TAILLES_T9[id]));
-    }
-  });
-
-  test("pôle Événement (Alice) : Ce dimanche, Évènements, Tâches, Réunions ; pas de Comptes", () => {
-    expect(ids(dispositionParDefaut(user(ALICE), profil(ALICE)))).toEqual(["dimanche", "evenements", "afaire", "reunions"]);
-  });
-
-  test("louange (rôle de service, plannings) : s'y ajoute Plannings, en deuxième", () => {
-    // Sans l'entrée Évènements, plus le widget des évènements (TB2-corrections : Réunions ne le permet plus).
-    expect(ids(dispositionParDefaut(user(LOUANGE), profil(LOUANGE)))).toEqual(["dimanche", "planning", "afaire", "reunions"]);
-  });
-
-  test("droit d'annonces seul : Ce dimanche et Évènements ; pôle DA seul : sans Plannings ; un non-responsable : rien", () => {
-    expect(ids(dispositionParDefaut(user(ANNONCES), profil(ANNONCES)))).toEqual(["dimanche", "evenements"]);
-    expect(ids(dispositionParDefaut(user(DA), profil(DA)))).toEqual(["dimanche", "evenements", "afaire", "reunions"]);
-    const choriste: FakeProfile = { uid: "uid-ch", email: "ch@example.com", serviceRoles: { "Culte Francophone": ["chanteur"] } };
-    expect(dispositionParDefaut(user(choriste), profil(choriste))).toEqual([]);
-  });
-
-  test("Setlists, Petit déj, Scène, Calendrier, Chants, Raccourcis ne sont plus au défaut : ils restent au catalogue", () => {
-    const d = dispositionParDefaut(user(ADMIN), null);
-    expect(catalogue(d, user(ADMIN), null)).toEqual(["calendrier", "setlists", "chants", "petitdej", "raccourcis", "scene"]);
-  });
-});
-
-test.describe("Tableau de bord (B4) : disposition enregistrée (backOffice/{uid}, Q5)", () => {
-  test("absente : le défaut du rôle, recalculé", () => {
-    expect(dispositionAffichee(null, user(DA), profil(DA))).toEqual(dispositionParDefaut(user(DA), profil(DA)));
-    expect(dispositionAffichee({ majLe: "2026-10-01" }, user(DA), profil(DA))).toEqual(dispositionParDefaut(user(DA), profil(DA)));
-  });
-
-  test("T10 : une disposition sans versionTableau, ou de la version 1, est ignorée : le défaut s'affiche", () => {
-    const sienne = [{ id: "calendrier" as const, taille: "l" as const, reglages: {} }];
-    const defaut = dispositionParDefaut(user(DA), profil(DA));
-    expect(dispositionAffichee({ tableauDeBord: sienne, majLe: "2026-10-01" }, user(DA), profil(DA))).toEqual(defaut);
-    expect(dispositionAffichee({ tableauDeBord: sienne, versionTableau: 1, majLe: "2026-10-01" }, user(DA), profil(DA))).toEqual(defaut);
-    expect(dispositionAffichee({ tableauDeBord: sienne, versionTableau: VERSION_TABLEAU, majLe: "2026-10-01" }, user(DA), profil(DA))).toEqual(sienne);
-    expect(VERSION_TABLEAU).toBe(2);
-  });
-
-  test("présente : son ordre, ses tailles, ses réglages ; sans widget non permis, inconnu, à venir ni doublon", () => {
-    const d = dispositionAffichee({
-      tableauDeBord: [
-        { id: "evenements", taille: "l", reglages: { nombre: 5 } },
-        { id: "comptes", taille: "s", reglages: {} },          // admins seuls
-        { id: "chants", taille: "m", reglages: {} },           // U7
-        { id: "inconnu" as never, taille: "s", reglages: {} },
-        { id: "dimanche", taille: "x" as never, reglages: {} }, // taille illisible : celle du catalogue
-        { id: "evenements", taille: "s", reglages: {} },        // doublon
-      ],
-      versionTableau: 2,
-      majLe: "2026-10-01",
-    }, user(ALICE), profil(ALICE));
-    expect(d).toEqual([
-      { id: "evenements", taille: "l", reglages: { nombre: 5 } },
-      { id: "chants", taille: "m", reglages: {} },           // lot ST (D5) : permis à tout connecté
-      { id: "dimanche", taille: "s", reglages: {} },
-    ]);
-  });
-
-  test("tout retiré : un tableau vide reste vide (ce n'est pas l'absence)", () => {
-    expect(dispositionAffichee({ tableauDeBord: [], versionTableau: 2, majLe: "2026-10-01" }, user(ALICE), profil(ALICE))).toEqual([]);
-  });
+test("widgetsPermis : ce que chacun a au Back-Office, selon ses droits", () => {
+  const permis = (p: FakeProfile) => DEFAUT_T9.filter((id) => widgetsPermis(user(p), profil(p)).includes(id as never));
+  expect(permis(ADMIN)).toEqual(DEFAUT_T9);
+  expect(permis(ALICE)).toEqual(["dimanche", "evenements", "afaire", "reunions"]);
+  // Sans l'entrée Évènements, pas le widget des évènements.
+  expect(permis(LOUANGE)).toEqual(["dimanche", "planning", "afaire", "reunions"]);
+  expect(permis(ANNONCES)).toEqual(["dimanche", "evenements"]);
+  expect(permis(DA)).toEqual(["dimanche", "evenements", "afaire", "reunions"]);
+  expect(permis({ uid: "uid-ch", email: "ch@example.com", serviceRoles: { "Culte Francophone": ["chanteur"] } })).toEqual([]);
 });
 
 test.describe("Tableau de bord (B4) : données des widgets, règles pures", () => {
@@ -352,73 +278,12 @@ test.describe("Tableau de bord (B4) : données des widgets, règles pures", () =
 // la disposition du document (absente = défaut du rôle, jamais recopié, Q5).
 
 const ROOT = path.resolve(__dirname, "..");
-/** Le défaut d'Alice (T9) ; la disposition d'avant TB2-c (Ce dimanche, À faire, Évènements, Scène) sert aux tests de personnalisation. */
-const ALICE_DEFAUT = ["dimanche", "evenements", "afaire", "reunions"];
 /** Lot AO : la disposition d'avant TB2-c d'Alice quand elle est référente EDD (`ALICE_ORGA`), enregistrée (version 2) par les tests d'écran de personnalisation. */
 const ALICE_ORGA_DEFAUT = ["dimanche", "afaire", "setlists", "planning", "evenements", "scene"];
 
 /** La dernière écriture de `backOffice/{uid}`. */
 const ecrituresBO = (db: FakeDb, uid: string) => db.writes.filter((w) => w.path === `backOffice/${uid}`);
 test.describe("Personnaliser (B5) : règles pures", () => {
-  test("catalogue : les widgets permis non affichés, dans l'ordre de la planche ; jamais un widget non permis", () => {
-    const d = dispositionParDefaut(user(ALICE), profil(ALICE));
-    expect(catalogue(d, user(ALICE), profil(ALICE))).toEqual(["calendrier", "chants", "petitdej", "raccourcis", "scene"]); // lot ST (D5) : chants pour tous
-    expect(catalogue([], user(ALICE), profil(ALICE))).toEqual(["dimanche", "calendrier", "afaire", "evenements", "reunions", "chants", "petitdej", "raccourcis", "scene"]);
-    expect(catalogue(dispositionParDefaut(user(ADMIN), null), user(ADMIN), null)).toEqual(["calendrier", "setlists", "chants", "petitdej", "raccourcis", "scene"]);
-    expect(catalogue(ajouterWidget(ajouterWidget(dispositionParDefaut(user(ADMIN), null), "calendrier"), "setlists"), user(ADMIN), null)).toEqual(["chants", "petitdej", "raccourcis", "scene"]);
-  });
-
-  test("ajouter (à la fin, taille de la table), retirer, déplacer, taille, réglages", () => {
-    const d = dispositionParDefaut(user(ALICE), profil(ALICE));
-    const plus = ajouterWidget(d, "petitdej");
-    expect(ids(plus)).toEqual([...ALICE_DEFAUT, "petitdej"]);
-    expect(plus.at(-1)).toEqual({ id: "petitdej", taille: "s", reglages: {} });
-    expect(ids(ajouterWidget(plus, "petitdej")), "jamais deux fois").toEqual(ids(plus));
-    expect(ids(retirerWidget(d, "afaire"))).toEqual(["dimanche", "evenements", "reunions"]);
-    expect(ids(deplacerWidget(d, 3, 0))).toEqual(["reunions", "dimanche", "evenements", "afaire"]);
-    expect(ids(deplacerWidget(d, 0, 1))).toEqual(["evenements", "dimanche", "afaire", "reunions"]);
-    expect(ids(deplacerWidget(d, 0, -1)), "hors bornes : rien").toEqual(ALICE_DEFAUT);
-    expect(changerTaille(d, "evenements", "l").find((w) => w.id === "evenements")!.taille).toBe("l");
-    expect(changerReglages(d, "evenements", { nombre: 5 }).find((w) => w.id === "evenements")!.reglages).toEqual({ nombre: 5 });
-    // Rien n'est modifié en place.
-    expect(ids(d)).toEqual(ALICE_DEFAUT);
-  });
-
-  test("réglages d'Évènements : nombre 3 / 5 / 10, section (toutes)", () => {
-    const [nombre, section] = groupesDeReglages("evenements", {}, user(ALICE), profil(ALICE));
-    expect([nombre.cle, nombre.plusieurs, nombre.choix.map((c) => c.valeur), nombre.actifs]).toEqual(["nombre", false, ["3", "5", "10"], ["3"]]);
-    expect([section.cle, section.choix.map((c) => c.valeur), section.actifs])
-      .toEqual(["section", ["", "Culte Francophone", "Groupe Paix", "Groupe Fidélité", "Groupe Bonté"], [""]]);
-    expect(choisirReglage({}, nombre, "5")).toEqual({ nombre: 5 });
-    expect(choisirReglage({ section: "Groupe Paix", nombre: 5 }, section, "")).toEqual({ nombre: 5 });
-  });
-
-  test("réglages à plusieurs choix : cocher, décocher, jamais vide", () => {
-    const [equipes] = groupesDeReglages("afaire", {}, user(LES_DEUX), profil(LES_DEUX));
-    expect([equipes.cle, equipes.plusieurs, equipes.choix.map((c) => c.valeur), equipes.actifs])
-      .toEqual(["equipes", true, ["evenementiel", "louange"], ["evenementiel", "louange"]]);
-    const sansLouange = choisirReglage({}, equipes, "louange");
-    expect(sansLouange).toEqual({ equipes: ["evenementiel"] });
-    const [seul] = groupesDeReglages("afaire", sansLouange, user(LES_DEUX), profil(LES_DEUX));
-    expect(seul.actifs).toEqual(["evenementiel"]);
-    expect(choisirReglage(sansLouange, seul, "evenementiel"), "le dernier choix reste").toEqual(sansLouange);
-  });
-
-  test("réglages des autres widgets : services, plannings, horizons, programme, liste, raccourcis", () => {
-    const g = (id: Parameters<typeof groupesDeReglages>[0], qui: FakeProfile | null, programmes?: { id: string; nom: string }[]) =>
-      groupesDeReglages(id, {}, qui ? user(qui) : user(ADMIN), qui ? profil(qui) : null, programmes)
-        .map((x) => [x.cle, x.choix.map((c) => c.valeur), x.actifs]);
-    expect(g("dimanche", DA)[0][2]).toEqual(["Culte Francophone"]);
-    expect(g("planning", null)).toEqual([
-      ["plannings", expect.arrayContaining(["culte", "campusMatin"]), ["culte"]], ["horizon", ["2", "4", "8"], ["4"]],  // dimanches suivants (TB2-b)
-    ]);
-    expect(g("setlists", LOUANGE)).toEqual([["services", ["Culte Francophone"], ["Culte Francophone"]], ["horizon", ["2", "4"], ["4"]]]);
-    expect(g("petitdej", ALICE)).toEqual([["horizon", ["4", "8"], ["4"]]]);
-    expect(g("scene", ALICE, [{ id: "p1", nom: "Noël" }])).toEqual([["programme", ["", "p1"], [""]]]);
-    // Lot TB2-b : Comptes montre deux nombres, plus de liste : aucun réglage.
-    expect(g("comptes", null)).toEqual([]);
-    expect(g("raccourcis", ALICE)).toEqual([["raccourcis", ["tache", "evenement"], ["tache", "evenement"]]]);
-  });
 
   test("règle backOffice/{uid} : lue et écrite par l'intéressé seul (firestore.rules)", () => {
     const rules = readFileSync(path.join(ROOT, "firestore.rules"), "utf8");

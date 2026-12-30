@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type BrowserContextOptions, type Page } from "@playwright/test";
 import { fusionner, passerAuCulte, rangDansLaCourante } from "../src/lib/partition/fusion";
-import { avecMesCopies, memePassage } from "../src/lib/setlist/memePassage";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { basculerMode } from "./helpers/menuSetlist";
 import { ouvrirPartitions } from "./helpers/setlist";
@@ -281,21 +280,4 @@ for (const [nom, mienne] of [
     expect(db.writes.filter((w) => w.path.startsWith("partitions/")), "ma partition n'est pas touchée").toEqual([]);
   });
 }
-
-test("S2, fonctions pures : le même passage d'une structure à l'autre, par section du chant et par rang", () => {
-  const ids = ["intro-1", "verse-2", "chorus-3", "verse-5", "chorus-7"];
-  const culte = { structure: STRUCT_ABBA, ids };
-  const moi = { structure: ["chorus-3-0", "verse-2-1", "chorus-7-2"], origines: { "chorus-7": "chorus-3" }, ids };
-  // Mon 2e refrain (une copie à moi) est le 2e refrain du culte, rang 4 ; mon 1er, son rang 2.
-  expect(memePassage(moi, 2, culte)).toEqual({ index: 4, sectionId: "chorus-3", repete: true });
-  expect(memePassage(moi, 0, culte)).toEqual({ index: 2, sectionId: "chorus-3", repete: true });
-  expect(memePassage(moi, 1, culte)).toEqual({ index: 1, sectionId: "verse-2", repete: false });
-  // Un passage que l'autre structure ne joue pas : rien.
-  expect(memePassage({ structure: [...STRUCT_ABBA, "chorus-3-5"], ids }, 5, culte)).toBeNull();
-  expect(memePassage(culte, 0, moi)).toBeNull();
-  // Le lien de la setlist lu avec ma partition : ma copie se voit à son passage, le reste ne bouge pas.
-  expect(avecMesCopies(culte, moi)).toEqual(["intro-1-0", "verse-2-1", "chorus-3-2", "verse-5-3", "chorus-7-4"]);
-  expect(avecMesCopies(culte, null)).toEqual(STRUCT_ABBA);
-  expect(avecMesCopies(culte, { structure: ["chorus-3-0"], ids })).toEqual(STRUCT_ABBA);
-});
 

@@ -705,8 +705,6 @@ test.describe("BO16 : traductions et code mort", () => {
 
   test("(f) le module des réglages du tableau de bord et les clés orphelines du lot sont retirés (fr et 中文)", () => {
     expect(existsSync(path.join(racine, "src/lib/firebase/backOffice.ts"))).toBe(false);
-    // Gardés exprès : cinq specs les importent encore.
-    for (const f of ["disposition", "colonnes", "reglages"]) expect(existsSync(path.join(racine, `src/lib/tableauDeBord/${f}.ts`))).toBe(true);
     for (const langue of ["fr", "zh-CN"]) {
       const d = json(langue);
       for (const c of ["backOffice.bonjour", "backOffice.parties.plannings", "backOffice.parties.sansCompte", "backOffice.parties.scene",

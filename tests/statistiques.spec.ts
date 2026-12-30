@@ -1,8 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { remplit, signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { canFiltrerPresidence, canVoirStatistiques, canVoirStatsPersonne, entreesBackOffice, widgetsPermis } from "../src/lib/access";
-import { ajouterWidget, dispositionParDefaut } from "../src/lib/tableauDeBord/disposition";
-import { choisirReglage, groupesDeReglages } from "../src/lib/tableauDeBord/reglages";
 import type { UserProfile } from "../src/types/user";
 
 // Lot U7 (docs/spec-statistiques.md) — la page « Statistiques ». Lot ST (ST3, D5) : ouverte à tout membre
@@ -700,22 +698,10 @@ async function ouvrirTableauDeBord(page: Page, qui: FakeProfile, docs: Record<st
 const widgetChants = (page: Page) => page.getByRole("region", { name: /^(Chants les plus joués|最常唱的诗歌)$/ });
 
 test.describe("Statistiques (S5) : le widget, règles pures", () => {
-  test("permis à tout connecté depuis le lot ST (D5) ; au catalogue d'un admin (plus au défaut depuis T9), en M", () => {
+  test("permis à tout connecté depuis le lot ST (D5)", () => {
     expect(widgetsPermis(user(ADMIN), profil(ADMIN))).toContain("chants");
     // Un responsable non admin (référent, back-office ouvert) a maintenant le widget.
     expect(widgetsPermis(user(RESPONSABLE), { ...profil(RESPONSABLE), referentDe: ["louange"] } as UserProfile, true)).toContain("chants");
-    const d = dispositionParDefaut(user(ADMIN), null);
-    expect(d.map((w) => w.id)).toEqual(["dimanche", "planning", "evenements", "afaire", "reunions", "comptes"]);
-    expect(ajouterWidget(d, "chants").at(-1)).toEqual({ id: "chants", taille: "m", reglages: {} });
-    expect(dispositionParDefaut(user(RESPONSABLE), profil(RESPONSABLE)).map((w) => w.id)).not.toContain("chants");
-  });
-
-  test("réglage Période : 3 / 6 / 12 mois / Depuis le début, 12 mois par défaut", () => {
-    const groupes = groupesDeReglages("chants", {}, user(ADMIN), null);
-    expect(groupes.map((g) => [g.cle, g.plusieurs, g.choix.map((c) => c.valeur), g.actifs]))
-      .toEqual([["periode", false, ["3m", "6m", "12m", "tout"], ["12m"]]]);
-    expect(choisirReglage({}, groupes[0], "3m")).toEqual({ periode: "3m" });
-    expect(groupesDeReglages("chants", { periode: "tout" }, user(ADMIN), null)[0].actifs).toEqual(["tout"]);
   });
 });
 

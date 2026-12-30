@@ -3,15 +3,10 @@ import { signInAs, type FakeProfile } from "./helpers/fakeSession";
 import {
   enTete, estGrandEcran, estTelephone, interdireDialoguesNatifs, ouvrirAvecBarre, verifierAgencement, verifierSansDebordement,
 } from "./helpers/agencement";
-import {
-  COLONNES_DEUX, COLONNES_TROIS, fractionsPour, repartirWidgets, repartitionSuivante,
-} from "../src/lib/tableauDeBord/colonnes";
-import type { Taille } from "../src/types/backOffice";
 
 // Agencement v18, tranche T6 (docs/spec-agencement-v18.md, B13, B14) : Back-Office › Statistiques
 // (titre « Statistiques », rail des vues sous le titre, filtres dessous, « Jamais joués » en deux
-// cartes) et Tableau de bord en colonnes (deux barre dépliée, trois barre réduite dès 1 440 px,
-// `repartirWidgets`), la grille en personnalisation, sur tablette et sur téléphone.
+// cartes) et Tableau de bord en colonnes (retiré depuis, BO-B : À faire à sa place), la grille en personnalisation, sur tablette et sur téléphone.
 // Cinq projets (`agencement-v18-*` est dans SPECS_GRAND_ECRAN). Données simulées (fakeSession).
 
 const ADMIN: FakeProfile = { uid: "uid-admin", email: "tc328829@gmail.com", firstName: "Admin", lastName: "T." };
@@ -190,8 +185,7 @@ test.describe("T6 — Statistiques (B13)", () => {
 
 // ─── Tableau de bord (B14), devenu « À faire » (piste A, BO-B) ───────────────
 // Les widgets, leur grille et leurs colonnes sont partis avec le tableau de bord : l'agencement qui reste à voir est
-// celui d'À faire (en-tête commun, liste, colonne de droite quand la barre latérale est là). `repartirWidgets` et
-// `fractionsPour` restent des modules purs, testés plus bas.
+// celui d'À faire (en-tête commun, liste, colonne de droite quand la barre latérale est là).
 
 async function ouvrirAFaire(page: Page, barre?: "depliee" | "reduite") {
   interdireDialoguesNatifs(page);
@@ -239,85 +233,5 @@ test.describe("T6 — Tableau de bord (B14) : devenu À faire", () => {
     await expect(page.getByTestId("colonne-droite")).toHaveCount(0);
     await verifierSansDebordement(page);
     await capture(page, "t6-a-faire");
-  });
-});
-
-// ─── repartirWidgets (pur) ───────────────────────────────────────────────────
-
-const w = (id: string, taille: Taille = "m") => ({ id, taille });
-const ids = (cols: { id: string }[][]) => cols.map((c) => c.map((x) => x.id));
-
-test.describe("T6 — repartirWidgets (pur)", () => {
-  test("sans « Grand », la colonne large prend le premier ; chaque suivant va dans la moins haute", () => {
-    // a dans la large (300 / 1,55 ≈ 194) ; b dans l'étroite (0) ; c dans l'étroite (100 < 194) ;
-    // d dans la large (194 < 200).
-    const h = { a: 300, b: 100, c: 100, d: 100 };
-    expect(ids(repartirWidgets([w("a"), w("b"), w("c"), w("d")], h, COLONNES_DEUX))).toEqual([["a", "d"], ["b", "c"]]);
-  });
-
-  test("les « Grand » vont dans la colonne large, et l'ordre est gardé dans chaque colonne", () => {
-    const h = { a: 100, b: 400, c: 100, d: 100 };
-    // b (L) dans la large (400 / 1,6 = 250) ; a, c, d vers la moins haute des deux étroites.
-    expect(ids(repartirWidgets([w("a"), w("b", "l"), w("c"), w("d", "s")], h, COLONNES_TROIS))).toEqual([["b"], ["a", "d"], ["c"]]);
-    // a, avant b dans le tableau, rejoint la large (à égalité, la plus à gauche) : il y reste avant b.
-    const h2 = { a: 100, b: 0, c: 50 };
-    expect(ids(repartirWidgets([w("a"), w("b", "l"), w("c")], h2, COLONNES_DEUX))).toEqual([["a", "b"], ["c"]]);
-  });
-
-  test("à hauteur égale, la colonne la plus à gauche ; rien à répartir, des colonnes vides", () => {
-    expect(ids(repartirWidgets([w("a"), w("b"), w("c")], { a: 155, b: 100, c: 100 }, COLONNES_DEUX))).toEqual([["a", "c"], ["b"]]);
-    expect(repartirWidgets([], {}, COLONNES_TROIS)).toEqual([[], [], []]);
-  });
-
-  // Relecture de T6 (constat écarté) : « chaque suivant va dans la moins haute », colonne large
-  // comprise (plan de test de T6), et non « dans la colonne étroite » seule. Les planches le
-  // tranchent : barre dépliée, « Prochains évènements », de taille M par défaut comme tous les
-  // widgets d'un admin (aucun « Grand »), est sous « Ce dimanche » dans la colonne large. Les
-  // seules colonnes étroites mettraient dix widgets sur onze dans l'étroite, sous un « Ce dimanche »
-  // seul : le blanc que B14 retire.
-  test("les deux planches : « Prochains évènements » (M) sous « Ce dimanche » barre dépliée, dans une étroite barre réduite", () => {
-    // Hauteurs relevées sur la planche v18-bo-tableau-de-bord (1 440 px), ramenées à une colonne de
-    // 1 fr (432 px) : × 670 / 432 pour les cartes de la colonne large.
-    const h = { dimanche: 757, calendrier: 252, afaire: 263, evenements: 360 };
-    const tableau = [w("dimanche"), w("calendrier"), w("afaire"), w("evenements")];
-    expect(ids(repartirWidgets(tableau, h, COLONNES_DEUX))).toEqual([["dimanche", "evenements"], ["calendrier", "afaire"]]);
-    expect(ids(repartirWidgets(tableau, h, COLONNES_TROIS))).toEqual([["dimanche"], ["calendrier", "evenements"], ["afaire"]]);
-  });
-});
-
-/** La largeur du contenu de la zone (R2) : la fenêtre moins la barre (248 ou 68 px) et ses deux marges (40 ou 28 px). */
-const contenuDeLaZone = (fenetre: number, barre: "depliee" | "reduite") => fenetre - (barre === "depliee" ? 248 + 2 * 40 : 68 + 2 * 28);
-
-test.describe("T6 — deux ou trois colonnes (pur)", () => {
-  test("trois colonnes barre réduite dès 1 440 px, même avec une barre de défilement ; deux en dessous ; deux barre dépliée jusqu'à 1 600 px", () => {
-    expect(fractionsPour(contenuDeLaZone(1440, "reduite"))).toEqual(COLONNES_TROIS);
-    expect(fractionsPour(contenuDeLaZone(1440, "reduite") - 17), "une barre de défilement de 17 px").toEqual(COLONNES_TROIS);
-    expect(fractionsPour(contenuDeLaZone(1366, "reduite")), "un portable de 1 366 px, barre réduite").toEqual(COLONNES_DEUX);
-    expect(fractionsPour(contenuDeLaZone(1280, "reduite"))).toEqual(COLONNES_DEUX);
-    expect(fractionsPour(contenuDeLaZone(1440, "depliee"))).toEqual(COLONNES_DEUX);
-    expect(fractionsPour(contenuDeLaZone(1600, "depliee")), "un écran de 1 600 px, barre dépliée").toEqual(COLONNES_DEUX);
-  });
-});
-
-// Relecture de T6 : une carte qui change de colonne change de hauteur ; deux répartitions pouvaient
-// se relayer sans fin (chacune plus courte de 24 px avec les mesures prises dans l'autre).
-test.describe("T6 — repartitionSuivante (pur)", () => {
-  const A = [["a"], ["b"]];
-  const B = [["a", "b"], []];
-  /** Les mesures du moment font paraître `courte` plus courte de 30 px que toute autre répartition. */
-  const avantage = (courte: string[][]) => (cols: string[][]) => (JSON.stringify(cols) === JSON.stringify(courte) ? 100 : 130);
-
-  test("une autre répartition est prise si elle raccourcit la page de 24 px ; jamais une déjà quittée pour la même clé", () => {
-    let r = repartitionSuivante(null, "k", A, () => 0);
-    expect(r.colonnes).toEqual(A);
-    r = repartitionSuivante(r, "k", B, avantage(B));
-    expect(r.colonnes, "B raccourcit la page de 30 px : prise").toEqual(B);
-    r = repartitionSuivante(r, "k", A, avantage(A));
-    expect(r.colonnes, "A, déjà quittée : B reste").toEqual(B);
-    const C = [["b"], ["a"]];
-    expect(repartitionSuivante(r, "k", C, (cols) => (JSON.stringify(cols) === JSON.stringify(C) ? 110 : 130)).colonnes,
-      "un gain de 20 px ne suffit pas").toEqual(B);
-    expect(repartitionSuivante(r, "k", C, avantage(C)).colonnes, "C, jamais quittée : prise").toEqual(C);
-    expect(repartitionSuivante(r, "autre", A, () => 0).colonnes, "une autre clé repart de zéro").toEqual(A);
   });
 });

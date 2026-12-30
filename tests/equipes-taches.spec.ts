@@ -5,7 +5,6 @@ import { ADMIN_EMAIL, signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { estGrandEcran, fenetreDuSite, repondreDansLeSite } from "./helpers/agencement";
 import { entreesCalendrier, peutDeplacer, sourcesPermises, type DonneesCalendrier, type ProfilCalendrier } from "../src/lib/calendrier/entrees";
 import { equipesAFaire } from "../src/lib/tableauDeBord/donnees";
-import { groupesDeReglages } from "../src/lib/tableauDeBord/reglages";
 import { cleRappelTache, ligneRappelTache, nouvelleTacheMessage, tacheFaiteMessage } from "../src/lib/taches/messages";
 import { ciblesDuRappel, equipeDuChemin, tacheDeLAppelant } from "../src/lib/taches/serveur";
 import { EQUIPES } from "../src/lib/equipes/table";
@@ -216,13 +215,7 @@ test.describe("pur : le calendrier et le widget « À faire » lisent les équip
     expect(sourcesPermises(user(JOEL), profil({ uid: "u-x", email: "x@example.com" }))).not.toContain("taches");
   });
 
-  test("widget « À faire » : le réglage « Équipes » propose ses équipes (les 13 et les 5 comités pour un admin)", () => {
-    const [groupe] = groupesDeReglages("afaire", {}, user(LEA), profil(LEA));
-    expect([groupe.cle, groupe.titre, groupe.choix, groupe.actifs])
-      .toEqual(["equipes", "tableauDeBord.reglages.equipes", [{ valeur: "medias", i18n: "equipes.court.medias" }], ["medias"]]);
-    const [tout] = groupesDeReglages("afaire", {}, user(ADMIN), null);
-    expect(tout.choix.map((c) => c.valeur)).toEqual([...EQUIPES.map((e) => e.id), ...COMITES]);
-    expect(tout.choix.find((c) => c.valeur === "louange")?.i18n).toBe("equipes.public.louange");
+  test("« À faire » : les tâches de ses équipes", () => {
     expect(equipesAFaire({ equipes: ["louange", "da"] }, user(ADMIN), null)).toEqual(["da", "louange"]);
     expect(equipesAFaire({}, user(MAELLE), profil(MAELLE))).toEqual(["louange"]);
   });
