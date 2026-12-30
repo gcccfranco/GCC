@@ -1,7 +1,7 @@
 # Corrections de l'audit, lot 2 : fêtes et scène, salles, évènements, calendrier
 
 Go de Timothée le 30/12/2026 : corriger les 38 défauts de ce lot, avec leurs tests, et pousser sur `sous-domaines`
-seulement. Rien vers `main`. Les numéros sont ceux de la liste de l'audit (commit audité : 05072eec).
+seulement. Rien vers `main`. Go du même jour pour la suite : 22 défauts du second passage et 2 vus sur iPad. Les numéros sont ceux de la liste de l'audit (commit audité : 05072eec).
 
 ## Ce que le code exige désormais
 
@@ -36,6 +36,16 @@ seulement. Rien vers `main`. Les numéros sont ceux de la liste de l'audit (comm
 
 - **30/12, n° 96, 118 et 161** : pendant un envoi, le formulaire ne se ferme pas, sans délai de garde. Raison : fermer avant
   la réponse ferait croire à un abandon alors que l'écriture peut passer ; une requête perdue finit par échouer d'elle-même.
+- **30/12, n° 273** : une réservation changée ou annulée depuis l'ouverture de la page ne s'écrit pas ; la feuille le dit et
+  la page se relit. Raison : n'envoyer que les champs changés mélangerait deux saisies du même moment.
+- **30/12, n° 422** : la fin suit le début et garde la durée, tant qu'on ne l'a pas choisie soi-même ; choisie, elle ne
+  bouge que si le début la dépasse. Elle s'arrête à 23:59. La spec des salles n'en disait rien.
+- **30/12, n° 416** : la feuille ne se fermant plus pendant l'envoi (n° 161), le message n'a qu'une place : au-dessus du
+  bouton, dans le pied qui reste visible.
+- **30/12, n° 382** : Salles se redessine chaque minute, et se relit au retour au premier plan si sa dernière lecture a plus
+  d'une minute.
+- **30/12, n° 411** : dupliquer lit les tâches au moment de créer. Illisibles, on choisit de créer sans elles ou d'attendre.
+- **30/12, n° 412** : une info ne se crée pas avec une expiration déjà passée ; en modification, elle reste permise.
 - **30/12, relecture (fêtes)** : un réglage de saison qui échoue abandonne ceux déjà en file, calculés sur lui.
 
 ## Avancement
@@ -46,3 +56,6 @@ seulement. Rien vers `main`. Les numéros sont ceux de la liste de l'audit (comm
 - **30/12/2026, salles** : n° 5, 73, 74, 75, 159, 160, 161, 162 corrigés (`tests/audit-lot2-salles.spec.ts`).
 - **30/12/2026, évènements** : n° 95, 96, 97, 98, 198, 199, 200 corrigés (`tests/audit-lot2-evenements.spec.ts`).
 - **30/12/2026, calendrier** : n° 26, 27, 28, 115, 116, 117, 118, 119 corrigés (`tests/audit-lot2-calendrier.spec.ts`).
+- **30/12/2026, suite** : n° 273, 318, 320, 321, 322, 381, 382, 383, 408, 409, 410, 411, 412, 416, 422 corrigés
+  (`tests/audit-lot2-suite.spec.ts`). Déjà corrigés par les tranches d'avant ou par un autre lot, vérifiés : n° 236, 294, 295,
+  296, 319, 379, 380, 384, 407.
