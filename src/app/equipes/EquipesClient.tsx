@@ -128,7 +128,7 @@ export function EquipesClient({
     <>
       {lecture === "erreur" && (
         <p role="alert" className="mt-2 flex items-center gap-2 text-sm text-destructive">
-          {t("groupes.lectureImpossible")}
+          {t("common.lectureImpossible")}
           <button type="button" onClick={() => { setLecture("enCours"); void lireEquipes(); }} className="font-semibold underline">{t("groupes.recharger")}</button>
         </p>
       )}
@@ -501,12 +501,13 @@ function LigneMembre({
 const cleMembre = (m: MembreEquipe) => `${m.uid}|${m.nom}`;
 
 /** Le document à écrire : chaque membre retiré disparaît ; un référent de sous-équipe (`sienne`) ne le retire que de SA
- *  sous-équipe, et la ligne ne disparaît que s'il n'en reste aucune autre. */
+ *  sous-équipe, et la ligne ne disparaît que s'il n'en reste aucune autre et que ce n'est pas un référent de l'équipe
+ *  (ce rôle ne lui appartient pas). */
 function appliqueRetraits(membres: MembreEquipe[], retires: Set<string>, sienne: ((s: SousEquipe) => boolean) | null): MembreEquipe[] {
   return membres.flatMap((m) => {
     if (!retires.has(cleMembre(m))) return [m];
     const reste = sienne ? sousEquipesDe(m).filter((s) => !sienne(s)) : [];
-    return reste.length > 0 ? [{ ...m, sousEquipes: reste, referentSous: referentSousDe(m).filter((s) => reste.includes(s)) }] : [];
+    return reste.length > 0 || (sienne && m.referent) ? [{ ...m, sousEquipes: reste, referentSous: referentSousDe(m).filter((s) => reste.includes(s)) }] : [];
   });
 }
 
@@ -598,7 +599,7 @@ function EditionEquipe({
 
   async function recharger() {
     setEnCours(true);
-    if (!(await onRecharger())) setErreur(t("groupes.lectureImpossible"));
+    if (!(await onRecharger())) setErreur(t("common.lectureImpossible"));
     setEnCours(false);
   }
 

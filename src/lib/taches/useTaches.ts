@@ -25,15 +25,18 @@ export function useTaches(equipes: string[]) {
   // Seule la dernière lecture demandée s'affiche : une réponse tardive n'écrase pas une plus récente.
   const derniere = useRef(0);
   const lueA = useRef(0);
+  // Les équipes déjà lues en entier : avant cela, relire une seule équipe laisserait les autres absentes.
+  const entiere = useRef<string | null>(null);
 
-  const reload = useCallback(async (equipe?: string) => {
+  const reload = useCallback(async (demandee?: string) => {
+    const equipe = entiere.current === key ? demandee : undefined;
     const n = ++derniere.current;
     try {
       const frais = await (equipe ? listTaches(equipe) : charger(key));
       if (n !== derniere.current) return;
       // Dans l'ordre des équipes, comme une lecture complète.
       setItems((avant) => (equipe ? key.split(",").flatMap((e) => (e === equipe ? frais : avant.filter((x) => x.tache.equipe === e))) : frais));
-      if (!equipe) { setLus(key); lueA.current = Date.now(); }
+      if (!equipe) { setLus(key); entiere.current = key; lueA.current = Date.now(); }
       setErreur(false);
     } catch {
       if (n === derniere.current) setErreur(true);
@@ -42,7 +45,7 @@ export function useTaches(equipes: string[]) {
 
   useEffect(() => {
     const lecture = derniere;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement : l'état suit la requête lancée ici
+     
     void reload();
     const auPremierPlan = () => {
       if (key && document.visibilityState === "visible" && Date.now() - lueA.current > RELIRE_APRES_MS) void reload();

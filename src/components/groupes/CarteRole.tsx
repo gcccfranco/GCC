@@ -51,7 +51,7 @@ function PastillesRole({ role, groupeId }: { role: RoleGroupe; groupeId: string 
 }
 
 export function CarteRole({
-  role, groupeId, couleur, peutTenir, grise, enCours = false, onFiche, onModifier, onAjouter, lecture = false, moi = "",
+  role, groupeId, couleur, peutTenir, grise, enCours = false, onFiche, onModifier, onAjouter, lecture = false, moi = "", alerte,
 }: {
   role: RoleGroupe;
   groupeId: string;
@@ -67,6 +67,8 @@ export function CarteRole({
   /** App › Équipes (OG-E) : une place libre s'affiche « Place libre », et le nom de `moi` en pastille sombre. */
   lecture?: boolean;
   moi?: string;
+  /** « Ajouter un titulaire » a échoué ici : le message, avec « Recharger ». */
+  alerte?: ReactNode;
 }) {
   const { t } = useTranslation();
   const { plein } = etatPlaces(role);
@@ -142,6 +144,7 @@ export function CarteRole({
           {t("groupes.ajouterTitulaire")}
         </button>
       )}
+      {alerte && <div onClick={arrete}>{alerte}</div>}
       <PastillesRole role={role} groupeId={groupeId} />
     </section>
   );

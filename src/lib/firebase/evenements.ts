@@ -7,6 +7,7 @@ import {
   fromFsValue,
   type RawDoc,
 } from "./setlists";
+import { supprimerEnsemble } from "./suppressionGroupee";
 import { viderGardesTableau } from "@/lib/tableauDeBord/gardes";
 import type { CompteRendu, Deplacement, Evenement, Inscription, Invite, InvitesDuMembre } from "@/types/evenement";
 import { modeInscriptions } from "@/lib/evenements/agenda";
@@ -103,12 +104,14 @@ export async function listEvenements(publicOnly: boolean): Promise<Evenement[]> 
 /** Réunions d'un même public (`equipe:da`…), dans le désordre (lot U6, R2) : une
  *  égalité seule, sans tri, ne demande pas d'index composite. Le filtre est
  *  rejoué ici : le reste du code ne dépend pas de celui de la requête. Les
- *  évènements de la même équipe qui ne sont pas des réunions (lot E) sont écartés. */
+ *  évènements de la même équipe qui ne sont pas des réunions (lot E) sont écartés. Une lecture refusée lève :
+ *  « Aucune réunion » ne se dit que si c'est vrai. */
 export async function listReunionsDu(pour: string): Promise<Evenement[]> {
-  const docs = await runQuery("", {
+  const docs = await lireRequete("", {
     from: [{ collectionId: "evenements" }],
     where: { fieldFilter: { field: { fieldPath: "pour" }, op: "EQUAL", value: { stringValue: pour } } },
   });
+  if (!docs) throw new Error("Lecture des réunions impossible");
   return docs.map(fromFsEvenement).filter((e) => e.pour === pour && estReunion(e));
 }
 
@@ -260,17 +263,37 @@ export async function deplacerEvenement(
   }
 }
 
+/** Le compte rendu a changé depuis l'affichage ; `actuel` est celui de la base. */
+export class CompteRenduChange extends Error {
+  constructor(readonly actuel: CompteRendu | null) { super("Compte rendu changé entre-temps"); }
+}
+
 /** Compte rendu d'une réunion (lot U6, R3), collé ou retiré (null) : ce seul
- *  champ, ni `updatedAt` — la règle n'accepte que lui d'une personne de la réunion. */
-export async function majCompteRendu(id: string, compteRendu: CompteRendu | null): Promise<void> {
+ *  champ, ni `updatedAt` — la règle n'accepte que lui d'une personne de la réunion. `vu` : celui que l'écran
+ *  montre ; la base en a un autre (relue juste avant, version en précondition) : `CompteRenduChange`, rien n'est écrit. */
+export async function majCompteRendu(id: string, compteRendu: CompteRendu | null, vu: CompteRendu | null): Promise<void> {
   const headers = await authHeader();
-  const res = await fetch(`${FS_BASE}/evenements/${id}?updateMask.fieldPaths=compteRendu`, {
+  const lu = await fetch(`${FS_BASE}/evenements/${id}`, { headers });
+  await checkRest(lu);
+  const brut = (await lu.json()) as RawDoc;
+  const actuel = fromFsEvenement(brut).compteRendu ?? null;
+  if (actuel?.url !== vu?.url || actuel?.le !== vu?.le) throw new CompteRenduChange(actuel);
+  const version = brut.updateTime ? `&currentDocument.updateTime=${encodeURIComponent(brut.updateTime)}` : "";
+  const res = await fetch(`${FS_BASE}/evenements/${id}?updateMask.fieldPaths=compteRendu${version}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify({ fields: toFsFields({ compteRendu }) }),
   });
   viderGardesTableau(); // lot LF, docs/spec-lectures-firestore.md
   await checkRest(res);
+  changed();
+}
+
+/** Supprime une réunion et ses sujets ensemble : une coupure ne laisse pas la réunion sans son ordre du jour. Qui peut
+ *  supprimer la réunion mais pas tous ses sujets (coordination) supprime la réunion seule. */
+export async function deleteReunion(id: string, sujets: string[]): Promise<void> {
+  if (!(await supprimerEnsemble([...sujets.map((s) => `evenements/${id}/sujets/${s}`), `evenements/${id}`]))) return deleteEvenement(id);
+  viderGardesTableau();
   changed();
 }
 

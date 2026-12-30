@@ -58,10 +58,10 @@ export function TachesEvenement({ evenement, user, profile }: {
   async function creer(values: TacheValues, equipe: string) {
     if (!user) return
     const id = await createTache(equipe, values, user.uid)
+    // Nommé par quelqu'un d'autre : le responsable est prévenu, comme sur la page de l'équipe, sans attendre la relecture.
+    if (values.responsableUid && values.responsableUid !== user.uid) prevenirResponsable(equipe, id)
     setCreation(false)
     await reload()
-    // Nommé par quelqu'un d'autre : le responsable est prévenu, comme sur la page de l'équipe.
-    if (values.responsableUid && values.responsableUid !== user.uid) prevenirResponsable(equipe, id)
   }
 
   return (

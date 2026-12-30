@@ -97,6 +97,8 @@ export function OrganigrammeGroupe({
   /** L'erreur d'un panneau, avec le panneau qui l'a demandée : une réponse tardive ne s'affiche pas dans le suivant. */
   const [erreurForm, setErreurForm] = useState<{ pour: unknown; texte: string } | null>(null);
   const [alerte, setAlerte] = useState("");
+  /** Le rôle dont la carte a demandé le geste raté : l'erreur se lit là, sous les yeux, pas en haut de la page. */
+  const [alerteDe, setAlerteDe] = useState<string | null>(null);
   /** Les comptes dont la recopie a échoué : « Réessayer », ou le geste suivant, les renvoie. */
   const [aRecopier, setARecopier] = useState<string[] | null>(null);
 
@@ -142,10 +144,11 @@ export function OrganigrammeGroupe({
   }
 
   /** Un geste fait hors d'un formulaire (ajouter, retirer, relier, supprimer) : l'erreur sous l'en-tête. */
-  async function geste(nouveau: Groupe) {
+  async function geste(nouveau: Groupe, roleId: string | null = null) {
     if (enCours) return false;
     const e = await ecrire(nouveau);
     setAlerte(e);
+    setAlerteDe(roleId);
     return !e;
   }
 
@@ -170,7 +173,7 @@ export function OrganigrammeGroupe({
     const r = recherche;
     setRecherche(null);
     if (!r) return;
-    if (r.mode === "ajouter") await geste(ajouterTitulaire(groupe, r.roleId, x));
+    if (r.mode === "ajouter") await geste(ajouterTitulaire(groupe, r.roleId, x), r.roleId);
     else if (r.mode === "relier") await geste(relierACompte(groupe, r.nom, x));
     else if (nommer) {
       if (r.place.poste === "president") setNommer({ ...nommer, president: x });
@@ -178,6 +181,12 @@ export function OrganigrammeGroupe({
     }
   }
 
+  const messageAlerte = alerte && (
+    <p role="alert" className="mt-2 flex items-center gap-2 text-sm text-destructive">
+      {alerte}
+      <button type="button" onClick={() => { setAlerte(""); void onRelire(); }} className="font-semibold underline">{t("groupes.recharger")}</button>
+    </p>
+  );
   const carte = (r: RoleGroupe) => (
     <CarteRole
       key={r.id}
@@ -192,6 +201,7 @@ export function OrganigrammeGroupe({
       onFiche={() => setFicheId(r.id)}
       onModifier={() => setForm({ role: r })}
       onAjouter={(ancre) => ouvrirRecherche({ mode: "ajouter", roleId: r.id }, ancre)}
+      alerte={alerteDe === r.id ? messageAlerte : null}
     />
   );
   const colonnes = "columns-1 gap-3 md:columns-2 lg:columns-3 min-[1440px]:columns-4";
@@ -286,12 +296,7 @@ export function OrganigrammeGroupe({
         apres={
           <>
             {selecteur}
-            {alerte && (
-              <p role="alert" className="mt-2 flex items-center gap-2 text-sm text-destructive">
-                {alerte}
-                <button type="button" onClick={() => { setAlerte(""); void onRelire(); }} className="font-semibold underline">{t("groupes.recharger")}</button>
-              </p>
-            )}
+            {!alerteDe && messageAlerte}
             {aRecopier && (
               <p role="alert" className="mt-2 flex items-center gap-2 text-sm text-destructive">
                 {t("groupes.droitsNonRecopies")}

@@ -125,12 +125,12 @@ function Fiche({ ligne, toutesLesFois, depuis }: { ligne: Ligne; toutesLesFois: 
     if (changes.echeance && !modifiee.repetition && !values.repetition && commencee) {
       await deplacerFois(tache.equipe, tache.id, commencee, changes.echeance);
     }
-    setModifiee(null);
-    await reload(tache.equipe);
-    // Nommé par quelqu'un d'autre : le nouveau responsable est prévenu.
+    // Nommé par quelqu'un d'autre : le nouveau responsable est prévenu, sans attendre la relecture.
     if (values.responsableUid && values.responsableUid !== user.uid && values.responsableUid !== modifiee.responsableUid) {
       prevenirResponsable(tache.equipe, tache.id);
     }
+    setModifiee(null);
+    await reload(tache.equipe);
   }
 
   // On ne quitte la fiche qu'une fois la tâche supprimée et la liste relue. L'erreur remonte au

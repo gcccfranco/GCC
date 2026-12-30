@@ -37,8 +37,8 @@ import { Retour } from "@/components/layout/EnTetePage"
 import { useAuth } from "@/lib/firebase/auth"
 import { useProfile } from "@/lib/firebase/users"
 import { canEditEvenement, canSeeEvenement, droitsDesPages, estDeLaReunion, estResponsable, estReunion } from "@/lib/access"
-import { deleteEvenement, getEvenement, listReunionsDu } from "@/lib/firebase/evenements"
-import { listSujets, retirerSujet } from "@/lib/firebase/sujets"
+import { deleteEvenement, deleteReunion, getEvenement, listReunionsDu } from "@/lib/firebase/evenements"
+import { listSujets } from "@/lib/firebase/sujets"
 import { isInfo } from "@/lib/evenements/agenda"
 import { PLANNING_COLORS } from "@/lib/serviceColors"
 import type { Evenement } from "@/types/evenement"
@@ -194,14 +194,10 @@ export function EvenementClient({ espace = "app", id: idDonne }: { espace?: "app
       action: t("common.buttons.delete"), destructif: true }))) return
     setErreurSuppression(false)
     try {
-      // Les sujets d'une réunion partent avec elle : orphelins, leurs règles (qui lisent la
-      // réunion) ne les laisseraient plus ni lire ni supprimer. Au mieux : un sujet refusé
-      // n'empêche pas la suppression.
-      if (reunion) {
-        const sujets = await listSujets(e.id).catch(() => [])
-        await Promise.allSettled(sujets.map((s) => retirerSujet(e.id, s.id)))
-      }
-      await deleteEvenement(e.id)
+      // Les sujets d'une réunion partent avec elle, en une fois : orphelins, leurs règles (qui lisent la
+      // réunion) ne les laisseraient plus ni lire ni supprimer.
+      if (reunion) await deleteReunion(e.id, (await listSujets(e.id).catch(() => [])).map((s) => s.id))
+      else await deleteEvenement(e.id)
       router.push(liste)
     } catch {
       setErreurSuppression(true)

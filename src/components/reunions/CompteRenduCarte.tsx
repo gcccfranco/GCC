@@ -14,7 +14,7 @@ import { FileText, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { BOUTON_CHAMP_ACTION, CHAMP_ACTION } from "@/components/reunions/champAction"
 import { TOUCHER_44 } from "@/lib/toucher44"
-import { majCompteRendu } from "@/lib/firebase/evenements"
+import { CompteRenduChange, majCompteRendu } from "@/lib/firebase/evenements"
 import { lienCompteRendu, sourceDuLien } from "@/lib/reunions/compteRendu"
 import { compter } from "@/lib/usage"
 import type { CompteRendu, Evenement } from "@/types/evenement"
@@ -43,12 +43,14 @@ export function CompteRenduCarte({ evenement: e, user, profile, onChange }: {
     setBusy(true)
     setErreur("")
     try {
-      await majCompteRendu(e.id, valeur)
+      await majCompteRendu(e.id, valeur, cr)
       if (valeur) compter("cmd.evenement.compteRendu")
       onChange(valeur)
       setSaisie("")
-    } catch {
-      setErreur(t("evenements.compteRendu.erreur"))
+    } catch (err) {
+      // Quelqu'un l'a changé entre-temps : le sien s'affiche, et c'est à la personne de décider.
+      if (err instanceof CompteRenduChange) onChange(err.actuel)
+      setErreur(t(err instanceof CompteRenduChange ? "evenements.compteRendu.change" : "evenements.compteRendu.erreur"))
     } finally {
       setBusy(false)
     }

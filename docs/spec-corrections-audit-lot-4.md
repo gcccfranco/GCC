@@ -28,6 +28,35 @@ commit 05072eec, relus un par un dans le code avant correction. Les numéros son
 - **121** : la leçon ouverte à l'arrivée sur le cours ne change plus quand on touche « J'ai fini ».
 - **Équipes** : « Recharger » repart de l'équipe relue. **Tâches** : relues au retour au premier plan après une minute.
 
+## Suite du lot (45 constats)
+
+Go de Timothée le 30/12/2026, même branche. Relus un par un dans le code avant correction.
+
+- **Lectures** : comptes, inscriptions, questionnaire, idées d'harmonie, catalogue, cours, sons, réunions et prochaines
+  setlists : une lecture ratée se dit, avec « Réessayer », et ne s'affiche jamais comme une liste vide ou un refus d'accès.
+- **Accords** : un accord qu'on ne change pas garde son écriture (parenthèses, texte libre, « C#dim ») ; le panneau d'un
+  accord lit la tonalité de la section et le capo ; un instrument seul se lit sans choix à faire.
+- **Suppressions** : une réunion et ses sujets, une tâche et ses états partent d'un seul coup, ou pas du tout.
+
+### Écartés, avec la raison
+
+- **232** : déjà réglé par le n° 45 (les absences se lisent par personne, avec leur message d'échec).
+- **290** : déjà réglé par le n° 85 et la suite (la relecture des tâches ne lève plus jamais d'erreur : rien à refaire deux fois).
+- **291** : déjà réglé par le n° 91 (« Recharger » de « Nommer » repart des noms relus).
+- **325** : déjà réglé par le n° 39 ; seul ajout, l'écran se relit après un échec en cours de route.
+
+### Décisions déléguées (30/12)
+
+- **313** : scan 简谱 affiché, Accords et Pinyin de la barre sont grisés (pas masqués : la barre ne bouge pas) ; Pinyin
+  quitte la marge, comme en mode louange.
+- **327** : une idée à moitié écrite est gardée tant que l'app reste ouverte, par compte, chant et tonalité ; pas sur l'appareil.
+- **326** : « Modifier » une autre idée pendant une saisie demande dans la carte même : garder ou remplacer.
+- **228** : pour une classe de l'EDD, « n'ont pas présidé » compte l'EDD entière (elle ne range pas ses membres par classe).
+- **288, 404** : qui peut supprimer une réunion sans pouvoir retirer tous ses sujets supprime la réunion seule, comme avant.
+- **289** : un compte rendu changé entre-temps s'affiche ; rien n'est écrit, la personne décide.
+- **292** : un référent de l'équipe retiré d'une sous-équipe reste dans l'équipe ; un simple membre en sort, comme avant.
+- **406** : le message d'échec se lit dans la carte touchée, plus en haut de la page.
+
 ## Avancement
 
 - 30/12/2026, équipes et groupes : 11, 91, 92, 93, 94, 195, 196, 197.
@@ -35,4 +64,8 @@ commit 05072eec, relus un par un dans le code avant correction. Les numéros son
 - 30/12/2026, comptes et profil : 40, 41, 42, 43, 44, 45, 124, 125.
 - 30/12/2026, chants et tonalités : 29, 30, 31, 32, 33, 34, 35, 36, 37.
 - 30/12/2026, harmonie, cours, proposition, réunions : 38, 39, 86, 89, 120, 121, 122, 123.
+- 30/12/2026, suite, comptes : 229, 230, 231, 233, 234, 235, 316, 317.
+- 30/12/2026, suite, accords et harmonie : 237 à 243, 323, 324, 326 à 335.
+- 30/12/2026, suite, chants et statistiques : 225, 226, 227, 228, 313, 314, 315.
+- 30/12/2026, suite, tâches, réunions, équipes : 288, 289, 292, 293, 404, 405, 406.
 - Tests : `tests/audit-lot-4-*.spec.ts`.

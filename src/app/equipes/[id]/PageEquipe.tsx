@@ -218,6 +218,9 @@ function SectionReunions({ id, backOffice }: { id: string; backOffice: boolean }
   const { t, i18n } = useTranslation();
   const { user, profile } = useProfile();
   const [reunions, setReunions] = useState<Evenement[] | null>(null);
+  // Lecture refusée : la section le dit (« Aucune réunion » serait faux) ; une liste déjà lue reste affichée dessous.
+  const [echec, setEchec] = useState(false);
+  const [essai, setEssai] = useState(0);
   const peutCreer = backOffice && creatableEvenementPours(user, profile, ANNONCE_SECTIONS).includes(`equipe:${id}`);
 
   useEffect(() => {
@@ -227,13 +230,13 @@ function SectionReunions({ id, backOffice }: { id: string; backOffice: boolean }
     const lire = () => {
       const n = ++derniere;
       listReunionsDu(`equipe:${id}`)
-        .then((l) => { if (vivant && n === derniere) setReunions(l); })
-        .catch(() => { if (vivant && n === derniere) setReunions((l) => l ?? []); });
+        .then((l) => { if (vivant && n === derniere) { setReunions(l); setEchec(false); } })
+        .catch(() => { if (vivant && n === derniere) setEchec(true); });
     };
     lire();
     window.addEventListener(EVENEMENTS_CHANGED, lire);
     return () => { vivant = false; window.removeEventListener(EVENEMENTS_CHANGED, lire); };
-  }, [id]);
+  }, [id, essai]);
 
   const today = todayIso();
   const aVenir = (reunions ?? []).filter((e) => !isPast(e, today)).sort((a, b) => `${a.date} ${a.heure ?? ""}`.localeCompare(`${b.date} ${b.heure ?? ""}`));
@@ -257,7 +260,8 @@ function SectionReunions({ id, backOffice }: { id: string; backOffice: boolean }
     <section aria-labelledby="equipe-reunions">
       <TitreSection id="equipe-reunions" titre={t("equipes.page.reunions")} action={peutCreer && <BoutonSection href={`/back-office/reunions/nouvelle?equipe=${encodeURIComponent(id)}`} label={t("backOffice.nouvelleReunion")} />} />
       <div className={cn(CARTE, "space-y-3")}>
-        {reunions === null && <p className="px-1 py-1 text-sm text-muted-foreground">{t("common.loading")}</p>}
+        {echec && <EchecLecture reessayer={() => setEssai((n) => n + 1)} className="px-1" />}
+        {reunions === null && !echec && <p className="px-1 py-1 text-sm text-muted-foreground">{t("common.loading")}</p>}
         {reunions !== null && reunions.length === 0 && <p className="px-1 py-1 text-sm text-muted-foreground">{t("equipes.page.aucuneReunion")}</p>}
         {aVenir.length > 0 && (
           <div>

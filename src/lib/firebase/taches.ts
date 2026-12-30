@@ -1,4 +1,5 @@
 import { FS_BASE, authHeader, lireRequete, checkRest, toFsFields, fromFsValue, type RawDoc } from "./setlists";
+import { supprimerEnsemble } from "./suppressionGroupee";
 import { viderGardesTableau } from "@/lib/tableauDeBord/gardes";
 import type { EtatFois, Fois, Prevenir, Repetition, Tache } from "@/types/tache";
 
@@ -152,8 +153,13 @@ async function remove(path: string): Promise<void> {
   await checkRest(res);
 }
 
-/** Supprime la tâche et ses fois (Firestore ne supprime pas les sous-collections). */
+/** Supprime la tâche et ses fois ensemble (Firestore ne supprime pas les sous-collections). */
 export async function deleteTache(equipe: string, id: string, fois: Fois[]): Promise<void> {
+  if (await supprimerEnsemble([...fois.map((f) => `${tachePath(equipe, id)}/fois/${f.date}`), tachePath(equipe, id)])) {
+    viderGardesTableau(); // lot LF, docs/spec-lectures-firestore.md
+    return;
+  }
+  // Refusé d'un bloc : l'une après l'autre, le refus se dira à celle qui le mérite.
   for (const f of fois) await remove(`${tachePath(equipe, id)}/fois/${f.date}`);
   await remove(tachePath(equipe, id));
 }
