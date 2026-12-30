@@ -430,8 +430,8 @@ Format : `passage` est facultatif, une version ancienne du site l'ignore et mont
   d'action). **Reste noté** : une écriture mise en file locale (erreur passagère) compte comme réussie et l'ancien
   document est supprimé, la copie se rejouant depuis la file de l'appareil ; échec de la suppression silencieux
   (`shortcut:`, traits en double à la réouverture) ; cas à deux chants à l'écran non testé ; décalage des traits quand
-  une ligne est ajoutée ou retirée dans ma partition (noté en MP-5) : hors de la reprise, à reprendre dans un lot à
-  venir ; le changement de lecture vers une ancienne version écrit encore `versions/{uid}.choices` (voulu). Aucune
+  une ligne est ajoutée ou retirée dans ma partition (noté en MP-5) : corrigé le 30/12/2026
+  (`spec-corrections-audit-lot-6.md`, n° 245) ; le changement de lecture vers une ancienne version écrit encore `versions/{uid}.choices` (voulu). Aucune
   modification de `firestore.rules` hors d'un commentaire (rien à publier pour MP-6).
 - 13/11/2026 : **retouche « crayon absent »** (go de Timothée, « Go », relayé par le pilote). Cause : une lecture de
   `partitions/{uid}__{slug}` en échec (le plus probable : bloc `partitions` de `firestore.rules` pas encore publié,

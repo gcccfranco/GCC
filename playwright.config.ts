@@ -25,6 +25,8 @@ const SPECS_GRAND_ECRAN = [
   /audit-lot-4-[a-z-]+\.spec\.ts/,
   // Lot 5 (docs/spec-corrections-audit-lot-5.md).
   /audit-lot-5-[a-z-]+\.spec\.ts/,
+  // Lot 6 (docs/spec-corrections-audit-lot-6.md) : app Musiciens et mode louange. `retrait` a son propre serveur.
+  /audit-lot6-(partition|enchainement|reglages|hors-ligne|app|crayon|louange)\.spec\.ts/,
   // Lot AY (docs/spec-navigation-2.md) : la Navigation 2.0, aux quatre dispositions et à 1 440 px (critère N1).
   /navigation-2-[a-z-]+\.spec\.ts/,
   // Corrections de l'audit, lot 1 (docs/spec-corrections-audit-lot-1.md) : app Musiciens, éditeur et page de la setlist.
