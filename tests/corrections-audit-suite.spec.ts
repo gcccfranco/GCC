@@ -5,7 +5,7 @@ import { BASE_URL_NAV2 } from "../playwright.config";
 import { musicien, signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
 import { ajouterChant, attendreEditeur, champNotes, champPresidence, deuxColonnesAttendues, ligneSection, ouvrirBibliotheque, rechercheBibliotheque, reglerElement, retirerSection, volet } from "./helpers/editeurSetlist";
 import { basculerMode, cliquerMenuSetlist } from "./helpers/menuSetlist";
-import { ouvrirPartitions } from "./helpers/setlist";
+import { ligneHistorique, ouvrirPartitions } from "./helpers/setlist";
 import { insererApresLaLigne } from "../src/lib/chordpro/editSource";
 import { buildSetlistItems } from "../src/lib/setlist/buildSetlistItems";
 import { buildFormItems, fusionner, isFormFusion } from "../src/lib/setlist/formItems";
@@ -295,7 +295,7 @@ test("n° 276 et 385 : une entrée vide n'empêche pas « Tout voir » ; un éch
     authorUid: "u", authorName: "Hugo M.", at: new Date(Date.UTC(2026, 9, 1, 12 - k)), changes: k === 1 ? [] : [{ kind: "notes" }],
   }]));
   await ouvrir(page, { [DOC]: setlist(BASE), ...entrees }, `/${DOC}`);
-  await page.getByRole("button", { name: /^Modifiée par/ }).first().click();
+  await (await ligneHistorique(page, /Modifiée par/)).click();
   const feuille = page.getByRole("dialog");
   await feuille.getByRole("button", { name: "Voir plus" }).click();
   await expect(feuille.locator("article")).toHaveCount(5);

@@ -81,3 +81,7 @@ Setlists seulement : n° 205, 274 à 286, 385 à 399, puis l'iPad (413, 415, 419
   garde les chants déjà choisis) ; les setlists gardées s'affichent aussi quand le réseau tombe en cours de route ; un
   envoi dont la réponse s'est perdue repart ; « Terminé » laisse 1,5 s à l'historique ; l'équipe du planning reste visible
   quand les comptes ne se lisent pas ; la saisie d'un compte ne passe pas à un autre ; deux tests durcis.
+- **30/12/2026, passe finale de la suite** (19 specs, cinq dispositions) : 1 422 réussis. Le test des n° 276 et 385 ne savait
+  pas ouvrir l'historique en deux volets : corrigé, vert partout. Restent deux tests de `setlist-deux-volets` (« Prévenir
+  l'équipe » dans le ⋯, « Copier toutes les paroles »), qui échouaient déjà avant le lot ; et un test au clavier instable
+  sous charge (`setlist-editeur-piste2`, vert dix fois sur dix seul).
