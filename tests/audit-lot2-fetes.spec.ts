@@ -258,3 +258,20 @@ test("n° 140 : changer d'année pendant un enregistrement n'affiche pas les ré
   await expect.poll(() => demandes.length).toBeGreaterThan(1);
   expect(demandes.at(-1)).toBe("noel-2025");
 });
+
+test("n° 137 : une réservation ordinaire faite depuis la page de la fête prend aussitôt la fenêtre", async ({ page }) => {
+  interdireDialoguesNatifs(page);
+  await page.clock.setFixedTime(new Date("2026-10-09T10:00:00"));
+  await page.route(/docs\.google\.com\/spreadsheets/, (route) => route.fulfill({ status: 200, contentType: "text/csv", body: "" }));
+  const db = await signInAs(page, LEA, { "programmes/noel-2026": NOEL }, "/evenements/scene/noel?semaine=2026-10-12");
+  const jour = page.getByRole("region", { name: "Dimanche 18 octobre", exact: true });
+  await expect(jour).toContainText("17:00");
+  await jour.getByRole("button", { name: /Réserver/ }).last().click();
+  const f = page.getByRole("dialog", { name: "Réserver une salle" });
+  await f.locator("label", { hasText: /^Non/ }).click();
+  await f.getByLabel("Pour quoi").fill("Répétition du chœur");
+  await f.getByRole("button", { name: "Réserver", exact: true }).click();
+  await expect(f).toHaveCount(0);
+  expect(db.writes.filter((w) => w.path.startsWith("reservations/"))).toHaveLength(1);
+  await expect(jour).toContainText("Répétition du chœur");
+});

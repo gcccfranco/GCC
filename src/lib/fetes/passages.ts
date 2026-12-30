@@ -26,6 +26,27 @@ function lienHttps(s: string): boolean {
   }
 }
 
+/** Un seul geste sur les musiques et danses d'un passage : la liste entière n'est jamais envoyée, elle a pu changer
+ *  depuis l'ouverture de la page. */
+export type OperationMedia = { type: "ajouter" | "modifier"; media: MediaPassage } | { type: "retirer"; id: string };
+
+/** Applique un geste à la liste lue ; `null` si la musique à modifier n'y est plus. Ajouter deux fois la même (réponse
+ *  perdue, puis réessai) ou retirer une absente ne change rien de plus. */
+export function appliquerMedia(liste: MediaPassage[], op: OperationMedia): MediaPassage[] | null {
+  if (op.type === "retirer") return liste.filter((m) => m.id !== op.id);
+  if (liste.some((m) => m.id === op.media.id)) return liste.map((m) => (m.id === op.media.id ? op.media : m));
+  return op.type === "ajouter" ? [...liste, op.media] : null;
+}
+
+/** L'opération reçue par la route, vérifiée ; la musique elle-même l'est par `validerMedias`. */
+export function lireOperationMedia(brut: unknown): OperationMedia | null {
+  const o = (brut ?? {}) as { type?: unknown; id?: unknown; media?: unknown };
+  if (o.type === "retirer") return typeof o.id === "string" && o.id ? { type: "retirer", id: o.id } : null;
+  if (o.type !== "ajouter" && o.type !== "modifier") return null;
+  const v = validerMedias([o.media]);
+  return v.ok ? { type: o.type, media: v.medias[0] } : null;
+}
+
 /** Valide et nettoie la liste des musiques et danses d'un passage (CF22) : dix au plus ; type
  *  Musique ou Danse ; titre obligatoire de 80 caractères au plus ; lien https ou vide ; durée et
  *  départ « m:ss » ou vides ; note de 200 caractères au plus ; deux médias de même id refusés (« format »). */

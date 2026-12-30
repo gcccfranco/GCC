@@ -14,7 +14,7 @@ import {
   droitsDeSaisie, ayantsDroitDuQui, titreSetlistFete,
   type ContexteFetes, type DroitsDeSaisie, type PlanningEddFete, type ProfilFete,
 } from "./droits";
-import { nouvelIdPassage, validerMedias } from "./passages";
+import { appliquerMedia, lireOperationMedia, nouvelIdPassage, validerMedias } from "./passages";
 
 type Appelant = { uid: string; email: string };
 
@@ -173,8 +173,8 @@ export async function saisirChants(
 }
 
 /**
- * `POST /api/fetes/musiques` (CF23) : remplace la liste de musiques et danses du seul passage désigné,
- * après avoir revérifié l'appelant (`droitsDeSaisie`, calculé en direct) et le jour J. `prenom` signe
+ * `POST /api/fetes/musiques` (CF23) : ajoute, modifie ou retire une musique ou une danse du seul passage désigné, sur la
+ * liste relue dans la transaction (audit, lot 2, n° 48), après avoir revérifié l'appelant (`droitsDeSaisie`, calculé en direct) et le jour J. `prenom` signe
  * l'écriture (`modifiePar`) : une coordination partie d'une version plus ancienne est refusée par D20.
  */
 export async function ecrireMusiques(
@@ -182,13 +182,13 @@ export async function ecrireMusiques(
   appelant: Appelant,
   programme: string,
   passage: string,
-  medias: unknown,
+  operation: unknown,
   prenom: string,
   edd: PlanningEddFete,
   aujourdhui: string,
 ): Promise<void> {
-  const valides = validerMedias(medias);
-  if (!valides.ok) throw new HttpError(400, `Musiques ou danses invalides (${valides.erreur})`);
+  const op = lireOperationMedia(operation);
+  if (!op) throw new HttpError(400, "Musique ou danse invalide");
   const ref = db.collection("programmes").doc(programme);
   const avant = lireEdition(programme, (await ref.get()).data());
   const ctx = await lireContexteFetes(db, avant.jourJ, edd, appelant);
@@ -199,6 +199,10 @@ export async function ecrireMusiques(
     if (!p || ed.jourJ !== avant.jourJ) throw new HttpError(409, "Ce passage a changé : recharge");
     if (apresLeJourJ(aujourdhui, ed.jourJ)) throw new HttpError(403, "La saisie est close depuis le jour J");
     if (!droitsDeSaisie(p, ctx, appelant.uid).musiques) throw new HttpError(403, "Tu ne tiens pas les musiques de ce passage");
+    const medias = appliquerMedia(p.medias ?? [], op);
+    if (!medias) throw new HttpError(409, "Ce passage a changé : recharge");
+    const valides = validerMedias(medias);
+    if (!valides.ok) throw new HttpError(400, `Musiques ou danses invalides (${valides.erreur})`);
     tx.update(ref, {
       passages: ed.passages.map((x) => (x === p ? { ...x, medias: valides.medias } : x)),
       modifiePar: prenom,

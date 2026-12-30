@@ -27,7 +27,7 @@ import { ArrowLeftRight, ChevronDown, ChevronLeft, ChevronRight, Pencil, Trash2 
 import type { User } from "firebase/auth"
 import { canAnnulerReservation, canEditCreneau, canReserverPour, canSeeEvenement, isCoordination } from "@/lib/access"
 import { deleteCreneau, reservationDeCreneau } from "@/lib/firebase/programmes"
-import { listReservations, type Reservation } from "@/lib/firebase/reservations"
+import type { Reservation } from "@/lib/firebase/reservations"
 import { overlaps, todayIso } from "@/lib/scene/dimanches"
 import { TOUCHER_44 } from "@/lib/toucher44"
 import {
@@ -96,10 +96,11 @@ export function Entrainements({ programme, creneaux, user, profile, onChanged, s
   const langue = langueCourte(lang) === "zh" ? "zh" : "fr"
   // AR22 : ce qui prend la scène d'autre part pendant la saison (emploi du temps fixe, Salles, évènements).
   const [sources, setSources] = useState<SourcesSalles | null>(null)
+  const [echecSources, setEchecSources] = useState(false)
+  const lireSources = () => chargerAutresScene(saison.debut, saison.fin, today, programme.id, (e) => canSeeEvenement(user, profile, e))
   useEffect(() => {
     let vivant = true
-    chargerAutresScene(saison.debut, saison.fin, today, programme.id, (e) => canSeeEvenement(user, profile, e))
-      .then((s) => { if (vivant) setSources(s) })
+    lireSources().then((l) => { if (vivant) { setSources(l.sources); setEchecSources(l.echec) } })
     return () => { vivant = false }
     // Relu quand la période change ; le reste ne bouge pas depuis cette page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -135,19 +136,22 @@ export function Entrainements({ programme, creneaux, user, profile, onChanged, s
   // « Réserver » sur une fenêtre libre : réservations ouvertes et « Qui peut réserver » le permet (SQ-R8).
   const peutReserver = saison.ouvert && programme.fermees !== true && canReserverPour(user, profile, programme, [])
 
-  // Les réservations de la fête comptent avec les autres pour la feuille (la sienne ne se compte pas, SA10) ; celles
-  // relues à l'envoi (SA8) passent devant, pour que la feuille nomme ce qui a pris la place entre-temps.
-  const [relues, setRelues] = useState<Reservation[]>([])
-  const relire = async (d: string) => {
-    const r = await listReservations(d, d)
-    setRelues((p) => [...p.filter((x) => x.date !== d), ...r])
-    return r
-  }
+  // Les réservations de la fête comptent avec les autres pour la feuille (la sienne ne se compte pas, SA10).
   const sourcesFeuille = sources && {
     ...sources,
-    reservations: [...new Map([...(sources.reservations ?? []), ...creneaux.map((c) => reservationDeCreneau(programme.id, c)), ...relues].map((r) => [r.id, r])).values()],
+    reservations: [...new Map([...(sources.reservations ?? []), ...creneaux.map((c) => reservationDeCreneau(programme.id, c))].map((r) => [r.id, r])).values()],
   }
-  const { feteDu, nomFete, enregistrer } = useReserver({ sources: sourcesFeuille, relire, apres: async () => { await onChanged(); setRelues([]) } })
+  // Une réservation ordinaire (« Non ») ou une annulation change aussi le reste de la Grande salle : tout se relit. Une
+  // relecture ratée garde ce qu'on avait.
+  const relireFete = () => onChanged().catch(() => setErreurRetrait(t("planning.gestion.relectureRatee")))
+  const toutRelire = async () => {
+    const [l] = await Promise.all([lireSources(), relireFete()])
+    if (l.echec) { setEchecSources(true); return }
+    setSources(l.sources); setEchecSources(false)
+  }
+  const { feteDu, nomFete, enregistrer, occupationsDuJour, etatJour, lireJour, oublier } = useReserver({
+    sources: sourcesFeuille, couvre: (d) => Boolean(sources && !echecSources && d >= saison.debut && d <= saison.fin), apres: toutRelire,
+  })
   const ouvrirReservation = (c: Creneau) => setOuverture({ reservation: reservationDeCreneau(programme.id, c) })
 
   // `?reserver=1` (la carte de la fête, AS10) : la feuille s'ouvre une fois, « Oui » d'avance, sur la première fenêtre
@@ -176,11 +180,12 @@ export function Entrainements({ programme, creneaux, user, profile, onChanged, s
     setErreurRetrait("")
     try {
       await deleteCreneau(programme.id, c.id)
-      setRelues([])
-      await onChanged()
     } catch {
       setErreurRetrait(t("planning.programme.error"))
+      return
     }
+    // Retirée : une relecture ratée ne se dit pas comme un retrait raté.
+    await relireFete()
   }
 
   /** « ⋯ » d'une réservation que je peux changer (Q14) ; Retirer passe par la confirmation du site. */
@@ -326,7 +331,12 @@ export function Entrainements({ programme, creneaux, user, profile, onChanged, s
 
   // ─── La semaine choisie, en cartes par jour ──────────────────────────────
 
-  const erreur = erreurRetrait && <p role="alert" className="text-sm text-destructive">{erreurRetrait}</p>
+  const erreur = (erreurRetrait || echecSources) && (
+    <>
+      {erreurRetrait && <p role="alert" className="text-sm text-destructive">{erreurRetrait}</p>}
+      {echecSources && <p role="status" className="text-sm text-muted-foreground">{t("salles.echec")}</p>}
+    </>
+  )
   const bornes = choisie && bornesSemaine(choisie.jours, lang)
   const semaine = choisie && (
     <div className="space-y-3">
@@ -418,12 +428,12 @@ export function Entrainements({ programme, creneaux, user, profile, onChanged, s
     </div>
   )
 
-  // Montée sans attendre les sources : la feuille s'ouvre aussitôt (occupations vides tant qu'elles n'ont pas répondu).
+  // Montée sans attendre les sources : la feuille s'ouvre aussitôt et lit son jour elle-même.
   const sheet = (
-    <FeuilleReserver ouverture={ouverture} fermer={() => setOuverture(null)} today={today} langue={langue}
-      occupationsDu={(d) => (sourcesFeuille ? occupationsDu(d, sourcesFeuille) : [])} feteDu={feteDu} nomFete={nomFete} enregistrer={enregistrer} />
+    <FeuilleReserver ouverture={ouverture} fermer={() => { setOuverture(null); oublier() }} today={today} langue={langue}
+      occupationsDu={occupationsDuJour} etatJour={etatJour} lireJour={lireJour} feteDu={feteDu} nomFete={nomFete} enregistrer={enregistrer} />
   )
-  const feuilleAnnuler = <FeuilleAnnuler reservation={aAnnuler} fermer={() => setAAnnuler(null)} apres={async () => { setRelues([]); await onChanged() }} />
+  const feuilleAnnuler = <FeuilleAnnuler reservation={aAnnuler} fermer={() => setAAnnuler(null)} apres={toutRelire} />
 
   const morceaux: MorceauxEntrainements = {
     mes, semaines: listeSemaines, semaine, menu, erreur,

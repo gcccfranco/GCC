@@ -12,7 +12,7 @@ import { getSetlistsDeFete } from "@/lib/firebase/setlists"
 import type { FSSetlist } from "@/types/setList"
 import { PROGRAMMES_CHANGED } from "@/lib/firebase/programmes"
 import { appelerFetes } from "@/lib/fetes/client"
-import { nouvelIdPassage, validerMedias } from "@/lib/fetes/passages"
+import { appliquerMedia, nouvelIdPassage, validerMedias, type OperationMedia } from "@/lib/fetes/passages"
 import { useSongsIndex } from "@/hooks/useSongsIndex"
 import { PLANNING_COLORS } from "@/lib/serviceColors"
 import type { MediaPassage, Passage, Programme } from "@/types/programme"
@@ -83,8 +83,8 @@ export function OrdreAvecChants({ programme, actions, canEdit = false, onSave, e
     charger()
   }
 
-  async function ecrireMedias(p: Passage, medias: MediaPassage[]): Promise<string | null> {
-    const r = await appelerFetes("musiques", { programme: programme.id, passage: p.id, medias })
+  async function ecrireMedia(p: Passage, operation: OperationMedia): Promise<string | null> {
+    const r = await appelerFetes("musiques", { programme: programme.id, passage: p.id, operation })
     if (r.ok) { window.dispatchEvent(new Event(PROGRAMMES_CHANGED)); return null }
     return dire(r.status, r.erreur)
   }
@@ -96,7 +96,7 @@ export function OrdreAvecChants({ programme, actions, canEdit = false, onSave, e
       onAjouterMedia: (passage: Passage) => setFeuille({ passage, media: vide(), nouveau: true }),
       onModifierMedia: (passage: Passage, media: MediaPassage) => setFeuille({ passage, media, nouveau: false }),
       onRetirerMedia: async (passage: Passage, media: MediaPassage) => {
-        const m = await ecrireMedias(passage, (passage.medias ?? []).filter((x) => x.id !== media.id))
+        const m = await ecrireMedia(passage, { type: "retirer", id: media.id })
         if (m) setMessage(m)
       },
     }),
@@ -130,11 +130,12 @@ export function OrdreAvecChants({ programme, actions, canEdit = false, onSave, e
           initial={feuille.media}
           onCancel={() => setFeuille(null)}
           onSubmit={async (m) => {
-            const liste = feuille.passage.medias ?? []
-            const suivante = feuille.nouveau ? [...liste, m] : liste.map((x) => (x.id === m.id ? m : x))
-            const verdict = validerMedias(suivante)
+            const operation: OperationMedia = { type: feuille.nouveau ? "ajouter" : "modifier", media: m }
+            // La liste telle que la page la connaît maintenant ; le serveur revérifie sur celle de la base.
+            const actuel = programme.passages.find((x) => x.id === feuille.passage.id) ?? feuille.passage
+            const verdict = validerMedias(appliquerMedia(actuel.medias ?? [], operation) ?? [m])
             if (!verdict.ok) return t(`planning.fete.media.erreur.${verdict.erreur}`)
-            const erreur = await ecrireMedias(feuille.passage, suivante)
+            const erreur = await ecrireMedia(feuille.passage, operation)
             if (!erreur) setFeuille(null)
             return erreur
           }}

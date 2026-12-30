@@ -148,7 +148,7 @@ test.describe("CF-C · le mien, « Saisir les chants », « Tous · Le mien » (
 test.describe("CF-C · « + Musique ou danse » (CF22, CF23)", () => {
   const MUS = droitsDe({ p2bbbbbb: { musiques: true, mien: true }, p3cccccc: { musiques: true } });
 
-  test("la feuille écrit la liste du seul passage par /api/fetes/musiques ; durée « 3.40 » refusée sous le champ", async ({ page }) => {
+  test("la feuille envoie la seule musique ajoutée par /api/fetes/musiques ; durée « 3.40 » refusée sous le champ", async ({ page }) => {
     const corps: Record<string, unknown>[] = [];
     await ouvrir(page, MEMBRE, MUS, { musiques: async (r) => { corps.push(r.request().postDataJSON()); await r.fulfill({ json: { ok: true } }); } });
     await ligne(page, 1).getByRole("button", { name: "+ Musique ou danse" }).click();
@@ -163,11 +163,11 @@ test.describe("CF-C · « + Musique ou danse » (CF22, CF23)", () => {
     await feuille.getByRole("button", { name: "Enregistrer" }).click();
     await expect.poll(() => corps.length).toBe(1);
     expect(corps[0]).toMatchObject({ programme: "noel-2026", passage: "p2bbbbbb" });
-    const medias = corps[0].medias as { titre: string; type: string; duree: string }[];
-    expect(medias.map((m) => [m.titre, m.type, m.duree])).toEqual([["Lumière dans la nuit, chorégraphie", "danse", "3:40"], ["Entrée des bergers", "musique", "3:40"]]);
+    expect(corps[0].operation).toMatchObject({ type: "ajouter", media: { titre: "Entrée des bergers", type: "musique", duree: "3:40" } });
+    expect(corps[0].medias).toBeUndefined();
   });
 
-  test("« ⋯ » › Retirer passe par la confirmation du site, puis écrit la liste sans la musique", async ({ page }) => {
+  test("« ⋯ » › Retirer passe par la confirmation du site, puis envoie le seul retrait", async ({ page }) => {
     const corps: Record<string, unknown>[] = [];
     await ouvrir(page, MEMBRE, MUS, { musiques: async (r) => { corps.push(r.request().postDataJSON()); await r.fulfill({ json: { ok: true } }); } });
     await ligne(page, 1).getByRole("button", { name: /Plus d'actions|Autres actions/ }).click();
@@ -175,7 +175,7 @@ test.describe("CF-C · « + Musique ou danse » (CF22, CF23)", () => {
     await expect(page.getByRole("alertdialog")).toContainText("Retirer cette musique ou cette danse ?");
     await page.getByRole("alertdialog").getByRole("button", { name: "Retirer" }).click();
     await expect.poll(() => corps.length).toBe(1);
-    expect(corps[0].medias).toEqual([]);
+    expect(corps[0].operation).toEqual({ type: "retirer", id: DANSE.id });
   });
 
   test("onzième musique : refusée dans la feuille, rien d'envoyé", async ({ page }) => {

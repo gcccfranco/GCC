@@ -280,10 +280,10 @@ test.describe("CF-B · contexte, droits, saisir, musiques (CF1, CF16-CF18, CF23)
     expect(docs.setlists["noel-2026-cccccccc"]).toMatchObject({ title: "Noël 2026 · EDD 中班", editeurs: ["dan"] });
   });
 
-  test("musiques : remplace la liste du seul passage, signe modifiePar ; une danse à deux Qui est tenue par un louangeur", async () => {
+  test("musiques : ajoute au seul passage, signe modifiePar ; une danse à deux Qui est tenue par un louangeur", async () => {
     const { db, docs } = base();
     const medias = [{ id: "m1", type: "danse", titre: "Lumière", lien: "https://exemple.org/v", duree: "3:40", depart: "0:12", note: "Fumée" }];
-    await ecrireMusiques(db, app("dan"), "noel-2026", "bbbbbbbb", medias, "Dan", EDD, AVANT);
+    await ecrireMusiques(db, app("dan"), "noel-2026", "bbbbbbbb", { type: "ajouter", media: medias[0] }, "Dan", EDD, AVANT);
     const p = docs.programmes["noel-2026"];
     const passages = p.passages as { id?: string; medias?: unknown[] }[];
     expect(passages[1].medias).toEqual(medias);
@@ -292,12 +292,32 @@ test.describe("CF-B · contexte, droits, saisir, musiques (CF1, CF16-CF18, CF23)
     expect(typeof p.updatedAt).toBe("string");
   });
 
+  test("musiques (audit, n° 48) : deux personnes parties de la même page gardent chacune la leur ; modifier une musique retirée : 409", async () => {
+    const { db, docs } = base();
+    const m = (id: string, titre: string) => ({ id, type: "musique", titre, lien: "", duree: "", depart: "", note: "" });
+    const liste = () => (docs.programmes["noel-2026"].passages as { medias?: { id: string; titre: string }[] }[])[1].medias!.map((x) => x.titre);
+    const geste = (op: unknown) => ecrireMusiques(db, app("dan"), "noel-2026", "bbbbbbbb", op, "Dan", EDD, AVANT);
+    await geste({ type: "ajouter", media: m("m1", "Entrée") });
+    await geste({ type: "ajouter", media: m("m2", "Sortie") });
+    expect(liste()).toEqual(["Entrée", "Sortie"]);
+    // Le même ajout renvoyé (réponse perdue) ne double pas.
+    await geste({ type: "ajouter", media: m("m2", "Sortie") });
+    await geste({ type: "modifier", media: m("m1", "Entrée des bergers") });
+    expect(liste()).toEqual(["Entrée des bergers", "Sortie"]);
+    await geste({ type: "retirer", id: "m1" });
+    expect(liste()).toEqual(["Sortie"]);
+    await expect(geste({ type: "modifier", media: m("m1", "Trop tard") })).rejects.toMatchObject({ status: 409 });
+    for (let i = 3; i < 12; i++) await geste({ type: "ajouter", media: m(`m${i}`, `Musique ${i}`) });
+    await expect(geste({ type: "ajouter", media: m("m12", "La onzième") })).rejects.toMatchObject({ status: 400 });
+    expect(liste()).toHaveLength(10);
+  });
+
   test("musiques : 403 non ayant droit et après le jour J, 400 invalide, 409 passage inconnu", async () => {
     const { db } = base();
-    const ok = [{ id: "m1", type: "musique", titre: "Ouverture", lien: "", duree: "", depart: "", note: "" }];
+    const ok = { type: "ajouter", media: { id: "m1", type: "musique", titre: "Ouverture", lien: "", duree: "", depart: "", note: "" } };
     await expect(ecrireMusiques(db, app("membre"), "noel-2026", "aaaaaaaa", ok, "Mo", EDD, AVANT)).rejects.toMatchObject({ status: 403 });
     await expect(ecrireMusiques(db, app("ruth"), "noel-2026", "aaaaaaaa", ok, "Ruth", EDD, "2026-12-25")).rejects.toMatchObject({ status: 403 });
-    await expect(ecrireMusiques(db, app("ruth"), "noel-2026", "aaaaaaaa", [{ id: "m", type: "musique", titre: "", lien: "", duree: "", depart: "", note: "" }], "Ruth", EDD, AVANT)).rejects.toMatchObject({ status: 400 });
+    await expect(ecrireMusiques(db, app("ruth"), "noel-2026", "aaaaaaaa", { ...ok, media: { ...ok.media, titre: "" } }, "Ruth", EDD, AVANT)).rejects.toMatchObject({ status: 400 });
     await expect(ecrireMusiques(db, app("ruth"), "noel-2026", "zzzzzzzz", ok, "Ruth", EDD, AVANT)).rejects.toMatchObject({ status: 409 });
   });
 });
