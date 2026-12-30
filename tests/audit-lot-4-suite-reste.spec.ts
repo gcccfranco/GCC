@@ -76,12 +76,19 @@ test("313 · 简谱 affiché : Accords et Pinyin sont grisés ; en Paroles ils r
   await expect(page.locator("[data-jianpu-page]").first()).toBeVisible();
   await expect(barre.getByRole("button", { name: "Accords", exact: true })).toBeDisabled();
   await expect(barre.getByRole("button", { name: "Pinyin", exact: true })).toBeDisabled();
+  // Grisés à l'œil aussi : éteints et pâles, même quand le réglage est allumé.
+  for (const nom of ["Accords", "Pinyin"]) {
+    const bouton = barre.getByRole("button", { name: nom, exact: true });
+    await expect(bouton).toHaveAttribute("aria-pressed", "false");
+    await expect(bouton).toHaveCSS("opacity", "0.4");
+  }
   await barre.getByRole("button", { name: "Affichage" }).click();
   const marge = page.getByTestId("marge-affichage");
   await expect(marge.getByRole("switch", { name: "Pinyin" })).toHaveCount(0);
   await marge.getByText("Paroles", { exact: true }).click();
   await expect(barre.getByRole("button", { name: "Accords", exact: true })).toBeEnabled();
   await expect(barre.getByRole("button", { name: "Pinyin", exact: true })).toBeEnabled();
+  await expect(barre.getByRole("button", { name: "Pinyin", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(marge.getByRole("switch", { name: "Pinyin" })).toBeVisible();
 });
 

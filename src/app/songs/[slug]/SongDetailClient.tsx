@@ -462,9 +462,9 @@ export function SongDetailClient(props: SongDetailClientProps) {
                   aria-label={t("songs.detail.chords")}
                   title={scanVu ? t("songs.detail.vueParoles") : t("songs.detail.chords")}
                   disabled={scanVu}
-                  aria-pressed={r.accords}
+                  aria-pressed={r.accords && !scanVu}
                   onClick={() => r.setAccords(!r.accords)}
-                  className={`${TOUCHER_44} ${BOUTON_LECTURE} ${r.accords ? "!bg-foreground !text-background hover:!bg-foreground/90" : ""}`}
+                  className={`${TOUCHER_44} ${BOUTON_LECTURE} disabled:opacity-40 ${r.accords && !scanVu ? "!bg-foreground !text-background hover:!bg-foreground/90" : ""}`}
                 >
                   <Music className="h-4 w-4" />
                   <span className="hidden md:inline">{t("songs.detail.chords")}</span>
@@ -475,9 +475,9 @@ export function SongDetailClient(props: SongDetailClientProps) {
                     aria-label={t("songs.detail.pinyin")}
                     title={scanVu ? t("songs.detail.vueParoles") : t("songs.detail.pinyin")}
                     disabled={scanVu}
-                    aria-pressed={r.pinyin}
+                    aria-pressed={r.pinyin && !scanVu}
                     onClick={() => r.setPinyin(!r.pinyin)}
-                    className={`${TOUCHER_44} ${BOUTON_LECTURE} ${r.pinyin ? "!bg-foreground !text-background hover:!bg-foreground/90" : ""}`}
+                    className={`${TOUCHER_44} ${BOUTON_LECTURE} disabled:opacity-40 ${r.pinyin && !scanVu ? "!bg-foreground !text-background hover:!bg-foreground/90" : ""}`}
                   >
                     <span className="font-bold">拼</span>
                     <span className="hidden md:inline">{t("songs.detail.pinyin")}</span>

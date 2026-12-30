@@ -70,3 +70,6 @@ Go de Timothée le 30/12/2026, même branche. Relus un par un dans le code avant
 - 30/12/2026, suite, chants et statistiques : 225, 226, 227, 228, 313, 314, 315.
 - 30/12/2026, suite, tâches, réunions, équipes : 288, 289, 292, 293, 404, 405, 406.
 - Tests : `tests/audit-lot-4-*.spec.ts`.
+- 30/12/2026, suite, passe finale (81 specs touchées et voisines, cinq dispositions) : douze morceaux, les tests en
+  retard mis à jour puis relancés (1 375 réussis, 0 échec). Captures en Navigation 2.0 : sur un scan, Accords et Pinyin
+  étaient bloqués mais restaient noirs ; ils sont maintenant éteints et pâles, et le test 313 le vérifie.
