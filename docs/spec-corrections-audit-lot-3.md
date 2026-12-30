@@ -69,3 +69,6 @@ L'app de ce lot marche avec les règles d'avant comme avec celles-ci.
 - 30/12/2026, suite : accueil, Mes dates, À faire (207, 209 à 212, 297, 299 à 301, 418) ; tests `accueil-lectures.spec.ts`,
   `a-faire.spec.ts`, `navigation-2-dimanche.spec.ts`, `navigation-grand-ecran.spec.ts`, `pull-to-refresh.spec.ts`.
 - 30/12/2026, suite : notifications (287, 400, 401) ; tests `notifications-appareil.spec.ts`.
+- 30/12/2026, suite : relecture du lot entier, ses constats corrigés ; passe finale sur les cinq dispositions, specs touchées et
+  voisines : 4 649 réussis, 16 échecs (6 tests) rejoués et réussis après mise à jour de quatre tests en retard sur des
+  changements voulus ; aucun défaut de l'app. Pas de simulateur dans cette session : l'iPhone et l'iPad restent à regarder.

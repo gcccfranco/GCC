@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signInAs, musicien, type FakeProfile } from "./helpers/fakeSession";
+import { signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { loadPlanningData } from "../src/lib/planning/names";
 
 // Audit de performance (docs/audit-performance-2026-11-21.md, § 5 n° 2, § 7 P2) : le planning est lu une fois
@@ -40,9 +40,9 @@ test("loadPlanningData (serveur) : chaque appel lit, rien n'est partagé", async
   }
 });
 
+// Pas musicienne dans l'organigramme : seul le planning peut alors dire qu'elle joue, donc l'app le lit.
 const ROMANE: FakeProfile = {
   uid: "uid-romane", email: "romane.fictive@example.com", firstName: "Romane", lastName: "K.", planningName: "Romane K.",
-  serviceRoles: { "Culte Francophone": ["musicien"] }, ...musicien("piano"),
 };
 
 test("chargement d'une page : aucune lecture du planning ne part deux fois", async ({ page }) => {
@@ -54,6 +54,8 @@ test("chargement d'une page : aucune lecture du planning ne part deux fois", asy
     const cle = `${r.method()} ${u} ${r.postData() ?? ""}`;
     vues.set(cle, (vues.get(cle) ?? 0) + 1);
   });
+  // Les rôles gardés six heures (audit, lot 5, n° 90) dispenseraient de lire : on les oublie.
+  await page.evaluate((uid) => localStorage.removeItem(`gcc-roles-planning:${uid}`), ROMANE.uid);
   await page.goto("/accords");
   await expect(page.getByRole("button", { name: "Notifications" }).first()).toBeVisible();
   await page.waitForTimeout(2000);

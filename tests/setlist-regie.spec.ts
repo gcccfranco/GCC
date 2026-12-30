@@ -19,6 +19,16 @@ const REGIE: FakeProfile = {
   serviceRoles: { "Culte Francophone": ["regie"] },
 };
 
+/** Le lien « Présentation » : sous le titre, ou dans le menu ⋯ en deux volets (docs/spec-deux-volets.md, Q7). */
+async function lienPresentation(page: Page) {
+  const lien = page.getByRole("link", { name: "Présentation" });
+  const plus = page.getByRole("button", { name: "Plus d'actions" }).filter({ visible: true }).first();
+  await expect(plus).toBeVisible();
+  if ((await page.locator("#entete-setlist-dv").count()) === 0) return lien;
+  await plus.click();
+  return page.getByRole("menuitem", { name: "Présentation", exact: true });
+}
+
 const item = (over: Record<string, unknown>) => ({
   keyOverride: null,
   showChords: true,
@@ -138,10 +148,11 @@ test.describe("lien de présentation", () => {
   test("tout membre qui voit la setlist ouvre la présentation, sans pouvoir la changer", async ({ page }) => {
     const choriste: FakeProfile = { uid: "uid-ch", email: "ch@example.com", serviceRoles: { "Culte Francophone": ["chanteur"] } };
     await signInAs(page, choriste, { [`setlists/${SETLIST_ID}`]: setlist({ presentationUrl: CANVA }) }, `/setlists/${SETLIST_ID}`);
-    const link = page.getByRole("link", { name: "Présentation" });
+    const link = await lienPresentation(page);
     await expect(link).toHaveAttribute("href", CANVA);
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(page.getByRole("button", { name: /lien/ })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: /lien/ })).toHaveCount(0);
   });
 
   test("un lien non https glissé dans la setlist n'est jamais affiché", async ({ page }) => {
@@ -169,7 +180,8 @@ test.describe("lien de présentation", () => {
 
     await input.fill(CANVA);
     await page.getByRole("button", { name: "Enregistrer" }).click();
-    await expect(page.getByRole("link", { name: "Présentation" })).toHaveAttribute("href", CANVA);
+    await expect(page.getByRole("textbox", { name: "Lien de la présentation" })).toHaveCount(0);
+    await expect(await lienPresentation(page)).toHaveAttribute("href", CANVA);
     expect(sent!.body).toEqual({ setlistId: SETLIST_ID, url: CANVA });
     expect(sent!.auth).toMatch(/^Bearer /);
   });

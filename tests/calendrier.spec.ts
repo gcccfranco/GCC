@@ -1740,7 +1740,7 @@ test.describe("BO16 (a) : le volet du jour tient dans la marge", () => {
       await signInAs(page, P_ADMIN, creneauxEnReservations(DOCS), "/back-office/calendrier");
       await expect(page.getByTestId("calendrier")).not.toHaveAttribute("aria-busy", "true");
       await jour(page, "2026-10-11").click();
-      const panneau = page.getByRole("complementary").filter({ has: page.getByRole("link", { name: /Culte Franco/ }) });
+      const panneau = page.getByRole("complementary").filter({ has: page.getByRole("link", { name: /Culte Franco|法语崇拜/ }) });
       await expect(panneau).toBeVisible();
       const zone = await zoneDeContenu(page);
       // À 1 600 px (le panneau fixe, bo-evenements-2) le Calendrier n'est pas plafonné à 1 440 px : il va jusqu'à la marge de la fenêtre.

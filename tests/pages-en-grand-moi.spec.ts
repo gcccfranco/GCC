@@ -84,16 +84,13 @@ test.describe("Moi (Q9)", () => {
       expect(r.y, "puis les réglages").toBeGreaterThan(services.y);
       expect(deconnexion.y, "la déconnexion en dernier").toBeGreaterThan(r.y + r.height - 1);
     }
-    // quotidien-3 : deux piles seulement au-delà de 720 px de conteneur (1 440 px), une colonne ailleurs.
+    // B13 : une seule colonne d'aperçus à toutes les tailles.
     const pileGauche = await boite(page.getByRole("region", { name: "Mes services", exact: true }));
     const tache = page.getByRole("region", { name: /Mes tâches|Mes équipes|Ce que tu peux faire/ }).first();
     await expect(tache, "pile de droite (back-office ouvert)").toBeVisible();
     {
       const droite = await boite(tache);
-      if (info.project.name === "ordinateur-1440") {
-        expect(droite.x, "la pile de droite à droite de celle de gauche").toBeGreaterThan(pileGauche.x + pileGauche.width - 1);
-        expect(Math.abs(droite.y - pileGauche.y), "hauts alignés").toBeLessThan(40);
-      } else if (d !== "telephone") {
+      if (d !== "telephone") {
         expect(Math.abs(droite.x - pileGauche.x), "une colonne").toBeLessThan(2);
       }
     }
