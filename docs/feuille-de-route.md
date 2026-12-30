@@ -267,7 +267,8 @@ du journal est du 08/11/2026 : ce qui s'est passé depuis n'est pas écrit ici.*
   lot repassées, cinq projets : 0 échec propre au lot (3 rouges antérieurs de `jianpu-integration` à 1 440). Rien de la
   file n'a de go en attente : aucun chantier lancé à la suite. Rien sur `main`.
 - **Lot FS** export FreeShow (`spec-export-freeshow.md`) : codé le 01/11/2026 sur `claude/export-freeshow`, **pas en
-  ligne** ; exemple à essayer dans FreeShow (`docs/freeshow/011126.project`), seuils de découpe à régler ensuite.
+  ligne** ; repris le 30/12/2026 d'après 12 projets de la régie, sur `sous-domaines` ; reste l'essai par la régie dans FreeShow
+  (`docs/freeshow/`) et le nom du fichier à vérifier sur iPhone et iPad.
 
 ## Ce qui reste ouvert
 

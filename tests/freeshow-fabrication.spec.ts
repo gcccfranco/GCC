@@ -147,6 +147,7 @@ test("noms et couleurs des groupes", () => {
 test("nom de fichier : la date, précédée du nom de la rencontre", () => {
   expect(nomFichierFreeShow({ date: "2026-11-01", category: "Culte Francophone" })).toBe("011126.project");
   expect(nomFichierFreeShow({ date: "2026-10-25", category: "Interfranco" })).toBe("Interfranco 251026.project");
+  expect(nomFichierFreeShow({ date: "2026-12-24", category: "Noël" })).toBe("Noël 241226.project");
 });
 
 function contenu(slug: string): SongContent {
@@ -162,6 +163,51 @@ test("une section réécrite à l'identique reprend le même groupe", () => {
   const [, r1, , r2] = Object.values(show.layouts)[0].slides.map((e) => e.id);
   expect(show.slides[r1].group).toBe("Refrain 1");
   expect(r2).toBe(r1);
+});
+
+/** Export d'un seul chant : ses groupes dans l'ordre joué, et ses diapos de paroles (toutes les zones de chacune). */
+function exporter(slug: string, category: string, over: Record<string, unknown> = {}) {
+  const item = { songSlug: slug, position: 1, structureOverride: null, keyOverride: null, showChords: true, showPinyin: true, useJianpu: false, sectionNotes: {}, notes: "", ...over };
+  const show = Object.values(fabriquerProjetFreeShow({ date: "2026-12-20", category, items: [item] }, { [slug]: contenu(slug) }).shows)[0];
+  const entrees = Object.values(show.layouts)[0].slides.map((e) => show.slides[e.id]);
+  const paroles = Object.values(show.slides).filter((s) => s.group !== "." && s.group !== "Rien");
+  return { groupes: entrees.map((s) => s.group), titre: entrees[0], paroles };
+}
+
+test("section marquée « (x2) » jouée deux fois, sauf si la présidence l'a déjà répétée", () => {
+  const defaut = exporter("主的喜乐是我力量", "Culte Francophone").groupes;
+  expect(defaut).toEqual([".", "Couplet 1", "Couplet 1", "Refrain 1", "Rien"]);
+  const ids = contenu("主的喜乐是我力量").ast.sections.map((s) => s.uid);
+  const structure = (...structureOverride: string[]) => exporter("主的喜乐是我力量", "Culte Francophone", { structureOverride }).groupes.slice(1, -1);
+  expect(structure(ids[1], ids[0])).toEqual(["Refrain 1", "Couplet 1", "Couplet 1"]);
+  expect(structure(ids[0], ids[0], ids[1])).toEqual(["Couplet 1", "Couplet 1", "Refrain 1"]);
+  // « (x3) » : trois fois ; un Tag marqué reste joué une fois, comme chez la régie.
+  expect(exporter("我神我王", "Culte Francophone").groupes.filter((g) => g === "Pont")).toHaveLength(3);
+  expect(exporter("仰望神儿子", "Culte Francophone").groupes.filter((g) => g === "Tag")).toHaveLength(1);
+});
+
+test("Interfranco, Intergroupe, Noël : une zone vide pour la traduction, sous les paroles", () => {
+  const vide = { lines: [{ text: [{ value: "" }] }] };
+  for (const [slug, categorie, police] of [
+    ["abba-pere", "Noël", "120px;font-family: 'KaiTi'"],
+    ["abba-pere", "Intergroupe", "120px;font-family: 'KaiTi'"],
+    ["一生爱你", "Interfranco", "70px;font-family: 'Corbel'"],
+  ]) {
+    const { titre, paroles } = exporter(slug, categorie);
+    expect(titre.items).toHaveLength(1);
+    for (const { items } of paroles) {
+      expect(items).toHaveLength(2);
+      expect(items[1]).toMatchObject(vide);
+      expect(items[1].lines[0].text[0].style).toContain(police);
+      // Les deux zones ne se chevauchent pas.
+      const px = (style: string, cle: string) => parseFloat(style.match(new RegExp(`${cle}:([\\d.]+)px`))![1]);
+      expect(px(items[0].style, "top") + px(items[0].style, "height")).toBeLessThanOrEqual(px(items[1].style, "top"));
+    }
+  }
+  // Culte : une seule zone. La régie laisse aussi seuls les chants français à l'Interfranco et chinois à Noël.
+  expect(exporter("abba-pere", "Interfranco").paroles.every((d) => d.items.length === 1)).toBe(true);
+  expect(exporter("abba-pere", "Culte Francophone").paroles.every((d) => d.items.length === 1)).toBe(true);
+  expect(exporter("一生爱你", "Noël").paroles.every((d) => d.items.length === 1)).toBe(true);
 });
 
 test("projet complet : chant FR, chant ZH, transition exclue", () => {

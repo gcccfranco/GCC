@@ -78,14 +78,16 @@ par l'import PowerPoint (`font-size: 100px` seul, sans police), qui faussent les
 | # | Décision |
 | --- | --- |
 | FS1 | Entrée **« Exporter pour FreeShow »** du menu **« ⋯ »** de la page d'une setlist (déplacée depuis un bouton en tête de page, dimanche-16, 03/11/2026 : choix produit validé, la régie doit savoir que c'est dans « ⋯ »), **pour la régie seulement**. Depuis le 30/12/2026, **toute l'équipe Régie** (`dansEquipes` ∋ `regie`), quel que soit le lieu coché, sur toute setlist non privée qu'elle peut déjà ouvrir : lieux, groupes, EDD, fêtes (Timothée : « Oui » à « Je montre le bouton d'export à toute la Régie, sur toute setlist non privée qu'elle peut ouvrir ? »). Back-office coupé : rôle `regie` du profil dans la catégorie. Le lien de présentation garde sa règle (`estRegieDeLaSetlist` : la Régie de ce lieu). Être inscrit au planning du jour sans être de l'équipe Régie ne suffit pas. Les **admins** le voient aussi (Timothée, 01/11/2026, après la mise en ligne) ; « peut modifier » seul ne suffit pas. Setlist privée : pas de bouton. Hors ligne : l'entrée reste (rien n'est écrit). |
-| FS2 | **Toute la setlist d'un coup**, un fichier `.project` en JSON (pas de zip : aucune image), nommé `JJMMAA.project` d'après la date de la setlist (comme ceux de la régie) ; nom du projet `JJ/MM/AA`. Interfranco et Intergroupe : le nom devant la date (décision déléguée, 30/12 : 2 projets sur 2). Type du fichier `application/octet-stream` : avec `application/json`, Safari sur iPad le nommait `030127.project.json` (audit, n° 417). Fabriqué **dans le navigateur** avec les chants déjà chargés : pas de route API, rien dans `firestore.rules`. |
-| FS3 | Un **show par chant** dans l'ordre de la setlist (transitions exclues ; une fusion = un show, sections dans l'ordre de la fusion), `category: "presentation"`, catégorie « Chants » déclarée dans `categories`. Sections et ordre : `playedSections` (reprises comprises), la **version de la présidence** — même texte que « Copier les paroles ». |
+| FS2 | **Toute la setlist d'un coup**, un fichier `.project` en JSON (pas de zip : aucune image), nommé `JJMMAA.project` d'après la date de la setlist (comme ceux de la régie) ; nom du projet `JJ/MM/AA`. Interfranco, Intergroupe, Noël et Pâques : le nom devant la date (décision déléguée, 30/12). Les passages d'une même fête ont donc le même nom de fichier. Type du fichier `application/octet-stream` : avec `application/json`, Safari sur iPad le nommait `030127.project.json` (audit, n° 417). Fabriqué **dans le navigateur** avec les chants déjà chargés : pas de route API, rien dans `firestore.rules`. |
+| FS3 | Un **show par chant** dans l'ordre de la setlist (transitions exclues ; une fusion = un show, sections dans l'ordre de la fusion), `category: "presentation"`, catégorie « Chants » déclarée dans `categories`. Sections et ordre : `playedSections` (reprises comprises), la **version de la présidence** — même texte que « Copier les paroles », sauf les sections « (x2) » (FS11). |
 | FS4 | Chaque show : diapo de **titre** (`group: "."`) ; un **groupe par section** (diapo de tête + filles), une reprise réutilise le même groupe ; diapo **vide de fin** `Rien`, sans image (la régie pose la sienne). Sections sans paroles (intro, instrumental) : aucune diapo. |
 | FS5 | **Noms et couleurs des groupes** comme la régie : Couplet N, Refrain N, Pré-refrain, Pont (N), Post-refrain, Final, Tag, Dp (dernière phrase, `LAST_PHRASE`) ; couleurs relevées, `globalGroup` de la régie pour chacun (30/12, `GROUPES_GLOBAUX`) ; dans un autre FreeShow, un identifiant inconnu est ignoré et nos nom et couleur restent. Les noms suivent la section (`type`, `number`) et non son libellé libre (`主歌/Couplet (x2)` → Couplet 1). Sortes sans couleur relevée : gris `#AAAAAA`. |
 | FS6 | **Style** : celui relevé ci-dessus, **Century Gothic** 100 px, gras, majuscules, blanc `#FFFFFF` (30/12, `#f3f4f7` avant), centré, à une taille fixe de 100 px (`autoFontSize`, comme la régie : FreeShow la prend sans mesurer). Chinois : caractères en **KaiTi 150 px**, pinyin en **Corbel 80 px** comme dans le projet Interfranco de la régie (correction du 01/11 : Century Gothic n'a sans doute pas les voyelles à tons ǎ ǐ ǒ ǔ ǚ), pinyin en majuscules, **sans ajustement automatique** (30/12 : il mettait tout à la même taille). Titre : ajusté, sans taille écrite, FreeShow la calcule. |
 | FS7 | **Découpe en français** (refaite le 30/12) : paroles sans accords ni espaces parasites (règles de `lyricsText`), marques de reprise (« (x2) », « X2 », « (bis) ») et ponctuation de bord retirées. Une phrase finie (`.` `!` `?` `…`) ferme sa diapo, sauf une interjection d'un mot (« Oh ! Je T'adore »). Ligne > 30 caractères → une diapo de deux lignes, coupée à l'espace le plus proche du milieu ; une virgule ou un écho entre parenthèses vaut 20 % de la ligne d'avance, un petit mot en fin de ligne 20 % de retard. Ligne > 50 → coupée d'abord en deux de la même façon, chaque morceau suivant ensuite les règles d'une ligne ; il ne se réunit qu'avec un morceau de la même ligne. Ligne ≤ 30 → réunie avec la suivante de la même section si celle-ci fait aussi ≤ 30, sinon seule. Jamais deux sections sur une diapo. |
 | FS8 | **Découpe en chinois** (refaite le 30/12) : une diapo par demi-phrase, coupée à `，` `、` `；` `：` `。` `！` `？` (ponctuation retirée), caractères puis pinyin. Après `，` ou `、`, les demi-phrases partagent la diapo tant que celles d'avant ont 4 caractères au plus et le tout 11 au plus : une espace entre les caractères, deux dans le pinyin. Une phrase de plus de 12 caractères sans ponctuation (elle dépasse l'écran à 150 px) se coupe entre deux mots, près du milieu, jamais après 在, 使, 给… ni avant 了, 的, 中… ; une lettre latine compte pour un demi-caractère. Pinyin syllabe par syllabe, comme nos `.cho`. Pas de traduction. |
 | FS9 | La régie retouche ce qu'elle veut dans FreeShow : l'export donne un point de départ, pas un résultat figé. Aucune annonce, bienvenue ni image n'est générée. |
+| FS10 | **Zone de traduction vide** (go du 30/12/2026) sous les paroles, là où la régie en met une : chants chinois à l'Interfranco, tous les chants à l'Intergroupe, chants français à Noël. Chant français → chinois en KaiTi 120 px (`top` 636,1) ; chant chinois → français en Corbel 70 px (`top` 702). Positions de l'Intergroupe et de Noël, les plus récentes (décision déléguée : celles de l'Interfranco diffèrent un peu). Aucune traduction n'est écrite. Laissée vide, elle ne montre rien ; les paroles sont alors un peu au-dessus du milieu. |
+| FS11 | **Couplet, pré-refrain, refrain, pont ou final marqué « (x2) »** (go du 30/12/2026) : joué deux fois, sauf si l'ordre joué le répète déjà de suite. Un Tag ou une intro marqués restent joués une fois, comme chez la régie à Noël. Décision déléguée, 30/12 : « (x3) » et « (x4) » autant de fois qu'écrit (4 sections du recueil). |
 
 ### Qui voit la setlist, qui voit le bouton (30/12/2026, back-office ouvert)
 
@@ -166,15 +168,15 @@ surtout de paroles différentes et de choix que la régie fait à l'oreille.
 - **À revérifier sur le Mac** : le nom du fichier dans Safari, iPhone et iPad (simulateur) ; l'ouverture de l'exemple dans
   FreeShow, la taille des caractères et du pinyin, les couleurs de groupes sur le poste de la régie.
 
-## Questions ouvertes
+### 30/12/2026, suite : les cinq questions tranchées
 
-1. **Traduction** dans une seconde zone pour Interfranco, Intergroupe et Noël (contre « pas de traduction », 01/11) : français
-   sous le chinois, ou chinois sous le français. Nos `.cho` n'ont pas de traduction. Recommandation : pas de traduction
-   automatique, mais une zone vide déjà placée sous les paroles, pour ces trois rencontres.
-2. **Section marquée « (x2) »** dans le chant (« 主歌/Couplet (x2) ») : la jouer deux fois dans l'ordre, comme la régie l'a fait
-   pour 主的喜乐是我力量 ? Recommandation : oui, sauf si la présidence l'a déjà mise deux fois de suite.
-3. **Diapo « Rien » au milieu** quand la présidence place un instrumental : 5 chants sur 63. Recommandation : non.
-4. **Images** (bienvenue, fond de titre, annonces) dans le fichier. Recommandation : non, elles changent chaque semaine et sont
-   sur le poste de la régie.
-5. **Réimporter la même setlist** : FreeShow ajoute « 2 » au nom des chants déjà présents. Leur garder le même identifiant
-   remplacerait l'ancienne version, retouches comprises. Recommandation : laisser ainsi.
+Timothée : « go pour tes recommandations sur les cinq questions ».
+
+1. **Traduction** : zone vide déjà placée (FS10). FreeShow garde une zone vide à l'import et sa police quand on y tape ; lu
+   dans son code, pas essayé.
+2. **« (x2) »** : jouée deux fois (FS11).
+3. **Diapo « Rien » au milieu** pendant un instrumental (5 chants sur 63) : non.
+4. **Images** (bienvenue, fond de titre, annonces) : non, elles restent sur le poste de la régie.
+5. **Réimport** : on laisse FreeShow créer « Abba Père 2 » ; remplacer effacerait les retouches.
+
+Exemple à deux langues : `docs/freeshow/Intergroupe 291126.project` (Gloire à Dieu, 日日夜夜).

@@ -267,10 +267,20 @@ export type FreeShowProjet = {
 // ───────────────────────── Styles (FS6) ─────────────────────────
 
 const ZONE_PAROLES = "top:88px;left:50px;height:904px;width:1820px;";
+/** Rencontres à deux langues : la zone des paroles laisse, dessous, une zone vide où la régie écrit la traduction.
+ *  Positions et polices relevées chez elle ; chant français → chinois sans pinyin, chant chinois → français. */
+const CHANTS_FR_TRADUITS = new Set(["Intergroupe", "Noël"]);
+const CHANTS_ZH_TRADUITS = new Set(["Interfranco", "Intergroupe"]);
+const ZONE_FR_TRADUITE = "top:183.6px;left:50px;height:452.5px;width:1820px;";
+const ZONE_TRADUCTION_ZH = "top:636.1px;left:50px;height:258.9px;width:1820px;";
+const ZONE_ZH_TRADUITE = "top:194.4px;left:50px;height:452.5px;width:1820px;";
+const ZONE_TRADUCTION_FR = "top:702px;left:50px;height:192.68px;width:1820px;";
 const ZONE_TITRE = "padding: 0px 0px 0px 0px;left: 240px;top: 352.005px;width: 1440px;height: 376.005px;";
 const STYLE = "text-shadow: 0 0 0 rgb(0 0 0 / 0);font-weight: bold;text-transform: uppercase;color: #FFFFFF;";
 const STYLE_FR = `${STYLE}font-size: 100px;font-family: 'Century Gothic';`;
 const STYLE_ZH = `${STYLE}font-size: 150px;font-family: 'KaiTi';`;
+const STYLE_TRADUCTION_ZH = `${STYLE}font-size: 120px;font-family: 'KaiTi';`;
+const STYLE_TRADUCTION_FR = `${STYLE}font-size: 70px;font-family: 'Corbel';`;
 const STYLE_PINYIN = `${STYLE}font-size: 80px;font-family: 'Corbel';`;
 
 // Dès que `textFit` est là, FreeShow donne UNE taille à toute la zone (`autoFontSize` si le fichier la porte, sinon
@@ -293,8 +303,8 @@ function item(zone: string, lignes: { texte: string; style: string }[], ajusteme
 
 type Service = Pick<FSSetlist, "date" | "category">;
 
-/** Rencontres dont la régie écrit le nom devant la date, pour les distinguer du culte du même mois. */
-const NOMMEES = new Set(["Interfranco", "Intergroupe"]);
+/** Rencontres dont le nom s'écrit devant la date, pour les distinguer du culte. */
+const NOMMEES = new Set(["Interfranco", "Intergroupe", "Noël", "Pâques"]);
 
 /** Nom de projet FreeShow : « 01/11/26 » pour un culte, « Interfranco 25/10/26 » pour une rencontre. */
 export function nomProjetFreeShow({ date, category }: Service): string {
@@ -314,22 +324,42 @@ function idAleatoire(): string {
   return id;
 }
 
-/** Diapos de paroles d'une section ; vide si elle n'a aucune parole. */
-function diaposDeSection(section: ChordProSection): FreeShowItem[] {
+/** Diapos de paroles d'une section, chacune la liste de ses zones ; vide si elle n'a aucune parole. */
+function diaposDeSection(section: ChordProSection, category: string): FreeShowItem[][] {
   const lignes = section.lines
     .map((l) => ({ texte: paroleDeLigne(l), pinyin: l.pinyin?.trim() || null }))
     .filter((l) => l.texte);
   if (lignes.some((l) => estLigneChinoise(l.texte))) {
-    return decouperChinois(lignes).map((d) =>
-      item(ZONE_PAROLES, [
+    const traduite = CHANTS_ZH_TRADUITS.has(category);
+    return decouperChinois(lignes).map((d) => [
+      item(traduite ? ZONE_ZH_TRADUITE : ZONE_PAROLES, [
         { texte: d.caracteres, style: STYLE_ZH },
         ...(d.pinyin ? [{ texte: d.pinyin, style: STYLE_PINYIN }] : []),
       ]),
-    );
+      ...(traduite ? [item(ZONE_TRADUCTION_FR, [{ texte: "", style: STYLE_TRADUCTION_FR }])] : []),
+    ]);
   }
-  return decouperFrancais(lignes.map((l) => l.texte)).map((d) =>
-    item(ZONE_PAROLES, d.map((texte) => ({ texte, style: STYLE_FR })), AJUSTEMENT_FR),
-  );
+  const traduite = CHANTS_FR_TRADUITS.has(category);
+  return decouperFrancais(lignes.map((l) => l.texte)).map((d) => [
+    item(traduite ? ZONE_FR_TRADUITE : ZONE_PAROLES, d.map((texte) => ({ texte, style: STYLE_FR })), AJUSTEMENT_FR),
+    ...(traduite ? [item(ZONE_TRADUCTION_ZH, [{ texte: "", style: STYLE_TRADUCTION_ZH }])] : []),
+  ]);
+}
+
+/** Ce qui fait qu'une section est la reprise d'une autre : même nom de groupe, mêmes paroles. Pas l'`uid` (différent à
+ *  chaque occurrence) ni l'`id` (différent si le `.cho` réécrit la section). */
+const cleDeSection = (section: ChordProSection) => `${nomDeGroupe(section).nom}|${section.lines.map(paroleDeLigne).join("\n")}`;
+
+/** Sections que leur marque « (x2) » fait rejouer ; la régie joue un Tag marqué une seule fois. */
+const REJOUEES = new Set(["verse", "chorus", "prechorus", "bridge", "outro"]);
+
+/** Une section marquée « (x2) » se joue deux fois, comme chez la régie, sauf si l'ordre joué la répète déjà de suite. */
+function avecReprises(sections: ChordProSection[]): ChordProSection[] {
+  const cles = sections.map(cleDeSection);
+  return sections.flatMap((s, i) => {
+    const fois = !REJOUEES.has(s.type) ? 1 : Number(s.name.match(/[(（][x×]\s?(\d)/i)?.[1] ?? 1);
+    return cles[i] === cles[i - 1] || cles[i] === cles[i + 1] ? [s] : Array<ChordProSection>(fois).fill(s);
+  });
 }
 
 export function fabriquerProjetFreeShow(
@@ -360,14 +390,13 @@ export function fabriquerProjetFreeShow(
     };
     entrees.push({ id: idTitre });
 
-    // Une reprise rejoue le même groupe, reconnu à son nom et à ses paroles : les occurrences d'une même section ont
-    // des `uid` différents, et une section réécrite dans le `.cho` a aussi un autre `id`.
+    // Une reprise rejoue le même groupe.
     const vus = new Map<string, FreeShowLayoutEntree>();
-    for (const section of playedSections(it, contents)) {
-      const diapos = diaposDeSection(section);
+    for (const section of avecReprises(playedSections(it, contents))) {
+      const diapos = diaposDeSection(section, setlist.category);
       if (!diapos.length) continue;
       const { nom, couleur, globalGroup } = nomDeGroupe(section);
-      const cle = `${nom}|${section.lines.map(paroleDeLigne).join("\n")}`;
+      const cle = cleDeSection(section);
       const deja = vus.get(cle);
       if (deja) {
         entrees.push({ id: deja.id, children: deja.children });
@@ -376,7 +405,7 @@ export function fabriquerProjetFreeShow(
       const idTete = nouvelId();
       const filles = diapos.slice(1).map((d) => {
         const id = nouvelId();
-        slides[id] = { group: null, color: "", settings: {}, notes: "", items: [d] };
+        slides[id] = { group: null, color: "", settings: {}, notes: "", items: d };
         return id;
       });
       slides[idTete] = {
@@ -384,7 +413,7 @@ export function fabriquerProjetFreeShow(
         color: couleur,
         settings: {},
         notes: "",
-        items: [diapos[0]],
+        items: diapos[0],
         ...(globalGroup ? { globalGroup } : {}),
         children: filles,
       };
