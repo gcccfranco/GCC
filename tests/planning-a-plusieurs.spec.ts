@@ -120,7 +120,11 @@ test("un refus arrivé après être passé à une autre page se dit quand même"
   const dit = page.getByTestId("refus-tardif");
   await expect(dit).toContainText("Groupe Paix");
   await expect(dit).toContainText("Tout n'a pas été enregistré.");
-  await dit.getByRole("button", { name: "Fermer" }).click();
+  if (test.info().project.name !== "telephone") { // au téléphone, la langue se change ailleurs que sur cette page
+    await page.getByRole("button", { name: "切换为中文" }).filter({ visible: true }).first().click();
+    await expect(dit).toContainText("和平团契");
+  }
+  await dit.getByRole("button", { name: /^(Fermer|关闭)$/ }).click();
   await expect(dit).toHaveCount(0);
 });
 

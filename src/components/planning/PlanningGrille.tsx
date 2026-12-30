@@ -543,7 +543,7 @@ export function PlanningGrille({
   function direRefus(e: unknown) {
     const motif = motifDuRefus(e)
     if (monte.current) setRefus(motif)
-    else annoncerRefusTardif({ motif, planning: definition.label })
+    else annoncerRefusTardif({ motif, grille: definition })
   }
 
   /** Enregistre la case : la valeur s'affiche tout de suite, le serveur tranche. Une à la fois, dans l'ordre. */
