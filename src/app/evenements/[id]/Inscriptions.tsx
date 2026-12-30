@@ -142,13 +142,13 @@ export const styleAccolade = (pour: string): React.CSSProperties | undefined =>
   pour === "eglise" ? undefined : styleTexteService(categoryColor(pour))
 
 /** Une ligne de nom d'invité à taper (lot BA) : « Prénom et nom », et sa croix. */
-function LigneNom({ valeur, onChange, onRetirer, autoFocus }: { valeur: string; onChange: (v: string) => void; onRetirer: () => void; autoFocus?: boolean }) {
+function LigneNom({ valeur, onChange, onRetirer, autoFocus, occupe }: { /** Un envoi est en cours : la ligne ne se retire plus. */ occupe: boolean; valeur: string; onChange: (v: string) => void; onRetirer: () => void; autoFocus?: boolean }) {
   const { t } = useTranslation()
   return (
     <div className="flex items-center gap-1">
       <Input value={valeur} onChange={(ev) => onChange(ev.target.value)} aria-label={t("evenements.nomInvite")} placeholder={t("evenements.nomInvite")}
         required minLength={NOM_INVITE_MIN} maxLength={NOM_INVITE_MAX} autoComplete="off" autoCapitalize="words" autoFocus={autoFocus} className="h-11 flex-1" />
-      <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0 text-muted-foreground" aria-label={t("evenements.retirerLigne")} onClick={onRetirer}>
+      <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0 text-muted-foreground" aria-label={t("evenements.retirerLigne")} disabled={occupe} onClick={onRetirer}>
         <X className="h-5 w-5" aria-hidden />
       </Button>
     </div>
@@ -287,7 +287,7 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
       if (!memeCompte()) return
       onInscrits(r.inscrits)
       setMesInvites(r.invites); setInvitesIllisibles(false)
-      setMine((m) => (m ? { ...m, invites: Math.max(0, m.invites - 1) } : m))
+      setMine((m) => (m ? { ...m, invites: r.nombre ?? Math.max(0, m.invites - 1) } : m))
       await relireListe()
     })
   }
@@ -345,7 +345,7 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
               {ajout !== null ? (
                 <form onSubmit={ajouterPlusTard} className="flex flex-wrap items-center gap-2 pt-1">
                   <div className="min-w-[12rem] flex-1">
-                    <LigneNom valeur={ajout} onChange={setAjout} onRetirer={() => setAjout(null)} autoFocus />
+                    <LigneNom occupe={busy} valeur={ajout} onChange={setAjout} onRetirer={() => setAjout(null)} autoFocus />
                   </div>
                   <Button type="submit" disabled={busy}>{t("evenements.ajouter")}</Button>
                 </form>
@@ -378,7 +378,7 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
                 <p className="flex min-h-11 items-center text-[17px] font-semibold text-foreground">{t("evenements.jeViens")}</p>
                 <div className="space-y-2 text-foreground">
                   {lignes.map((l, k) => (
-                    <LigneNom key={k} valeur={l} autoFocus={k === lignes.length - 1}
+                    <LigneNom key={k} occupe={busy} valeur={l} autoFocus={k === lignes.length - 1}
                       onChange={(v) => setLignes((ls) => ls.map((x, n) => (n === k ? v : x)))}
                       onRetirer={() => setLignes((ls) => ls.filter((_, n) => n !== k))} />
                   ))}
@@ -409,7 +409,7 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
               <Button type="submit" disabled={busy || refus === "complet"} className="flex-1">
                 {user ? t("evenements.confirmerPlaces", { count: 1 + lignes.length }) : t("evenements.confirmer")}
               </Button>
-              <Button type="button" variant="ghost" onClick={() => { setChoosing(false); setLignes([]) }}>{t("evenements.annuler")}</Button>
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => { setChoosing(false); setLignes([]) }}>{t("evenements.annuler")}</Button>
             </div>
           </form>
         ) : (

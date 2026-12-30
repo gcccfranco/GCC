@@ -36,9 +36,10 @@ export function inscrire(evenementId: string, ajouter: string[] = [], sansCompte
   );
 }
 
-/** Désinscription : la mienne, ou `inscriptionId` pour qui gère ; `inviteId` retire un seul invité (lot BA). */
+/** Désinscription : la mienne, ou `inscriptionId` pour qui gère ; `inviteId` retire un seul invité (lot BA), et `nombre`
+ *  dit combien il en reste, avec et sans nom (audit, n° 408). */
 export function desinscrire(evenementId: string, inscriptionId?: string, inviteId?: string) {
-  return call<{ ok: true; inscrits: number; invites: Invite[] }>("/api/evenements/desinscription", {
+  return call<{ ok: true; inscrits: number; invites: Invite[]; nombre?: number }>("/api/evenements/desinscription", {
     evenementId,
     ...(inscriptionId ? { inscriptionId } : {}),
     ...(inviteId ? { inviteId } : {}),

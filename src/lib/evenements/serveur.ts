@@ -184,7 +184,7 @@ export async function desinscrire(
       // Rejouable : un invité nommé déjà retiré (réponse perdue, puis « Retirer » renvoyé) ne lève plus 404 ; rien ne
       // s'écrit et l'état du moment est rendu, pour que l'écran retire la ligne (relecture du 12/12). Un invité sans
       // nom ne se rejoue pas : rien ne distingue le même du suivant.
-      if (inviteId !== SANS_NOM && reste.length === liste.length) return { inscrits: e.inscrits ?? 0, invites: liste };
+      if (inviteId !== SANS_NOM && reste.length === liste.length) return { inscrits: e.inscrits ?? 0, invites: liste, nombre: invites };
       const inscrits = Math.max(0, (e.inscrits ?? 0) - 1);
       tx.update(iref, { invites: Math.max(0, invites - 1) });
       if (inviteId !== SANS_NOM) {
@@ -194,7 +194,7 @@ export async function desinscrire(
       // Un invité d'une inscription sans compte rend aussi sa place au plafond des inscriptions sans compte.
       const sansCompte = !ins.data()?.uid && e.inscritsSansCompte !== undefined ? { inscritsSansCompte: Math.max(0, e.inscritsSansCompte - 1) } : {};
       tx.update(ref, { inscrits, ...sansCompte });
-      return { inscrits, invites: inviteId === SANS_NOM ? liste : reste };
+      return { inscrits, invites: inviteId === SANS_NOM ? liste : reste, nombre: Math.max(0, invites - 1) };
     }
 
     const inscrits = Math.max(0, (e.inscrits ?? 0) - 1 - invites);

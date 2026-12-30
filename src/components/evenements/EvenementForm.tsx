@@ -23,7 +23,7 @@ import { equipeDuPour, estReunion, publicDeReunion } from "@/lib/access"
 import { cleNomEquipe } from "@/lib/equipes/table"
 import { EVENEMENT_TYPES, type Evenement, type EvenementType } from "@/types/evenement"
 import { ChoixInscriptions } from "@/components/evenements/ChoixInscriptions"
-import { INVITES_MAX, borneInscription, invitesParMembre, modeInscriptions } from "@/lib/evenements/agenda"
+import { INVITES_MAX, borneInscription, invitesParMembre, isExpired, modeInscriptions } from "@/lib/evenements/agenda"
 import { dansLeSheet, dernierJourDuSheet } from "@/lib/evenements/bascule"
 import { lienOngletSheet } from "@/lib/evenements/sheet"
 import { Button } from "@/components/ui/button"
@@ -152,6 +152,8 @@ export function EvenementForm({ initial, pours, creation, inscrits = 0, titreCac
     if (!v.titre.trim()) { setError(t("evenements.form.errorTitre")); return }
     if (!info && !v.date) { setError(t("evenements.form.errorDate")); return }
     if (!info && v.dateFin && v.dateFin < v.date) { setError(t("evenements.form.errorDateFin")); return }
+    // Une info déjà expirée n'apparaîtrait nulle part (audit, n° 412).
+    if (creation && info && isExpired(v, jourDeParis())) { setError(t("evenements.form.errorExpiree")); return }
     // La raison est déjà écrite sous la date : on y ramène.
     if (refusSheet) { setError(""); document.getElementById("ev-date")?.focus(); return }
     if (mode === "auto" && v.inscriptionDebut && v.inscriptionFin

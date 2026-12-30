@@ -178,6 +178,8 @@ export function EvenementClient({ espace = "app", id: idDonne }: { espace?: "app
   }
 
   const e = evenement
+  // Deux gestes rapprochés : chaque réponse ne change que ce qu'elle dit, sans remettre le reste (audit, n° 410).
+  const corriger = (champs: Partial<Evenement>) => setEvenement((x) => x && { ...x, ...champs })
   // Organisateur ou coordination : ceux qui gèrent l'évènement.
   const gestionnaire = canEditEvenement(user, profile, e)
   const reunion = estReunion(e)
@@ -211,7 +213,7 @@ export function EvenementClient({ espace = "app", id: idDonne }: { espace?: "app
   )
 
   const cartesReunion = user && deLaReunion ? {
-    compteRendu: <CompteRenduCarte evenement={e} user={user} profile={profile} onChange={(compteRendu) => setEvenement({ ...e, compteRendu })} />,
+    compteRendu: <CompteRenduCarte evenement={e} user={user} profile={profile} onChange={(compteRendu) => corriger({ compteRendu })} />,
     sujets: <SujetsAborder evenement={e} user={user} profile={profile} reunions={memePublic} />,
     precedentes: <ReunionsPrecedentes courante={e} reunions={memePublic ?? []} espace={espace} />,
   } : null
@@ -273,14 +275,14 @@ export function EvenementClient({ espace = "app", id: idDonne }: { espace?: "app
       evenement={e}
       user={user}
       organisateur={gestionnaire}
-      onInscrits={(inscrits) => { setEvenement({ ...e, inscrits }); setRelireListe((n) => n + 1) }}
+      onInscrits={(inscrits) => { corriger({ inscrits }); setRelireListe((n) => n + 1) }}
     />
   )
   const panneau = gestionnaire && (
     <>
       {avecInscriptions && (
-        <PanneauInscriptions evenement={e} relire={relireListe} onMode={(inscriptions) => setEvenement({ ...e, inscriptions })}
-          onInscrits={(inscrits) => setEvenement({ ...e, inscrits })}
+        <PanneauInscriptions evenement={e} relire={relireListe} onMode={(inscriptions) => corriger({ inscriptions })}
+          onInscrits={(inscrits) => corriger({ inscrits })}
           onRetire={(id) => { if (id === user?.uid) setCleInscription((c) => c + 1) }} />
       )}
       <QrCodeLink path={`/evenements/${e.id}`} label={e.titre} avecInscriptions={avecInscriptions} />
@@ -383,6 +385,6 @@ export function EvenementClient({ espace = "app", id: idDonne }: { espace?: "app
   // Au Back-Office, un évènement : la fiche de gestion (agencement v18, B3).
   return (
     <FicheGestion e={e} user={user} profile={profile} onSupprimer={supprimer} erreur={messageSuppression}
-      onChange={setEvenement} />
+      onChange={corriger} />
   )
 }

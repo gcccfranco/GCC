@@ -119,6 +119,7 @@ test("BA1 : ajout refusé complet, fermé ou commencé ; le retrait reste permis
   const lea = (docs["evenements/repas/invites/uid-camille"].liste as { id: string; nom: string }[]).find((i) => i.nom === "Léa Martin")!;
   const r = await desinscrire(db, CAMILLE, { evenementId: "repas", inscriptionId: null, inviteId: lea.id });
   expect(r.inscrits).toBe(2);
+  expect(r).toMatchObject({ nombre: 1 }); // le nombre exact, pour l'écran du membre (audit, n° 408)
   expect(r.invites.map((i) => i.nom)).toEqual(["Tancrède Durand"]);
   expect(docs["evenements/repas/inscriptions/uid-camille"]).toMatchObject({ invites: 1 });
   // Commencé : le membre ne retire plus rien ; le responsable si.

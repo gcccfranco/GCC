@@ -57,7 +57,7 @@ export function FicheGestion({ e, user, profile, onSupprimer, erreur, onChange }
   onSupprimer: () => void
   /** Le message d'une suppression refusée. */
   erreur: ReactNode
-  onChange: (e: Evenement) => void
+  onChange: (champs: Partial<Evenement>) => void
 }) {
   const { t, i18n } = useTranslation()
   const router = useRouter()
@@ -142,7 +142,7 @@ export function FicheGestion({ e, user, profile, onSupprimer, erreur, onChange }
 
 /** « Inscrits » : la jauge (n sur N places, inscrits et invités), la liste (lot BA : les invités nommés sous leur
  *  membre), « Retirer » une inscription ou un invité, « Exporter » (une ligne par personne, « Invité par »). */
-function CarteInscrits({ e, onChange }: { e: Evenement; onChange: (e: Evenement) => void }) {
+function CarteInscrits({ e, onChange }: { e: Evenement; onChange: (champs: Partial<Evenement>) => void }) {
   const { t } = useTranslation()
   const retrait = useRetraitGestion(e)
   const [liste, setListe] = useState<Inscription[] | null>(null)
@@ -188,7 +188,7 @@ function CarteInscrits({ e, onChange }: { e: Evenement; onChange: (e: Evenement)
       const n = await action()
       if (n === null) return
       apres()
-      onChange({ ...e, inscrits: n })
+      onChange({ inscrits: n })
     } catch (err) {
       setErreur(err instanceof Error ? err.message : t("evenements.inscriptionError"))
     } finally { setBusy(false) }
@@ -233,7 +233,7 @@ function CarteInscrits({ e, onChange }: { e: Evenement; onChange: (e: Evenement)
 }
 
 /** « Période d'inscription » : l'état (Ouvertes · Bientôt · Fermées) et sa raison, le réglage, le QR code. */
-function CartePeriode({ e, onChange }: { e: Evenement; onChange: (e: Evenement) => void }) {
+function CartePeriode({ e, onChange }: { e: Evenement; onChange: (champs: Partial<Evenement>) => void }) {
   const { t } = useTranslation()
   const raison = useRaisonInscription()
   const [busy, setBusy] = useState(false)
@@ -253,7 +253,7 @@ function CartePeriode({ e, onChange }: { e: Evenement; onChange: (e: Evenement) 
         <ChoixInscriptions label={t("evenements.reglageInscriptions")} mode={modeInscriptions(e)} disabled={busy}
           onChange={async (m) => {
             setBusy(true); setErreur("")
-            try { await updateEvenement(e.id, { inscriptions: m }); onChange({ ...e, inscriptions: m }) }
+            try { await updateEvenement(e.id, { inscriptions: m }); onChange({ inscriptions: m }) }
             catch (err) { setErreur(err instanceof Error ? err.message : t("evenements.inscriptionError")) }
             finally { setBusy(false) }
           }} />

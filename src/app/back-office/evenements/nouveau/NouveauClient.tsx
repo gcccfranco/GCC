@@ -27,14 +27,13 @@ import { useAuth } from "@/lib/firebase/auth"
 import { useProfile } from "@/lib/firebase/users"
 import { creatableEvenementPours, equipesOuCreer, publicDeReunion } from "@/lib/access"
 import { createEvenement, getEvenement } from "@/lib/firebase/evenements"
-import { createTache } from "@/lib/firebase/taches"
+import { createTache, listTachesSeules } from "@/lib/firebase/taches"
 import { lireSujetsAReprendre, reprendreSujets } from "@/lib/firebase/sujets"
 import { nowIsoParis } from "@/lib/evenements/agenda"
 import type { SujetAReprendre } from "@/lib/reunions/sujets"
 import { RepriseSujets } from "@/components/reunions/RepriseSujets"
 import { notifyEvenement } from "@/lib/evenements/notify"
 import { tachesDupliquees } from "@/lib/taches/echeances"
-import { useTaches } from "@/lib/taches/useTaches"
 import { ANNONCE_SECTIONS } from "@/types/annonce"
 import type { EvenementPour } from "@/types/evenement"
 import { EMPTY_EVENEMENT, EvenementForm, type EvenementValues } from "@/components/evenements/EvenementForm"
@@ -66,7 +65,6 @@ export function NouveauClient({ reunion = false }: { reunion?: boolean }) {
   // Duplication : la date de l'évènement source (le formulaire repart sans) et
   // les tâches des équipes où je crée (EQ16), pour les copier aux mêmes délais.
   const [sourceDate, setSourceDate] = useState("")
-  const { items } = useTaches(!from ? [] : equipesOuCreer(user, profile))
   // La question de la reprise attend sa réponse : `repondre` tient la promesse.
   const [aReprendre, setAReprendre] = useState<SujetAReprendre[] | null>(null)
   const repondre = useRef<(reprendre: boolean) => void>(() => {})
@@ -89,7 +87,7 @@ export function NouveauClient({ reunion = false }: { reunion?: boolean }) {
       const { id, organisateurUid, organisateurNom, inscrits, createdAt, updatedAt, compteRendu, ...rest } = e
       void id; void organisateurUid; void organisateurNom; void inscrits; void createdAt; void updatedAt; void compteRendu
       // Lot BA4 : « sans compte » n'a plus de case ; un nouvel évènement ne le reprend pas (l'original le garde).
-      setInitial({ ...rest, reunion, sansCompte: false, date: "", heure: e.heure, heureFin: e.heureFin, dateFin: "", inscriptionDebut: "", inscriptionFin: "" })
+      setInitial({ ...rest, reunion, sansCompte: false, date: "", heure: e.heure, heureFin: e.heureFin, dateFin: "", inscriptionDebut: "", inscriptionFin: "", expiresAt: null })
     }).catch(() => setSourceIllisible(true))
   }, [from, reunion, essai])
 
@@ -126,14 +124,20 @@ export function NouveauClient({ reunion = false }: { reunion?: boolean }) {
           // Réponse avant d'écrire quoi que ce soit : sans réunion créée, rien n'est repris.
           const laisses = reunion ? await lireSujetsAReprendre(values.pour, nowIsoParis()) : []
           const reprendre = laisses.length > 0 && await demanderReprise(laisses)
+          // Les tâches à copier se lisent maintenant ; illisibles, on le dit avant de créer (audit, n° 411).
+          const tachesLues = !(from && sourceDate && values.date) ? []
+            : await Promise.all(equipesOuCreer(user, profile).map(listTachesSeules)).catch(() => null)
+          if (!tachesLues && !(await confirmer({ titre: t("evenements.tachesNonLues"), action: t("evenements.creerSansTaches") }))) {
+            throw new Error(t("evenements.tachesNonLues"))
+          }
           if (parti.current) return
           const now = new Date().toISOString()
           const id = await createEvenement({ ...values, reunion, organisateurUid: user.uid, organisateurNom: nom, inscrits: 0, createdAt: now, updatedAt: now })
           compter("cmd.evenement.creer")
           if (prevenir) await notifyEvenement(id)
           if (reprendre) await reprendreSujets(laisses, id, user.uid)
-          const liees = items.map((x) => x.tache).filter((tache) => tache.evenement?.id === from)
-          if (sourceDate && values.date && liees.length > 0
+          const liees = (tachesLues ?? []).flat().filter((tache) => tache.evenement?.id === from)
+          if (liees.length > 0
             && await confirmer({ titre: t("evenements.copierTaches", { count: liees.length }), action: t("evenements.copierTachesOui") })) {
             try {
               for (const c of tachesDupliquees(liees, sourceDate, values.date, { id, titre: values.titre })) {
