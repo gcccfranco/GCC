@@ -16,7 +16,6 @@ import { GRILLE_CAMPUS_MATIN, GRILLE_CAMPUS_SOIR, PREMIERE_ANNEE_APP, anneesDuPl
 import { StaleBanner } from "@/components/planning/StaleBanner"
 import { nbEchecs, nomGrille } from "@/lib/planning/lectures"
 import { useLectures } from "@/lib/planning/useLectures"
-import { nbEchecs } from "@/lib/planning/lectures"
 import { useGrilleApp } from "@/lib/planning/useGrilleApp"
 import { poserDate } from "@/lib/firebase/planningGrille"
 import { noterChangement } from "@/lib/firebase/planningHistorique"
