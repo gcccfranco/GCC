@@ -110,7 +110,7 @@ export function MediaForm({ open, initial, onSubmit, onCancel }: {
   // Pendant l'envoi, la feuille ne se ferme pas : un refus s'y lit, et la réponse ne ferme pas la suivante (audit, n° 322).
   const [busy, setBusy] = useState(false)
   return (
-    <Drawer open={open} onOpenChange={(o) => { if (!o && !busy) onCancel() }}>
+    <Drawer open={open} onOpenChange={(o) => { if (!o && !busy) onCancel() }} dismissible={!busy}>
       <DrawerContent className="max-h-[92vh] md:max-w-lg md:mx-auto" aria-describedby={undefined}>
         <DrawerHeader className="pb-1 text-left">
           <DrawerTitle className="text-xl font-bold">{t("planning.fete.media.feuille")}</DrawerTitle>

@@ -45,7 +45,7 @@ seulement. Rien vers `main`. Go du même jour pour la suite : 22 défauts du sec
 - **30/12, n° 382** : Salles se redessine chaque minute, et se relit au retour au premier plan si sa dernière lecture a plus
   d'une minute.
 - **30/12, n° 411** : dupliquer lit les tâches au moment de créer. Illisibles, on choisit de créer sans elles ou d'attendre.
-- **30/12, n° 412** : une info ne se crée pas avec une expiration déjà passée ; en modification, elle reste permise.
+- **30/12, n° 412** : une info dupliquée repart sans expiration, comme elle repart sans dates ; une info ne se crée pas avec une expiration déjà passée ; en modification, elle reste permise.
 - **30/12, relecture (fêtes)** : un réglage de saison qui échoue abandonne ceux déjà en file, calculés sur lui.
 
 ## Avancement

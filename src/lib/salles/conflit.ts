@@ -22,8 +22,8 @@ export function sallesLibres(occupations: Occupation[], plage: Plage, sauf?: str
   return SALLES.filter((s) => !chevauchement(occupations, s.id, plage, sauf)).map((s) => s.id);
 }
 
-const minutes = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
-const heure = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+export const minutes = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+export const heure = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
 /** Fin de la journée pour « Décaler » (SA8). */
 const LIMITE = "22:00";

@@ -67,6 +67,19 @@ test("n° 273 : une réservation déplacée par un autre depuis l'ouverture de l
   expect(db.doc("reservations/r-leandre")).toMatchObject({ debut: "16:00", fin: "17:00", quoi: "Répétition" });
 });
 
+test("n° 273 : changée entre la relecture et l'écriture, la version lue l'emporte : rien ne s'écrit", async ({ page }) => {
+  const db = await salles(page, { vue: "grille" });
+  const f = await modifier(page, "reunion", "19:00");
+  await f.getByLabel("Pour quoi").fill("Répétition");
+  const envoi = await retenir(page, (r) => r.method() === "PATCH" && cheminDe(r) === "reservations/r-leandre");
+  await f.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect.poll(envoi.retenues).toBe(1);
+  db.set("reservations/r-leandre", { ...MIENNE, debut: "16:00", fin: "17:00", updatedAt: "2026-11-15T12:59:00Z" });
+  envoi.lacher();
+  await expect(f.getByRole("alert")).toContainText("modifiée ou annulée entre-temps");
+  expect(db.doc("reservations/r-leandre")).toMatchObject({ debut: "16:00", quoi: "Préparation" });
+});
+
 test("n° 380 : fêtes illisibles à l'ouverture, la Grande salle ne se réserve pas comme libre le jour J", async ({ page }) => {
   await salles(page, { docs: { "programmes/noel-2026": { ...NOEL, jourJ: "2026-11-20" } }, adresse: "/moi" });
   const p = await panne(page, (r) => collectionLue(r) === "programmes");
@@ -167,6 +180,12 @@ test("n° 422 : la fin suit le début et garde la durée ; choisie, elle ne boug
   await expect(a).toHaveValue("20:30");
   await de.fill("21:00");
   await expect(a).toHaveValue("23:30");
+  // Au clavier, l'heure arrive avant les minutes : la durée se garde quand même.
+  await de.fill("18:00");
+  await a.fill("19:00");
+  await de.fill("20:00");
+  await de.fill("20:30");
+  await expect(a).toHaveValue("21:30");
   await de.fill("23:45");
   await expect(a).toHaveValue("23:59");
 });
@@ -231,6 +250,14 @@ test("n° 322 : pendant l'envoi d'une musique, la feuille ne se ferme pas ; un r
   await page.keyboard.press("Escape");
   await page.waitForTimeout(800); // le temps d'une fermeture animée
   await expect(f).toBeVisible();
+  // Glissée vers le bas, elle ne reste pas à mi-chemin.
+  const avant = (await f.boundingBox())!;
+  await page.mouse.move(avant.x + avant.width / 2, avant.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(avant.x + avant.width / 2, avant.y + avant.height * 0.7, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(800);
+  expect(Math.abs((await f.boundingBox())!.y - avant.y)).toBeLessThan(2);
   repondre();
   await expect(f.getByRole("alert")).toBeVisible();
   await expect(f.getByLabel("Titre")).toHaveValue("Entrée des bergers");
@@ -322,10 +349,15 @@ test("n° 409 : pendant l'envoi de l'inscription, « Annuler » et les croix att
 });
 
 test("n° 410 : « Retirer » lent puis « Fermées » : la réponse tardive ne rouvre pas les inscriptions à l'écran", async ({ page }) => {
-  await evenement(page, COORD, "/back-office/evenements/repas", { ...PLACE, ...INVITES });
+  const db = await evenement(page, COORD, "/back-office/evenements/repas", { ...PLACE, ...INVITES });
   let repondre = () => {};
   const attente = new Promise<void>((r) => { repondre = r; });
-  await page.route("**/api/evenements/desinscription", async (route) => { await attente; await route.fulfill({ json: { ok: true, inscrits: 0, invites: [] } }); });
+  await page.route("**/api/evenements/desinscription", async (route) => {
+    await attente;
+    db.supprimer("evenements/repas/inscriptions/uid-hugo"); // la liste se relit après la réponse
+    db.supprimer("evenements/repas/invites/uid-hugo");
+    await route.fulfill({ json: { ok: true, inscrits: 0, invites: [] } });
+  });
   const inscrits = page.getByRole("region", { name: "Inscrits" });
   await inscrits.getByRole("button", { name: /^Retirer/ }).first().click();
   await repondreDansLeSite(page, "Retirer");

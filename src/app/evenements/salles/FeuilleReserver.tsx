@@ -26,7 +26,7 @@ import { cleNomEquipe, EQUIPES } from "@/lib/equipes/table"
 import { libelleQui } from "@/lib/fetes/qui"
 import { pourDe } from "@/lib/firebase/programmes"
 import type { Reservation } from "@/lib/firebase/reservations"
-import { chevauchement, decalage, sallesLibres } from "@/lib/salles/conflit"
+import { chevauchement, decalage, heure, minutes, sallesLibres } from "@/lib/salles/conflit"
 import { etatA, etatEnMots, type Occupation } from "@/lib/salles/occupations"
 import { styleTexteService } from "@/lib/couleurSombre"
 import { COULEUR_SALLE, nomSalle, SALLES, type SalleId } from "@/lib/salles/salles"
@@ -47,8 +47,6 @@ export type Ouverture = { date: string; debut: string; fin: string; salle?: Sall
 export type EtatJour = "lu" | "lecture" | "echec"
 
 const PERSONNES = "personnes"
-const enMinutes = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5))
-const enHeure = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
 const estDeLaListe = (pour: string) => pour === "" || (QUI as readonly string[]).includes(pour) || pour.startsWith("equipe:")
 
 /** SA7 : le moment est-il valable ? La clé du message, sinon null. */
@@ -97,7 +95,7 @@ export function FeuilleReserver({ ouverture, fermer, today, langue, occupationsD
   // Pendant l'envoi, la feuille ne se ferme pas : un refus ou un échec s'y lit (audit, n° 161).
   const [envoi, setEnvoi] = useState(false)
   return (
-    <FeuilleOuPanneau ouvert={Boolean(ouverture)} onOpenChange={(o) => { if (!o && !envoi) fermer() }} titre={titre} testidPanneau="salles-reserver-panneau" testidFeuille="salles-reserver-feuille">
+    <FeuilleOuPanneau ouvert={Boolean(ouverture)} onOpenChange={(o) => { if (!o && !envoi) fermer() }} titre={titre} verrouille={envoi} testidPanneau="salles-reserver-panneau" testidFeuille="salles-reserver-feuille">
       {/* Une clé par ouverture : le formulaire repart de ce qui l'a ouvert. */}
       {ouverture && <Formulaire key={JSON.stringify(ouverture)} ouverture={ouverture} fermer={fermer} today={today} langue={langue} occupationsDu={occupationsDu} etatJour={etatJour} lireJour={lireJour} feteDu={feteDu} nomFete={nomFete} enregistrer={enregistrer} envoi={envoi} setEnvoi={setEnvoi} />}
     </FeuilleOuPanneau>
@@ -130,16 +128,19 @@ function Formulaire({ ouverture, fermer, today, langue, occupationsDu, etatJour,
   const [fin, setFin] = useState(depart.fin)
   // La fin suit le début et garde la durée (n° 422), tant qu'on ne l'a pas choisie soi-même ; choisie, elle ne bouge que
   // si le début la dépasse.
-  const [duree, setDuree] = useState(() => enMinutes(depart.fin) - enMinutes(depart.debut))
+  const [duree, setDuree] = useState(() => minutes(depart.fin) - minutes(depart.debut))
   const [finChoisie, setFinChoisie] = useState(false)
   const changerDebut = (d: string) => {
     setDebut(d)
-    if (d && fin && duree > 0 && (!finChoisie || d >= fin)) setFin(enHeure(Math.min(enMinutes(d) + duree, 23 * 60 + 59)))
+    if (!d || !fin || duree <= 0 || (finChoisie && d < fin)) return
+    setFin(heure(Math.min(minutes(d) + duree, 23 * 60 + 59)))
+    // Poussée une fois, elle suit de nouveau : au clavier, « 16:30 » passe d'abord par « 16:00 ».
+    setFinChoisie(false)
   }
   const changerFin = (f: string) => {
     setFin(f)
     setFinChoisie(true)
-    if (f && debut) setDuree(enMinutes(f) - enMinutes(debut))
+    if (f && debut) setDuree(minutes(f) - minutes(debut))
   }
   const [salle, setSalle] = useState<SalleId | null>(r?.salle ?? ouverture.salle ?? null)
   // AS15 : une ancienne valeur libre (ni de la liste ni « Des personnes… ») reste une option choisie, jamais ajoutable.

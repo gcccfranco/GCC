@@ -10,10 +10,12 @@ import { useStandaloneScrollLock } from "@/hooks/useStandaloneScrollLock";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 
-export function FeuilleOuPanneau({ ouvert, onOpenChange, titre, testidPanneau, testidFeuille, children }: {
+export function FeuilleOuPanneau({ ouvert, onOpenChange, titre, verrouille = false, testidPanneau, testidFeuille, children }: {
   ouvert: boolean;
   onOpenChange: (ouvert: boolean) => void;
   titre: string;
+  /** Un envoi est en cours : la feuille du bas ne se glisse pas (refusée, la fermeture la laisserait à mi-chemin). */
+  verrouille?: boolean;
   testidPanneau: string;
   testidFeuille: string;
   children: ReactNode;
@@ -41,7 +43,7 @@ export function FeuilleOuPanneau({ ouvert, onOpenChange, titre, testidPanneau, t
       </DialogContent>
     </Dialog>
   ) : (
-    <Drawer open={ouvert} onOpenChange={onOpenChange}>
+    <Drawer open={ouvert} onOpenChange={onOpenChange} dismissible={!verrouille}>
       <DrawerContent data-testid={testidFeuille} className="max-h-[88vh] md:mx-auto md:max-w-3xl">
         <DrawerTitle className="px-4 pt-3 text-center font-semibold text-foreground">{titre}</DrawerTitle>
         <DrawerDescription className="sr-only">{titre}</DrawerDescription>
