@@ -116,11 +116,13 @@ test("une tâche sans champ evenement se lit non liée", async ({ page }) => {
   const form = await modifier(page, /^Fond PPT/);
   await expect(form.getByLabel("Répétition")).toBeVisible();
   await expect(form.getByRole("button", { name: "Détacher de l'évènement" })).toHaveCount(0);
+  await form.getByLabel("Titre").fill("Fond PPT de l'accueil");
   await form.getByRole("button", { name: "Enregistrer" }).click();
   await expect(form).toHaveCount(0);
-  // Relue non liée, elle est réécrite non liée.
+  // Relue non liée, elle le reste : seuls les champs changés s'écrivent (lot 4 des corrections d'audit).
   const ecrit = db.writes.find((w) => w.method === "PATCH" && w.path === "equipes/da/taches/t1");
-  expect(ecrit?.data).toHaveProperty("evenement", null);
+  expect(Object.keys(ecrit?.data ?? {}).sort()).toEqual(["titre", "updatedAt"]);
+  expect(db.doc("equipes/da/taches/t1")?.evenement ?? null).toBeNull();
 });
 
 test("fiche : une référente de TEAM DA voit le bloc Tâches avec les tâches DA de cet évènement, pas celles d'un autre évènement ni les non liées", async ({ page }) => {

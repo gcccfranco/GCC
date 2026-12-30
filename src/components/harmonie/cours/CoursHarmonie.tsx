@@ -5,7 +5,7 @@
 // cours à gauche, la leçon à droite ; sans leçon choisie, le chapitre où l'on en est (Q3).
 // Accès : celui d'Harmonie, vérifié une fois ici.
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { DeuxVolets } from "@/components/layout/DeuxVolets";
 import { ChapitreHarmonie } from "@/components/harmonie/cours/ChapitreHarmonie";
 import { ContexteCours, SommaireCours, chapitreEnCours } from "@/components/harmonie/cours/SommaireCours";
@@ -31,12 +31,18 @@ export function CoursHarmonie({ children }: { children: React.ReactNode }) {
   const { fini, chargement: progresEnCours, marquer } = useCoursProgres();
   const valeur = useMemo(() => ({ chapitres, fini, marquer }), [chapitres, fini, marquer]);
 
-  if (acces.chargement || chargement || progresEnCours) return null;
+  // Le chapitre de départ se fige à l'arrivée sur la liste : « J'ai fini » ne remplace pas la leçon qu'on lit.
+  const [depart, setDepart] = useState<{ chemin: string; id: string } | null>(null);
+  const pret = !(acces.chargement || chargement || progresEnCours);
+  const calcule = pret ? chapitreEnCours(chapitres, fini) : undefined;
+  if (calcule && depart?.chemin !== chemin) setDepart({ chemin, id: calcule.id });
+
+  if (!pret) return null;
   if (!acces.peut) {
     return <ImpasseHarmonie />;
   }
 
-  const enCours = chapitreEnCours(chapitres, fini);
+  const enCours = chapitres.find((c) => c.id === depart?.id) ?? calcule;
   const ouvert = chapitreDeLAdresse(chemin) ?? (deuxVolets ? enCours?.id : undefined);
 
   return (

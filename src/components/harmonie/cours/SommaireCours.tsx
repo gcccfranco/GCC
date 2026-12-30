@@ -26,7 +26,7 @@ const NIVEAUX = [1, 2, 3, 4] as const;
 interface CoursCharge {
   chapitres: ChapitreResume[];
   fini: Progres;
-  marquer: (id: string, fait: boolean) => Promise<void>;
+  marquer: (id: string, fait: boolean) => Promise<boolean>;
 }
 
 /** Le cours chargé par le layout (`/harmonie/cours`) : la liste et la leçon partagent les

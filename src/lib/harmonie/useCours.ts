@@ -44,8 +44,8 @@ export function useChapitre(id: string): { chapitre: Chapitre | null; chargement
 const EVENEMENT_PROGRES = "gcc:cours-progres";
 
 /** Les chapitres finis par la personne connectée, et de quoi cocher / décocher
- *  (affiché tout de suite, écrit ensuite ; relu si l'écriture échoue). */
-export function useCoursProgres(): { fini: Progres; chargement: boolean; marquer: (id: string, fait: boolean) => Promise<void> } {
+ *  (affiché tout de suite, écrit ensuite ; si l'écriture échoue, la coche d'avant revient et `marquer` rend faux). */
+export function useCoursProgres(): { fini: Progres; chargement: boolean; marquer: (id: string, fait: boolean) => Promise<boolean> } {
   const { user, loading } = useAuth();
   const [fini, setFini] = useState<Progres>({});
   const [chargement, setChargement] = useState(true);
@@ -72,23 +72,26 @@ export function useCoursProgres(): { fini: Progres; chargement: boolean; marquer
   }, []);
 
   const marquer = useCallback(async (id: string, fait: boolean) => {
-    if (!uid) return;
+    if (!uid) return false;
     const date = fait ? new Date().toISOString() : null;
     const annoncer = (p: Progres) => window.dispatchEvent(new CustomEvent<Progres>(EVENEMENT_PROGRES, { detail: p }));
-    setFini((p) => {
+    const poser = (valeur: string | null | undefined) => setFini((p) => {
       const suite = { ...p };
-      if (date) suite[id] = date;
+      if (valeur) suite[id] = valeur;
       else delete suite[id];
       queueMicrotask(() => annoncer(suite));
       return suite;
     });
+    poser(date);
     try {
       await marquerChapitre(uid, id, date);
       if (fait) compter("cmd.harmonie.chapitre");
+      return true;
     } catch {
-      annoncer(await getCoursProgres(uid).catch(() => ({})));
+      poser(fini[id]);
+      return false;
     }
-  }, [uid]);
+  }, [uid, fini]);
 
   return { fini, chargement, marquer };
 }

@@ -67,6 +67,11 @@ export function SongProposalDrawer({ enTete = false, controle }: { enTete?: bool
     setDone(false);
   }
 
+  function fermer() {
+    setOpen(false);
+    reset();
+  }
+
   async function handleSubmit() {
     setError("");
     if (!title.trim()) {
@@ -145,7 +150,7 @@ export function SongProposalDrawer({ enTete = false, controle }: { enTete?: bool
               <p className="text-sm text-foreground">
                 {t("proposition.envoyee")}
               </p>
-              <Button onClick={() => setOpen(false)} className="h-11">
+              <Button onClick={fermer} className="h-11">
                 {t("signalement.fermer")}
               </Button>
             </div>
@@ -203,7 +208,7 @@ export function SongProposalDrawer({ enTete = false, controle }: { enTete?: bool
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setOpen(false)}
+                  onClick={fermer}
                   className="h-11"
                 >
                   {t("signalement.annuler")}

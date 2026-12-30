@@ -146,10 +146,10 @@ export function EvenementClient({ espace = "app", id: idDonne }: { espace?: "app
   // Lot U6 (R2) : les réunions de la même équipe (R4), pour
   // « Réunions précédentes » et dater un sujet « repris le … ».
   const pourReunion = user && evenement && estReunion(evenement) ? evenement.pour : null
-  const [memePublic, setMemePublic] = useState<Evenement[]>([])
+  const [memePublic, setMemePublic] = useState<Evenement[] | null>(null)
   useEffect(() => {
     if (!pourReunion) return
-    listReunionsDu(pourReunion).then(setMemePublic).catch(() => setMemePublic([]))
+    listReunionsDu(pourReunion).then(setMemePublic).catch(() => setMemePublic(null))
   }, [pourReunion])
 
   // Agencement v18 (B15) : au Back-Office, une réunion se gère sous Réunions et un évènement
@@ -210,7 +210,7 @@ export function EvenementClient({ espace = "app", id: idDonne }: { espace?: "app
   const cartesReunion = user && deLaReunion ? {
     compteRendu: <CompteRenduCarte evenement={e} user={user} profile={profile} onChange={(compteRendu) => setEvenement({ ...e, compteRendu })} />,
     sujets: <SujetsAborder evenement={e} user={user} profile={profile} reunions={memePublic} />,
-    precedentes: <ReunionsPrecedentes courante={e} reunions={memePublic} espace={espace} />,
+    precedentes: <ReunionsPrecedentes courante={e} reunions={memePublic ?? []} espace={espace} />,
   } : null
 
   // Réunion au Back-Office (planche bo-reunion-avant ; agencement v18, B4, planche `v18-bo-reunions`) :

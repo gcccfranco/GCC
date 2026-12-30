@@ -1,7 +1,8 @@
 import { FS_BASE, authHeader, checkRest, toFsFields, fromFsValue, type RawDoc } from "./setlists";
 import type { Sujet } from "@/types/reunion";
 import { listReunionsDu } from "./evenements";
-import { copieReprise, reunionsALire, sujetsAReprendre, type SujetAReprendre } from "@/lib/reunions/sujets";
+import { aCommence } from "@/lib/evenements/agenda";
+import { copieReprise, estCopie, reunionsALire, sansRepriseDisparue, sujetsAReprendre, type SujetAReprendre } from "@/lib/reunions/sujets";
 
 // Sujets d'une réunion (lot U6, R1) : evenements/{id}/sujets/{sid}, en REST
 // comme le reste. Droits : firestore.rules (match /sujets/{sid}) et
@@ -84,11 +85,18 @@ async function marquerRepris(reunionId: string, sujetId: string, dans: string): 
  *  jamais là-dessus. */
 export async function lireSujetsAReprendre(pour: string, nowIso: string): Promise<SujetAReprendre[]> {
   try {
-    const commencees = reunionsALire(await listReunionsDu(pour), nowIso);
-    const lus = await Promise.all(commencees.map(async (reunion) => ({
-      reunion, sujets: await listSujets(reunion.id).catch(() => [] as Sujet[]),
-    })));
-    return sujetsAReprendre(lus, nowIso);
+    const toutes = await listReunionsDu(pour);
+    const commencees = reunionsALire(toutes, nowIso);
+    const bruts = await Promise.all(commencees.map((r) => listSujets(r.id).catch(() => [] as Sujet[])));
+    const lus = commencees.map((reunion, i) => ({ reunion, sujets: sansRepriseDisparue(bruts[i], toutes) }));
+    const liste = sujetsAReprendre(lus, nowIso);
+    // Un sujet repris dans une réunion supprimée ne peut pas être marqué une seconde fois (règles) : c'est sa copie,
+    // dans une autre réunion, qui dit qu'il est déjà repris. Rien de plus à lire quand il n'y en a pas.
+    const orphelins = new Set(bruts.flat().filter((s) => s.reprisDans).map((s) => s.id));
+    if (!liste.some((a) => orphelins.has(a.sujet.id))) return liste;
+    const aVenir = toutes.filter((r) => !commencees.includes(r) && !aCommence(r, nowIso));
+    const copies = [...bruts.flat(), ...(await Promise.all(aVenir.map((r) => listSujets(r.id).catch(() => [] as Sujet[])))).flat()];
+    return liste.filter((a) => !orphelins.has(a.sujet.id) || !estCopie(a, copies));
   } catch {
     return [];
   }

@@ -30,6 +30,11 @@ export function donneesDuChant(slug: string) {
   return p;
 }
 
+/** Une idée écartée, remise, écrite ou retirée : « Ici » relit au prochain accord touché. */
+export function oublierDonneesDuChant(slug: string) {
+  cache.delete(slug);
+}
+
 export const chiffre = (accord: string, tonalite: string) => {
   const d = degreDeLAccord(accord, tonalite);
   return d ? chiffreDuDegre(d) : "";

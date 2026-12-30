@@ -37,6 +37,7 @@ import { formatSectionName } from "@/lib/chordpro/parser";
 import type { ChordProSection } from "@/types/chordPro";
 import type { Fiche, Instrument } from "@/types/harmonie";
 import { ParagrapheFiche, TON_DES_FICHES } from "@/components/harmonie/TexteFiche";
+import { oublierDonneesDuChant } from "@/components/accords/LigneIci";
 import { AccordTouchable } from "@/components/accords/AccordTouchable";
 import { useOuvrirAccord } from "@/components/accords/AccordsProvider";
 import { useNotationDuCompte } from "@/components/song/NotationAccordsProvider";
@@ -487,13 +488,16 @@ function Contenu({ slug, titre, sections, tonalite, tonaliteOrigine, instrument,
 
   const nom = profile ? `${profile.firstName} ${profile.lastName}`.trim() || profile.email : user?.email ?? "";
 
+  const geste = useGeste(slug);
   async function ecarter(s: Suggestion) {
     if (!user) return;
     // Un refus par section où la fiche s'applique, dans tout le chant : le format des refus ne change pas.
     const ids = passages.flatMap((p) => p.idees).filter((x) => x.fiche.id === s.fiche.id).map((x) => x.id);
-    await Promise.all(ids.map((id) => ecarterSuggestion(slug, id, { uid: user.uid, auteur: nom })));
-    compter("cmd.harmonie.suggestion");
-    setRejets(await getRejets(slug));
+    await geste.lancer(
+      () => Promise.all(ids.map((id) => ecarterSuggestion(slug, id, { uid: user.uid, auteur: nom }))),
+      () => compter("cmd.harmonie.suggestion"),
+      async () => setRejets(await getRejets(slug)),
+    );
   }
 
   const transition = suivant ? transitionEntre(tonalite, suivant.tonalite) : null;
@@ -504,7 +508,7 @@ function Contenu({ slug, titre, sections, tonalite, tonaliteOrigine, instrument,
   const equipe = useEquipe({
     slug, idees, instrument, tonalite, tonaliteOrigine: tonaliteOrigine ?? tonalite,
     moi: user ? { uid: user.uid, nom } : null, admin: isAdminUser(user),
-    recharger: async () => setIdees(await getIdees(slug)),
+    recharger: async () => setIdees(await getIdees(slug)), geste,
   });
 
   const modulations = onModuler && !sansFormes
@@ -549,6 +553,8 @@ function Contenu({ slug, titre, sections, tonalite, tonaliteOrigine, instrument,
         que le bas de la liste ne saute pas. Point 8 : 0,75 rem d'air en plus à mi-hauteur, pour un bouton qui finit la liste
         (« Ajouter une idée », au ras de la zone sûre sur l'iPhone 17e). */}
     <div className={`min-h-0 overflow-y-auto overscroll-contain px-4 ${passage?.miHauteur && disposition !== "colonne" ? "pb-[calc(50dvh+0.75rem+env(safe-area-inset-bottom))] transition-[padding] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-data-[plein]/feuille:pb-[calc(2rem+env(safe-area-inset-bottom))] motion-reduce:transition-none" : "pb-8"}`}>
+      {/* Collé en haut de la zone qui défile : le geste raté a pu se faire loin dans la liste. */}
+      {geste.echec && <p role="alert" className="sticky top-0 z-10 mb-3 rounded-xl bg-card px-3 py-2 text-sm text-destructive">{t("harmonie.nonEnregistre")}</p>}
       {!sansTitre && <p className="mb-3 text-sm text-muted-foreground">{titre}</p>}
       {blocs.some((b) => b.idees.length > 0) && (
         <p className="-mt-1 mb-3">
@@ -658,7 +664,8 @@ function Contenu({ slug, titre, sections, tonalite, tonaliteOrigine, instrument,
                           {apercu && <BoutonEcouter avant={s.endroits[0].accords} apres={apercu.apresListe} />}
                           <button
                             type="button"
-                            onClick={() => ecarter(s)}
+                            disabled={geste.enCours}
+                            onClick={() => void ecarter(s)}
                             className={`${TOUCHER_44} ml-auto text-xs text-muted-foreground no-underline hover:underline`}
                           >
                             {t("harmonie.neMarchePas")}
@@ -729,11 +736,12 @@ function Contenu({ slug, titre, sections, tonalite, tonaliteOrigine, instrument,
                     <button
                       type="button"
                       className="shrink-0 underline underline-offset-4"
-                      onClick={async () => {
-                        await Promise.all(ligne.rejets.map((r) => remettreSuggestion(slug, r.suggestion)));
-                        compter("cmd.harmonie.suggestion");
-                        setRejets(await getRejets(slug));
-                      }}
+                      disabled={geste.enCours}
+                      onClick={() => void geste.lancer(
+                        () => Promise.all(ligne.rejets.map((r) => remettreSuggestion(slug, r.suggestion))),
+                        () => compter("cmd.harmonie.suggestion"),
+                        async () => setRejets(await getRejets(slug)),
+                      )}
                     >
                       {t("harmonie.remettre")}
                     </button>
@@ -779,12 +787,40 @@ function Contenu({ slug, titre, sections, tonalite, tonaliteOrigine, instrument,
   );
 }
 
+/** Une écriture de la porte Harmonie à la fois (un second toucher est ignoré) ; un refus ou une coupure se dit. La relecture
+ *  ratée ne passe pas pour un échec : l'écriture est faite. Les données gardées pour « Ici » sont relues ensuite. */
+function useGeste(slug: string) {
+  const [enCours, setEnCours] = useState(false);
+  const [echec, setEchec] = useState(false);
+  const verrou = useRef(false);
+  async function lancer(ecrire: () => Promise<unknown>, reussi: () => void, relire: () => Promise<void>) {
+    if (verrou.current) return;
+    verrou.current = true;
+    setEnCours(true);
+    setEchec(false);
+    try {
+      await ecrire();
+      reussi();
+      oublierDonneesDuChant(slug);
+      await relire().catch(() => { /* la prochaine lecture le montrera */ });
+    } catch {
+      oublierDonneesDuChant(slug); // une partie a pu passer
+      setEchec(true);
+    } finally {
+      verrou.current = false;
+      setEnCours(false);
+    }
+  }
+  return { enCours, echec, lancer };
+}
+type Geste = ReturnType<typeof useGeste>;
+
 type Equipe = ReturnType<typeof useEquipe>;
 
 /** L'état des idées de l'équipe (H3) : la liste vit dans les passages, le
  *  formulaire en bas ; les deux partagent cet état. */
 function useEquipe({
-  slug, idees, instrument, tonalite, tonaliteOrigine, moi, admin, recharger,
+  slug, idees, instrument, tonalite, tonaliteOrigine, moi, admin, recharger, geste,
 }: {
   slug: string;
   idees: Idee[];
@@ -794,6 +830,7 @@ function useEquipe({
   moi: { uid: string; nom: string } | null;
   admin: boolean;
   recharger: () => Promise<void>;
+  geste: Geste;
 }) {
   const [ouvert, setOuvert] = useState(false);
   const [edite, setEdite] = useState<string | null>(null);
@@ -817,8 +854,11 @@ function useEquipe({
   }, []);
   useEffect(() => {
     if (!idees.length) return;
-    const tous = idees.map((i) => i.id);
-    try { localStorage.setItem("harmonie-vues", JSON.stringify(tous)); } catch { /* ignore */ }
+    // En plus de celles des autres chants, déjà vues.
+    try {
+      const deja = JSON.parse(localStorage.getItem("harmonie-vues") ?? "[]") as string[];
+      localStorage.setItem("harmonie-vues", JSON.stringify([...new Set([...deja, ...idees.map((i) => i.id)])]));
+    } catch { /* ignore */ }
   }, [idees]);
 
   function reinitialiser() {
@@ -835,14 +875,15 @@ function useEquipe({
       texte: texte.trim(), avant: range(avant), apres: range(apres), ficheId: fiche,
       passage: choisi ? passage : "", passageNom: choisi?.nom ?? "",
     };
-    if (edite) { await modifierIdee(slug, edite, values); compter("cmd.harmonie.idee.modifier"); }
-    else { await ajouterIdee(slug, values, { uid: moi.uid, auteur: moi.nom, instrument }); compter("cmd.harmonie.idee.ajouter"); }
-    reinitialiser();
-    await recharger();
+    await geste.lancer(
+      () => (edite ? modifierIdee(slug, edite, values) : ajouterIdee(slug, values, { uid: moi.uid, auteur: moi.nom, instrument })),
+      () => { compter(edite ? "cmd.harmonie.idee.modifier" : "cmd.harmonie.idee.ajouter"); reinitialiser(); },
+      recharger,
+    );
   }
 
   return {
-    slug, moi, admin, recharger, ouvert, setOuvert, edite, setEdite, texte, setTexte, avant, setAvant, apres, setApres,
+    slug, moi, admin, recharger, geste, ouvert, setOuvert, edite, setEdite, texte, setTexte, avant, setAvant, apres, setApres,
     fiche, setFiche, passage, setPassage, vues, lire, reinitialiser, enregistrer,
   };
 }
@@ -892,7 +933,8 @@ function CarteIdee({ i, fiches, eq }: { i: Idee; fiches: Fiche[]; eq: Equipe }) 
           <button
             type="button"
             className="text-destructive underline underline-offset-4"
-            onClick={async () => { await supprimerIdee(eq.slug, i.id); compter("cmd.harmonie.idee.supprimer"); await eq.recharger(); }}
+            disabled={eq.geste.enCours}
+            onClick={() => void eq.geste.lancer(() => supprimerIdee(eq.slug, i.id), () => compter("cmd.harmonie.idee.supprimer"), eq.recharger)}
           >
             {t("harmonie.idee.supprimer")}
           </button>
@@ -953,7 +995,7 @@ function FormulaireIdee({ eq, fiches, passages }: { eq: Equipe; fiches: Fiche[];
         ))}
       </ChampSelect>
       <div className="flex gap-2">
-        <Button size="sm" onClick={() => eq.enregistrer(passages)} disabled={!eq.texte.trim()}>{t("harmonie.idee.enregistrer")}</Button>
+        <Button size="sm" onClick={() => eq.enregistrer(passages)} disabled={!eq.texte.trim() || eq.geste.enCours}>{t("harmonie.idee.enregistrer")}</Button>
         <Button size="sm" variant="secondary" onClick={eq.reinitialiser}>{t("harmonie.idee.annuler")}</Button>
       </div>
     </div>

@@ -25,7 +25,7 @@ import { peutAjouterSujet, peutOrdonnerSujets, peutRetirerSujet } from "@/lib/ac
 import { useSensorsAvecClavier } from "@/lib/dnd/sensors"
 import { aCommence, nowIsoParis } from "@/lib/evenements/agenda"
 import { ajouterSujet, listSujets, majSujet, retirerSujet } from "@/lib/firebase/sujets"
-import { estRouge, jourDuMois, ordreSuivant, reordonner, trierSujets } from "@/lib/reunions/sujets"
+import { estRouge, jourDuMois, ordreSuivant, reordonner, sansRepriseDisparue, trierSujets } from "@/lib/reunions/sujets"
 import type { Evenement } from "@/types/evenement"
 import type { Sujet } from "@/types/reunion"
 import type { UserProfile } from "@/types/user"
@@ -84,12 +84,12 @@ function LigneSujet({ sujet, rouge, provenance, ordonner, retirer, onTraite, onR
   )
 }
 
-export function SujetsAborder({ evenement: e, user, profile, reunions = [] }: {
+export function SujetsAborder({ evenement: e, user, profile, reunions = null }: {
   evenement: Evenement
   user: { uid: string; email?: string | null }
   profile: UserProfile | null
-  /** Réunions du même public, pour dater « repris le … » (R2). */
-  reunions?: Pick<Evenement, "id" | "date">[]
+  /** Réunions du même public, pour dater « repris le … » (R2) ; `null` tant qu'elles ne sont pas lues. */
+  reunions?: Pick<Evenement, "id" | "date">[] | null
 }) {
   const { t, i18n } = useTranslation()
   const confirmer = useConfirmer()
@@ -111,7 +111,7 @@ export function SujetsAborder({ evenement: e, user, profile, reunions = [] }: {
 
   const ordonner = peutOrdonnerSujets(user, e)
   const commencee = aCommence(e, now)
-  const liste = sujets ?? []
+  const liste = reunions ? sansRepriseDisparue(sujets ?? [], reunions) : sujets ?? []
   const traites = liste.filter((s) => s.traite).length
   const rouges = liste.filter((s) => estRouge(e, s, now)).length
   const nom = profile ? `${profile.firstName} ${profile.lastName}`.trim() || profile.email : user.email ?? ""
@@ -119,16 +119,18 @@ export function SujetsAborder({ evenement: e, user, profile, reunions = [] }: {
   /** Où le sujet a été repris, ou d'où vient sa copie (R2). */
   function provenance(s: Sujet): string {
     if (s.reprisDans) {
-      const dans = reunions.find((r) => r.id === s.reprisDans)
+      const dans = reunions?.find((r) => r.id === s.reprisDans)
       return dans ? t("evenements.sujets.reprisLe", { date: jourDuMois(dans.date, i18n.language) }) : t("evenements.sujets.reprisSansDate")
     }
     return s.repriseDe ? t("evenements.sujets.reprisDu", { date: jourDuMois(s.repriseDe.date, i18n.language) }) : ""
   }
 
-  /** Une écriture refusée ou perdue : on le dit, et on relit la vérité. */
-  function echec() {
+  /** Une écriture refusée ou perdue : on remet la liste d'avant le geste, on le dit, et on relit la vérité (une relecture
+   *  ratée ne remplace ni la liste ni ce message). */
+  function echec(avant: Sujet[] | null) {
+    setSujets(avant)
     setErreur(t("evenements.sujets.erreur"))
-    charger()
+    listSujets(e.id).then((s) => setSujets(trierSujets(s))).catch(() => { /* hors ligne : la liste d'avant reste */ })
   }
 
   async function ajouter(ev: FormEvent) {
@@ -162,7 +164,7 @@ export function SujetsAborder({ evenement: e, user, profile, reunions = [] }: {
     const traite = !s.traite
     setErreur("")
     setSujets((l) => l && l.map((x) => (x.id === s.id ? { ...x, traite } : x)))
-    try { await majSujet(e.id, s.id, { traite }) } catch { echec() }
+    try { await majSujet(e.id, s.id, { traite }) } catch { echec(sujets) }
   }
 
   async function retirer(s: Sujet) {
@@ -171,7 +173,7 @@ export function SujetsAborder({ evenement: e, user, profile, reunions = [] }: {
     try {
       await retirerSujet(e.id, s.id)
       setSujets((l) => l && l.filter((x) => x.id !== s.id))
-    } catch { echec() }
+    } catch { echec(sujets) }
   }
 
   async function poser({ active, over }: DragEndEvent) {
@@ -182,7 +184,7 @@ export function SujetsAborder({ evenement: e, user, profile, reunions = [] }: {
     setSujets(nouvelOrdre)
     try {
       for (const c of changes) await majSujet(e.id, c.id, { ordre: c.ordre })
-    } catch { echec() }
+    } catch { echec(sujets) }
   }
 
   // Annonces du glisser au clavier, pour les lecteurs d'écran (sinon en anglais).

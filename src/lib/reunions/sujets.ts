@@ -22,6 +22,12 @@ export function estRouge(e: Pick<Evenement, "type" | "date" | "heure">, sujet: S
   return aCommence(e, nowIso) && !sujet.traite && !sujet.reprisDans;
 }
 
+/** Un sujet repris dans une réunion supprimée depuis n'est plus repris nulle part : sa copie est partie avec elle.
+ *  `reunions` : toutes celles du même public (`listReunionsDu`). */
+export function sansRepriseDisparue(sujets: Sujet[], reunions: Pick<Evenement, "id">[]): Sujet[] {
+  return sujets.map((s) => (s.reprisDans && !reunions.some((r) => r.id === s.reprisDans) ? { ...s, reprisDans: null } : s));
+}
+
 /** Le sujet `de` passe au rang `vers` ; les rangs sont renumérotés 0, 1, 2…
  *  et seuls les sujets dont le rang change sont à réécrire. */
 export function reordonner(sujets: Sujet[], de: number, vers: number): { sujets: Sujet[]; changes: { id: string; ordre: number }[] } {
@@ -72,6 +78,11 @@ export function sujetsAReprendre(
     .flatMap(({ reunion, sujets }) => trierSujets(sujets)
       .filter((s) => estRouge(reunion, s, nowIso))
       .map((sujet) => ({ sujet, reunion: { id: reunion.id, date: reunion.date } })));
+}
+
+/** Ce sujet a-t-il une copie (`copieReprise`) parmi `sujets` ? Même réunion d'origine, même texte, même date d'ajout. */
+export function estCopie({ sujet, reunion }: SujetAReprendre, sujets: Sujet[]): boolean {
+  return sujets.some((s) => s.repriseDe?.reunionId === reunion.id && s.texte === sujet.texte && s.creeLe === sujet.creeLe);
 }
 
 /** Le sujet recopié dans la nouvelle réunion : écrit par qui la crée (les règles

@@ -114,11 +114,13 @@ export function ChapitreHarmonie({ id }: { id: string }) {
 
 function JaiFini({ date, marquer, prochain }: {
   date?: string;
-  marquer: (fait: boolean) => void;
+  marquer: (fait: boolean) => Promise<boolean>;
   prochain?: { id: string; numero: number | null; titre: string };
 }) {
   const { t, i18n } = useTranslation();
   const prefixe = usePrefixeMusiciens();
+  const [echec, setEchec] = useState(false);
+  const cocher = async (fait: boolean) => { setEchec(false); setEchec(!(await marquer(fait))); };
   const jour = date && new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short" }).format(new Date(date));
   return (
     <div className="space-y-3 border-t border-border pt-5" data-j-ai-fini>
@@ -127,13 +129,14 @@ function JaiFini({ date, marquer, prochain }: {
           <Check className="h-4 w-4 text-[var(--sec-verse)]" aria-hidden />
           <span>{t("harmonie.cours.finiLe", { date: jour })}</span>
           <span className="text-muted-foreground" aria-hidden>·</span>
-          <button type="button" onClick={() => marquer(false)} className="text-muted-foreground underline underline-offset-4">
+          <button type="button" onClick={() => void cocher(false)} className="text-muted-foreground underline underline-offset-4">
             {t("harmonie.cours.annuler")}
           </button>
         </p>
       ) : (
-        <Button className="w-full" onClick={() => marquer(true)}>{t("harmonie.cours.jaiFini")}</Button>
+        <Button className="w-full" onClick={() => void cocher(true)}>{t("harmonie.cours.jaiFini")}</Button>
       )}
+      {echec && <p role="alert" className="text-sm text-destructive">{t("harmonie.nonEnregistre")}</p>}
       {date && prochain && (
         <Group>
           <GroupRow href={`${prefixe}/harmonie/cours/${prochain.id}`} chevron>
