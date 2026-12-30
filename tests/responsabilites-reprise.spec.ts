@@ -58,7 +58,7 @@ test.describe("lot RS : la reprise des responsabilités", () => {
     const l = ligne(lignes, "u-louange")!;
     expect(l.gagne).toEqual(["planning:culte", "planning:intergroupe", "planning:interfranco", "planning:campus"]);
     expect(l.garde).toEqual([]);
-    expect(l.perd.join(" | ")).toContain("coordination (scène, évènements de l'Église), notifier la Louange");
+    expect(l.perd.join(" | ")).toContain("coordination (scène, évènements de l'église), notifier la Louange");
     expect(l.perd.join(" | ")).toContain("notification libre à son équipe (restent les réunions)");
   });
 

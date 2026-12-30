@@ -79,6 +79,11 @@ for (const chant of CHANTS) {
     test("le bouton Accords de la barre bascule le réglage", async ({ page }) => {
       await ouvrir(page, chant.slug, { zh: chant.zh });
       const bouton = page.getByTestId("barre-outils").getByRole("button", { name: chant.zh ? "和弦" : "Accords", exact: true });
+      // Sur le scan 简谱 il est grisé (audit, lot 4, n° 313) : il agit sur les paroles.
+      if (chant.zh) {
+        await expect(bouton).toBeDisabled();
+        await marge(page).getByText("歌词", { exact: true }).click();
+      }
       await expect(bouton).toHaveAttribute("aria-pressed", "true");
       await bouton.click();
       await expect(bouton).toHaveAttribute("aria-pressed", "false");

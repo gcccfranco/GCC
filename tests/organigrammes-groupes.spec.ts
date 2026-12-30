@@ -545,6 +545,7 @@ test.describe("OG-B · recopie partagée en base simulée (OG3, OG19, OG20)", ()
     expect(r.ignores).toEqual([{ uid: "eli", groupe: "paix" }]);
     const ecrit = (uid: string) => ecrits.find((e) => e.chemin === `users/${uid}`)?.data;
     expect(ecrit("ruth")).toEqual({
+      groupe: "paix", // déduit des anciens rôles, inscrit au recalcul (audit, lot 3)
       dansEquipes: ["da", "comite-paix"], referentDe: ["da", "comite-paix"],
       remplitParRole: ["paix"], publieParRole: ["paix"], notifieParRole: ["Groupe Paix"],
     });
@@ -567,7 +568,7 @@ test.describe("OG-B · recopie partagée en base simulée (OG3, OG19, OG20)", ()
 
   test("« Recalculer depuis l'organigramme » compte aussi les comptes cités dans groupes/*", async () => {
     const { db, users } = fausseBaseGroupes({ ana: { groupe: "joie" }, tom: {} }, { joie: docGroupe(JOIE) });
-    expect(await recalculerDepuisOrganigramme(db)).toBe(2);
+    expect((await recalculerDepuisOrganigramme(db)).maj).toBe(2);
     expect(users.ana).toMatchObject({ notifieParRole: ["Groupe Joie"], referentDe: ["comite-joie"], dansEquipes: ["comite-joie"] });
     expect(users.tom).toMatchObject({ groupe: "joie", referentDe: ["comite-joie"] });
   });
@@ -602,7 +603,7 @@ test.describe("OG-B · recopie partagée en base simulée (OG3, OG19, OG20)", ()
       { ancien: { groupe: "paix", referentDe: ["comite-paix"], dansEquipes: ["comite-paix"], publieParRole: ["paix"] }, rien: {} },
       { paix: docGroupe({ ...PAIX, president: null, vp: [], roles: [] }) },
     );
-    expect(await recalculerDepuisOrganigramme(db)).toBe(1);
+    expect((await recalculerDepuisOrganigramme(db)).maj).toBe(1);
     expect(users.ancien).toMatchObject({ referentDe: [], dansEquipes: [], publieParRole: [] });
   });
 
