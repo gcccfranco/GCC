@@ -429,7 +429,9 @@ export function JianpuSheet({ entry, title, slug, layout = "flow", playedKey: de
 
   function enregistrer(accord: string) {
     if (!chords || !cible) return;
-    const grave = transposeLabel(accord, -chordSemitones, chords.printedKey).trim();
+    // Accord validé sans y toucher : il garde l'écriture de la gravure, sans aller et retour de transposition.
+    const grave = accord === accordAffiche ? accordVise : transposeLabel(accord, -chordSemitones, chords.printedKey).trim();
+    if (!grave) return setCible(null);
     if (cible.kind === "nouveau") {
       poser({ ...chordEdits, added: [...ajouts, { page: 0, x: cible.x, y: cible.y, c: grave }] });
       return;

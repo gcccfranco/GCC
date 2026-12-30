@@ -127,18 +127,20 @@ export function FicheHarmonie({ id }: { id: string }) {
   const rang = suite.indexOf(fiche.id);
   const precedente = fiches.find((f) => f.id === suite[rang - 1]);
   const suivante = fiches.find((f) => f.id === suite[rang + 1]);
+  // Une fiche réservée à un instrument se lit pour lui, quel que soit le choix de la liste.
+  const joue = fiche.instrument ?? instrument;
   const pastilles = [
     ...fiche.ressentis.map((x) => ({ texte: t(`harmonie.ressenti.${x}`), lang: undefined })),
     ...fiche.usages.map((x) => ({ texte: t(`harmonie.usage.${x}`), lang: undefined })),
-    ...(fiche.niveau[instrument] ? [{ texte: t(`harmonie.niveau.${fiche.niveau[instrument]}`), lang: undefined }] : []),
+    ...(fiche.niveau[joue] ? [{ texte: t(`harmonie.niveau.${fiche.niveau[joue]}`), lang: undefined }] : []),
     ...(fiche.niveauNote ? [{ texte: fiche.niveauNote, lang: "fr" as string | undefined }] : []),
   ];
   // Les chants déjà cités dans la phrase écrite y ont leur lien (au passage) : ils ne reviennent pas dans la liste.
   const dansLaPhrase = new Set(phrase?.map((e) => slugDuTitre.get(titreNormalise(e.titre))));
   const ecoutesVisibles = ecoutes.filter((e) => !dansLaPhrase.has(e.slug));
   const suites = fiche.avantApres ? avantApres(fiche.avantApres) : null;
-  const texteInstrument = instrument === "piano" ? fiche.piano : fiche.guitare;
-  const montreCapo = instrument === "guitare";
+  const texteInstrument = joue === "piano" ? fiche.piano : fiche.guitare;
+  const montreCapo = joue === "guitare";
   // Les doigtés écrits dans la fiche sont ceux de D (tout y est écrit). Le
   // capo ne les change pas : il dit en quelle tonalité ces formes sonnent —
   // capo 2 sur des formes de D, ça sonne en E. On ne transpose pas non plus
@@ -232,7 +234,7 @@ export function FicheHarmonie({ id }: { id: string }) {
         )}
 
         {texteInstrument && (
-          <Group title={instrument === "piano" ? t("harmonie.auPiano") : t("harmonie.aLaGuitare")} className={CARTE}>
+          <Group title={joue === "piano" ? t("harmonie.auPiano") : t("harmonie.aLaGuitare")} className={CARTE}>
             {montreCapo && (
               <div className="flex flex-wrap items-center gap-3 px-4 pt-1">
                 <span className="text-sm text-muted-foreground">{t("harmonie.capoTitre")}</span>
@@ -252,7 +254,7 @@ export function FicheHarmonie({ id }: { id: string }) {
               </div>
             )}
             <ParagrapheFiche className="px-4 py-2 text-base leading-relaxed" texte={texteInstrument} demiTons={0} tonalite={TON_DES_FICHES} />
-            {instrument === "guitare" && doigtesDe(texteInstrument).length > 0 && (
+            {joue === "guitare" && doigtesDe(texteInstrument).length > 0 && (
               <div className="flex flex-wrap gap-4 px-4 py-3 text-foreground">
                 {doigtesDe(texteInstrument).map((d, i) => (
                   <figure key={i} className="text-center">
@@ -262,7 +264,7 @@ export function FicheHarmonie({ id }: { id: string }) {
                 ))}
               </div>
             )}
-            {instrument === "piano" && notesDe(texteInstrument).length > 0 && (
+            {joue === "piano" && notesDe(texteInstrument).length > 0 && (
               <div className="flex flex-wrap gap-4 px-4 py-3 text-foreground">
                 {notesDe(texteInstrument).slice(0, 4).map((notes, i) => (
                   <figure key={i} className="text-center">

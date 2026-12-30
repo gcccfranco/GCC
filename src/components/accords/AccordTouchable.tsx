@@ -96,7 +96,11 @@ function Actifs({ etiquette, capo, visible, nu, sectionUids }: { etiquette: stri
       {morceaux.map((m, i) => {
         if (!m.accord) return m.texte;
         const ref = i === indexPremier ? premier : undefined;
-        const ouvrirCelui = (el: HTMLElement) => ouvrir({ accord: m.texte, ancre: el, capo, sectionUids });
+        const ouvrirCelui = (el: HTMLElement) => ouvrir({
+          accord: m.texte, ancre: el, sectionUids,
+          // Un scan donne son capo ; des paroles, la tonalité où la section est écrite (modulée, capo déduit).
+          ...(capo !== undefined ? { capo } : tonalite ? { tonaliteEtiquettes: tonalite } : {}),
+        });
         return (
           <span
             key={i}

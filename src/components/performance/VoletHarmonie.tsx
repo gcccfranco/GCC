@@ -138,7 +138,7 @@ export function NomsTouchables({ block, children }: { block: SectionBlock; child
     if (nom) { dernierTouche = nom; e.stopPropagation(); }
   };
   return (
-    <ChantDesAccords chant={{ slug: block.songSlug, titre: block.songTitle }} tonalite={getTransposedKey(block.keyChange ?? block.songKey, -(block.capo ?? 0))} ici={ici} sansNoms={!noms}>
+    <ChantDesAccords chant={{ slug: block.songSlug, titre: block.songTitle }} tonalite={block.keyChange ?? block.songKey} capo={block.capo || undefined} ici={ici} sansNoms={!noms}>
       <div className="contents" onPointerDown={(e) => { noterAccord(e); arret(e); }} onPointerUp={arret} onPointerCancel={arret}>{children}</div>
     </ChantDesAccords>
   );

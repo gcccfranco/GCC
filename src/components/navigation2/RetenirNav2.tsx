@@ -17,6 +17,8 @@ export function RetenirNav2() {
       if (!slug || chantDeLAdresse(window.location.pathname) === slug) return;
       // Depuis une autre fiche de chant (deux volets), l'origine reste celle de la liste.
       if (chantDeLAdresse(window.location.pathname)) return;
+      // Le dictionnaire d'accords s'ouvre depuis un chant et y ramène : ce n'est pas de là que le chant vient.
+      if (/^(\/musiciens)?\/accords\/?$/.test(window.location.pathname)) return;
       retenirOrigineChant(slug, window.location.pathname + window.location.search);
     };
     document.addEventListener("click", surClic, true);

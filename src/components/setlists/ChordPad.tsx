@@ -20,9 +20,17 @@ const QUALITIES = [
 ] as const;
 
 function parseChordParts(chord: string) {
-  const m = chord.match(/^([A-G])([#b]?)(.*?)(?:\/([A-G])([#b]?))?$/);
-  if (!m) return { root: "C", acc: "", quality: "", bassRoot: null as string | null, bassAcc: "" };
+  // Accord facultatif « (G#m) », ou parenthèse qui couvre plusieurs accords « (G » … « D) » : les parenthèses de bord
+  // se mettent de côté et reviennent autour de l'accord choisi. Celles de « C7(b9) » restent dans la qualité.
+  const avant = chord.startsWith("(") ? "(" : "";
+  const corps = chord.slice(avant.length);
+  const apres = corps.endsWith(")") && !corps.includes("(") ? ")" : "";
+  const m = corps.slice(0, corps.length - apres.length).match(/^([A-G])([#b]?)(.*?)(?:\/([A-G])([#b]?))?$/);
+  if (!m) return { reconnu: false, avant: "", apres: "", root: "C", acc: "", quality: "", bassRoot: null as string | null, bassAcc: "" };
   return {
+    reconnu: true,
+    avant,
+    apres,
     root: m[1],
     acc: m[2] ?? "",
     quality: m[3] ?? "",
@@ -39,18 +47,21 @@ export function ChordPad({
   initial,
   onSubmit,
   onCancel,
+  sansColonneVide = false,
 }: {
   /** Accord existant à modifier (dans la tonalité affichée), sinon saisie vierge. */
   initial?: string;
   onSubmit: (chord: string) => void;
   onCancel: () => void;
+  /** Sur un scan 简谱, une colonne vide ne veut rien dire : le bouton n'est pas montré. */
+  sansColonneVide?: boolean;
 }) {
   const { t } = useTranslation();
   const init = parseChordParts(initial ?? "C");
-  // Accord « espace » `[ ]` (convention zh : colonne vide) — conservé tel quel
+  // Accord « espace » `[ ]` (convention zh : colonne vide), ou texte que le pavé ne sait pas lire : conservé tel quel
   // tant que l'utilisateur ne choisit rien sur le pavé.
-  const initialIsSpacer = initial !== undefined && initial.trim() === "";
-  const [isSpacer, setIsSpacer] = useState(initialIsSpacer);
+  const [garde, setGarde] = useState(initial !== undefined && !init.reconnu);
+  const isSpacer = garde && initial!.trim() === "";
   const [root, setRoot] = useState(init.root);
   const [acc, setAcc] = useState(init.acc);
   const [quality, setQuality] = useState(init.quality);
@@ -59,12 +70,12 @@ export function ChordPad({
   const [showBass, setShowBass] = useState(init.bassRoot !== null);
   const basse = useRef<HTMLDivElement>(null);
 
-  const chord = isSpacer ? (initial as string) : composeChord(root, acc, quality, bassRoot, bassAcc);
+  const chord = garde ? (initial as string) : init.avant + composeChord(root, acc, quality, bassRoot, bassAcc) + init.apres;
   const isKnownQuality = (QUALITIES as readonly string[]).includes(quality);
 
-  /** Toute sélection sur le pavé sort du mode « colonne vide ». */
+  /** Une fondamentale, une altération ou une qualité remplace ce qui était conservé ; la basse seule, non. */
   const pick = (fn: () => void) => {
-    setIsSpacer(false);
+    setGarde(false);
     fn();
   };
 
@@ -96,7 +107,7 @@ export function ChordPad({
       {/* Fondamentale */}
       <div className="grid grid-cols-7 gap-1.5">
         {ROOTS.map((r) => (
-          <button key={r} type="button" className={keyBtn(!isSpacer && root === r)} onClick={() => pick(() => setRoot(r))}>
+          <button key={r} type="button" className={keyBtn(!garde && root === r)} onClick={() => pick(() => setRoot(r))}>
             {r}
           </button>
         ))}
@@ -109,7 +120,7 @@ export function ChordPad({
           { v: "#", label: "♯" },
           { v: "b", label: "♭" },
         ].map((a) => (
-          <button key={a.v} type="button" className={keyBtn(!isSpacer && acc === a.v)} onClick={() => pick(() => setAcc(a.v))}>
+          <button key={a.v} type="button" className={keyBtn(!garde && acc === a.v)} onClick={() => pick(() => setAcc(a.v))}>
             {a.label}
           </button>
         ))}
@@ -121,7 +132,7 @@ export function ChordPad({
           <button
             key={q || "maj"}
             type="button"
-            className={keyBtn(!isSpacer && quality === q, true)}
+            className={keyBtn(!garde && quality === q, true)}
             onClick={() => pick(() => setQuality(q))}
           >
             {q || t("setlists.contentEdit.majQuality", { defaultValue: "maj" })}
@@ -146,33 +157,33 @@ export function ChordPad({
             className={`h-8 px-2.5 rounded-sm border text-xs font-semibold ${
               showBass ? "border-transparent bg-secondary text-foreground" : "border-border bg-card text-muted-foreground"
             }`}
-            onClick={() =>
-              pick(() => {
-                if (showBass) setBassRoot(null);
-                // Les touches de la basse s'ouvrent sous les boutons collés quand le pavé dépasse : on les amène à l'écran.
-                else requestAnimationFrame(() => basse.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
-                setShowBass((s) => !s);
-              })
-            }
+            onClick={() => {
+              if (showBass) setBassRoot(null);
+              // Les touches de la basse s'ouvrent sous les boutons collés quand le pavé dépasse : on les amène à l'écran.
+              else requestAnimationFrame(() => basse.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+              setShowBass((s) => !s);
+            }}
           >
             {t("setlists.contentEdit.bassToggle", { defaultValue: "/ basse" })}
           </button>
           {/* Colonne vide `[ ]` : détache l'accord voisin de la syllabe (levée).
               Choix terminal → insertion immédiate, sans passer par Valider. */}
-          <button
-            type="button"
-            className="h-8 px-2.5 rounded-sm border border-dashed border-border bg-card text-xs font-semibold text-muted-foreground hover:text-foreground"
-            onClick={() => onSubmit(" ")}
-          >
-            ␣ {t("setlists.contentEdit.emptyColumn", { defaultValue: "colonne vide" })}
-          </button>
+          {!sansColonneVide && (
+            <button
+              type="button"
+              className="h-8 px-2.5 rounded-sm border border-dashed border-border bg-card text-xs font-semibold text-muted-foreground hover:text-foreground"
+              onClick={() => onSubmit(" ")}
+            >
+              ␣ {t("setlists.contentEdit.emptyColumn", { defaultValue: "colonne vide" })}
+            </button>
+          )}
         </div>
         {showBass && (
           // scroll-mb : la hauteur des boutons collés, pour que le défilement s'arrête au-dessus d'eux.
           <div ref={basse} className="mt-1.5 scroll-mb-20 space-y-1.5">
             <div className="grid grid-cols-7 gap-1.5">
               {ROOTS.map((r) => (
-                <button key={r} type="button" className={keyBtn(bassRoot === r)} onClick={() => pick(() => setBassRoot(r))}>
+                <button key={r} type="button" className={keyBtn(bassRoot === r)} onClick={() => setBassRoot(r)}>
                   {r}
                 </button>
               ))}
@@ -183,7 +194,7 @@ export function ChordPad({
                 { v: "#", label: "♯" },
                 { v: "b", label: "♭" },
               ].map((a) => (
-                <button key={a.v} type="button" className={keyBtn(bassAcc === a.v)} onClick={() => pick(() => setBassAcc(a.v))}>
+                <button key={a.v} type="button" className={keyBtn(bassAcc === a.v)} onClick={() => setBassAcc(a.v)}>
                   {a.label}
                 </button>
               ))}

@@ -399,8 +399,24 @@ function SheetBody({
     return () => { document.removeEventListener("pointerdown", pointeur, true); document.removeEventListener("keydown", touche); };
   }, []);
 
+  // Un accord resté tel qu'il s'affichait reprend l'écriture du chant (« C#dim ») : aller et retour, la transposition
+  // en choisirait une autre (« Dbdim »). Seuls les accords ajoutés ou changés se convertissent.
+  const ecritures = useMemo(() => {
+    const table = new Map<string, string>();
+    for (const raw of [target.raw, target.brouillon, target.apres]) {
+      if (raw === undefined) continue;
+      for (const { chord } of parseEditableLine(raw, target.language).anchors) {
+        const affiche = transposeLabel(chord, target.semitones, target.targetKey);
+        if (!table.has(affiche)) table.set(affiche, chord);
+      }
+    }
+    return table;
+  }, [target]);
   const toSourceKey = (line: EditableLine): EditableLine =>
-    transposeLine(line, -target.semitones, target.originalKey);
+    target.semitones === 0 ? line : {
+      ...line,
+      anchors: line.anchors.map((a) => ({ ...a, chord: ecritures.get(a.chord) ?? transposeLabel(a.chord, -target.semitones, target.originalKey) })),
+    };
 
   function handleValidate() {
     if (mode === "instr") {

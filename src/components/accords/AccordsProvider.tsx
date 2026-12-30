@@ -39,6 +39,8 @@ type DemandeAccord = {
   chant?: { slug: string; titre: string };
   /** Tonalité affichée du chant (posée par le fournisseur, jamais par l'appelant). */
   tonalite?: string;
+  /** Tonalité dans laquelle l'étiquette est écrite, capo déjà déduit : celle de la section (modulée au besoin). */
+  tonaliteEtiquettes?: string;
   /** De quoi ouvrir la porte 2 au passage de l'accord (posé par le fournisseur, jamais par l'appelant). */
   ici?: IciDuChant;
   /** AL-1 : section d'un accord du scan 简谱 (sans `data-section-uids` au DOM), posée par l'appelant. */
@@ -95,8 +97,8 @@ const Rien: Contexte = { ouvrir: () => {}, fermer: () => {}, fermerSansFocus: ()
 const AccordsContext = createContext<Contexte>(Rien);
 
 /** Joint la tonalité affichée à chaque demande qui descend du fournisseur (H5-1 ; H5-2 y ajoutera les passages). */
-function avecTonalite(parent: Contexte, tonalite?: string, ici?: IciDuChant, chant?: Chant): Contexte {
-  return tonalite ? { ...parent, ouvrir: (d) => parent.ouvrir({ tonalite, ici, chant, ...d }) } : parent;
+function avecTonalite(parent: Contexte, tonalite?: string, ici?: IciDuChant, chant?: Chant, capo?: number): Contexte {
+  return tonalite ? { ...parent, ouvrir: (d) => parent.ouvrir({ tonalite, ici, chant, ...(capo ? { capo } : {}), ...d }) } : parent;
 }
 
 export function useOuvrirAccord(): Contexte {
@@ -127,12 +129,12 @@ export function AccordsInactifs({ children, actif = true }: { children: React.Re
 }
 
 /** Dit de quel chant sont les accords dessous (une setlist en porte plusieurs). */
-export function ChantDesAccords({ chant, tonalite, ici, sansNoms, children }: { chant: Chant; tonalite?: string; ici?: IciDuChant; /** Les noms de section ne lisent pas `ici` (il ne sert qu'au panneau). */ sansNoms?: boolean; children: React.ReactNode }) {
+export function ChantDesAccords({ chant, tonalite, capo, ici, sansNoms, children }: { chant: Chant; /** La tonalité qui sonne. */ tonalite?: string; /** Les étiquettes sont des positions : le panneau rappelle le capo et « Écouter » joue ce qui sonne. */ capo?: number; ici?: IciDuChant; /** Les noms de section ne lisent pas `ici` (il ne sert qu'au panneau). */ sansNoms?: boolean; children: React.ReactNode }) {
   const parent = useContext(AccordsContext);
   const valeur = useMemo(() => {
     const vu = parent.ideesEteintes ? undefined : ici;
-    return avecTonalite({ ...parent, chant, ici: sansNoms ? undefined : vu, iciAccords: vu, reperes: parent.ideesEteintes ? ici?.sections : undefined }, tonalite, vu, chant);
-  }, [parent, chant, tonalite, ici, sansNoms]);
+    return avecTonalite({ ...parent, chant, ici: sansNoms ? undefined : vu, iciAccords: vu, reperes: parent.ideesEteintes ? ici?.sections : undefined }, tonalite, vu, chant, capo);
+  }, [parent, chant, tonalite, capo, ici, sansNoms]);
   return <AccordsContext.Provider value={valeur}>{children}</AccordsContext.Provider>;
 }
 
@@ -233,13 +235,13 @@ export function AccordsProvider({
     const capo = dansPanneau ? courant.current?.capo : d.capo;
     const hors = d.ancre?.closest("[data-idees-harmonie]");
     // Avec un capo, les étiquettes sont des positions : le chiffre se lit dans leur tonalité (D capo 2, étiquette C : « 1 dans C »).
-    const tonaliteDuChant = dansPanneau ? courant.current?.harmonie?.tonalite : hors ? undefined : tonaliteDesEtiquettes(d.tonalite, d.capo);
+    const tonaliteDuChant = dansPanneau ? courant.current?.harmonie?.tonalite : hors ? undefined : d.tonaliteEtiquettes ?? tonaliteDesEtiquettes(d.tonalite, d.capo);
     const section = !dansPanneau && d.ancre?.closest<HTMLElement>("[data-section-uids]");
     const suivant = tonaliteDuChant && section && d.ancre ? accordSuivant(section, d.ancre, accord.texte) : undefined;
     const sectionUids = section ? section.dataset.sectionUids?.split(" ").filter(Boolean) : d.sectionUids;
     const enSection = dansPanneau ? !!courant.current?.harmonie?.enSection : !!section;
     courant.current = {
-      accord, ancre, capo, chant: d.chant ?? chant,
+      accord, ancre, capo, chant: dansPanneau ? courant.current?.chant : d.chant ?? chant,
       harmonie: tonaliteDuChant
         ? {
             tonalite: tonaliteDuChant, suivant, enSection,

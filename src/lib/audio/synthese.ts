@@ -52,14 +52,21 @@ function decoder(c: Contexte, donnees: ArrayBuffer): Promise<AudioBuffer> {
   });
 }
 
+/** Au-delà, la note passe à l'onde de secours : un Wi-Fi qui ne répond plus ne laisse pas « Écouter » muet. */
+const ATTENTE_NOTE_MS = 4000;
+
 function chargerPiano(c: Contexte): Promise<Map<number, AudioBuffer>> {
   piano ??= Promise.all(NOTES_PIANO.map(async (m) => {
+    const coupe = new AbortController();
+    const minuteur = setTimeout(() => coupe.abort(), ATTENTE_NOTE_MS);
     try {
-      const r = await fetch(`/audio/piano/${m}.mp3`);
+      const r = await fetch(`/audio/piano/${m}.mp3`, { signal: coupe.signal });
       if (!r.ok) return null;
       return [m, await decoder(c, await r.arrayBuffer())] as const;
     } catch {
       return null;
+    } finally {
+      clearTimeout(minuteur);
     }
   })).then((notes) => {
     const charges = new Map(notes.filter((n) => n !== null));

@@ -53,7 +53,7 @@ export function JianpuChordSheet({
         {/* La marge du bas est sur la feuille, sauf 12 px que la marge négative des boutons collés du pavé (ChordPad)
             reprend : sans eux le pavé défilait de 12 px au repos. */}
         <div className="px-4 pb-3 overflow-y-auto">
-          <ChordPad initial={accord} onSubmit={onValider} onCancel={onFermer} />
+          <ChordPad sansColonneVide initial={accord} onSubmit={onValider} onCancel={onFermer} />
           {onEffacer && (
             <button
               type="button"

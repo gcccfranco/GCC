@@ -398,7 +398,7 @@ export function PanneauAccord({
       {!carte && (
         <div className="mt-4 text-center">
           <Link
-            href={`${prefixe}/accords?accord=${encodeURIComponent(accord.texte)}${depuisChant ? `&depuis=${depuisChant}` : ""}`}
+            href={`${prefixe}/accords?accord=${encodeURIComponent(accord.texte)}${depuisChant ? `&depuis=${depuisChant}${typeof window !== "undefined" && window.location.search ? `&reglages=${encodeURIComponent(window.location.search.slice(1))}` : ""}` : ""}`}
             onClick={onFermer}
             className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-[color:var(--chord-color)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >

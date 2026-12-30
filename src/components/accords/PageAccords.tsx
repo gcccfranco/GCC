@@ -42,6 +42,8 @@ export function PageAccords() {
   // Retour au chant d'où l'on vient (`?depuis=<slug>`) : seulement si ce slug est un chant de l'index,
   // jamais une valeur libre recopiée dans un lien. Ouvert par l'onglet des Musiciens : pas de retour.
   const depuis = params.get("depuis");
+  // Tonalité, structure, setlist d'où le chant s'ouvrait (`?reglages=`) : rendus au chant tels quels, après son slug connu.
+  const reglages = params.get("reglages");
   const [connu, setConnu] = useState<string | null>(null);
   useEffect(() => {
     if (!depuis) return;
@@ -61,7 +63,7 @@ export function PageAccords() {
   function choisir(nouveau: string, depuisLaSaisie = false) {
     setTexte(nouveau);
     if (!depuisLaSaisie) setSaisie("");
-    router.replace(`${prefixe}/accords?accord=${encodeURIComponent(nouveau)}${depuis ? `&depuis=${encodeURIComponent(depuis)}` : ""}`, { scroll: false });
+    router.replace(`${prefixe}/accords?accord=${encodeURIComponent(nouveau)}${depuis ? `&depuis=${encodeURIComponent(depuis)}` : ""}${reglages ? `&reglages=${encodeURIComponent(reglages)}` : ""}`, { scroll: false });
   }
 
   // Les basses de la note : sa tierce, sa quinte, sa seconde, sa septième mineure, sa sixte, épelées
@@ -106,7 +108,7 @@ export function PageAccords() {
 
   return (
     <div className="w-full max-w-[1120px] px-[var(--marge-page)] pb-28 pt-6">
-      {chantDOrigine && <Retour href={`/songs/${encodeURIComponent(chantDOrigine)}`}>{t("accords.retour")}</Retour>}
+      {chantDOrigine && <Retour href={`/songs/${encodeURIComponent(chantDOrigine)}${reglages ? `?${reglages}` : ""}`}>{t("accords.retour")}</Retour>}
       <h1 className="titre-page text-foreground">{t("accords.titre")}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{t("accords.sousTitre")}</p>
 
