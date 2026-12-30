@@ -8,6 +8,8 @@ export type Valeur = {
   equipes: string[];
   items: TacheAvecFois[];
   chargement: boolean;
+  /** La dernière lecture a échoué : `items` est celle d'avant (ou vide), à dire avec « Réessayer ». */
+  erreur: boolean;
   /** Sans équipe, relit tout ; avec, seulement cette équipe (après une écriture dans cette équipe). */
   reload: (equipe?: string) => Promise<void>;
   aujourdhui: string;

@@ -16,14 +16,15 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { TacheForm } from "@/components/taches/TacheForm"
 import { TacheLigne } from "@/components/taches/TacheLigne"
-import { texteRetour } from "@/components/taches/retour"
+import { useChangerEtat } from "@/components/taches/useChangerEtat"
+import { EchecLecture } from "@/components/layout/EchecLecture"
 import { equipesDesTaches, equipesOuCreer, estReunion, peutCocher } from "@/lib/access"
 import { cleNomEquipe } from "@/lib/equipes/table"
-import { createTache, cyclerEtat, type TacheValues } from "@/lib/firebase/taches"
+import { createTache, type TacheValues } from "@/lib/firebase/taches"
 import { listProfiles } from "@/lib/firebase/users"
 import { todayIso } from "@/lib/scene/dimanches"
-import { lignesDeTache, type Ligne } from "@/lib/taches/echeances"
-import { prevenirFait, prevenirResponsable } from "@/lib/taches/prevenir"
+import { lignesDeTache } from "@/lib/taches/echeances"
+import { prevenirResponsable } from "@/lib/taches/prevenir"
 import { useTaches } from "@/lib/taches/useTaches"
 import type { Evenement } from "@/types/evenement"
 import type { UserProfile } from "@/types/user"
@@ -36,10 +37,9 @@ export function TachesEvenement({ evenement, user, profile }: {
   const { t } = useTranslation()
   const mesEquipes = equipesDesTaches(user, profile)
   const ouCreer = equipesOuCreer(user, profile)
-  const { items, loading, reload } = useTaches(mesEquipes)
+  const { items, loading, erreur, reload } = useTaches(mesEquipes)
   const [creation, setCreation] = useState(false)
   const [membres, setMembres] = useState<UserProfile[]>([])
-  const [retour, setRetour] = useState("")
 
   // Les responsables possibles ne servent qu'au formulaire : lus à son ouverture.
   useEffect(() => {
@@ -51,19 +51,9 @@ export function TachesEvenement({ evenement, user, profile }: {
     .flatMap(({ tache, fois }) => lignesDeTache(tache, fois, today))
     .filter((l) => l.tache.evenement?.id === evenement.id)
     .sort((a, b) => a.date.localeCompare(b.date))
+  const parNom = profile ? `${profile.firstName} ${profile.lastName}`.trim() || profile.email : user?.email ?? ""
+  const { changer, retour } = useChangerEtat(reload, parNom)
   if (!user || mesEquipes.length === 0 || (ouCreer.length === 0 && lignes.length === 0)) return null
-  const parNom = profile ? `${profile.firstName} ${profile.lastName}`.trim() || profile.email : user.email ?? ""
-
-  // Même cycle que /taches : À faire → En cours → Terminé ; on ne prévient qu'à « Terminé ».
-  async function cocher(l: Ligne) {
-    if (!user) return
-    setRetour("")
-    const etat = await cyclerEtat(l.tache.equipe, l.tache.id, l.date, l.fois, { uid: user.uid, nom: parNom })
-    await reload()
-    if (etat === "terminee" && l.tache.prevenir) {
-      setRetour(texteRetour(t, await prevenirFait(l.tache.equipe, l.tache.id, l.date), l.tache))
-    }
-  }
 
   async function creer(values: TacheValues, equipe: string) {
     if (!user) return
@@ -81,13 +71,14 @@ export function TachesEvenement({ evenement, user, profile }: {
         {ouCreer.length > 0 && <Button size="sm" variant="outline" onClick={() => setCreation(true)}>{t("taches.nouvelle")}</Button>}
       </div>
       {retour && <p role="status" className="text-sm text-muted-foreground">{retour}</p>}
-      {!loading && lignes.length === 0 && <p className="text-sm text-muted-foreground">{t(estReunion(evenement) ? "evenements.taches.videReunion" : "evenements.taches.vide")}</p>}
+      {erreur && <EchecLecture reessayer={() => void reload()} />}
+      {!loading && !erreur && lignes.length === 0 && <p className="text-sm text-muted-foreground">{t(estReunion(evenement) ? "evenements.taches.videReunion" : "evenements.taches.vide")}</p>}
       {lignes.length > 0 && (
         <div className="-mx-4 -mb-2">
           {lignes.map((l) => (
             <TacheLigne
               key={`${l.tache.equipe}-${l.tache.id}-${l.date}`} ligne={l} equipeLabel={t(cleNomEquipe(l.tache.equipe, true))} sansEvenement
-              onToggle={peutCocher(user, profile, l.tache) ? () => cocher(l) : undefined}
+              onToggle={peutCocher(user, profile, l.tache) ? () => void changer(l) : undefined}
             />
           ))}
         </div>

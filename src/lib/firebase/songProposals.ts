@@ -35,7 +35,8 @@ export async function getSongProposals(): Promise<SongProposal[]> {
     from: [{ collectionId: "songProposals" }],
     orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
   });
-  return (docs ?? []).map(fromFsProposal);
+  if (!docs) throw new Error("Lecture refusée"); // une lecture ratée n'est pas une réception vide
+  return docs.map(fromFsProposal);
 }
 
 export async function createSongProposal(

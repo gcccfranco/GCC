@@ -26,6 +26,7 @@ import { servicesDuCompte } from "@/lib/petitdej/services";
 import { todayIso } from "@/lib/scene/dimanches";
 import { aFairePour, lignesDeTache } from "@/lib/taches/echeances";
 import { useTaches } from "@/lib/taches/useTaches";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { serviceColor } from "@/lib/serviceColors";
 import type { LignePetitDej } from "@/types/petitDej";
 import { styleTexteService } from "@/lib/couleurSombre"
@@ -140,7 +141,7 @@ export function ApercuServices() {
 export function ApercuTaches({ equipes }: { equipes: string[] }) {
   const { t, i18n } = useTranslation();
   const { user, profile } = useProfile();
-  const { items, loading: chargement } = useTaches(equipes);
+  const { items, loading: chargement, erreur, reload } = useTaches(equipes);
   const aujourdhui = todayIso();
   const aFaire = useMemo(
     () => aFairePour(items.flatMap(({ tache, fois }) => lignesDeTache(tache, fois, aujourdhui)), user, profile).sort((a, b) => a.date.localeCompare(b.date)),
@@ -149,11 +150,12 @@ export function ApercuTaches({ equipes }: { equipes: string[] }) {
   return (
     <Apercu
       titre={t("taches.mesTaches")}
-      lien={{ href: "/taches", label: chargement ? t("moi.apercus.ouvrir") : t("moi.apercus.aFaire", { count: aFaire.length }) }}
+      lien={{ href: "/taches", label: chargement || erreur ? t("moi.apercus.ouvrir") : t("moi.apercus.aFaire", { count: aFaire.length }) }}
       chargement={chargement}
     >
       {chargement && <Squelette />}
-      {!chargement && aFaire.length === 0 && <Vide>{t("moi.apercus.rienAFaire")}</Vide>}
+      {erreur && <EchecLecture reessayer={() => void reload()} className="py-1" />}
+      {!chargement && !erreur && aFaire.length === 0 && <Vide>{t("moi.apercus.rienAFaire")}</Vide>}
       {aFaire.slice(0, 3).map((l) => {
         const enCours = l.fois?.etat === "encours";
         const details = [enCours ? t("taches.etat.encours") : null, dateCourte(l.date, i18n.language), t(cleNomEquipe(l.tache.equipe, true))]

@@ -19,18 +19,17 @@ import { buttonVariants } from "@/components/ui/button";
 import { TOUCHER_44 } from "@/lib/toucher44";
 import { TacheLigne, dateCourte } from "@/components/taches/TacheLigne";
 import { adresseDeLaLigne } from "@/components/taches/SectionTaches";
-import { texteRetour } from "@/components/taches/retour";
+import { useChangerEtat } from "@/components/taches/useChangerEtat";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { creatableEvenementPours, equipesOuCreer, peutCocher, peutVoirEquipe } from "@/lib/access";
 import { isPast } from "@/lib/evenements/agenda";
 import { cleNomEquipe, EQUIPES } from "@/lib/equipes/table";
 import { COMITES, TABLE_GROUPES } from "@/lib/groupes/table";
 import { EVENEMENTS_CHANGED, listReunionsDu } from "@/lib/firebase/evenements";
 import { listEquipes } from "@/lib/firebase/equipes";
-import { cyclerEtat } from "@/lib/firebase/taches";
 import { useProfile } from "@/lib/firebase/users";
 import { todayIso } from "@/lib/scene/dimanches";
 import { grouperLignes, lignesDeTache, type Ligne } from "@/lib/taches/echeances";
-import { prevenirFait } from "@/lib/taches/prevenir";
 import { useTaches } from "@/lib/taches/useTaches";
 import { cn } from "@/lib/utils";
 import { ANNONCE_SECTIONS } from "@/types/annonce";
@@ -76,13 +75,17 @@ function CorpsEquipe({ id, nom, retour, backOffice }: { id: string; nom: string;
   const { t } = useTranslation();
   const [equipe, setEquipe] = useState<Equipe | null>(null);
   const [lue, setLue] = useState(false);
+  const [illisible, setIllisible] = useState(false);
+
+  const [essai, setEssai] = useState(0);
+  const lire = () => { setIllisible(false); setEssai((n) => n + 1); };
 
   useEffect(() => {
     let vivant = true;
-    listEquipes().then((l) => { if (vivant) { setEquipe(l.find((e) => e.id === id) ?? null); setLue(true); } })
-      .catch(() => { if (vivant) setLue(true); });
+    listEquipes({ strict: true }).then((l) => { if (vivant) { setEquipe(l.find((e) => e.id === id) ?? null); setLue(true); } })
+      .catch(() => { if (vivant) setIllisible(true); });
     return () => { vivant = false; };
-  }, [id]);
+  }, [id, essai]);
 
   const membres = useMemo(
     () => [...(equipe?.membres ?? [])].sort((a, b) => Number(b.referent) - Number(a.referent)),
@@ -111,14 +114,14 @@ function CorpsEquipe({ id, nom, retour, backOffice }: { id: string; nom: string;
             <SectionTachesEquipe id={id} backOffice={backOffice} />
             <div className="space-y-8">
               <SectionReunions id={id} backOffice={backOffice} />
-              <SectionMembres id={id} membres={membres} lue={lue} backOffice={backOffice} />
+              <SectionMembres id={id} membres={membres} lue={lue} relire={illisible ? lire : undefined} backOffice={backOffice} />
             </div>
           </div>
         ) : (
           <div data-testid="corps-equipe" className="space-y-8 px-[var(--marge-page)]">
             <SectionTachesEquipe id={id} backOffice={backOffice} />
             <SectionReunions id={id} backOffice={backOffice} />
-            <SectionMembres id={id} membres={membres} lue={lue} backOffice={backOffice} />
+            <SectionMembres id={id} membres={membres} lue={lue} relire={illisible ? lire : undefined} backOffice={backOffice} />
           </div>
         )}
       </LargeurBO>
@@ -150,8 +153,7 @@ function SectionTachesEquipe({ id, backOffice }: { id: string; backOffice: boole
   const { t } = useTranslation();
   const router = useRouter();
   const { user, profile } = useProfile();
-  const { items, loading: chargement, reload } = useTaches([id]);
-  const [retour, setRetour] = useState("");
+  const { items, loading: chargement, erreur, reload } = useTaches([id]);
   const [terminees, setTerminees] = useState(false);
   const aujourdhui = todayIso();
   const racine = backOffice ? "/back-office/taches" : "/taches";
@@ -160,23 +162,14 @@ function SectionTachesEquipe({ id, backOffice }: { id: string; backOffice: boole
   const g = grouperLignes(lignes, aujourdhui);
   const peutCreer = backOffice && equipesOuCreer(user, profile).includes(id);
 
-  // À faire → En cours → Terminé → À faire : on ne prévient qu'à « Terminé ».
-  async function cocher(l: Ligne) {
-    if (!user) return;
-    setRetour("");
-    const etat = await cyclerEtat(id, l.tache.id, l.date, l.fois, { uid: user.uid, nom: parNom });
-    await reload(id);
-    if (etat === "terminee" && l.tache.prevenir) {
-      setRetour(texteRetour(t, await prevenirFait(id, l.tache.id, l.date), l.tache));
-    }
-  }
+  const { changer, retour } = useChangerEtat(reload, parNom);
 
   const rangee = (l: Ligne) => (
     <TacheLigne
       key={`${l.tache.id}-${l.date}`}
       ligne={l}
       // Case inerte sans le droit de cocher (EQ8, décision 41).
-      onToggle={peutCocher(user, profile, l.tache) ? () => cocher(l) : undefined}
+      onToggle={peutCocher(user, profile, l.tache) ? () => void changer(l) : undefined}
       onOpen={() => router.push(adresseDeLaLigne(l, racine, backOffice ? undefined : "equipe"))}
     />
   );
@@ -192,7 +185,8 @@ function SectionTachesEquipe({ id, backOffice }: { id: string; backOffice: boole
       <div className={cn(CARTE, "space-y-4 py-3")}>
         {retour && <p role="status" className="px-1 text-sm text-muted-foreground">{retour}</p>}
         {chargement && <p className="px-1 text-sm text-muted-foreground">{t("common.loading")}</p>}
-        {!chargement && lignes.length === 0 && <p className="px-1 text-sm text-muted-foreground">{t("taches.vide")}</p>}
+        {erreur && <EchecLecture reessayer={() => void reload()} className="px-1" />}
+        {!chargement && !erreur && lignes.length === 0 && <p className="px-1 text-sm text-muted-foreground">{t("taches.vide")}</p>}
         {groupes.filter(([, ls]) => ls.length > 0).map(([titre, ls, rouge]) => (
           <div key={titre} role="group" aria-label={titre}>
             <h3 className={cn("mb-1 px-1 text-sm font-semibold", rouge ? "text-destructive" : "text-muted-foreground")}>{titre}</h3>
@@ -284,7 +278,14 @@ function SectionReunions({ id, backOffice }: { id: string; backOffice: boolean }
 
 // ── Membres ─────────────────────────────────────────────────────────────────
 
-function SectionMembres({ id, membres, lue, backOffice }: { id: string; membres: Equipe["membres"]; lue: boolean; backOffice: boolean }) {
+function SectionMembres({ id, membres, lue, relire, backOffice }: {
+  id: string;
+  membres: Equipe["membres"];
+  lue: boolean;
+  /** Posé quand la lecture de l'équipe a échoué. */
+  relire?: () => void;
+  backOffice: boolean;
+}) {
   const { t } = useTranslation();
   const groupe = TABLE_GROUPES.find((g) => g.comite === id);
   const sansDocument = lue && membres.length === 0 && !!groupe;
@@ -292,7 +293,8 @@ function SectionMembres({ id, membres, lue, backOffice }: { id: string; membres:
     <section aria-labelledby="equipe-membres">
       <TitreSection id="equipe-membres" titre={t("equipes.page.membres")} />
       <div className={cn(CARTE, "py-3")}>
-        {!lue && <p className="px-1 text-sm text-muted-foreground">{t("common.loading")}</p>}
+        {relire && <EchecLecture reessayer={relire} className="px-1" />}
+        {!lue && !relire && <p className="px-1 text-sm text-muted-foreground">{t("common.loading")}</p>}
         {sansDocument && (
           <>
             <p className="mb-1 px-1 text-sm text-muted-foreground">{t("equipes.page.comiteAide")}</p>

@@ -25,17 +25,18 @@ import { MenuActions } from "@/components/layout/MenuActions";
 import { TacheForm } from "@/components/taches/TacheForm";
 import { useMembres } from "@/components/taches/creerTache";
 import { depuisQuand } from "@/components/taches/TacheLigne";
-import { texteRetour } from "@/components/taches/retour";
+import { useChangerEtat } from "@/components/taches/useChangerEtat";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { useMesTaches } from "@/components/taches/contexteTaches";
 import { useDeuxVolets } from "@/hooks/useDeuxVolets";
 import { estReferentDe, peutCocher } from "@/lib/access";
 import { cleNomEquipe } from "@/lib/equipes/table";
 import { getProfile, useProfile } from "@/lib/firebase/users";
-import { choisirEtat, deleteTache, updateTache, type TacheValues } from "@/lib/firebase/taches";
+import { deleteTache, deplacerFois, updateTache, type TacheValues } from "@/lib/firebase/taches";
 import { lignesDeTache, type Ligne } from "@/lib/taches/echeances";
-import { prevenirFait, prevenirResponsable } from "@/lib/taches/prevenir";
+import { prevenirResponsable } from "@/lib/taches/prevenir";
 import { cn } from "@/lib/utils";
-import type { EtatFois, Fois, Tache } from "@/types/tache";
+import type { Fois, Tache } from "@/types/tache";
 import { Impasse } from "@/components/layout/Impasse";
 import { TOUCHER_RANGEE } from "@/lib/toucher44";
 
@@ -58,12 +59,13 @@ function laLigne(tache: Tache, lignes: Ligne[], date: string | null): Ligne {
 export function FicheTache({ equipe, id, date, depuis }: { equipe: string; id: string; date: string | null; depuis?: string | null }) {
   const { t } = useTranslation();
   const deuxVolets = useDeuxVolets();
-  const { equipes, items, chargement, aujourdhui } = useMesTaches();
+  const { equipes, items, chargement, erreur, reload, aujourdhui } = useMesTaches();
   const item = items.find((x) => x.tache.equipe === equipe && x.tache.id === id);
   const enBackOffice = (usePathname() ?? "").startsWith("/back-office");
 
   let contenu: React.ReactNode;
   if (!equipes.includes(equipe)) contenu = <p className="text-sm text-muted-foreground">{t("taches.pasMembre")}</p>;
+  else if (!item && erreur) contenu = <EchecLecture reessayer={() => void reload()} />;
   else if (!item) contenu = chargement ? null : <Impasse icone={ListChecks} titre={t("taches.introuvable")} sortie={{ href: `${enBackOffice ? "/back-office" : ""}/taches/${equipe}`, label: t("taches.title") }} />;
   else contenu = <Fiche key={`${equipe}/${id}/${date ?? ""}`} ligne={laLigne(item.tache, lignesDeTache(item.tache, item.fois, aujourdhui), date)} toutesLesFois={item.fois} depuis={depuis} />;
 
@@ -84,13 +86,15 @@ function Fiche({ ligne, toutesLesFois, depuis }: { ligne: Ligne; toutesLesFois: 
   const { user, profile } = useProfile();
   const { reload, parNom, racine, backOffice, aujourdhui } = useMesTaches();
   const { tache, date, fois } = ligne;
-  const [modifier, setModifier] = useState(false);
+  // La tâche telle qu'elle était à l'ouverture du formulaire : seuls les champs changés depuis s'écrivent.
+  const [modifiee, setModifiee] = useState<Tache | null>(null);
+  const modifier = modifiee !== null;
   // EQ8 : gérer (modifier, supprimer) aux référents et aux admins ; cocher selon `peutCocher`.
   const gerer = estReferentDe(user, profile, tache.equipe);
   const cochable = peutCocher(user, profile, tache);
   // Lus à la première ouverture du formulaire ; le formulaire garde ceux de l'équipe.
   const membres = useMembres(modifier);
-  const [retour, setRetour] = useState("");
+  const { changer, retour, setRetour } = useChangerEtat(reload, parNom);
   // Historique (B1) : le nom de l'auteur se lit dans son profil (une lecture, profils lisibles par tout connecté).
   const [auteur, setAuteur] = useState<string | null>();
   const etat: Etat = fois?.etat ?? "afaire";
@@ -106,22 +110,25 @@ function Fiche({ ligne, toutesLesFois, depuis }: { ligne: Ligne; toutesLesFois: 
   }, [backOffice, tache.auteurUid]);
 
   async function choisir(nouvel: Etat) {
-    if (!user || !cochable || nouvel === etat) return;
-    setRetour("");
-    await choisirEtat(tache.equipe, tache.id, date, fois, nouvel === "afaire" ? null : (nouvel as EtatFois), { uid: user.uid, nom: parNom });
-    await reload(tache.equipe);
-    if (nouvel === "terminee" && tache.prevenir) {
-      setRetour(texteRetour(t, await prevenirFait(tache.equipe, tache.id, date), tache));
-    }
+    if (!cochable || nouvel === etat) return;
+    await changer(ligne, nouvel === "afaire" ? null : nouvel);
   }
 
   async function enregistrer(values: TacheValues) {
-    if (!user) return;
-    await updateTache(tache.equipe, tache.id, values);
-    setModifier(false);
+    if (!user || !modifiee) return;
+    const changes = Object.fromEntries((Object.keys(values) as (keyof TacheValues)[])
+      .filter((k) => JSON.stringify(values[k] ?? null) !== JSON.stringify(modifiee[k] ?? null))
+      .map((k) => [k, values[k]])) as Partial<TacheValues>;
+    if (Object.keys(changes).length > 0) await updateTache(tache.equipe, tache.id, changes);
+    // Une tâche unique déplacée : sa fois, nommée par sa date, la suit (comme au calendrier).
+    const commencee = toutesLesFois.find((f) => f.date === modifiee.echeance);
+    if (changes.echeance && !modifiee.repetition && !values.repetition && commencee) {
+      await deplacerFois(tache.equipe, tache.id, commencee, changes.echeance);
+    }
+    setModifiee(null);
     await reload(tache.equipe);
     // Nommé par quelqu'un d'autre : le nouveau responsable est prévenu.
-    if (values.responsableUid && values.responsableUid !== user.uid && values.responsableUid !== tache.responsableUid) {
+    if (values.responsableUid && values.responsableUid !== user.uid && values.responsableUid !== modifiee.responsableUid) {
       prevenirResponsable(tache.equipe, tache.id);
     }
   }
@@ -130,7 +137,7 @@ function Fiche({ ligne, toutesLesFois, depuis }: { ligne: Ligne; toutesLesFois: 
   // formulaire de l'App (`onDelete`) ; « ⋯ › Supprimer » la dit dans la fiche (le menu est fermé).
   async function supprimer() {
     await deleteTache(tache.equipe, tache.id, toutesLesFois);
-    setModifier(false);
+    setModifiee(null);
     await reload(tache.equipe);
     router.push(backOffice ? `${racine}/${tache.equipe}` : "/taches");
   }
@@ -184,7 +191,7 @@ function Fiche({ ligne, toutesLesFois, depuis }: { ligne: Ligne; toutesLesFois: 
   const boutonModifier = gerer && (
     <button
       type="button"
-      onClick={() => setModifier(true)}
+      onClick={() => setModifiee(tache)}
       className={cn(
         "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-transform duration-150 active:scale-[.97]",
         backOffice ? "h-9 bg-background shadow-[inset_0_0_0_1px_hsl(var(--border))] hover:bg-secondary" : "sur-gris",
@@ -204,7 +211,7 @@ function Fiche({ ligne, toutesLesFois, depuis }: { ligne: Ligne; toutesLesFois: 
 
   // En grand au Back-Office, « Modifier » remplace la fiche par le formulaire (B2).
   if (dansLeVolet && modifier) {
-    return <TacheForm enLigne open equipe={tache.equipe} initial={tache} membres={membres} onSubmit={enregistrer} onClose={() => setModifier(false)} />;
+    return <TacheForm enLigne open equipe={tache.equipe} initial={modifiee} membres={membres} onSubmit={enregistrer} onClose={() => setModifiee(null)} />;
   }
 
   return (
@@ -324,11 +331,11 @@ function Fiche({ ligne, toutesLesFois, depuis }: { ligne: Ligne; toutesLesFois: 
       {gerer && <TacheForm
         open={modifier}
         equipe={tache.equipe}
-        initial={tache}
+        initial={modifiee ?? tache}
         membres={membres}
         onSubmit={enregistrer}
         onDelete={backOffice ? undefined : supprimer}
-        onClose={() => setModifier(false)}
+        onClose={() => setModifiee(null)}
       />}
     </article>
   );

@@ -123,8 +123,7 @@ function Champs({ enLigne, equipe: equipeDepart, equipes, evenement, echeance, i
       await onSubmit({ ...v, titre: v.titre.trim(), lien: v.lien.trim(), note: v.note.trim() }, equipe);
     } catch {
       setError(t("taches.erreur"));
-    } finally {
-      setBusy(false);
+      setBusy(false); // après un succès, le formulaire se ferme ou la page change : un second toucher ferait un doublon
     }
   }
 

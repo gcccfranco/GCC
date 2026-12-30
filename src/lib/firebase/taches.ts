@@ -47,11 +47,14 @@ function fromFsFois(raw: RawDoc): Fois {
   };
 }
 
+/** Lève si la lecture échoue : une liste ratée n'est pas une liste vide. */
 async function runQuery(parent: string, collectionId: string, orderBy: string): Promise<RawDoc[]> {
-  return (await lireRequete(parent, {
+  const docs = await lireRequete(parent, {
     from: [{ collectionId }],
     orderBy: [{ field: { fieldPath: orderBy }, direction: "ASCENDING" }],
-  })) ?? [];
+  });
+  if (!docs) throw new Error(`Lecture des ${collectionId} refusée`);
+  return docs;
 }
 
 const tachePath = (equipe: string, id: string) => `equipes/${equipe}/taches/${id}`;
@@ -128,7 +131,8 @@ export async function createTache(equipe: string, values: TacheValues, auteurUid
   return ((await res.json()) as RawDoc).name.split("/").pop()!;
 }
 
-export async function updateTache(equipe: string, id: string, values: TacheValues): Promise<void> {
+/** Écrit les champs donnés, et eux seuls : ceux qu'on n'a pas touchés gardent ce qu'un autre a pu y mettre. */
+export async function updateTache(equipe: string, id: string, values: Partial<TacheValues>): Promise<void> {
   const data = { ...values, updatedAt: new Date().toISOString() } as Record<string, unknown>;
   const headers = await authHeader();
   const mask = Object.keys(data).map((k) => `updateMask.fieldPaths=${k}`).join("&");
@@ -154,36 +158,52 @@ export async function deleteTache(equipe: string, id: string, fois: Fois[]): Pro
   await remove(tachePath(equipe, id));
 }
 
-/** Écrit l'état d'une fois (document nommé par sa date). */
-async function ecrireFois(equipe: string, id: string, fois: Fois): Promise<void> {
+/** L'état d'une fois n'est plus celui que l'écran montrait : quelqu'un l'a changé entre-temps. Rien n'est écrit. */
+export class EtatChange extends Error {}
+
+/** La fois telle qu'elle est maintenant (`null` = à faire). */
+async function lireFois(equipe: string, id: string, date: string): Promise<Fois | null> {
+  const res = await fetch(`${FS_BASE}/${tachePath(equipe, id)}/fois/${date}`, { headers: await authHeader() });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Lecture d'une fois : ${res.status}`);
+  return fromFsFois((await res.json()) as RawDoc);
+}
+
+/** Écrit l'état d'une fois (document nommé par sa date). `nouvelle` : la fois n'existait pas ; si quelqu'un vient de
+ *  la créer, `EtatChange`. */
+async function ecrireFois(equipe: string, id: string, fois: Fois, nouvelle = false): Promise<void> {
   const headers = await authHeader();
-  const res = await fetch(`${FS_BASE}/${tachePath(equipe, id)}/fois/${fois.date}`, {
+  const res = await fetch(`${FS_BASE}/${tachePath(equipe, id)}/fois/${fois.date}${nouvelle ? "?currentDocument.exists=false" : ""}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", ...headers },
     // `equipe` : lot LF, LF5 (docs/spec-lectures-firestore.md), pour la requête unique des fois d'une équipe.
     body: JSON.stringify({ fields: toFsFields({ ...fois, equipe } as unknown as Record<string, unknown>) }),
   });
   viderGardesTableau(); // lot LF, docs/spec-lectures-firestore.md
+  if (nouvelle && (res.status === 409 || res.status === 400)) throw new EtatChange();
   await checkRest(res);
 }
 
 /** Cycle d'une échéance (lot 13) : À faire → En cours → Terminé → À faire, le
  *  retour à « À faire » supprimant le document. Renvoie le nouvel état (`null`
- *  = plus de document) : seul « terminee » prévient l'équipe suivante. */
+ *  = plus de document) : seul « terminee » prévient l'équipe suivante. `vue` : la fois
+ *  affichée ; si elle a changé depuis, `EtatChange` et rien n'est écrit. */
 export async function cyclerEtat(
   equipe: string,
   id: string,
   date: string,
-  fois: Fois | null,
+  vue: Fois | null,
   par: { uid: string; nom: string },
 ): Promise<EtatFois | null> {
+  const fois = await lireFois(equipe, id, date);
+  if (fois?.etat !== vue?.etat) throw new EtatChange();
   if (fois && fois.etat === "terminee") {
     await remove(`${tachePath(equipe, id)}/fois/${date}`);
     return null;
   }
   const le = new Date().toISOString();
   const etat: EtatFois = fois ? "terminee" : "encours";
-  await ecrireFois(equipe, id, { date, parUid: par.uid, parNom: par.nom, le, etat, debutLe: fois?.debutLe || le });
+  await ecrireFois(equipe, id, { date, parUid: par.uid, parNom: par.nom, le, etat, debutLe: fois?.debutLe || le }, !fois);
   return etat;
 }
 
@@ -198,27 +218,35 @@ export async function deplacerTache(equipe: string, id: string, vers: string, fo
   });
   viderGardesTableau(); // lot LF, docs/spec-lectures-firestore.md
   await checkRest(res);
-  if (fois) {
-    await ecrireFois(equipe, id, { ...fois, date: vers });
-    await remove(`${tachePath(equipe, id)}/fois/${fois.date}`);
-  }
+  if (fois) await deplacerFois(equipe, id, fois, vers);
+}
+
+/** Une tâche unique change d'échéance : sa fois, nommée par sa date, la suit. */
+export async function deplacerFois(equipe: string, id: string, fois: Fois, vers: string): Promise<void> {
+  await ecrireFois(equipe, id, { ...fois, date: vers });
+  await remove(`${tachePath(equipe, id)}/fois/${fois.date}`);
 }
 
 /** L'état choisi sur la fiche d'une tâche (lot U4 bis, B4, Q8 : état à trois positions) :
  *  « À faire » (`null`) supprime le document, les deux autres l'écrivent, la date de début
- *  gardée. Mêmes documents que `cyclerEtat`. */
+ *  gardée. Mêmes documents que `cyclerEtat`, même garde (`vue`). Rend l'état écrit, `null` s'il n'y avait
+ *  rien à écrire (déjà l'état voulu) ou si la fois est supprimée. */
 export async function choisirEtat(
   equipe: string,
   id: string,
   date: string,
-  fois: Fois | null,
+  vue: Fois | null,
   etat: EtatFois | null,
   par: { uid: string; nom: string },
-): Promise<void> {
+): Promise<EtatFois | null> {
+  const fois = await lireFois(equipe, id, date);
+  if ((fois?.etat ?? null) === etat) return null;
+  if (fois?.etat !== vue?.etat) throw new EtatChange();
   if (!etat) {
-    if (fois) await remove(`${tachePath(equipe, id)}/fois/${date}`);
-    return;
+    await remove(`${tachePath(equipe, id)}/fois/${date}`);
+    return null;
   }
   const le = new Date().toISOString();
-  await ecrireFois(equipe, id, { date, parUid: par.uid, parNom: par.nom, le, etat, debutLe: fois?.debutLe || le });
+  await ecrireFois(equipe, id, { date, parUid: par.uid, parNom: par.nom, le, etat, debutLe: fois?.debutLe || le }, !fois);
+  return etat;
 }

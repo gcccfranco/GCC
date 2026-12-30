@@ -35,7 +35,8 @@ export default function NouvelleTachePage() {
     if (!user) return;
     const id = await creerTache(e, values, user.uid);
     await reload(e);
-    router.push(`${racine}/${e}/${id}`);
+    // Une tâche répétée s'ouvre sur sa première fois : sans date, « Terminée » ferait passer la fiche à la suivante.
+    router.push(`${racine}/${e}/${id}${values.repetition ? `?date=${values.echeance}` : ""}`);
   }
 
   if (!depart) return null;

@@ -22,6 +22,7 @@ import type { Report } from "@/types/report";
 import type { SongProposal } from "@/types/songProposal";
 import { useReception } from "@/components/admin/Reception";
 import { EtatVide } from "@/components/layout/EtatVide";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { Pilules } from "@/components/layout/Onglets";
 import { useDisposition } from "@/hooks/useDisposition";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -59,7 +60,7 @@ export function ReceptionVolets() {
   // Rien à montrer (après filtre) : un seul message vide à la place des sections.
   const vide = !rec.loadingReports && !rec.loadingProposals && tous.length === 0;
   // Aucun message du tout (avant filtre) : le cadre seul, sans filtres, sur toutes les dispositions (bo-messages-planning-11).
-  const rienDuTout = !rec.loadingReports && !rec.loadingProposals && signalements.length + propositions.length === 0;
+  const rienDuTout = !rec.loadingReports && !rec.loadingProposals && !rec.echec && signalements.length + propositions.length === 0;
   const cleVide = rienDuTout || disposition === "tablette" || filtre === "tout" ? "backOffice.boE1.aucunMessage"
     : filtre === "signalements" ? "backOffice.reception.aucunSignalement" : "backOffice.reception.aucuneProposition";
 
@@ -319,7 +320,9 @@ export function ReceptionVolets() {
       obligatoire
     />
   );
-  const sections = vide ? (
+  const sections = rec.echec ? (
+    <EchecLecture reessayer={rec.relire} className={disposition === "tablette" ? "col-span-2" : undefined} />
+  ) : vide ? (
     <EtatVide compact surGris={disposition === "tablette" || (disposition === "telephone" && rienDuTout)} sansFond={disposition === "grand"} className={disposition === "tablette" ? "col-span-2" : undefined}>{t(cleVide)}</EtatVide>
   ) : (
     <>

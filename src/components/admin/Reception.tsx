@@ -3,7 +3,7 @@
 // Messages › Réception (lot U6, B2 ; bloc sorti de `admin/page.tsx`, l. 475 et 621) :
 // signalements et propositions de chants, admins seuls (règles : reports, songProposals).
 import { lienDeLaPage, origineDuSite } from "@/lib/report/lienPage";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { CheckCircle2, ChevronDown, ChevronUp, ExternalLink, FileText, Play, Trash2 } from "lucide-react";
@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Pill } from "./commun";
 import { EtatVide } from "@/components/layout/EtatVide"
+import { EchecLecture } from "@/components/layout/EchecLecture"
 
 /** Signalements et propositions de chants, avec leurs actions : lus une fois, mis à jour sur
  *  place après chaque écriture (règles : reports, songProposals, admins). Partagé par l'ancien
@@ -29,10 +30,20 @@ export function useReception() {
   const [reportBusy, setReportBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    getSongProposals().then(setProposals).finally(() => setLoadingProposals(false));
-    getReports().then(setReports).finally(() => setLoadingReports(false));
+  // Une lecture ratée ne se présente pas comme une réception vide.
+  const [echec, setEchec] = useState(false);
+
+  const lire = useCallback(() => {
+    getSongProposals().then(setProposals).catch(() => setEchec(true)).finally(() => setLoadingProposals(false));
+    getReports().then(setReports).catch(() => setEchec(true)).finally(() => setLoadingReports(false));
   }, []);
+  useEffect(lire, [lire]);
+  function relire() {
+    setEchec(false);
+    setLoadingProposals(true);
+    setLoadingReports(true);
+    lire();
+  }
 
   async function handleProposalStatus(p: SongProposal, status: SongProposal["status"]) {
     setProposalBusy(p.id);
@@ -87,7 +98,7 @@ export function useReception() {
   }
 
   return {
-    proposals, loadingProposals, proposalBusy, reports, loadingReports, reportBusy, error,
+    proposals, loadingProposals, proposalBusy, reports, loadingReports, reportBusy, error, echec, relire,
     handleProposalStatus, handleProposalDelete, handleReportStatus, handleReportDelete,
   };
 }
@@ -97,7 +108,7 @@ export function Reception({ onEnAttente }: { onEnAttente?: (n: number) => void }
   const { t, i18n } = useTranslation();
   const lieu = i18n.language === "zh-CN" ? "zh-CN" : "fr-FR";
   const {
-    proposals, loadingProposals, proposalBusy, reports, loadingReports, reportBusy, error,
+    proposals, loadingProposals, proposalBusy, reports, loadingReports, reportBusy, error, echec, relire,
     handleProposalStatus, handleProposalDelete, handleReportStatus, handleReportDelete,
   } = useReception();
   const [showResolvedReports, setShowResolvedReports] = useState(false);
@@ -116,6 +127,7 @@ export function Reception({ onEnAttente }: { onEnAttente?: (n: number) => void }
     onEnAttente?.(pendingReports.length + pendingProposals.length);
   }, [onEnAttente, pendingReports.length, pendingProposals.length]);
 
+  if (echec) return <EchecLecture reessayer={relire} />;
   return (
     <div className="space-y-5">
       {error && (

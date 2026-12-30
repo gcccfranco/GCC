@@ -8,7 +8,7 @@
 // fiche en page. Tablette portrait : « À faire pour moi » et « Les tâches des équipes » côte à côte.
 // Lot 1 du chantier « équipes et groupes » (EQ8, EQ15) : « à moi » suit `peutCocher`.
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ListChecks } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -19,7 +19,8 @@ import { Group, GroupRow } from "@/components/ui/group";
 import { TacheLigne } from "@/components/taches/TacheLigne";
 import { FicheTache } from "@/components/taches/FicheTache";
 import { FournirTaches, type Valeur } from "@/components/taches/contexteTaches";
-import { texteRetour } from "@/components/taches/retour";
+import { useChangerEtat } from "@/components/taches/useChangerEtat";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { useDisposition } from "@/hooks/useDisposition";
 import { useProfile } from "@/lib/firebase/users";
 import { droitsDesPages, equipesDesTaches } from "@/lib/access";
@@ -28,8 +29,6 @@ import { estSurLaListe } from "@/lib/deuxVolets";
 import { aFairePour, lignesDeTache, type Ligne } from "@/lib/taches/echeances";
 import { useTaches } from "@/lib/taches/useTaches";
 import { todayIso } from "@/lib/scene/dimanches";
-import { cyclerEtat } from "@/lib/firebase/taches";
-import { prevenirFait } from "@/lib/taches/prevenir";
 import { cn } from "@/lib/utils";
 import { Squelette } from "@/components/layout/Squelette";
 
@@ -48,25 +47,15 @@ export function SectionTaches({ children }: { children: React.ReactNode }) {
   const disposition = useDisposition();
   const { user, profile, loading } = useProfile();
   const equipes = useMemo(() => equipesDesTaches(user, profile), [user, profile]);
-  const { items, loading: chargement, reload } = useTaches(loading ? [] : equipes);
-  const [retour, setRetour] = useState("");
+  const { items, loading: chargement, erreur, reload } = useTaches(loading ? [] : equipes);
   const aujourdhui = todayIso();
   const parNom = profile ? `${profile.firstName} ${profile.lastName}`.trim() || profile.email : user?.email ?? "";
   const lignes = items.flatMap(({ tache, fois }) => lignesDeTache(tache, fois, aujourdhui));
   // Dans l'ordre des échéances, toutes équipes mêlées ; ce que je peux cocher (EQ15).
   const miennes = aFairePour(lignes, user, profile).sort((a, b) => a.date.localeCompare(b.date));
-  const valeur: Valeur = { equipes, items, chargement, reload, aujourdhui, parNom, racine: "/taches", backOffice: false };
+  const valeur: Valeur = { equipes, items, chargement, erreur, reload, aujourdhui, parNom, racine: "/taches", backOffice: false };
 
-  // Même cycle que la page d'une équipe : À faire → En cours → Terminé → À faire.
-  async function cocher(l: Ligne) {
-    if (!user) return;
-    setRetour("");
-    const etat = await cyclerEtat(l.tache.equipe, l.tache.id, l.date, l.fois, { uid: user.uid, nom: parNom });
-    await reload();
-    if (etat === "terminee" && l.tache.prevenir) {
-      setRetour(texteRetour(t, await prevenirFait(l.tache.equipe, l.tache.id, l.date), l.tache));
-    }
-  }
+  const { changer, retour } = useChangerEtat(reload, parNom);
 
   if (loading) return <Squelette enTete={false} className="px-4" />;
 
@@ -87,15 +76,16 @@ export function SectionTaches({ children }: { children: React.ReactNode }) {
       ) : (
         <div className="space-y-6">
           <Group title={t("taches.aFairePourMoi")} className={cn(disposition !== "grand" && "carte-groupe rounded-2xl px-4 pb-1 pt-3")}>
+            {erreur && <GroupRow><EchecLecture reessayer={() => void reload()} /></GroupRow>}
             {miennes.length === 0 ? (
-              <GroupRow>{<span className="text-muted-foreground">{t("taches.rienAFaire")}</span>}</GroupRow>
+              !erreur && <GroupRow>{<span className="text-muted-foreground">{t(chargement ? "common.loading" : "taches.rienAFaire")}</span>}</GroupRow>
             ) : (
               miennes.map((l) => (
                 <TacheLigne
                   key={`${l.tache.equipe}-${l.tache.id}-${l.date}`}
                   ligne={l}
                   equipeLabel={t(cleNomEquipe(l.tache.equipe, true))}
-                  onToggle={() => cocher(l)}
+                  onToggle={() => void changer(l)}
                   onOpen={() => router.push(adresseDeLaLigne(l))}
                   actif={estOuverte(l)}
                 />

@@ -38,7 +38,8 @@ export async function getReports(): Promise<Report[]> {
     from: [{ collectionId: "reports" }],
     orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
   });
-  return (docs ?? []).map(fromFsReport);
+  if (!docs) throw new Error("Lecture refusée"); // une lecture ratée n'est pas une réception vide
+  return docs.map(fromFsReport);
 }
 
 /** Signalements (ou propositions de chants) en attente, pour la pastille de Messages (lot U6,
