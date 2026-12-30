@@ -622,15 +622,14 @@ test.describe("C6 : glisser en vue Mois", () => {
     await glisser(page, jour(page, "2026-10-25").locator('[data-source="scene"]'), jour(page, "2026-10-11"));
     const dlg = page.getByRole("alertdialog", { name: /^Déplacer « Scène · Chant Jeunes » du dimanche 25 au dimanche 11 octobre \?$/ });
     const places = dlg.getByRole("radiogroup", { name: "Créneaux libres le dimanche 11 octobre" });
-    // Fenêtre libre 15:30 – 19:00 (AR T5b) : son début, et la même heure, cochée.
-    await expect(places.getByRole("radio")).toHaveCount(2);
-    await expect(places.getByRole("radio", { name: "15:30 – 16:30" })).not.toBeChecked();
+    // Les autres créneaux finissent à 15:30, mais le culte sinophone tient la Grande salle de 15:00 à 17:00 (audit, lot 2,
+    // n° 26) : reste la même heure, cochée.
+    await expect(places.getByRole("radio")).toHaveCount(1);
     await expect(places.getByRole("radio", { name: "17:00 – 18:00" })).toBeChecked();
-    await places.getByRole("radio", { name: "15:30 – 16:30" }).check();
     await dlg.getByRole("button", { name: "Déplacer", exact: true }).click();
     await expect(dlg).toHaveCount(0);
     expect(ecritures(db)).toMatchObject([
-      { method: "PATCH", path: "reservations/c25", data: { date: "2026-10-11", debut: "15:30", fin: "16:30" } },
+      { method: "PATCH", path: "reservations/c25", data: { date: "2026-10-11", debut: "17:00", fin: "18:00" } },
     ]);
   });
 
