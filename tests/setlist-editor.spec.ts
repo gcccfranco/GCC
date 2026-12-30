@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
-import { ajouterChant, attendreEditeur, champNotes, champPresidence, choisirTonalite, fermerFeuille } from "./helpers/editeurSetlist";
+import { ajouterChant, attendreEditeur, champNotes, champPresidence, choisirTonalite, fermerFeuille, quitterParRetour } from "./helpers/editeurSetlist";
 import { buildFormItems } from "../src/lib/setlist/formItems";
 import { buildSetlistItems } from "../src/lib/setlist/buildSetlistItems";
 import type { SetlistItem } from "../src/types/setList";
@@ -147,7 +147,7 @@ test("modification : quitter l'éditeur sans « Terminé » envoie le changement
     return route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' });
   });
   await champNotes(page).fill("Thème : la paix");
-  await page.evaluate(() => history.back());
+  await quitterParRetour(page);
   await expect.poll(() => db.doc(`setlists/${SETLIST_ID}`)?.notes).toBe("Thème : la paix");
   await expect.poll(() => notified.length).toBe(1);
   expect(notified[0]).toContain(SETLIST_ID);

@@ -26,6 +26,11 @@ dépôt privé : sa décision). Rien vers `main`. Branche `sous-domaines`.
   l'exige, pour qu'il n'entre jamais dans une liste de partitions. L'app ne les y a jamais écrits.
 - **30/12, point 5** : firebase-tools est appelé par `npx` à une version fixe (15.40.0, la dernière qui accepte Java 21
   et Node 20), sans l'ajouter aux dépendances du site.
+- **30/12, point 4** : l'éditeur n'envoie que les champs changés, avec la version lue. Si quelqu'un a changé autre chose,
+  ou ajouté des chants à la fin (l'app Musiciens le fait), tout se garde sans rien demander. S'il a changé la même chose,
+  rien ne s'écrit : bandeau « La setlist a été modifiée entre-temps », « Garder la mienne » ou « Prendre l'autre ». La
+  saisie en attente reste à l'écran et sur l'appareil, retrouvée en rouvrant l'éditeur. Raison : l'enregistrement part
+  2 s après chaque changement, une question à chaque croisement serait une gêne.
 
 ## Avancement
 - **30/12/2026, points 1 et 2** : règles modifiées, essayées dans l'émulateur (5 cas) ; phrase d'échec dans la feuille de partage (test ajouté, téléphone et tablette). **Règles à publier par Timothée.**
@@ -35,3 +40,8 @@ dépôt privé : sa décision). Rien vers `main`. Branche `sous-domaines`.
 - **30/12/2026, point 5** : `.github/workflows/regles.yml` lance `npm run test:regles` à chaque poussée sur `main` et sur
   `sous-domaines` qui touche aux règles ou au code serveur concerné (décision déléguée : la branche de travail aussi, pour
   savoir avant de publier les règles à la main).
+- **30/12/2026, point 4** : fait (`src/lib/setlist/reprise.ts`, `modifierSetlist`), vu à l'œil sur téléphone et tablette.
+  `tests/setlist-deux-personnes.spec.ts` ; douze specs voisines sur téléphone et tablette. Deux tests d'avant le lot
+  étaient rouges dans le cloud (« quitter l'éditeur… », « une privée avec équipe prévient… ») parce qu'ils sortaient du
+  site par `history.back()` : ils quittent maintenant par le bouton « Retour ». « dimanche-4 » (hauteur du champ de notes)
+  y reste rouge, avec ou sans ce lot.

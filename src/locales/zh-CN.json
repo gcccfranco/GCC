@@ -342,6 +342,12 @@
       "sectionKeyChange": "升调（{{key}}）"
     },
     "form": {
+      "conflit": {
+        "statut": "未保存",
+        "texte": "歌单刚刚被修改过。你的更改尚未保存：请选择要保留的版本。",
+        "mienne": "保留我的",
+        "autre": "使用对方的"
+      },
       "titleNew": "新建歌单",
       "titleEdit": "编辑歌单",
       "infoSection": "基本信息",

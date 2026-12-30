@@ -191,7 +191,7 @@ test.describe("partage : règles Firestore (texte)", () => {
 
 import type { Page } from "@playwright/test";
 import { signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
-import { ajouterChant, attendreEditeur, champPresidence, choisirTonalite, fermerFeuille, volet } from "./helpers/editeurSetlist";
+import { ajouterChant, attendreEditeur, champPresidence, choisirTonalite, fermerFeuille, volet, quitterParRetour } from "./helpers/editeurSetlist";
 import { interdireDialoguesNatifs, verifierSansDebordement } from "./helpers/agencement";
 
 const fp = (p: UserProfile): FakeProfile => ({
@@ -338,7 +338,7 @@ test.describe("partage : l'éditeur", () => {
     await attendreEditeur(page, "Abba Père");
     await choisirTonalite(page, "Abba Père", "B");
     await expect.poll(() => ecritures(db, CHEMIN).length, { timeout: 10_000 }).toBeGreaterThan(0);
-    await page.evaluate(() => history.back());
+    await quitterParRetour(page);
     await expect.poll(() => appels.length).toBe(1);
     expect(appels[0]).toContain(ID);
     // Privée sans équipe (celle de Joël) : aucun appel.
@@ -346,7 +346,7 @@ test.describe("partage : l'éditeur", () => {
     await attendreEditeur(page, "Abba Père");
     await choisirTonalite(page, "Abba Père", "B");
     await expect.poll(() => ecritures(db, "setlists/sl-seule").length, { timeout: 10_000 }).toBeGreaterThan(0);
-    await page.evaluate(() => history.back());
+    await quitterParRetour(page);
     await page.waitForTimeout(1_500);
     expect(appels).toHaveLength(1);
   });

@@ -21,7 +21,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { getSetlist, getSetlistOuCopie, lireCopieDuCompte, deleteSetlist, mettreALaCorbeille, duplicateSetlist, updateSetlist, authHeader, getSetlistsFrom } from "@/lib/firebase/setlists";
+import { getSetlistAvecVersion, getSetlistOuCopie, SetlistModifiee, lireCopieDuCompte, deleteSetlist, mettreALaCorbeille, duplicateSetlist, updateSetlist, authHeader, getSetlistsFrom } from "@/lib/firebase/setlists";
 import type { FSSetlist } from "@/types/setList";
 import { RELIRE_PROFIL, useProfile } from "@/lib/firebase/users";
 import { ecrireCopie, listerCopies } from "@/lib/setlist/copieHorsLigne";
@@ -1300,8 +1300,11 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     setSavingLine(true);
     try {
       let base = setlist;
+      let version: string | null = null;
       try {
-        const fresh = await getSetlist(id);
+        const lu = await getSetlistAvecVersion(id);
+        const fresh = lu?.setlist;
+        version = lu?.version ?? null;
         if (fresh) {
           const local = setlist.items[itemIndex];
           const remote = fresh.items[itemIndex];
@@ -1332,7 +1335,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
         else rest.contentOverride = override;
         return rest;
       });
-      await updateSetlist(id, { items });
+      await updateSetlist(id, { items }, version);
       setSetlist({ ...base, items });
       setEditTarget(null);
       const author = historyAuthor(profile);
@@ -1342,7 +1345,11 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
         setHistoryVersion((v) => v + 1);
       }
       return true;
-    } catch {
+    } catch (e) {
+      if (e instanceof SetlistModifiee) {
+        flashFeedback(t("setlists.contentEdit.conflict", { defaultValue: "La setlist a été modifiée entre-temps — vérifie puis réessaie." }));
+        return false;
+      }
       flashFeedback(t("setlists.contentEdit.saveError", { defaultValue: "Échec de l'enregistrement — réessaie." }));
       return false;
     } finally {

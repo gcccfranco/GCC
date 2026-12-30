@@ -9,6 +9,8 @@ import {
   ALL_CATEGORIES,
   authHeader,
   createSetlist,
+  getSetlistAvecVersion,
+  SetlistModifiee,
   updateSetlist,
   deleteSetlist,
 } from "@/lib/firebase/setlists";
@@ -29,8 +31,11 @@ import {
   isFormFusion,
   insererA,
   isFormTransition,
+  buildFormItems,
   makeDefaultSections,
 } from "@/lib/setlist/formItems";
+import { champsChanges, garderSaisie, oublierSaisie, reprendre, type Champs, type SaisieGardee } from "@/lib/setlist/reprise";
+import { Bandeau } from "@/components/layout/Bandeau";
 import { buildSetlistItems, detectSetlistLanguage } from "@/lib/setlist/buildSetlistItems";
 import { historyAuthor, recordCreation, recordHistory, type HistoryPass } from "@/lib/firebase/setlistHistory";
 import type { SectionsOf } from "@/lib/setlist/history";
@@ -62,6 +67,11 @@ export interface SetlistFormInitial {
   /** Setlist d'un passage de fête (docs/spec-chants-fetes.md) : ses droits ne sont pas ceux d'une setlist ordinaire. */
   fete?: FSSetlist["fete"];
   items: FormListItem[];
+  /** La setlist telle que lue en base, et sa version : ce que l'enregistrement compare avant d'écrire. */
+  lue: FSSetlist;
+  version: string | null;
+  /** Saisie d'une visite précédente, encore en attente d'un choix (les champs ci-dessus en viennent). */
+  reprise?: SaisieGardee;
 }
 
 interface SetlistFormProps {
@@ -76,6 +86,8 @@ interface SetlistFormProps {
   prefill?: Preremplissage;
   /** Mode modification d'une setlist de fête : le passage, pour l'en-tête (docs/spec-chants-fetes.md, CF19). */
   contexteFete?: ContexteFeteEditeur;
+  /** « Prendre l'autre version » (mode modification) : relire la setlist et repartir d'elle. */
+  onRecharger?: () => void;
 }
 
 /** Titre automatique « Catégorie JJ/MM [Soir] » (éditable). */
@@ -102,7 +114,7 @@ async function notifySetlistReady(setlistId: string): Promise<void> {
   }
 }
 
-export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexteFete }: SetlistFormProps) {
+export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexteFete, onRecharger }: SetlistFormProps) {
   // Ordinateur et tablette en paysage : la piste 2 en deux colonnes (lot U5 bis, T3) ;
   // téléphone et tablette en portrait : la liste en grand et des feuilles (T4).
   const deuxColonnes = useEditeurDeuxColonnes();
@@ -159,6 +171,8 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
   const [autoSaving, setAutoSaving] = useState(false);
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const [autoSaveError, setAutoSaveError] = useState(false);
+  // Quelqu'un d'autre a changé la même chose : la saisie attend un choix, plus rien ne s'écrit.
+  const [conflit, setConflit] = useState(false);
   const autoSaveIdRef = useRef<string | null>(null);
   useInsertionEffect(() => { autoSaveIdRef.current = autoSaveId; });
   // Id réellement publié (clic « Publier ») — distingue un brouillon publié d'un abandonné.
@@ -370,30 +384,83 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
   }, []);
 
   // Modification : état enregistré (au montage, celui qui a été chargé).
-  const savedJsonRef = useRef(payloadJson);
+  const [depart] = useState(() => (initial?.reprise ? JSON.stringify(initial.reprise.enregistre) : payloadJson));
+  const savedJsonRef = useRef(depart);
   const savedOnceRef = useRef(false);
   // Historique : le passage part de l'état chargé, écrit dans le format de
   // l'éditeur (comparer au document brut ferait apparaître de faux changements).
   const historyPassRef = useRef<HistoryPass | null>(null);
-  const baselineJsonRef = useRef(payloadJson);
+  const baselineJsonRef = useRef(depart);
   // Sections des chants (avant / après des structures), à jour des chants reçus.
   const sectionsOfRef = useRef<SectionsOf>(() => undefined);
+  const songsRef = useRef(songs);
   useEffect(() => {
+    songsRef.current = songs;
     sectionsOfRef.current = (slug) => songs.find((s) => s.slug === slug)?.sections;
   });
+
+  // Deux personnes sur la même setlist (src/lib/setlist/reprise.ts). `distantRef` : la setlist en base, à la dernière
+  // lecture ou écriture, et sa version. `connuRef` : l'état d'où part la saisie. `tenteRef` : un envoi dont la réponse
+  // s'est peut-être perdue, qui n'est donc pas le changement d'un autre.
+  const distantRef = useRef<{ champs: Champs; version: string | null }>({ champs: initial?.lue ?? {}, version: initial?.version ?? null });
+  const connuRef = useRef<Champs>(initial?.reprise?.connu ?? initial?.lue ?? {});
+  const tenteRef = useRef<Champs>({});
+  const conflitRef = useRef(false);
+  const abandonRef = useRef(false);
+  const uid = user?.uid;
 
   // Les enregistrements se suivent : un envoi plus ancien ne peut pas arriver après un plus récent.
   const saveChainRef = useRef<Promise<void>>(Promise.resolve());
 
-  /** Envoie l'état courant s'il diffère de l'enregistré (modification seulement). */
+  /** Envoie ce qui a changé depuis le dernier enregistrement (modification seulement). */
   const saveEdit = useCallback(() => {
     saveChainRef.current = saveChainRef.current.then(async () => {
       const { json, valid, payload: next } = latestRef.current;
-      if (!isEdit || !setlistId || !valid || json === savedJsonRef.current) return;
+      if (!isEdit || !setlistId || abandonRef.current || json === savedJsonRef.current) return;
+      const enregistre = JSON.parse(savedJsonRef.current) as Champs;
+      /** La saisie reste à l'écran, et sur l'appareil si la page se ferme. */
+      const attendre = () => {
+        if (uid) garderSaisie(uid, setlistId, { saisie: next, enregistre, connu: connuRef.current });
+      };
+      if (conflitRef.current) { attendre(); return; }
+      if (!valid) return;
       setAutoSaving(true);
       try {
-        await updateSetlist(setlistId, { ...next, isDraft: false });
-        savedJsonRef.current = json;
+        const envoi: Champs = { ...champsChanges(next, enregistre), isDraft: false };
+        const ajoutes: FormListItem[] = [];
+        for (let essai = 1; ; essai++) {
+          const { champs: distant, version } = distantRef.current;
+          const r = reprendre(envoi, distant, connuRef.current, tenteRef.current);
+          const formes = r ? buildFormItems(r.ajouts, Object.fromEntries(songsRef.current.map((x) => [x.slug, x]))) : [];
+          if (!r || formes.length !== r.ajouts.length) {
+            conflitRef.current = true;
+            setConflit(true);
+            attendre();
+            return;
+          }
+          if (formes.length) {
+            // Des chants ajoutés à la fin par quelqu'un d'autre : à la suite des miens.
+            const miens = envoi.items ?? [];
+            envoi.items = [...miens, ...buildSetlistItems(formes).map((it, k) => ({ ...it, position: miens.length + k + 1 }))];
+            connuRef.current = { ...connuRef.current, items: distant.items };
+            ajoutes.push(...formes);
+          }
+          tenteRef.current = { ...tenteRef.current, ...envoi };
+          try {
+            const nouvelle = await updateSetlist(setlistId, envoi, version);
+            distantRef.current = { champs: { ...distant, ...envoi }, version: nouvelle };
+            break;
+          } catch (e) {
+            if (!(e instanceof SetlistModifiee) || essai >= 4) throw e;
+            const lu = await getSetlistAvecVersion(setlistId);
+            if (!lu) throw e;
+            distantRef.current = { champs: lu.setlist, version: lu.version };
+          }
+        }
+        connuRef.current = { ...connuRef.current, ...envoi };
+        tenteRef.current = {};
+        if (uid) oublierSaisie(uid, setlistId);
+        savedJsonRef.current = ajoutes.length ? JSON.stringify({ ...next, items: envoi.items }) : json;
         savedOnceRef.current = true;
         setLastSaved(new Date());
         setAutoSaveError(false);
@@ -402,6 +469,14 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
           historyPassRef.current ??= { setlistId, author, baseline: JSON.parse(baselineJsonRef.current) };
           await recordHistory(historyPassRef.current, next, sectionsOfRef.current);
         }
+        if (ajoutes.length) {
+          // L'historique ne met pas ces chants à mon nom.
+          const etat = { ...historyPassRef.current?.baseline ?? JSON.parse(baselineJsonRef.current) };
+          etat.items = [...etat.items, ...(envoi.items ?? []).slice(-ajoutes.length)];
+          baselineJsonRef.current = JSON.stringify(etat);
+          if (historyPassRef.current) historyPassRef.current.baseline = etat;
+          setItems((prev) => [...prev, ...ajoutes]);
+        }
       } catch {
         setAutoSaveError(true);
       } finally {
@@ -409,7 +484,22 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
       }
     });
     return saveChainRef.current;
-  }, [isEdit, setlistId]);
+  }, [isEdit, setlistId, uid]);
+
+  /** « Garder la mienne » : ma saisie remplace, pour les champs que j'ai changés, ce qui est en base. */
+  function garderLaMienne() {
+    connuRef.current = distantRef.current.champs;
+    conflitRef.current = false;
+    setConflit(false);
+    void saveEdit();
+  }
+
+  /** « Prendre l'autre » : ma saisie est abandonnée, la page repart de la base. */
+  function prendreLAutre() {
+    abandonRef.current = true;
+    if (uid && setlistId) oublierSaisie(uid, setlistId);
+    onRecharger?.();
+  }
 
   useEffect(() => {
     if (!isEdit || invalidReason || payloadJson === savedJsonRef.current) return;
@@ -422,7 +512,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
   useEffect(() => {
     if (!isEdit) return;
     const warn = (e: BeforeUnloadEvent) => {
-      if (latestRef.current.valid && latestRef.current.json !== savedJsonRef.current) e.preventDefault();
+      if (!abandonRef.current && latestRef.current.valid && latestRef.current.json !== savedJsonRef.current) e.preventDefault();
     };
     window.addEventListener("beforeunload", warn);
     return () => {
@@ -438,6 +528,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
 
   async function finishEdit() {
     await saveEdit();
+    if (conflitRef.current) return; // le choix d'abord : le bandeau est au-dessus du bouton
     router.push(contexteFete?.depuisFete ? `/evenements/scene/${contexteFete.fete}` : `/setlists/${setlistId}`);
   }
 
@@ -578,6 +669,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
       const reason = invalidReason.charAt(0).toLowerCase() + invalidReason.slice(1);
       return <span className="text-destructive">{t("setlists.form.notSaved", { reason })}</span>;
     }
+    if (conflit) return <span className="text-destructive">{t("setlists.form.conflit.statut")}</span>;
     if (autoSaving) return <span className="animate-pulse">{t("setlists.form.autoSaving")}</span>;
     if (autoSaveError) return <span className="text-destructive">{t("setlists.form.errorSaveDefault")}</span>;
     if (!lastSaved) return null;
@@ -648,6 +740,15 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
       onDragEnd: handleDragEnd,
     },
     statut: saveStatus(),
+    alerte: conflit ? (
+      <Bandeau ton="alerte" role="alert" testId="setlist-conflit">
+        <p>{t("setlists.form.conflit.texte")}</p>
+        <div className="mt-1 flex flex-wrap gap-x-5">
+          <button type="button" onClick={garderLaMienne} className="min-h-11 font-semibold underline underline-offset-4">{t("setlists.form.conflit.mienne")}</button>
+          <button type="button" onClick={prendreLAutre} className="min-h-11 font-semibold underline underline-offset-4">{t("setlists.form.conflit.autre")}</button>
+        </div>
+      </Bandeau>
+    ) : null,
     saving,
     onPublier: () => void publish(),
     onTerminer: () => void finishEdit(),

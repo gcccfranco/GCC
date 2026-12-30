@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { useProfile } from "@/lib/firebase/users";
-import { createSetlist, getMySetlists, getSetlist, getSetlists, getSetlistsFrom, updateSetlist } from "@/lib/firebase/setlists";
+import { createSetlist, getMySetlists, getSetlist, getSetlists, getSetlistsFrom, modifierSetlist, updateSetlist } from "@/lib/firebase/setlists";
 import { canEditSetlist, canSeeSetlist, creatableCategories } from "@/lib/access";
 import { datesServies, loadPlanningData } from "@/lib/planning/names";
 import { aujourdhuiLocal } from "@/lib/setlist/liste";
@@ -97,17 +97,16 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, aAjou
   // l'ouverture du panneau (ce qu'un autre y a ajouté entre-temps reste). `null` : rien à écrire, la copie est rafraîchie.
   const ecrire = useCallback(async (s: FSSetlist, data: Partial<FSSetlist> | ((frais: FSSetlist) => Partial<FSSetlist> | null)) => {
     setEcriture("enCours");
+    let maj: FSSetlist;
     try {
       if (typeof data === "function") {
-        const frais = await getSetlist(s.id);
-        if (!frais) throw new Error("setlist introuvable");
-        const calcule = data(frais);
-        if (!calcule) { setOuverte(frais); setEcriture(""); return false; }
-        s = frais;
-        data = calcule;
+        const { setlist, ecrit } = await modifierSetlist(s.id, data);
+        if (!ecrit) { setOuverte(setlist); setEcriture(""); return false; }
+        maj = setlist;
+      } else {
+        await updateSetlist(s.id, data);
+        maj = { ...s, ...data };
       }
-      await updateSetlist(s.id, data);
-      const maj = { ...s, ...data };
       setOuverte(maj);
       setListes((l) => l && (Object.fromEntries(DOSSIERS.map((d) => [d, l[d].map((x) => (x.id === s.id ? maj : x))])) as Record<Dossier, FSSetlist[]>));
       setEcriture("");

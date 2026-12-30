@@ -343,6 +343,12 @@
       "sectionKeyChange": "Modulation ({{key}})"
     },
     "form": {
+      "conflit": {
+        "statut": "Pas enregistré",
+        "texte": "La setlist a été modifiée entre-temps. Tes changements ne sont pas encore enregistrés : choisis la version à garder.",
+        "mienne": "Garder la mienne",
+        "autre": "Prendre l'autre"
+      },
       "titleNew": "Nouvelle setlist",
       "titleEdit": "Modifier la setlist",
       "infoSection": "Informations",

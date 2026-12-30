@@ -107,7 +107,7 @@ export function fromFsValue(v: unknown): unknown {
   return null;
 }
 
-export type RawDoc = { name: string; fields: Record<string, unknown>; createTime?: string };
+export type RawDoc = { name: string; fields: Record<string, unknown>; createTime?: string; updateTime?: string };
 
 function fromFsDoc(raw: RawDoc): FSSetlist {
   const id = raw.name.split("/").pop()!;
@@ -414,6 +414,12 @@ class ErreurReseau extends Error {}
 const DELAI_LECTURE_MS = 10_000;
 
 export async function getSetlist(id: string): Promise<FSSetlist | null> {
+  return (await getSetlistAvecVersion(id))?.setlist ?? null;
+}
+
+/** La setlist et sa version (`updateTime`), à rendre à `updateSetlist` pour ne pas écrire par-dessus un changement
+ *  fait ailleurs entre-temps. */
+export async function getSetlistAvecVersion(id: string): Promise<{ setlist: FSSetlist; version: string | null } | null> {
   let res: Response;
   try {
     const headers = await withTimeout(authHeader(), DELAI_LECTURE_MS, "Délai dépassé (jeton)");
@@ -429,7 +435,7 @@ export async function getSetlist(id: string): Promise<FSSetlist | null> {
   await checkRest(res);
   const raw = await res.json() as RawDoc;
   const setlist = fromFsDoc(raw);
-  return sansFetes(setlist) && horsCorbeille(setlist) ? setlist : null;
+  return sansFetes(setlist) && horsCorbeille(setlist) ? { setlist, version: raw.updateTime ?? null } : null;
 }
 
 /** Lecture de la page d'une setlist (D1, décision C2) : si la lecture échoue par le réseau, sert la copie
@@ -487,10 +493,20 @@ export async function createSetlist(
   return doc.name.split("/").pop()!;
 }
 
+/** La setlist a changé en base depuis la version donnée à `updateSetlist` : rien n'a été écrit. */
+export class SetlistModifiee extends Error {
+  constructor() {
+    super("Setlist modifiée entre-temps");
+  }
+}
+
+/** Écrit les champs donnés, eux seuls. Avec `version` (`getSetlistAvecVersion`), seulement si la setlist n'a pas changé
+ *  depuis : sinon `SetlistModifiee`. Rend la nouvelle version. */
 export async function updateSetlist(
   id: string,
-  data: Partial<Omit<FSSetlist, "id" | "createdAt">>
-): Promise<void> {
+  data: Partial<Omit<FSSetlist, "id" | "createdAt">>,
+  version?: string | null,
+): Promise<string | null> {
   const headers = await authHeader();
   const fields = {
     ...toFsFields(data as Record<string, unknown>),
@@ -501,8 +517,9 @@ export async function updateSetlist(
   const mask = [...Object.keys(data), "updatedAt", "majLe"]
     .map((f) => `updateMask.fieldPaths=${encodeURIComponent(f)}`)
     .join("&");
+  const precondition = version ? `&currentDocument.updateTime=${encodeURIComponent(version)}` : "";
   const res = await withTimeout(
-    fetch(`${FS_BASE}/setlists/${id}?${mask}`, {
+    fetch(`${FS_BASE}/setlists/${id}?${mask}${precondition}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify({ name: docName, fields }),
@@ -512,7 +529,33 @@ export async function updateSetlist(
   );
 
   viderCacheSetlists(); // même en cas d'échec : l'écriture a pu passer
+  if (version && (res.status === 400 || res.status === 409)) {
+    const json = (await res.clone().json().catch(() => ({}))) as { error?: { status?: string } };
+    if (res.status === 409 || json.error?.status === "FAILED_PRECONDITION") throw new SetlistModifiee();
+  }
   await checkRest(res);
+  return ((await res.json().catch(() => ({}))) as { updateTime?: string }).updateTime ?? null;
+}
+
+/** Relit la setlist, calcule ce qu'il faut écrire et l'écrit sur cette version-là ; changée entre la lecture et
+ *  l'écriture, elle est relue et recalculée (trois fois au plus). `calcul` rend `null` : rien à écrire. Rend la setlist
+ *  lue, avec ce qui a été écrit. Lève si elle manque. */
+export async function modifierSetlist(
+  id: string,
+  calcul: (frais: FSSetlist) => Partial<Omit<FSSetlist, "id" | "createdAt">> | null,
+): Promise<{ setlist: FSSetlist; ecrit: boolean }> {
+  for (let essai = 1; ; essai++) {
+    const lu = await getSetlistAvecVersion(id);
+    if (!lu) throw new Error("setlist introuvable");
+    const data = calcul(lu.setlist);
+    if (!data) return { setlist: lu.setlist, ecrit: false };
+    try {
+      await updateSetlist(id, data, lu.version);
+      return { setlist: { ...lu.setlist, ...data }, ecrit: true };
+    } catch (e) {
+      if (!(e instanceof SetlistModifiee) || essai >= 3) throw e;
+    }
+  }
 }
 
 const MASQUE_CORBEILLE = ["supprimeeLe", "supprimeePar", "majLe"]

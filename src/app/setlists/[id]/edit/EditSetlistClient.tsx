@@ -4,7 +4,7 @@ import { langueCourte } from "@/lib/utils/formatDate";
 import { useState, useEffect } from "react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { getSetlist } from "@/lib/firebase/setlists";
+import { getSetlistAvecVersion } from "@/lib/firebase/setlists";
 import type { FSSetlist } from "@/types/setList";
 import { chargerIndexChants } from "@/hooks/useSongsIndex";
 import { getProgramme } from "@/lib/firebase/programmes";
@@ -15,6 +15,7 @@ import { useProfile } from "@/lib/firebase/users";
 import { canEditSetlist } from "@/lib/access";
 import { useTranslation } from "react-i18next";
 import type { SongIndexEntry } from "@/types/song";
+import { lireSaisie } from "@/lib/setlist/reprise";
 import { buildFormItems } from "@/lib/setlist/formItems";
 import { SetlistForm, type SetlistFormInitial } from "@/components/setlists/SetlistForm";
 import type { ContexteFeteEditeur } from "@/components/setlists/editeur/EnTeteEditeur";
@@ -32,20 +33,28 @@ export function EditSetlistClient() {
   const [songs, setSongs] = useState<SongIndexEntry[]>([]);
   const [setlist, setSetlist] = useState<FSSetlist | null>(null);
   const [initial, setInitial] = useState<SetlistFormInitial | null>(null);
+  const [lecture, setLecture] = useState(0);
   const [programme, setProgramme] = useState<Programme | null | undefined>(undefined);
 
   useEffect(() => {
     if (authLoading || !user) return;
     Promise.all([
-      getSetlist(id),
+      getSetlistAvecVersion(id),
       chargerIndexChants().then((songs) => ({ songs })),
-    ]).then(async ([sl, indexData]) => {
-      if (!sl) { router.push("/setlists"); return; }
+    ]).then(async ([lu, indexData]) => {
+      if (!lu) { router.push("/setlists"); return; }
+      const lue = lu.setlist;
+      // Une saisie qui attendait un choix (quelqu'un d'autre avait changé la même chose) : l'éditeur la remontre.
+      const reprise = lireSaisie(user.uid, id) ?? undefined;
+      const sl: FSSetlist = { ...lue, ...reprise?.saisie };
       const songsMap: Record<string, SongIndexEntry> = {};
       for (const s of (indexData.songs ?? [])) songsMap[s.slug] = s;
       setSongs(indexData.songs ?? []);
-      setSetlist(sl);
+      setSetlist(lue);
       setInitial({
+        lue,
+        version: lu.version,
+        reprise,
         title: sl.title,
         date: sl.date,
         leader: sl.leader,
@@ -62,7 +71,7 @@ export function EditSetlistClient() {
       });
       if (sl.fete) setProgramme(await getProgramme(sl.fete.programme).catch(() => null));
     });
-  }, [id, router, authLoading, user]);
+  }, [id, router, authLoading, user, lecture]);
 
   if (!authLoading && !user) {
     return (
@@ -106,5 +115,5 @@ export function EditSetlistClient() {
     depuisFete,
   };
 
-  return <SetlistForm mode="edit" setlistId={id} songs={songs} initial={initial} contexteFete={contexteFete} />;
+  return <SetlistForm key={lecture} mode="edit" setlistId={id} songs={songs} initial={initial} contexteFete={contexteFete} onRecharger={() => { setInitial(null); setLecture((n) => n + 1); }} />;
 }
