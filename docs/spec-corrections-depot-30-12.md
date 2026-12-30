@@ -31,6 +31,9 @@ dépôt privé : sa décision). Rien vers `main`. Branche `sous-domaines`.
   rien ne s'écrit : bandeau « La setlist a été modifiée entre-temps », « Garder la mienne » ou « Prendre l'autre ». La
   saisie en attente reste à l'écran et sur l'appareil, retrouvée en rouvrant l'éditeur. Raison : l'enregistrement part
   2 s après chaque changement, une question à chaque croisement serait une gêne.
+- **30/12, point 7** : `engines.node` à `24.x` (Firebase 13.5 demande Node 24.12, firebase-admin 14 Node 22) : Vercel et
+  GitHub construisent donc avec Node 24. Next 16.4.6 et non 16.5 : la spec A9 demande 16.4.x, et `npm audit` est à zéro.
+  `agentRules: false` : sans cela, `next dev` écrit un `AGENTS.md` à la racine à chaque démarrage.
 
 ## Index à créer (point 3)
 
@@ -67,3 +70,6 @@ nouvelle lecture au chargement suivant leur création (quelques minutes).
   les champs que j'ai changés ; un chant ajouté par quelqu'un d'autre entre au formulaire dès qu'il est vu, donc un envoi
   raté ne le perd plus. Une saisie reprise d'une visite précédente dit son jour, et se compare dès l'ouverture (décision
   déléguée : pas de limite d'âge, une saisie ne se jette pas sans le demander).
+- **30/12/2026, point 7** : Next 16.2.6 → 16.4.6, firebase 12.13 → 13.5.1, firebase-admin 13.10 → 14.7.0, puis
+  `npm audit fix` : **38 alertes avant (3 critiques), 0 après**. Sous Node 24 : build de production, lint, tsc et
+  `npm run test:regles` (23 sur 23) passent.
