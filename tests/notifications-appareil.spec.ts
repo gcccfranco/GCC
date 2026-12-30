@@ -8,14 +8,9 @@ import { signInAs, type FakeProfile } from "./helpers/fakeSession";
 
 const ODILE: FakeProfile = { uid: "u-odile", email: "odile@example.com", firstName: "Odile", lastName: "Varenne", planningName: "Odile V." };
 
-/** Un navigateur abonné (l'abonnement vit dans le stockage de la page), et un service worker qu'on fait parler. */
-async function appareil(page: Page, compte: string | null) {
-  await page.addInitScript((compte) => {
-    if (!localStorage.getItem("test:pose")) {
-      localStorage.setItem("test:pose", "1");
-      localStorage.setItem("test:adresse", "https://push.example.com/ancienne");
-      if (compte) localStorage.setItem("pushCompte", compte);
-    }
+/** Un navigateur qui sait s'abonner (l'abonnement vit dans le stockage de la page), et un service worker qu'on fait parler. */
+async function appareil(page: Page) {
+  await page.addInitScript(() => {
     const sub = () => {
       const endpoint = localStorage.getItem("test:adresse");
       return endpoint && {
@@ -29,15 +24,24 @@ async function appareil(page: Page, compte: string | null) {
     Object.defineProperty(Navigator.prototype, "standalone", { configurable: true, get: () => true });
     Object.defineProperty(window, "PushManager", { configurable: true, value: function PushManager() {} });
     Object.defineProperty(window, "Notification", { configurable: true, value: Object.assign(function Notification() {}, { permission: "granted", requestPermission: async () => "granted" }) });
+  });
+}
+/** L'appareil est déjà abonné, pour `compte` (null : d'avant cette marque) ; la page se recharge ainsi. */
+async function dejaAbonne(page: Page, compte: string | null) {
+  await page.evaluate((compte) => {
+    localStorage.setItem("test:adresse", "https://push.example.com/ancienne");
+    if (compte) localStorage.setItem("pushCompte", compte); else localStorage.removeItem("pushCompte");
   }, compte);
+  await page.reload();
 }
 const abonnements = (db: { list(c: string): string[] }) => db.list("pushSubscriptions");
 const interrupteur = (page: Page) => page.getByRole("switch", { name: "Notifications", exact: true });
 const ouvrirReglages = (page: Page) => page.getByRole("region", { name: "Réglages" }).getByRole("button", { name: /Notifications/ }).click();
 
 test("se déconnecter désabonne l'appareil et retire son abonnement", async ({ page }) => {
-  await appareil(page, ODILE.uid);
+  await appareil(page);
   const db = await signInAs(page, ODILE, {}, "/moi");
+  await dejaAbonne(page, ODILE.uid);
   await ouvrirReglages(page);
   await expect(interrupteur(page)).toBeChecked();
   await page.keyboard.press("Escape");
@@ -46,17 +50,44 @@ test("se déconnecter désabonne l'appareil et retire son abonnement", async ({ 
   expect(await page.evaluate(() => [localStorage.getItem("test:adresse"), localStorage.getItem("pushCompte")])).toEqual([null, null]);
 });
 
-test("un appareil abonné pour un autre compte n'est pas « activé » ; l'activer prend une adresse neuve", async ({ page }) => {
-  await appareil(page, "u-autre");
+test("un abonnement resté d'un autre compte est retiré ; l'activer prend une adresse neuve", async ({ page }) => {
+  await appareil(page);
   const db = await signInAs(page, ODILE, {}, "/moi");
+  await dejaAbonne(page, "u-autre");
+  await expect.poll(() => page.evaluate(() => [localStorage.getItem("test:adresse"), localStorage.getItem("pushCompte")])).toEqual([null, null]);
   await ouvrirReglages(page);
-  await expect(interrupteur(page)).toBeVisible();
   await expect(interrupteur(page)).not.toBeChecked();
   await interrupteur(page).click();
   await expect(interrupteur(page)).toBeChecked();
   await expect.poll(() => abonnements(db).length).toBe(1);
   expect(db.doc(abonnements(db)[0])?.endpoint).toBe("https://push.example.com/neuve");
   expect(await page.evaluate(() => localStorage.getItem("pushCompte"))).toBe(ODILE.uid);
+});
+
+test("un abonnement d'avant la marque : la base dit s'il est à ce compte", async ({ page }) => {
+  await appareil(page);
+  const db = await signInAs(page, ODILE, {}, "/moi");
+  await dejaAbonne(page, null);
+  await ouvrirReglages(page);
+  await expect(interrupteur(page)).toBeVisible();
+  await expect(interrupteur(page)).not.toBeChecked();
+  // Le même appareil, inscrit dans la base pour ce compte.
+  const id = await page.evaluate(async () => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("https://push.example.com/ancienne")))].map((b) => b.toString(16).padStart(2, "0")).join(""));
+  db.set(`pushSubscriptions/${ODILE.uid}__${id}`, { uid: ODILE.uid, endpoint: "https://push.example.com/ancienne" });
+  await page.reload();
+  await ouvrirReglages(page);
+  await expect(interrupteur(page)).toBeChecked();
+  expect(await page.evaluate(() => localStorage.getItem("pushCompte"))).toBe(ODILE.uid);
+});
+
+test("retrait de l'abonnement sans réponse : la déconnexion se fait quand même", async ({ page }) => {
+  await appareil(page);
+  await signInAs(page, ODILE, {}, "/moi");
+  await dejaAbonne(page, ODILE.uid);
+  await page.route(/pushSubscriptions/, () => {});
+  await page.getByRole("button", { name: "Déconnexion" }).filter({ visible: true }).last().click();
+  await expect(page.getByRole("button", { name: "Déconnexion" })).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("test:adresse"))).toBeNull();
 });
 
 test("langue touchée deux fois de suite, réseau lent : la dernière écrite est celle de l'écran", async ({ page }) => {
@@ -78,8 +109,9 @@ test("langue touchée deux fois de suite, réseau lent : la dernière écrite es
 });
 
 test("notification touchée pendant une saisie : la page demande avant de partir ; sans saisie, elle y va", async ({ page }) => {
-  await appareil(page, ODILE.uid);
+  await appareil(page);
   await signInAs(page, ODILE, {}, "/moi");
+  await dejaAbonne(page, ODILE.uid);
   const toucher = () => page.evaluate(() => new Promise<string>((ok) => {
     const canal = new MessageChannel();
     canal.port1.onmessage = (e) => ok(e.data);

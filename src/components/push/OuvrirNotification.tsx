@@ -23,11 +23,18 @@ export function OuvrirNotification() {
 
   useEffect(() => {
     const noter = (e: FocusEvent) => {
+      for (const c of champs.current.keys()) if (!c.isConnected) champs.current.delete(c);
       const champ = champEcrit(e.target);
       if (champ && !champs.current.has(champ)) champs.current.set(champ, champ.value);
     };
+    // Un formulaire envoyé n'est plus une saisie en cours.
+    const envoye = () => champs.current.clear();
     document.addEventListener("focusin", noter);
-    return () => document.removeEventListener("focusin", noter);
+    document.addEventListener("submit", envoye);
+    return () => {
+      document.removeEventListener("focusin", noter);
+      document.removeEventListener("submit", envoye);
+    };
   }, []);
 
   useEffect(() => {

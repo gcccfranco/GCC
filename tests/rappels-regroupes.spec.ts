@@ -90,16 +90,20 @@ test("après rechargement, un vrai changement de langue est écrit, et la garde 
   await page.reload();
   // Touché avant que la page réponde, le bouton ne fait rien : on touche jusqu'à voir l'écran changer.
   await expect(async () => {
-    await page.getByRole("button", { name: "切换为中文" }).first().click({ timeout: 1000 });
+    await page.getByRole("button", { name: "切换为中文" }).first().click({ timeout: 1000 }).catch(() => {}); // déjà changé
     await expect(page.getByRole("button", { name: "Changer en français" }).first()).toBeVisible({ timeout: 1000 });
   }).toPass();
   await expect.poll(langs, "la bascule vers le chinois est écrite").toEqual(["fr", "zh-CN"]);
 
   // Même appareil, autre compte : la clé de Marc ne doit pas empêcher son écriture.
+  await page.goto("/moi");
+  await page.getByRole("button", { name: "登出" }).filter({ visible: true }).last().click();
+  await expect(page.getByRole("button", { name: "登出" })).toHaveCount(0);
+  await page.close();
   const page2 = await context.newPage();
   const noemie: FakeProfile = { uid: "uid-noemie", email: "noemie@example.com", planningName: "Noémie P." };
   const db2 = await signInAs(page2, noemie, {}, "/songs");
   await expect
-    .poll(() => db2.writes.filter((w) => w.path === "notifPrefs/uid-noemie").length, "l'autre compte reçoit sa propre écriture")
+    .poll(() => db2.writes.filter((w) => w.path === "notifPrefs/uid-noemie").length, { message: "l'autre compte reçoit sa propre écriture", timeout: 15_000 })
     .toBe(1);
 });

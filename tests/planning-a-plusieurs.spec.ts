@@ -61,6 +61,26 @@ test("un dimanche écrit par quelqu'un d'autre au milieu du geste est relu avant
   expect(piano(db, "2027-01-31")).toBe("Yann M.");
 });
 
+test("un dimanche créé par quelqu'un d'autre au milieu du geste garde son nom ; une date retirée n'est pas recréée", async ({ page }) => {
+  const db = await ouvrir(page, "/back-office/planning/culte", { ...DOCS, "plannings/culte/dimanches/2027-01-31": { date: "2027-01-31", sono: "Alice Q." } });
+  await annee2027(page);
+  await expect(laCase(page, "2027-01-31", "sono")).toContainText("Alice Q.");
+  let pose = false;
+  await page.route(DU_DIMANCHE, (r) => {
+    if (!pose && r.request().method() === "PATCH") {
+      pose = true;
+      db.set("plannings/culte/dimanches/2027-01-24", { date: "2027-01-24", piano: "Zoé T." });
+      db.supprimer("plannings/culte/dimanches/2027-01-31");
+    }
+    return r.fallback();
+  });
+  await remplirBas(page);
+  await expect(banniere(page)).toContainText("2 cases changées entre-temps");
+  expect(piano(db, "2027-01-24")).toBe("Zoé T.");
+  expect(db.doc("plannings/culte/dimanches/2027-01-31")).toBeUndefined();
+  expect(piano(db, "2027-02-07")).toBe("Yann M.");
+});
+
 test("relecture impossible avant un geste : rien n'est écrit, et l'écran le dit", async ({ page }) => {
   const db = await ouvrir(page, "/back-office/planning/culte");
   await annee2027(page);

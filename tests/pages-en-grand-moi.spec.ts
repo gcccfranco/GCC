@@ -122,7 +122,7 @@ test.describe("Moi (Q9)", () => {
   });
 
   test("Réglages = Notifications · Langue · Thème ; « Notifications » ouvre ses réglages", async ({ page }, info) => {
-    await abonneAuxNotifications(page);
+    await abonneAuxNotifications(page, MEMBRE.uid);
     await ouvrir(page, MEMBRE, "/moi");
     const r = reglages(page);
     await expect(r.getByRole("button", { name: /Notifications/ })).toContainText("Activées");
@@ -166,7 +166,7 @@ test.describe("Moi (Q9)", () => {
 // sous l'identité, « Enregistrer » passe dans l'en-tête dès 768 px (détail dans agencement-v18-moi.spec.ts).
 test.describe("Profil (Q10, revu par A13)", () => {
   test("la carte Notifications sous l'identité (A13)", async ({ page }) => {
-    await abonneAuxNotifications(page);
+    await abonneAuxNotifications(page, ADMIN.uid);
     await ouvrir(page, ADMIN, "/profil");
     await expect(page.getByRole("heading", { level: 1, name: "Mon profil" })).toBeVisible();
     await expect(page.getByLabel("Prénom")).toHaveValue("Noé");

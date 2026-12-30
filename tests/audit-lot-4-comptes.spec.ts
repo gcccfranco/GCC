@@ -21,6 +21,7 @@ async function pushSimule(page: Page, abonne: boolean) {
   await page.addInitScript((deja) => {
     const w = window as unknown as { __abonne: boolean };
     w.__abonne = deja;
+    if (deja) localStorage.setItem("pushCompte", "u-odile");
     const sub = {
       endpoint: "https://push.example.com/appareil",
       toJSON: () => ({ endpoint: "https://push.example.com/appareil", keys: { p256dh: "p", auth: "a" } }),

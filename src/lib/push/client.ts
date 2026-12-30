@@ -42,14 +42,27 @@ const poserCompte = (uid: string | null): void => {
   try { if (uid) localStorage.setItem(COMPTE, uid); else localStorage.removeItem(COMPTE); } catch { /* stockage indisponible */ }
 };
 
-/** L'appareil est-il abonné pour ce compte ? Un abonnement d'avant cette marque revient au premier compte qui le lit. */
+/** L'appareil est-il abonné pour ce compte ? Pour un abonnement d'avant cette marque, la base répond. Lève si elle est illisible. */
 export async function isSubscribed(uid: string): Promise<boolean> {
   if (!isPushSupported()) return false;
   const reg = await navigator.serviceWorker.ready;
-  if (!(await reg.pushManager.getSubscription())) return false;
+  const sub = await reg.pushManager.getSubscription();
+  if (!sub) return false;
   const compte = lireCompte();
-  if (!compte) poserCompte(uid);
-  return !compte || compte === uid;
+  if (compte) return compte === uid;
+  const res = await fetch(`${FS_BASE}/pushSubscriptions/${uid}__${await hashEndpoint(sub.endpoint)}`, { headers: await authHeader() });
+  if (res.ok) poserCompte(uid);
+  else if (res.status !== 404 && res.status !== 403) throw new Error("Abonnement illisible");
+  return res.ok;
+}
+
+/** Le compte a changé sans passer par « Déconnexion » : l'abonnement de l'ancien compte ne reste pas sur l'appareil. */
+export async function oublierAutreCompte(uid: string | null): Promise<void> {
+  const compte = lireCompte();
+  if (!compte || compte === uid || !isPushSupported()) return;
+  const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+  await sub?.unsubscribe();
+  if (lireCompte() === compte) poserCompte(null);
 }
 
 function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
@@ -79,8 +92,7 @@ export async function subscribeToPush(uid: string): Promise<void> {
 
   const reg = await navigator.serviceWorker.ready;
   let existant = await reg.pushManager.getSubscription();
-  const compte = lireCompte();
-  if (existant && compte && compte !== uid) {
+  if (existant && !(await isSubscribed(uid))) {
     // Abonné pour un autre compte : une adresse neuve, l'ancienne ne reçoit plus rien ici.
     await existant.unsubscribe();
     existant = null;
@@ -127,8 +139,8 @@ export async function unsubscribeFromPush(uid: string): Promise<void> {
   const sub = await reg.pushManager.getSubscription();
   if (!sub) return;
   const id = `${uid}__${await hashEndpoint(sub.endpoint)}`;
+  const headers = await authHeader(); // avant le reste : la session peut se fermer pendant ce temps
   await sub.unsubscribe().catch(() => {});
   poserCompte(null);
-  const headers = await authHeader();
   await fetch(`${FS_BASE}/pushSubscriptions/${id}`, { method: "DELETE", headers }).catch(() => {});
 }

@@ -500,7 +500,7 @@ test.describe("back-office coupé : le petit déj vient encore du Sheet", () => 
   // PD4 : coupé, ni ligne du mercredi (cron) ni bascule « Petit déj » dans les réglages des
   // notifications (Moi › Réglages depuis U4 bis, B5).
   test("Moi › Réglages › Notifications : pas de bascule « Petit déj » (PD4)", async ({ page }) => {
-    await abonneAuxNotifications(page);
+    await abonneAuxNotifications(page, CHARLIE.uid);
     await signInAs(page, CHARLIE, {}, "/moi");
     await page.getByRole("region", { name: "Réglages" }).getByRole("button", { name: /Notifications/ }).click();
     await expect(page.getByRole("switch", { name: "Rappels de service" })).toBeChecked();

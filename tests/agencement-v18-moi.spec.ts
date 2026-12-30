@@ -383,7 +383,7 @@ test.describe("Profil (A13)", () => {
   });
 
   test("la carte Notifications : sous l'identité dès la tablette, Mes équipes à droite", async ({ page }, info) => {
-    await abonneAuxNotifications(page);
+    await abonneAuxNotifications(page, ADMIN.uid);
     await ouvrir(page, ADMIN, "/profil", {});
     const notifs = page.getByRole("region", { name: "Notifications" });
     await expect(notifs.getByRole("switch", { name: "Notifications" })).toBeChecked();

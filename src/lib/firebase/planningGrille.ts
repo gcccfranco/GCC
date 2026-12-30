@@ -39,6 +39,8 @@ type EcritureCases = Omit<EcritureCase, "colonne" | "valeur"> & {
   /** Le dimanche tel que l'appelant vient de le lire (`relireDimanches`) : écrit seulement s'il n'a pas changé depuis,
    *  sinon `DimancheChange`. */
   siInchangeDepuis?: string;
+  /** L'appelant vient de lire que ce dimanche n'est pas dans la base : écrit seulement s'il n'y est toujours pas. */
+  siAbsent?: boolean;
 };
 
 /** Le dimanche a été écrit par quelqu'un d'autre depuis sa lecture : rien n'est écrit. */
@@ -47,7 +49,7 @@ export class DimancheChange extends Error {}
 /** Firestore refuse une écriture dont la précondition ne tient plus : 400 (`updateTime`), 404 ou 409 (`exists`). */
 const PRECONDITION = [400, 404, 409, 412];
 
-export async function ecrireCases({ definition, date, valeurs, auteur, semer, siInchangeDepuis }: EcritureCases): Promise<void> {
+export async function ecrireCases({ definition, date, valeurs, auteur, semer, siInchangeDepuis, siAbsent }: EcritureCases): Promise<void> {
   const champs: Record<string, unknown> = {
     date,
     modifieLe: new Date().toISOString(),
@@ -62,7 +64,7 @@ export async function ecrireCases({ definition, date, valeurs, auteur, semer, si
   }
   const mask = Object.keys(champs).map((k) => `updateMask.fieldPaths=${k}`).join("&");
   // Une ligne recopiée du Sheet ne se pose que sur un dimanche encore absent de la base.
-  const condition = semer ? "&currentDocument.exists=false"
+  const condition = semer || siAbsent ? "&currentDocument.exists=false"
     : siInchangeDepuis ? `&currentDocument.updateTime=${encodeURIComponent(siInchangeDepuis)}` : "";
   const res = await fetch(`${FS_BASE}/plannings/${definition.key}/dimanches/${date}?${mask}${condition}`, {
     method: "PATCH",
@@ -72,8 +74,8 @@ export async function ecrireCases({ definition, date, valeurs, auteur, semer, si
   });
   viderGardesTableau(); // lot LF, docs/spec-lectures-firestore.md
   if (condition && PRECONDITION.includes(res.status)) {
-    // Le dimanche vient d'entrer dans la base : on n'y touche que la case demandée.
-    if (semer) return ecrireCases({ definition, date, valeurs, auteur });
+    // Le dimanche vient d'entrer dans la base : on n'y touche que la case demandée. Un geste, lui, le relit d'abord.
+    if (semer && !siAbsent) return ecrireCases({ definition, date, valeurs, auteur });
     throw new DimancheChange();
   }
   await checkRest(res);

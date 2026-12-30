@@ -96,6 +96,7 @@ export function Navbar() {
   // « langue|jour ») : avec deux appareils en deux langues, les rappels suivent
   // l'appareil utilisé ce jour-là. Le useRef évite les doubles appels.
   const sentLangRef = useRef("");
+  const [renvoi, setRenvoi] = useState(0);
   useEffect(() => {
     if (!user) return;
     const key = `${user.uid}|${currentLang}`;
@@ -119,9 +120,11 @@ export function Navbar() {
         } catch {}
       })
       .catch(() => {
-        if (sentLangRef.current === key) sentLangRef.current = ""; // à renvoyer
+        if (sentLangRef.current !== key) return;
+        sentLangRef.current = ""; // à renvoyer au retour du réseau
+        window.addEventListener("online", () => setRenvoi((n) => n + 1), { once: true });
       });
-  }, [user, currentLang]);
+  }, [user, currentLang, renvoi]);
 
   const isActiveSongs = pathname.startsWith("/songs");
   const isActiveSetlists = pathname.startsWith("/setlists");

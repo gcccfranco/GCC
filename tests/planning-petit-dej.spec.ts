@@ -861,7 +861,7 @@ test("préférence « Petit déj » : un type de notification, active par défau
 
 // Les réglages des notifications sont dans Moi › Réglages depuis U4 bis, B5 (plus dans le profil).
 test("Moi › Réglages › Notifications : la bascule « Petit déj » est active par défaut ; l'éteindre écrit notifPrefs/{uid}.petitDej = false", async ({ page }) => {
-  await abonneAuxNotifications(page);
+  await abonneAuxNotifications(page, CHARLIE.uid);
   const db = await signInAs(page, CHARLIE, {}, "/moi");
   await page.getByRole("region", { name: "Réglages" }).getByRole("button", { name: /Notifications/ }).click();
   await expect(page.getByText("Recevoir", { exact: true })).toBeVisible();
@@ -879,7 +879,7 @@ test("Moi › Réglages › Notifications : la bascule « Petit déj » est acti
 
 test("Moi › Réglages › Notifications en 中文 : la liste « Recevoir » est traduite ; une préférence éteinte le reste", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("i18nextLng", "zh-CN"));
-  await abonneAuxNotifications(page);
+  await abonneAuxNotifications(page, CHARLIE.uid);
   await signInAs(page, CHARLIE, { [`notifPrefs/${CHARLIE.uid}`]: { petitDej: false } }, "/moi");
   await page.getByRole("region", { name: "设置" }).getByRole("button", { name: /通知/ }).click();
   await expect(page.getByText("接收", { exact: true })).toBeVisible();

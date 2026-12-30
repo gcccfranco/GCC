@@ -636,6 +636,8 @@ export function PlanningGrille({
     const incertaines: CaseGeste[] = []
     const dimanches = parDimanche(cases)
     let lus: Map<string, DimancheLu> | null = null
+    /** Les dimanches vus dans la base pendant ce geste : absents ensuite, quelqu'un les a retirés, on ne les recrée pas. */
+    const vus = new Set<string>()
     const relireDepuis = (date: string) => relireDimanches(definition.key, date, dimanches[dimanches.length - 1].date)
     for (const { date } of dimanches) {
       const l = lignes.find((x) => x.row[0] === date)
@@ -646,7 +648,9 @@ export function PlanningGrille({
             // « Annuler » remet les valeurs d'avant sans condition : le dernier qui écrit gagne (PG6).
             if (phrase) lus ??= await relireDepuis(date)
             const lu = lus?.get(date)
-            const change = (c: CaseGeste) => lu?.valeurs[c.cle] !== undefined && lu.valeurs[c.cle].trim() !== c.avant.trim()
+            for (const d of lus?.keys() ?? []) vus.add(d)
+            const retire = !lu && vus.has(date)
+            const change = (c: CaseGeste) => retire || lu?.valeurs[c.cle] !== undefined && lu.valeurs[c.cle].trim() !== c.avant.trim()
             duDimanche = cases.filter((c) => c.date === date && !change(c))
             const autres = cases.filter((c) => c.date === date && change(c))
             if (duDimanche.length) {
@@ -657,6 +661,7 @@ export function PlanningGrille({
                   auteur: auteur?.name ?? "",
                   semer: l && !lu && doitSemer(date, datesDansLApp, semes.current) ? ligneASemer(l) : undefined,
                   siInchangeDepuis: lu?.maj,
+                  siAbsent: !!phrase && !lu,
                 })
               } catch (e) {
                 if (!(e instanceof DimancheChange) || essai === 3) throw e
@@ -666,7 +671,7 @@ export function PlanningGrille({
             }
             if (autres.length) {
               laissees.push(...autres)
-              const valeurs = Object.fromEntries(autres.map((c) => [c.cle, lu!.valeurs[c.cle]]))
+              const valeurs = Object.fromEntries(autres.map((c) => [c.cle, lu?.valeurs[c.cle] ?? ""]))
               noterEcrites(date, valeurs)
               setModifs((m) => ({ ...m, ...Object.fromEntries(autres.map((c) => [`${date}|${c.cle}`, valeurs[c.cle]])) }))
             }
@@ -699,6 +704,8 @@ export function PlanningGrille({
       if (ecrites.length) setGeste({ texte: phrase(ecrites), notes: [...restees, ...notes], cases: aAnnuler, sansCompte })
       else if (aAnnuler.length) setGeste({ texte: restees.join(" "), notes: [], cases: aAnnuler })
       else if (restees.length) setAvis(restees)
+    } else if (phrase && restees.length) {
+      annoncerRefusTardif({ texte: restees.join(" "), grille: definition })
     }
     return ecrites
   }

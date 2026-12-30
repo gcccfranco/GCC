@@ -31,7 +31,8 @@ commit 05072eec, relus un par un dans le code avant correction. Les numéros son
   dimanches qu'il touche ; un refus qui arrive après avoir quitté la grille se dit sur la page où l'on est ; au toucher, la
   sélection de cases a ses boutons « Copier » et « Vider ».
 - Décision déléguée, 30/12 : un appareil n'est abonné que pour un compte. Se déconnecter le désabonne (2 secondes d'attente au
-  plus) ; un abonnement d'avant cette règle revient au premier compte qui ouvre l'app sur cet appareil (287).
+  plus) ; pour un abonnement d'avant cette règle, la base dit à
+  quel compte il est (287).
 - Décision déléguée, 30/12 : une notification touchée demande avant de quitter une page où un champ a été modifié (401). Le
   cache de `sw.js` garde sa version : ce qu'il range n'a pas changé.
 

@@ -169,7 +169,7 @@ test("Active les notifications : présente tant qu'on n'est pas abonné, « Plus
 
 test("Active les notifications : absente une fois abonné", async ({ page }) => {
   await feuilles(page);
-  await abonneAuxNotifications(page);
+  await abonneAuxNotifications(page, SERVITEUR.uid);
   await signInAs(page, SERVITEUR, {}, "/accueil");
   await expect(page.getByTestId("ligne-dimanche").first()).toBeVisible();
   await page.waitForTimeout(500);

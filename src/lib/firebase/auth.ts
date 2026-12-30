@@ -13,7 +13,8 @@ import { poserMarqueConnecte, useMarqueConnecte } from "@/lib/marqueConnecte";
 import { effacerCopieListe } from "@/lib/setlist/copieListe";
 import { viderGardesTableau } from "@/lib/tableauDeBord/gardes";
 import { balayerLesCopies, effacerToutesLesCopies, suivreLeCompte } from "@/lib/setlist/copieHorsLigne";
-import { permissionState, unsubscribeFromPush } from "@/lib/push/client";
+import { oublierRefusTardif } from "@/lib/planning/refusTardif";
+import { oublierAutreCompte, permissionState, unsubscribeFromPush } from "@/lib/push/client";
 import { suivreLaFile } from "@/lib/partition/fileEnAttente";
 
 // Copies hors ligne liées au compte : un seul écouteur pour tout le site, installé une fois côté navigateur.
@@ -25,6 +26,7 @@ if (typeof window !== "undefined") {
   let desabonnerFile: (() => void) | null = null;
   onAuthStateChanged(auth, (u) => {
     suivre(u?.uid ?? null);
+    void oublierAutreCompte(u?.uid ?? null).catch(() => {});
     desabonnerFile?.();
     desabonnerFile = u ? suivreLaFile(u.uid) : null;
     // Lot CH (C1, C5) : la marque « était connecté » suit la réponse de Firebase.
@@ -64,6 +66,7 @@ export async function logOut(): Promise<void> {
   await effacerToutesLesCopies();
   await effacerCopieListe();
   poserMarqueConnecte(false);
+  oublierRefusTardif();
   await signOut(auth);
 }
 
