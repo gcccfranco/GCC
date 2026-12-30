@@ -7,7 +7,8 @@ import { uidsDuGroupe, loadNotifLangs } from "@/lib/push/recipients";
 import { planningReleaseMessage } from "@/lib/push/messages";
 import { isAdminEmail } from "@/lib/access";
 import { NOTIFY_ALL } from "@/lib/push/audiences";
-import { getPlanning, droitsDePublication, TRI_ORDER } from "@/lib/planning/releases";
+import { getPlanning, droitsDePublication } from "@/lib/planning/releases";
+import { publierTrimestre } from "@/lib/planning/publication";
 import type { ProfilOrganigramme } from "@/lib/acces/organigramme";
 import { lireCorpsRelease } from "@/lib/push/bornes";
 import { errorResponse } from "@/lib/evenements/serveur";
@@ -55,18 +56,7 @@ export async function POST(req: NextRequest) {
   }
 
   // 4. Mise à jour du flag de publication
-  const ref = adminDb().collection("planningReleases").doc(`${planning.key}_${yr}`);
-  const snap = await ref.get();
-  const current = ((snap.data()?.published as string[] | undefined) ?? []).filter((t) =>
-    (TRI_ORDER as readonly string[]).includes(t)
-  );
-  const already = current.includes(tri);
-  const next = doPublish
-    ? [...new Set([...current, tri])].sort()
-    : current.filter((t) => t !== tri);
-  if (next.length !== current.length || (!doPublish && already)) {
-    await ref.set({ published: next, updatedAt: new Date(), updatedBy: uid }, { merge: true });
-  }
+  const next = await publierTrimestre(adminDb(), { planning: planning.key, annee: yr, tri, uid, publier: doPublish });
 
   // 5. Notification — uniquement à la première publication (jamais au masquage, jamais à une republication
   // après un envoi réussi, masquage compris : la première publication est retenue par une réservation notifLog

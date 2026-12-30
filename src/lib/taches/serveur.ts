@@ -2,11 +2,13 @@
 // vérifier l'appelant, trouver qui prévenir ou rappeler, envoyer une fois par destinataire. Serveur
 // uniquement (Admin).
 
+import { FieldPath } from "firebase-admin/firestore";
 import { NextResponse, type NextRequest } from "next/server";
 import { adminDb } from "@/lib/push/admin";
 import { authentifier } from "@/lib/api/authentifier";
 import { equipesDe, estDeLEquipe, estReferentDe, peutCocher } from "@/lib/access";
-import type { Tache } from "@/types/tache";
+import { addDays } from "@/lib/taches/echeances";
+import type { Fois, Tache } from "@/types/tache";
 
 export const ID = /^[\w-]+$/;
 
@@ -75,4 +77,21 @@ export async function ciblesDuRappel(
   db: FirebaseFirestore.Firestore = adminDb(),
 ): Promise<string[]> {
   return tache.responsableUid ? [tache.responsableUid] : referentsDeLEquipe(tache.equipe, db);
+}
+
+/** Les fois d'une tâche dont les rappels du jour ont besoin (`rappelsDuJour`) : d'hier à J+3, et celles « en cours »
+ *  quelle que soit leur date. L'historique des fois terminées n'est pas lu. `etat` et `debutLe` manquent aux documents
+ *  d'avant le lot 13 : terminés. */
+export async function foisDuRappel(tache: FirebaseFirestore.DocumentReference, today: string): Promise<Fois[]> {
+  const fois = tache.collection("fois");
+  const id = FieldPath.documentId();
+  const lues = await Promise.all([
+    fois.where(id, ">=", addDays(today, -1)).where(id, "<=", addDays(today, 3)).get(),
+    fois.where("etat", "==", "encours").get(),
+  ]);
+  const parDate = new Map(lues.flatMap((s) => s.docs).map((f) => {
+    const d = f.data() as Partial<Fois>;
+    return [f.id, { parUid: "", parNom: "", le: "", ...d, date: f.id, etat: d.etat ?? "terminee", debutLe: d.debutLe ?? "" } as Fois];
+  }));
+  return [...parDate.values()].sort((a, b) => a.date.localeCompare(b.date));
 }

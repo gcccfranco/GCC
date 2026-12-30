@@ -118,7 +118,7 @@ test("les libellés, en français (singulier et pluriel) et en 中文", () => {
 
 test("la route n'appelle cette logique que sous BACK_OFFICE, et marque une clé par semaine et par référent", () => {
   const route = readFileSync("src/app/api/cron/reminders/route.ts", "utf8");
-  expect(route).toMatch(/BACK_OFFICE \? await sansEquipeDuLundi\(/);
+  expect(route).toMatch(/BACK_OFFICE \? await isoler\("sans équipe", [^\n]*sansEquipeDuLundi\(/);
   expect(route.match(/sansEquipeDuLundi\(/g)).toHaveLength(2); // la définition et l'unique appel
   expect(route).toContain("const cleSansEquipe = `sans-equipe-${today}`");
   // La clé est réservée à la lecture (create), avant l'envoi : un même passage livré deux fois ne la prend qu'une fois.

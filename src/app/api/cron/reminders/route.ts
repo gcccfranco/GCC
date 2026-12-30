@@ -4,6 +4,7 @@ import { adminDb } from "@/lib/push/admin";
 import { sendPushToUids } from "@/lib/push/send";
 import { recordNotification } from "@/lib/push/notifications";
 import { apresEnvoi, suivreReservations } from "@/lib/push/reserver";
+import { suivreParties } from "@/lib/push/parties";
 import { adminUids, loadPlanningNameIndex, filterUidsByNotifPref, loadNotifLangs, uidsForCategories } from "@/lib/push/recipients";
 import { ajouterAuxRappels, reminderServicesFor } from "@/lib/push/reminderMessage";
 import type { ReminderService } from "@/types/rappels";
@@ -15,10 +16,10 @@ import { cleDeplacement, cleVeille, deplacementsAPrevenir, destinatairesDeplacem
 import type { Evenement } from "@/types/evenement";
 import type { Sujet } from "@/types/reunion";
 import { cleRappelTache, rappelsDuJour, type RappelTache } from "@/lib/taches/messages";
-import { ciblesDuRappel, equipeDuChemin } from "@/lib/taches/serveur";
+import { ciblesDuRappel, equipeDuChemin, foisDuRappel } from "@/lib/taches/serveur";
 import { nombreSujetsAAborder, notificationsDuMatin, type LigneEvenement, type ServiceDuJour } from "@/lib/reunions/rappels";
 import { estReunion } from "@/lib/access";
-import type { Fois, Tache } from "@/types/tache";
+import type { Tache } from "@/types/tache";
 import type { Creneau, Programme } from "@/types/programme";
 import { editionsAffichees } from "@/lib/scene/fetes";
 import { limiteDePurge } from "@/lib/setlists/corbeille";
@@ -106,12 +107,7 @@ async function rappelsTaches(
       return equipe ? [{ doc, equipe }] : [];
     }).map(async ({ doc, equipe }) => {
       const tache = { ...(doc.data() as Omit<Tache, "id" | "equipe">), id: doc.id, equipe };
-      // `etat` et `debutLe` manquent aux documents d'avant le lot 13 : terminés.
-      const fois = (await doc.ref.collection("fois").get()).docs.map((f) => {
-        const d = f.data() as Partial<Fois>;
-        return { parUid: "", parNom: "", le: "", ...d, date: f.id, etat: d.etat ?? "terminee", debutLe: d.debutLe ?? "" };
-      });
-      return { tache, fois };
+      return { tache, fois: await foisDuRappel(doc.ref, today) };
     }),
   );
   const rappels = rappelsDuJour(items, today);
@@ -291,20 +287,28 @@ async function passage(db: FirebaseFirestore.Firestore, reservations: Reservatio
   const planning = lecture.data;
   // Back-office coupé (lot 18, docs/spec-mise-en-ligne.md) : le rappel du matin ne
   // parle que des services — ni scène, ni tâches, ni évènements.
-  const creneaux = BACK_OFFICE ? await sceneCreneaux(db, REMINDERS.map((r) => isoInDays(r.days)), today) : [];
-  const taches: Awaited<ReturnType<typeof rappelsTaches>> = BACK_OFFICE ? await rappelsTaches(db, reservations, today) : new Map();
-  const lignes: Awaited<ReturnType<typeof lignesEvenements>> = BACK_OFFICE ? await lignesEvenements(db, reservations, today) : new Map();
+  // Chaque partie annexe est isolée : si elle rate, les rappels de service partent quand même, et la réponse la nomme.
+  const { isoler, ratees } = suivreParties();
+  // Chaque créneau avec ses destinataires : l'auteur et les membres ayant un rôle dans le « qui » (quand il
+  // correspond à une catégorie de l'app).
+  const creneaux = BACK_OFFICE
+    ? await isoler("scène", [], async () => Promise.all((await sceneCreneaux(db, REMINDERS.map((r) => isoInDays(r.days)), today)).map(async (creneau) =>
+      ({ creneau, uids: new Set([creneau.auteurUid, ...(await uidsForCategories(quiCategories(creneau.qui)))]) }))))
+    : [];
+  const taches: Awaited<ReturnType<typeof rappelsTaches>> = BACK_OFFICE ? await isoler("tâches", new Map(), () => rappelsTaches(db, reservations, today)) : new Map();
+  const lignes: Awaited<ReturnType<typeof lignesEvenements>> = BACK_OFFICE ? await isoler("évènements", new Map(), () => lignesEvenements(db, reservations, today)) : new Map();
   // Petit déj (lot U3, Q9) : les inscriptions, déjà lues par loadPlanningData
   // (même cache) ; en échec, rien de plus que ce que les noms ont trouvé, et
   // pas de ligne du mercredi (`null`, Q10).
-  const lusPetitDej = BACK_OFFICE ? await lirePetitDej().catch(() => null) : null;
+  const lusPetitDej = BACK_OFFICE ? await isoler("inscriptions au petit déj", null, lirePetitDej) : null;
   const lignesPetitDej = lusPetitDej ?? [];
   // Ligne du mercredi (PD4) : fondue dans la première notification de la
   // personne aujourd'hui (services, tâches ou évènements), envoyée seule sinon.
-  const petitDej = BACK_OFFICE ? await petitDejDuMercredi(db, reservations, today, lusPetitDej) : { cle: "", uids: new Set<string>() };
+  const sansPetitDej = { cle: "", uids: new Set<string>() };
+  const petitDej = BACK_OFFICE ? await isoler("petit déj", sansPetitDej, () => petitDejDuMercredi(db, reservations, today, lusPetitDej)) : sansPetitDej;
   // Ligne du lundi (AO-E) : fondue dans la première notification du référent aujourd'hui, seule sinon.
   const cleSansEquipe = `sans-equipe-${today}`;
-  const sansEquipe = BACK_OFFICE ? await sansEquipeDuLundi(db, reservations, planning, today, cleSansEquipe) : new Map<string, string[]>();
+  const sansEquipe = BACK_OFFICE ? await isoler("sans équipe", new Map<string, string[]>(), () => sansEquipeDuLundi(db, reservations, planning, today, cleSansEquipe)) : new Map<string, string[]>();
 
   // Services de chacun, échéance par échéance (pas encore prévenus).
   const servicesDe = new Map<string, ServiceDuJour[]>();
@@ -331,11 +335,9 @@ async function passage(db: FirebaseFirestore.Firestore, reservations: Reservatio
     // Petit déj : chaque inscrit par son compte, même réécrit (« Famille … ») ou
     // sans nom de planning ; déjà trouvé par son nom, rien de plus.
     ajouterPetitDejAuxRappels(byUid, lignesPetitDej, date);
-    // Entraînements sur scène ce jour-là : l'auteur et les membres ayant un
-    // rôle dans le « qui » (quand il correspond à une catégorie de l'app).
-    for (const c of creneaux.filter((x) => x.dimanche === date)) {
-      const entry = sceneReminder(c);
-      const uids = new Set([c.auteurUid, ...(await uidsForCategories(quiCategories(c.qui)))]);
+    // Entraînements sur scène ce jour-là.
+    for (const { creneau, uids } of creneaux.filter((x) => x.creneau.dimanche === date)) {
+      const entry = sceneReminder(creneau);
       for (const u of uids) {
         if (!u) continue;
         ajouterAuxRappels(byUid, u, entry);
@@ -385,32 +387,32 @@ async function passage(db: FirebaseFirestore.Firestore, reservations: Reservatio
       ]);
     })
   );
-  // Tous les envois sont terminés avant de rendre quoi que ce soit : un compte déjà prévenu garde sa clé.
-  const echec = resultats.find((r): r is PromiseRejectedResult => r.status === "rejected");
-  if (echec) throw echec.reason;
+  // Un envoi raté n'arrête pas les suivants (lundi, mercredi) ; il est relancé tout à la fin.
+  const echecs = resultats.flatMap((r) => (r.status === "rejected" ? [r.reason] : []));
+  const tenter = (travail: () => Promise<void>) => travail().catch((e) => { echecs.push(e); });
 
   // Ligne du lundi des référents sans autre notification aujourd'hui : une notification par personne
   // (les noms sont les siens), ouverte sur l'organigramme (AO-E).
   const sansEquipeSeuls = [...sansEquipe.keys()];
-  if (sansEquipeSeuls.length) {
+  if (sansEquipeSeuls.length) await tenter(async () => {
     const langsSeuls = await loadNotifLangs(sansEquipeSeuls);
-    for (const [u, noms] of sansEquipe) {
+    for (const [u, noms] of sansEquipe) await tenter(async () => {
       const lang = langsSeuls.get(u) ?? "fr";
       const payload = { title: titreSansEquipe(lang), body: lignesSansEquipe(noms, lang).join("\n"), url: URL_ORGANIGRAMME, tag: cleSansEquipe };
       await sendPushToUids([u], payload);
       reservations.envoye(u, [cleSansEquipe]);
       await apresEnvoi(() => recordNotification({ ...payload, kind: "reminder", recipients: [u] }), "cron sans équipe");
-    }
-  }
+    });
+  });
 
   // Ligne du mercredi des comptes sans autre notification aujourd'hui : une
   // notification par langue, ouverte sur Planning › Table (lot U3, Q5).
   const petitDejSeuls = [...petitDej.uids];
-  if (petitDejSeuls.length) {
+  if (petitDejSeuls.length) await tenter(async () => {
     const langsSeuls = await loadNotifLangs(petitDejSeuls);
-    for (const lang of ["fr", "zh-CN"] as const) {
+    for (const lang of ["fr", "zh-CN"] as const) await tenter(async () => {
       const dest = petitDejSeuls.filter((u) => (langsSeuls.get(u) ?? "fr") === lang);
-      if (!dest.length) continue;
+      if (!dest.length) return;
       const payload = {
         title: petitDejTitre(lang),
         body: avecLignes("", lignesMercredi(today, lusPetitDej, lang)),
@@ -420,15 +422,21 @@ async function passage(db: FirebaseFirestore.Firestore, reservations: Reservatio
       await sendPushToUids(dest, payload);
       for (const u of dest) reservations.envoye(u, [petitDej.cle]);
       await apresEnvoi(() => recordNotification({ ...payload, kind: "reminder", recipients: dest }), "cron petit déj");
-    }
-  }
+    });
+  });
 
   // Les `envoyeLe` des clés réservées sont écrits avant de répondre.
   await reservations.terminer();
+  if (echecs.length) {
+    for (const e of echecs) console.error("[cron] envoi raté", e);
+    throw echecs[0]; // GET rend les clés des comptes non prévenus ; le 500 se voit dans Vercel
+  }
+  // Une partie annexe ratée a pu réserver des clés avant de rater : elles sont rendues.
+  if (ratees.length) await reservations.rendreRestantes();
   // Lectures du Sheet : un onglet encore illisible après la relecture fait répondre `ok: false` (200 : Vercel ne
   // relance pas) — sauf si TOUTES les lectures ont échoué, où le 500 fait voir l'échec dans Vercel.
   return NextResponse.json(
-    { ok: lecture.ok, summary, personnes: uids.length, petitDej: petitDejSeuls.length, sansEquipe: sansEquipeSeuls.length, lecturesRatees: lecture.ratees.length, onglets: lecture.ratees },
+    { ok: lecture.ok && !ratees.length, partiesRatees: ratees, summary, personnes: uids.length, petitDej: petitDejSeuls.length, sansEquipe: sansEquipeSeuls.length, lecturesRatees: lecture.ratees.length, onglets: lecture.ratees },
     { status: lecture.status },
   );
 }
