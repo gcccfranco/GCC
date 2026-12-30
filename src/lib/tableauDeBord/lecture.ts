@@ -74,7 +74,7 @@ function lectureGardee<T>(lire: (cle: string) => Promise<T>): (cle: string) => P
 }
 
 /** Les évènements lisibles (`listEvenements(false)`), lus une fois pour tous les widgets ; `today` borne la garde au jour. */
-export const lireEvenements: (today: string) => Promise<Evenement[]> = lectureGardee(() => listEvenements(false, { strict: true }));
+export const lireEvenements: (today: string) => Promise<Evenement[]> = lectureGardee(() => listEvenements(false));
 
 /** Tous les profils : `listProfiles` est gardée 10 min par elle-même (lot LF, docs/spec-lectures-firestore.md). */
 export const lireProfils = () => listProfiles({ strict: true });

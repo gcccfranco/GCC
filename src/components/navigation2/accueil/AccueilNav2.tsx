@@ -48,7 +48,7 @@ import { useRelue } from "./useRelue"
 import type { FSSetlist } from "@/types/setList"
 import type { Evenement } from "@/types/evenement"
 
-const lireEvenements = () => listEvenements(false, { strict: true })
+const lireEvenements = () => listEvenements(false)
 const locale = (lang: string) => (lang === "zh-CN" ? "zh-CN" : "fr-FR")
 const jourDe = (iso: string) => new Date(`${iso}T12:00:00`)
 const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
