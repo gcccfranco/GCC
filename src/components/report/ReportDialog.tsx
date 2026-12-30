@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Link from "next/link";
 import { AlertCircle, X, Send } from "lucide-react";
@@ -40,6 +40,8 @@ export function ReportDialog({ open, onClose, kind, songSlug, songTitle, titreIn
     setOuvertVu(open);
     if (open) setStatus("idle");
   }
+
+  const id = useId();
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -106,8 +108,9 @@ export function ReportDialog({ open, onClose, kind, songSlug, songTitle, titreIn
         ) : (
           <form onSubmit={handleSubmit} className="px-4 py-4 space-y-3">
             <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">{t("signalement.resume")}</label>
+              <label htmlFor={`${id}-resume`} className="text-xs font-medium text-muted-foreground">{t("signalement.resume")}</label>
               <input
+                id={`${id}-resume`}
                 name="title"
                 defaultValue={titreInitial ?? (kind === "song" && songTitle ? t("signalement.resumeChant", { titre: songTitle }) : "")}
                 placeholder={kind === "site" ? t("signalement.resumePlaceholder") : undefined}
@@ -119,10 +122,11 @@ export function ReportDialog({ open, onClose, kind, songSlug, songTitle, titreIn
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground">
+              <label htmlFor={`${id}-details`} className="text-xs font-medium text-muted-foreground">
                 {t("signalement.details")} <span className="font-normal">{t("signalement.optionnel")}</span>
               </label>
               <textarea
+                id={`${id}-details`}
                 name="description"
                 defaultValue={descriptionInitiale}
                 placeholder={t("signalement.detailsPlaceholder")}

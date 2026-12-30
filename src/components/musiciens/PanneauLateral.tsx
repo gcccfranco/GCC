@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { useFocusModal } from "./focusModal";
 import { Icone } from "./Icones";
 import { usePlacePastilles } from "./pastilles";
 import { useMaPhase } from "./Presence";
@@ -44,6 +45,7 @@ export function PanneauLateral({
   const pastilles = usePlacePastilles();
   const phase = useMaPhase();
   const sort = phase === "sort";
+  useFocusModal(racine, !epingle && !plein && !sort);
   const fermerRef = useRef(onFermer ?? (() => {}));
   useEffect(() => { fermerRef.current = onFermer ?? (() => {}); }, [onFermer]);
   // Échap ferme le panneau, avant le lecteur (capture), et le marque traité : le lecteur ne le relit pas.
@@ -64,6 +66,7 @@ export function PanneauLateral({
       {!epingle && !plein && <div data-voile-panneau aria-hidden="true" inert={sort} onClick={onFermer} onPointerDown={arreter} onPointerUp={arreter} className={`fixed inset-0 z-[10000] bg-black/35 ${phase === "entre" ? "voile-entre" : sort ? "voile-sort" : ""}`} />}
       <aside
         ref={racine}
+        tabIndex={-1}
         id={id}
         data-panneau-musiciens={id}
         inert={sort}
@@ -73,7 +76,7 @@ export function PanneauLateral({
         aria-labelledby={`${id}-titre`}
         onPointerDown={arreter}
         onPointerUp={arreter}
-        className={`panneau-musiciens fixed bottom-0 top-0 z-[10001] flex flex-col ${SOMBRE} ${cote === "gauche" ? "left-0" : "right-0"} ${phase === "pose" ? "" : `panneau-${phase}-${cote}`} ${epingle ? "" : "shadow-[0_0_40px_rgba(0,0,0,0.4)]"} ${plein ? "w-screen md:w-[var(--largeur-panneau)]" : ""}`}
+        className={`panneau-musiciens fixed bottom-0 top-0 z-[10001] flex flex-col outline-none ${SOMBRE} ${cote === "gauche" ? "left-0" : "right-0"} ${phase === "pose" ? "" : `panneau-${phase}-${cote}`} ${epingle ? "" : "shadow-[0_0_40px_rgba(0,0,0,0.4)]"} ${plein ? "w-screen md:w-[var(--largeur-panneau)]" : ""}`}
         // iPhone couché (§ 8 n° 7) : le panneau s'élargit de la zone sûre de son bord et la laisse libre, sinon son titre et ses
         // lignes passaient sous l'encoche. `--sal`, `--sar` : globals.css.
         style={{

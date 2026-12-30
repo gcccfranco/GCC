@@ -368,7 +368,7 @@ export function EnTeteEditeur({
           value={c.notes}
           onChange={(e) => c.setNotes(e.target.value)}
           placeholder={t("setlists.form.notesPlaceholder")}
-          className="block min-h-11 max-h-[84px] w-full resize-none overflow-y-auto rounded-xl border border-border bg-background px-3.5 py-2.5 text-base leading-snug text-foreground [field-sizing:content] placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring/30"
+          className="block min-h-11 max-h-[88px] w-full resize-none overflow-y-auto rounded-xl border border-border bg-background px-3.5 py-2.5 text-base leading-snug text-foreground [field-sizing:content] placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring/30"
         />
       </label>
     </div>

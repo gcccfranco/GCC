@@ -13,11 +13,11 @@ import { idDeSection } from "@/lib/setlist/sectionOrigins";
 /** Palette rotative pour relier chaque transition à son occurrence dans le fil :
  *  la section colorée et sa note en dessous partagent la même couleur. */
 const TRANSITION_COLORS = [
-  "text-amber-600 dark:text-amber-400",
+  "text-amber-700 dark:text-amber-400",
   "text-violet-600 dark:text-violet-400",
-  "text-emerald-600 dark:text-emerald-400",
+  "text-emerald-700 dark:text-emerald-400",
   "text-rose-600 dark:text-rose-400",
-  "text-sky-600 dark:text-sky-400",
+  "text-sky-700 dark:text-sky-400",
   "text-fuchsia-600 dark:text-fuchsia-400",
 ];
 
@@ -177,7 +177,7 @@ export function ListView({
                           <div className="space-y-0.5">
                             {runs.map((run, i) => (
                               <p key={i} className="text-xs leading-tight text-muted-foreground">
-                                <span className="font-medium text-muted-foreground/90">{run.title}</span>
+                                <span className="font-medium text-muted-foreground">{run.title}</span>
                                 <span className="text-muted-foreground/40"> · </span>
                                 <span className="text-muted-foreground">
                                   {run.names.map((n, j) => (
@@ -187,7 +187,7 @@ export function ListView({
                                         {n.name}
                                       </span>
                                       {n.keyChange && (
-                                        <span className="ml-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                                        <span className="ml-0.5 font-semibold text-emerald-700 dark:text-emerald-400">
                                           ↗{n.keyChange}
                                         </span>
                                       )}
@@ -221,7 +221,7 @@ export function ListView({
                       const names = song?.sections ? sectionNamesFor(itemSections(song, fs.contentOverride), fs.structureOverride, t, fs.sectionKeys) : [];
                       return (
                         <div key={fs.songSlug}>
-                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground/80">
+                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                             <span>{song?.title ?? fs.songSlug}</span>
                             <span className={`font-mono text-xs px-1 py-0.5 rounded ${
                               transposed
@@ -238,7 +238,7 @@ export function ListView({
                                   {i > 0 && " · "}
                                   {n.name}
                                   {n.keyChange && (
-                                    <span className="ml-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                                    <span className="ml-0.5 font-semibold text-emerald-700 dark:text-emerald-400">
                                       ↗{n.keyChange}
                                     </span>
                                   )}
@@ -321,7 +321,7 @@ export function ListView({
                 const transitions = colored.filter((e) => e.transition);
                 return (
                   <>
-                    <p className="text-xs text-muted-foreground/70 mt-0.5 leading-tight">
+                    <p className="text-xs text-muted-foreground mt-0.5 leading-tight">
                       {colored.map((e, i) => (
                         <span key={i}>
                           {i > 0 && <span className="text-muted-foreground/40"> · </span>}
@@ -329,7 +329,7 @@ export function ListView({
                             {e.name}
                           </span>
                           {e.keyChange && (
-                            <span className="ml-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                            <span className="ml-0.5 font-semibold text-emerald-700 dark:text-emerald-400">
                               ↗{e.keyChange}
                             </span>
                           )}

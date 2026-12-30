@@ -8,8 +8,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Bell } from "lucide-react";
-import { Drawer as DrawerPrimitive } from "vaul";
-import { Drawer, DrawerContent, DrawerOverlay, DrawerPortal, DrawerTitle } from "@/components/ui/drawer";
+import { Drawer, DrawerContent, DrawerOverlay, DrawerPanneau, DrawerPortal, DrawerTitle } from "@/components/ui/drawer";
 import { GroupRow } from "@/components/ui/group";
 import { PushToggle } from "@/components/push/PushToggle";
 import { isPushSupported, isSubscribed } from "@/lib/push/client";
@@ -59,12 +58,12 @@ export function ReglagesNotifications({ feuille }: { feuille: boolean }) {
         <Drawer direction="right" shouldScaleBackground={false} open={ouvert} onOpenChange={changer}>
           <DrawerPortal>
             <DrawerOverlay />
-            <DrawerPrimitive.Content
+            <DrawerPanneau
               aria-describedby={undefined}
               className="fixed inset-y-0 right-0 z-50 flex w-[420px] max-w-[90vw] flex-col bg-secondary pt-[var(--sat,0px)] [box-shadow:var(--shadow-flottant)] outline-none"
             >
               {contenu}
-            </DrawerPrimitive.Content>
+            </DrawerPanneau>
           </DrawerPortal>
         </Drawer>
       )}

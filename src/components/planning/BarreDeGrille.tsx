@@ -26,6 +26,7 @@ import { colonnesVides } from "@/lib/planning/casesVides"
 import type { DefinitionGrille, LigneGrille } from "@/lib/planning/grilles"
 import { NAVIGATION_2 } from "@/lib/navigation2"
 import { porteLeNom } from "@/lib/planning/accueil"
+import { serviceButtonFill } from "@/lib/serviceButton"
 import { DansMenuPlanning } from "@/components/navigation2/MenuPlanning"
 
 // ─── Les emplacements de l'en-tête du Back-Office ──────────────────────────────
@@ -157,7 +158,7 @@ export function FiltreDeNom({ filtre, couleur }: { filtre: FiltreNom; couleur: s
           className={`${TOUCHER_44} inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-[background-color,color,transform] duration-150 active:scale-[.96] cursor-pointer ${
             filtre.mesDates ? "text-white" : "border border-border bg-card text-foreground hover:bg-secondary"
           }`}
-          style={filtre.mesDates ? { background: couleur } : undefined}
+          style={filtre.mesDates ? { background: serviceButtonFill(couleur) } : undefined}
         >
           {gestion && <User className="h-3.5 w-3.5" aria-hidden />}
           {t("planning.table.myDates")}

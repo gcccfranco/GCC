@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { useFocusModal } from "./focusModal";
 import { Icone, type NomIcone } from "./Icones";
 import { useMaPhase } from "./Presence";
 import { ChoixNotation } from "@/components/song/ChoixNotation";
@@ -49,6 +50,7 @@ export function OptionsAffichage(props: {
   const [sous, setSous] = useState<null | "accords" | "boutons" | "style" | "jeJoue" | "notation" | "lecture">(null);
   const fermerRef = useRef(onFermer);
   useEffect(() => { fermerRef.current = onFermer; }, [onFermer]);
+  const racine = useRef<HTMLDivElement>(null);
   const colonne = useRef<HTMLDivElement>(null);
   const sort = useMaPhase() === "sort";
   // Rouvertes pendant qu'elles sortent (« Garder une copie » les ferme, on y revient aussitôt) : elles repartent de leur
@@ -58,9 +60,9 @@ export function OptionsAffichage(props: {
     setSortait(sort);
     if (!sort) setSous(null);
   }
+  useFocusModal(racine, !sort);
   useEffect(() => {
     if (sort) return;
-    colonne.current?.querySelector<HTMLElement>("button")?.focus();
     const h = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       e.preventDefault();
@@ -183,6 +185,8 @@ export function OptionsAffichage(props: {
 
   return (
     <div
+      ref={racine}
+      tabIndex={-1}
       data-options-affichage
       inert={sort}
       role="dialog"
@@ -190,7 +194,7 @@ export function OptionsAffichage(props: {
       aria-label={t("appMusiciens.ilots.options")}
       // Pas de `items-center` : sur un écran moins haut que la colonne (iPhone couché), le centrage rejetait le haut hors
       // de la zone qui défile, « Mode d'affichage » était inatteignable (§ 8 n° 8). La colonne se centre par ses marges.
-      className={`fixed inset-0 z-[10001] flex overflow-y-auto overscroll-contain backdrop-blur-[30px] ${sort ? "voile-sort" : "voile-entre"} ${sombre ? "bg-black/55" : "bg-white/55"}`}
+      className={`fixed inset-0 z-[10001] flex overflow-y-auto outline-none overscroll-contain backdrop-blur-[30px] ${sort ? "voile-sort" : "voile-entre"} ${sombre ? "bg-black/55" : "bg-white/55"}`}
       style={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "var(--sab)", paddingLeft: "var(--sal, 0px)", paddingRight: "var(--sar, 0px)" }}
       onClick={(e) => { if (e.target === e.currentTarget) onFermer(); }}
       onPointerDown={(e) => e.stopPropagation()}

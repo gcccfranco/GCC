@@ -555,6 +555,7 @@ function SheetBody({
         {mode === "lyrics" && (
           <div className="space-y-3">
             <Textarea
+              aria-label={t("setlists.contentEdit.paroles")}
               value={lyricsDraft}
               onChange={(e) => setLyricsDraft(e.target.value)}
               rows={2}
@@ -611,10 +612,11 @@ function SheetBody({
         {mode === "instr" && (
           <div className="space-y-3">
             <div>
-              <label className="text-xs text-muted-foreground">
+              <label htmlFor="ligne-annotation" className="text-xs text-muted-foreground">
                 {t("setlists.contentEdit.annotation", { defaultValue: "Annotation (x2, arpège, piano seul…)" })}
               </label>
               <Input
+                id="ligne-annotation"
                 value={instrAnnotation}
                 onChange={(e) => setInstrAnnotation(e.target.value)}
                 className="mt-1"
@@ -682,6 +684,7 @@ function SheetBody({
                 <Button
                   variant="outline"
                   className="h-11 text-destructive"
+                  aria-label={t("setlists.contentEdit.supprimerLigne")}
                   onClick={() => setConfirmDelete(true)}
                 >
                   <Trash2 className="h-4 w-4" />

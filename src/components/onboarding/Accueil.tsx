@@ -20,6 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ExtraitVisite, type Extrait } from "@/components/onboarding/ExtraitVisite";
 import { entreesBackOffice } from "@/lib/access";
 import { cleNomEquipe } from "@/lib/equipes/table";
@@ -196,9 +197,10 @@ function Ecrans({ mode, notifs, uid, onFermer }: {
   const dialog = useRef<HTMLDivElement>(null);
   const toucheX = useRef<number | null>(null);
 
+  // À chaque étape, le focus revient à la visite : le bouton touché (« Retour ») peut avoir disparu avec la précédente.
   useEffect(() => {
     dialog.current?.focus();
-  }, []);
+  }, [etape]);
 
   async function activer() {
     setPush("busy");
@@ -373,15 +375,15 @@ function Ecrans({ mode, notifs, uid, onFermer }: {
   const aller = (i: number) => setEtape(Math.max(0, Math.min(total - 1, i)));
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 md:items-center md:p-6">
-      <div
+    <Dialog open onOpenChange={(o) => { if (!o) onFermer(); }}>
+      <DialogContent
         ref={dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t("accueil.nom")}
-        tabIndex={-1}
+        aria-describedby={undefined}
+        overlayClassName="z-[60] bg-black/40"
+        onOpenAutoFocus={(e) => { e.preventDefault(); dialog.current?.focus(); }}
+        // Toucher à côté ne ferme pas la visite : elle serait marquée vue par mégarde.
+        onInteractOutside={(e) => e.preventDefault()}
         onKeyDown={(e) => {
-          if (e.key === "Escape") onFermer();
           if (e.key === "ArrowRight") aller(etape + 1);
           if (e.key === "ArrowLeft") aller(etape - 1);
         }}
@@ -392,10 +394,12 @@ function Ecrans({ mode, notifs, uid, onFermer }: {
           toucheX.current = null;
           if (Math.abs(dx) > 50) aller(etape + (dx < 0 ? 1 : -1));
         }}
-        className="flex h-[100dvh] w-full flex-col bg-background outline-none pt-[env(safe-area-inset-top)] pb-[var(--sab)] md:h-auto md:max-h-[90dvh] md:max-w-md md:rounded-2xl md:shadow-2xl"
+        className="inset-x-0 bottom-0 z-[60] flex h-[100dvh] w-full flex-col bg-background outline-none pt-[env(safe-area-inset-top)] pb-[var(--sab)] md:inset-auto md:left-1/2 md:top-1/2 md:h-auto md:max-h-[90dvh] md:max-w-md md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:shadow-2xl"
       >
         <div className="flex items-center justify-between px-5 pt-4">
-          <span className="sr-only">{t("accueil.etape", { n: etape + 1, total })}</span>
+          {/* Le premier écran porte déjà ce titre : ici, seulement le nom de la fenêtre. */}
+          <DialogTitle asChild><p className="sr-only">{t("accueil.nom")}</p></DialogTitle>
+          <span role="status" className="sr-only">{t("accueil.etape", { n: etape + 1, total })}</span>
           <div className="flex gap-1.5" aria-hidden>
             {ecrans.map((_, i) => (
               <span key={i} className={`h-1.5 rounded-full transition-all duration-200 ${i === etape ? "w-5 bg-foreground" : "w-1.5 bg-muted-foreground/30"}`} />
@@ -420,7 +424,7 @@ function Ecrans({ mode, notifs, uid, onFermer }: {
             {dernier ? t("accueil.commencer") : t("accueil.suivant")}
           </Button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

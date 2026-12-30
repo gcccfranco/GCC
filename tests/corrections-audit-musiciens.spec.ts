@@ -226,6 +226,10 @@ test("n° 24 : la copie pour le hors-ligne prend aussi le culte où le planning 
       ? '"2026 DATE","Présidence","Choristes","","Pianiste","Guitariste","Batterie","Sono","PPT","Orateur","Traducteur","Sainte cène"\n"20/09","Présidence F.","","","Odile V.","","","","","","",""'
       : "",
   }));
+  // Pas de service worker en développement : celui-ci répond que tout est gardé (sinon la copie se dit incomplète).
+  await page.addInitScript(() => Object.defineProperty(navigator.serviceWorker, "controller", {
+    get: () => ({ postMessage: (_m: unknown, ports?: MessagePort[]) => ports?.[0]?.postMessage({ faits: 1, echecs: 0, total: 1 }) }),
+  }));
   const culte = { ...setlist("Culte où je sers", "2026-09-20", [item("a-la-croix", 1, "E")]), ownerId: "uid-autre" };
   await ouvrirApp(page, { ...MOI, lieuxLouange: ["Groupe Paix"] }, { "setlists/setlist-corrections-planning": culte }, "/musiciens/chants/abba-pere");
   await page.locator('[data-ilot-bouton="outils"]').click();

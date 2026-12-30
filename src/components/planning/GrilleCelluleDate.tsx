@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import { Lock } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { styleTexteService } from "@/lib/couleurSombre"
+import { serviceButtonFill } from "@/lib/serviceButton"
 import { fdShort } from "@/lib/planning/utils"
 
 /** La cellule de la date d'une ligne du tableau (figée au défilement) : la date, « Cette semaine », « non publié »,
@@ -58,7 +59,7 @@ export function GrilleCelluleDate({
         {menu}
       </div>
       {cetteSemaine && (
-        <span className={`mt-0.5 mr-1 inline-block whitespace-nowrap [@container(min-width:960px)]:hidden text-xs leading-[14px] font-bold px-1.5 py-0.5 rounded ${app ? "bg-foreground text-background" : "text-white"}`} style={app ? undefined : { background: couleur }}>
+        <span className={`mt-0.5 mr-1 inline-block whitespace-nowrap [@container(min-width:960px)]:hidden text-xs leading-[14px] font-bold px-1.5 py-0.5 rounded ${app ? "bg-foreground text-background" : "text-white"}`} style={app ? undefined : { background: serviceButtonFill(couleur) }}>
           {t("planning.table.thisWeek")}
         </span>
       )}

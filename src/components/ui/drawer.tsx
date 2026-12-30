@@ -4,9 +4,11 @@ import * as React from "react"
 import { Drawer as DrawerPrimitive } from "vaul"
 
 import { cn } from "@/lib/utils"
+import { RetenirFocus, triEnCours } from "@/components/ui/dialog"
 
 const Drawer = ({
-  shouldScaleBackground = true,
+  // vaul empêche sinon le focus d'entrer dans la feuille.
+  autoFocus = true,
   // iOS : le repositionnement des champs par vaul casse l'affichage à
   // l'ouverture du clavier (page blanche, feuille déplacée/déformée) —
   // on laisse le navigateur faire défiler le champ ciblé lui-même.
@@ -14,7 +16,7 @@ const Drawer = ({
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Root>) => (
   <DrawerPrimitive.Root
-    shouldScaleBackground={shouldScaleBackground}
+    autoFocus={autoFocus}
     repositionInputs={repositionInputs}
     {...props}
   />
@@ -39,6 +41,42 @@ const DrawerOverlay = React.forwardRef<
 ))
 DrawerOverlay.displayName = DrawerPrimitive.Overlay.displayName
 
+/** Le panneau d'un tiroir et son focus : à l'ouverture il va à la feuille elle-même (un champ ouvrirait le clavier de
+ *  l'iPhone pendant qu'elle monte ; un `autoFocus` dans le contenu l'emporte), à la fermeture il revient à ce qui
+ *  l'avait. Une feuille qui passe son `onOpenAutoFocus` ou son `onCloseAutoFocus` garde la main. */
+const DrawerPanneau = React.forwardRef<
+  React.ElementRef<typeof DrawerPrimitive.Content>,
+  React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content>
+>(({ className, children, onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown, ...props }, ref) => {
+  const avant = React.useRef<Element | null>(null)
+  return (
+    <DrawerPrimitive.Content
+      ref={ref}
+      className={cn("outline-none", className)}
+      onOpenAutoFocus={onOpenAutoFocus ?? ((e) => {
+        e.preventDefault()
+        ;(e.currentTarget as HTMLElement).focus({ preventScroll: true })
+      })}
+      onEscapeKeyDown={(e) => {
+        onEscapeKeyDown?.(e)
+        if (triEnCours()) e.preventDefault()
+      }}
+      onCloseAutoFocus={(e) => {
+        onCloseAutoFocus?.(e)
+        if (e.defaultPrevented) return
+        e.preventDefault()
+        const el = avant.current
+        if (el instanceof HTMLElement && el.isConnected && el !== document.body) el.focus()
+      }}
+      {...props}
+    >
+      <RetenirFocus avantRef={avant} />
+      {children}
+    </DrawerPrimitive.Content>
+  )
+})
+DrawerPanneau.displayName = "DrawerPanneau"
+
 const DrawerContent = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content> & {
@@ -49,7 +87,7 @@ const DrawerContent = React.forwardRef<
 >(({ className, overlayClassName, formulaire, children, ...props }, ref) => (
   <DrawerPortal>
     <DrawerOverlay className={overlayClassName} />
-    <DrawerPrimitive.Content
+    <DrawerPanneau
       ref={ref}
       className={cn(
         "fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto flex-col rounded-t-xl bg-background dark:bg-[hsl(var(--raised))] [box-shadow:var(--shadow-flottant)]",
@@ -58,9 +96,9 @@ const DrawerContent = React.forwardRef<
       )}
       {...props}
     >
-      {!formulaire && <div className="mx-auto mt-4 h-2 w-[100px] rounded-full bg-muted" />}
+      {!formulaire && <div className="mx-auto mt-4 h-[5px] w-9 shrink-0 rounded-full bg-muted-foreground/30" />}
       {children}
-    </DrawerPrimitive.Content>
+    </DrawerPanneau>
   </DrawerPortal>
 ))
 DrawerContent.displayName = "DrawerContent"
@@ -131,6 +169,7 @@ export {
   DrawerOverlay,
   DrawerTrigger,
   DrawerClose,
+  DrawerPanneau,
   DrawerContent,
   DrawerHeader,
   DrawerFooter,

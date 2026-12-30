@@ -5,7 +5,9 @@ import {
   closestCenter,
   DragEndEvent,
 } from "@dnd-kit/core";
-import { useDefaultSensors } from "@/lib/dnd/sensors";
+import { useSensorsAvecClavier } from "@/lib/dnd/sensors";
+import { useAnnoncesTri } from "@/lib/dnd/annonces";
+import { TOUCHER_44 } from "@/lib/toucher44";
 import {
   SortableContext,
   verticalListSortingStrategy,
@@ -55,6 +57,7 @@ function SortableRow({
   const { t } = useTranslation();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: item.uid });
+  const nom = section ? formatSectionName(section, t) : item.name;
 
   return (
     <div
@@ -69,16 +72,16 @@ function SortableRow({
       <button
         {...attributes}
         {...listeners}
-        className="mt-0.5 text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing shrink-0"
+        className={`${TOUCHER_44} mt-0.5 text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing shrink-0`}
         style={{ touchAction: "none" }}
-        aria-label={t("setlists.form.reorderLabel")}
+        aria-label={`${t("setlists.form.reorderLabel")} : ${nom}`}
       >
         <GripVertical className="h-4 w-4" />
       </button>
 
       <div className="flex-1 min-w-0">
         <div className="text-sm font-medium text-foreground text-ellipsis overflow-hidden whitespace-nowrap">
-          {section ? formatSectionName(section, t) : item.name}
+          {nom}
         </div>
         <input
           type="text"
@@ -91,8 +94,8 @@ function SortableRow({
 
       <button
         onClick={onRemove}
-        className="mt-0.5 text-muted-foreground hover:text-destructive shrink-0"
-        aria-label={t("setlists.form.removeLabel")}
+        className={`${TOUCHER_44} mt-0.5 text-muted-foreground hover:text-destructive shrink-0`}
+        aria-label={`${t("setlists.form.removeLabel")} : ${nom}`}
       >
         <Trash2 className="h-4 w-4" />
       </button>
@@ -110,7 +113,9 @@ export function CustomizePanel({
 }: CustomizePanelProps) {
   const { t } = useTranslation();
 
-  const sensors = useDefaultSensors();
+  const sensors = useSensorsAvecClavier();
+  const nomDe = (item: SectionItem) => { const s = sections.find((x) => x.id === item.sectionId); return s ? formatSectionName(s, t) : item.name; };
+  const accessibility = useAnnoncesTri(state.structure.map((s) => ({ uid: s.uid, nom: nomDe(s) })));
 
   
   function update(patch: Partial<CustomizeState>) {
@@ -204,6 +209,7 @@ export function CustomizePanel({
               sensors={sensors}
               collisionDetection={closestCenter}
               onDragEnd={handleDragEnd}
+              accessibility={accessibility}
             >
               <SortableContext
                 items={state.structure.map((s) => s.uid)}

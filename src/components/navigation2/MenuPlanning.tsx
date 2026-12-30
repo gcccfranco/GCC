@@ -55,7 +55,7 @@ export function MenuPlanning({ children }: { children?: ReactNode }) {
         >
           <Ellipsis className="h-5 w-5" aria-hidden />
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-[min(20rem,calc(100vw-2rem))] space-y-1 p-2">
+        <PopoverContent align="end" aria-label={t("nav2.plus")} className="w-[min(20rem,calc(100vw-2rem))] space-y-1 p-2">
           {/* La période de la page ; vide (un filtre qui ne rend rien), la section disparaît. */}
           <div className="space-y-2 border-b border-border px-2 pb-3 pt-1 [&:has(>div:empty)]:hidden">
             <p className="text-xs font-semibold text-muted-foreground">{t("planning.barre.periode")}</p>

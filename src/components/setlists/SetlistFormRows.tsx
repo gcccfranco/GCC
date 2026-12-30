@@ -21,7 +21,9 @@ import {
 } from "lucide-react";
 import { keyOptions } from "@/lib/transpose";
 import { useTranslation } from "react-i18next";
-import { useDefaultSensors } from "@/lib/dnd/sensors";
+import { useSensorsAvecClavier } from "@/lib/dnd/sensors";
+import { useAnnoncesTri } from "@/lib/dnd/annonces";
+import { TOUCHER_44 } from "@/lib/toucher44";
 import { nextUid } from "@/lib/uid";
 import { useConfirmer } from "@/components/layout/Confirmer";
 import { melangeDepuis, type FormItem, type FormSectionItem, type FormFusionItem, type FusionMixedSectionForm } from "@/lib/setlist/formItems";
@@ -257,6 +259,7 @@ function SortableSectionRow({
   onKeyChangeChange?: (key: string) => void;
   hideNote?: boolean;
 }) {
+  const { t } = useTranslation();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: item.uid });
   const [expanded, setExpanded] = useState<AnnotationField>(null);
@@ -276,7 +279,8 @@ function SortableSectionRow({
           {...listeners}
           type="button"
           style={{ touchAction: "none" }}
-          className="h-7 w-6 flex items-center justify-center -ml-1 text-muted-foreground cursor-grab active:cursor-grabbing shrink-0"
+          aria-label={`${t("setlists.form.reorderLabel")} : ${item.name}`}
+          className={`${TOUCHER_44} h-7 w-6 flex items-center justify-center -ml-1 text-muted-foreground cursor-grab active:cursor-grabbing shrink-0`}
         >
           <GripVertical className="h-4 w-4" />
         </button>
@@ -287,7 +291,8 @@ function SortableSectionRow({
         <button
           type="button"
           onClick={onRemove}
-          className="shrink-0 text-muted-foreground hover:text-destructive"
+          aria-label={`${t("setlists.form.removeLabel")} : ${item.name}`}
+          className={`${TOUCHER_44} flex h-7 w-6 shrink-0 items-center justify-center text-muted-foreground hover:text-destructive`}
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>
@@ -351,7 +356,8 @@ export function SectionStructureEditor({
   lastPhrase?: LastPhraseTarget;
 }) {
   const { t } = useTranslation();
-  const sensors = useDefaultSensors();
+  const sensors = useSensorsAvecClavier();
+  const accessibility = useAnnoncesTri(sectionItems.map((s) => ({ uid: s.uid, nom: s.name })));
   const [lastPhraseOpen, setLastPhraseOpen] = useState(false);
   // Section proposée d'office : la dernière étape jouée (pas un Dp existant).
   const knownIds = new Set(allSections.map((s) => s.id));
@@ -418,7 +424,7 @@ export function SectionStructureEditor({
           }}
         />
       )}
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd} accessibility={accessibility}>
         <SortableContext items={sectionItems.map((s) => s.uid)} strategy={verticalListSortingStrategy}>
           <div className="space-y-1">
             {sectionItems.map((item, idx) => (
@@ -487,6 +493,7 @@ function SortableMixedRow({
   onNuanceNoteChange: (note: string) => void;
   onKeyChangeChange: (key: string) => void;
 }) {
+  const { t } = useTranslation();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: item.uid });
   const [expanded, setExpanded] = useState<AnnotationField>(null);
@@ -505,7 +512,8 @@ function SortableMixedRow({
           {...listeners}
           type="button"
           style={{touchAction: "none"}}
-          className="h-7 w-6 flex items-center justify-center -ml-1 text-muted-foreground cursor-grab active:cursor-grabbing shrink-0"
+          aria-label={`${t("setlists.form.reorderLabel")} : ${item.sectionName}`}
+          className={`${TOUCHER_44} h-7 w-6 flex items-center justify-center -ml-1 text-muted-foreground cursor-grab active:cursor-grabbing shrink-0`}
         >
           <GripVertical className="h-4 w-4" />
         </button>
@@ -519,7 +527,8 @@ function SortableMixedRow({
         <button
           type="button"
           onClick={onRemove}
-          className="shrink-0 text-muted-foreground hover:text-destructive"
+          aria-label={`${t("setlists.form.removeLabel")} : ${item.sectionName}`}
+          className={`${TOUCHER_44} flex h-7 w-6 shrink-0 items-center justify-center text-muted-foreground hover:text-destructive`}
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>
@@ -567,8 +576,9 @@ export function MixedStructureEditor({
   onPatchSong: (songUid: string, update: Partial<FormItem>) => void;
 }) {
   const { t } = useTranslation();
-  const sensors = useDefaultSensors();
+  const sensors = useSensorsAvecClavier();
   const mixed = fusionItem.mixedStructure!;
+  const accessibility = useAnnoncesTri(mixed.map((m) => ({ uid: m.uid, nom: m.sectionName })));
   const confirmer = useConfirmer();
   // « Dernière phrase » d'un chant de la fusion : elle s'ajoute à la suite du mélange.
   const [dpSong, setDpSong] = useState<FormItem | null>(null);
@@ -682,7 +692,7 @@ export function MixedStructureEditor({
       })()}
 
       {/* Liste drag & drop */}
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd} accessibility={accessibility}>
         <SortableContext items={mixed.map((m) => m.uid)} strategy={verticalListSortingStrategy}>
           <div className="space-y-1">
             {mixed.map((ms, idx) => (

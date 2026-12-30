@@ -105,8 +105,7 @@ export function EditeurFeuilles({
         </div>
       </div>
 
-      {/* `autoFocus` : le focus entre dans la feuille à l'ouverture (vaul l'en empêche sinon). */}
-      <Drawer open={ouverte} onOpenChange={(o) => !o && feuille.fermer()} autoFocus>
+      <Drawer open={ouverte} onOpenChange={(o) => !o && feuille.fermer()}>
         <DrawerContent
           data-volet
           aria-describedby={undefined}

@@ -17,6 +17,7 @@ import { useLuAuNavigateur } from "@/hooks/useMonte";
 import { useSongsIndex } from "@/hooks/useSongsIndex";
 import type { FSSetlist, SetlistItem } from "@/types/setList";
 import type { SongIndexEntry } from "@/types/song";
+import { useFocusModal } from "./focusModal";
 import { Icone } from "./Icones";
 import { PanneauLateral } from "./PanneauLateral";
 
@@ -346,6 +347,8 @@ function TitreChant({ slug, cle }: { slug: string; cle?: string | null }) {
 function FeuilleAjout({ setlist, chants, onAjouter, onFermer, alerte }: { setlist: FSSetlist; chants: SetlistItem[]; onAjouter: (c: SongIndexEntry) => Promise<boolean>; onFermer: () => void; alerte?: React.ReactNode }) {
   const { t, i18n } = useTranslation();
   const { songs } = useSongsIndex();
+  const racine = useRef<HTMLDivElement>(null);
+  useFocusModal(racine, true);
   const [requete, setRequete] = useState("");
   const [volet, setVolet] = useState<"setlist" | "chants">("chants");
   const dans = new Set(chants.map((c) => c.songSlug));
@@ -374,7 +377,7 @@ function FeuilleAjout({ setlist, chants, onAjouter, onFermer, alerte }: { setlis
   );
   return (
     <div className="fixed inset-0 z-[10002] flex items-center justify-center bg-black/45 p-3" onClick={(e) => { if (e.target === e.currentTarget) onFermer(); }}>
-      <div role="dialog" aria-modal="true" aria-label={t("appMusiciens.setlists.ajouterChant")} data-feuille-ajout className="flex h-[min(640px,90vh)] w-[min(760px,100%)] flex-col overflow-hidden rounded-2xl bg-[#1c1c1e] text-[#f2f2f7] shadow-[0_20px_60px_rgba(0,0,0,0.5)]">
+      <div ref={racine} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("appMusiciens.setlists.ajouterChant")} data-feuille-ajout className="outline-none flex h-[min(640px,90vh)] w-[min(760px,100%)] flex-col overflow-hidden rounded-2xl bg-[#1c1c1e] text-[#f2f2f7] shadow-[0_20px_60px_rgba(0,0,0,0.5)]">
         <div className="flex min-h-[52px] items-center justify-between gap-2 px-4">
           <h3 className="truncate text-[16px] font-bold">{titreAffiche(setlist, langueCourte(i18n.language))}</h3>
           <button type="button" onClick={onFermer} className="flex h-8 items-center gap-1 rounded-full bg-white px-3 text-[13px] font-bold text-[#1c1c1e]"><Icone nom="coche" taille={16} trait={2.4} />{t("appMusiciens.ok")}</button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CheckCircle2, Music4 } from "lucide-react";
 import { useProfile } from "@/lib/firebase/users";
@@ -40,6 +40,7 @@ interface ProposerPourUneFete {
  *  « + Proposer un chant », dès 768 px seulement ; le téléphone garde le lien de la liste. */
 export function SongProposalDrawer({ enTete = false, controle }: { enTete?: boolean; controle?: ProposerPourUneFete } = {}) {
   const { t } = useTranslation();
+  const id = useId();
   const { user, profile, loading } = useProfile();
   const [ouvert, setOuvert] = useState(false);
   const open = controle ? controle.open : ouvert;
@@ -157,11 +158,13 @@ export function SongProposalDrawer({ enTete = false, controle }: { enTete?: bool
           ) : (
             <>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+                <label htmlFor={`${id}-nom`} className="block text-xs font-medium text-muted-foreground mb-1.5">
                   {t("proposition.nom")} <span className="text-destructive">*</span>
                 </label>
                 <Input
                   type="text"
+                  id={`${id}-nom`}
+                  required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder={t("proposition.nomExemple")}
@@ -170,12 +173,14 @@ export function SongProposalDrawer({ enTete = false, controle }: { enTete?: bool
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+                <label htmlFor={`${id}-youtube`} className="block text-xs font-medium text-muted-foreground mb-1.5">
                   {t("proposition.youtube")} <span className="text-destructive">*</span>
                 </label>
                 <Input
                   type="url"
                   inputMode="url"
+                  id={`${id}-youtube`}
+                  required
                   value={youtubeUrl}
                   onChange={(e) => setYoutubeUrl(e.target.value)}
                   placeholder="https://www.youtube.com/watch?v=…"
@@ -184,13 +189,14 @@ export function SongProposalDrawer({ enTete = false, controle }: { enTete?: bool
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+                <label htmlFor={`${id}-partition`} className="block text-xs font-medium text-muted-foreground mb-1.5">
                   {t("proposition.partition")}{" "}
                   <span className="text-muted-foreground">{t("signalement.optionnel")}</span>
                 </label>
                 <Input
                   type="url"
                   inputMode="url"
+                  id={`${id}-partition`}
                   value={pdfUrl}
                   onChange={(e) => setPdfUrl(e.target.value)}
                   placeholder={t("proposition.partitionExemple")}
@@ -199,7 +205,7 @@ export function SongProposalDrawer({ enTete = false, controle }: { enTete?: bool
               </div>
 
               {error && (
-                <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded">
+                <p role="alert" className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded">
                   {error}
                 </p>
               )}

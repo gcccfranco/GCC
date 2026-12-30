@@ -1,5 +1,12 @@
 {
   "common": {
+    "tri": {
+      "instructions": "移动一行：按空格键或回车键拿起，用上下方向键移动，再按空格键或回车键放下，按 Esc 取消。",
+      "saisi": "已拿起「{{nom}}」，位置 {{position}} / {{total}}。",
+      "deplace": "「{{nom}}」在位置 {{position}} / {{total}}。",
+      "pose": "「{{nom}}」已放在位置 {{position}} / {{total}}。",
+      "annule": "已取消移动，「{{nom}}」留在原位。"
+    },
     "lectureImpossible": "无法读取，请检查网络。",
     "noAccess": "此页面仅限乐手查看。",
     "noAccessAide": "请联系敬拜负责人把你加入。",
@@ -609,6 +616,8 @@
       "deleteLineConfirm": "删除这一行？",
       "deleteLineYes": "删除",
       "lyricsRequired": "歌词不能为空。",
+      "paroles": "本行歌词",
+      "supprimerLigne": "删除本行",
       "annotation": "注释（x2、琶音、仅钢琴…）",
       "addChord": "和弦",
       "removeChord": "删除和弦",

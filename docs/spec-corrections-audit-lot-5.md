@@ -19,6 +19,9 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
   transitions s'écrivent au-dessus ; un échec se dit et « Télécharger » refait vraiment l'essai ; 1 Mo de polices
   chinoises au lieu de 22. Un nouveau texte chinois : relancer `scripts/build-fonts.py`.
 - **Calendrier** : « 20:00 – 01:00 » finit le lendemain.
+- **Accessibilité** : toute feuille (`DrawerContent`, `DrawerPanneau`), toute fenêtre et tout panneau de GCC Louange prend
+  le focus, le retient et le rend à ce qui l'a ouvert ; un ordre se change aussi au clavier (Espace, flèches), avec des
+  annonces dans la langue ; chaque bouton sans texte a un nom, chaque champ est relié à son libellé ; 4,5:1 au moins.
 
 ## Décisions déléguées (30/12)
 
@@ -32,6 +35,11 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
 - **364** : si la liste des scans ne se lit pas, l'export échoue et le dit, plutôt que d'imprimer un scan aux accords faux.
 - **`pdf-droits`** (8 tests rouges avant ce lot) : le test cherchait l'ancien bouton « PDF » de la barre ; l'entrée est dans
   le ⋯ depuis RU-3. Test corrigé, code inchangé ; les cas « n'a pas le PDF » regardent de nouveau le bon endroit.
+- **12** : le focus va à la feuille, jamais à un champ, pour ne pas ouvrir le clavier du téléphone.
+- **99** : toucher à côté ne ferme pas la visite (elle serait marquée vue par mégarde).
+- **102** : `--destructive` passe de 51 % à 44 % de clarté en thème clair ; les couleurs de `serviceColors.ts` ne changent
+  pas, l'en-tête des grilles prend `serviceButtonFill`, déjà employé pour les boutons.
+- **« Notes pour l'équipe »** (trouvé en route) : 4 px de plus, trois lignes se lisaient en défilant.
 
 ## Écartés, avec la raison
 
@@ -41,6 +49,8 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
 - 55 : Outils › « Copier mes setlists pour le hors-ligne », puis mode avion.
 - 189, 362 : télécharger un PDF chinois depuis l'app installée (feuille de partage d'iOS), puis en mode avion.
 - 267 : ouvrir le fichier `.ics` d'une veillée qui finit après minuit.
+- 12, 13, 99, 101 : VoiceOver sur une feuille, « Ordre de mes sections », la visite, les panneaux de GCC Louange ; le
+  clavier de l'iPhone ne s'ouvre pas tout seul.
 
 ## Avancement
 
@@ -49,3 +59,5 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
 - **30/12/2026, planning périmé (82, 191)** : fait. `audit-lot-5-planning` (nouvelle), `planning-sheet`, `navigation-2-accueil`.
 - **30/12/2026, PDF (143, 189, 261 à 267, 362 à 365)** : fait. `audit-lot-5-pdf` (nouvelle), `planning-export-modele`,
   `pdf-droits`, `export-pdf`, `pdf-ma-version`, `navigation-2-calendrier` ; vrai rendu regardé.
+- **30/12/2026, accessibilité (12 à 14, 99 à 103, 178)** : fait. `audit-lot-5-accessibilite` (nouvelle) et huit specs
+  voisines, téléphone et tablette.

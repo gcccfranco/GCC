@@ -5,6 +5,7 @@ import { Lock } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { styleTexteService } from "@/lib/couleurSombre"
 import { fdShort } from "@/lib/planning/utils"
+import { serviceButtonFill } from "@/lib/serviceButton"
 import { TOUCHER_44 } from "@/lib/toucher44"
 
 /** Zone de 44 px d'une case de nom, posée sur la cellule (ou la ligne de carte) : le bouton de la case porte `truncate`
@@ -53,7 +54,7 @@ export function CarteDimanche({
       >
         <span className="text-sm font-bold texte-service" style={styleTexteService(couleur)}>{fdShort(date, i18n.language)}</span>
         {cetteSemaine && (
-          <span className="text-xs font-bold px-1.5 py-0.5 rounded text-white" style={{ background: couleur }}>
+          <span className="text-xs font-bold px-1.5 py-0.5 rounded text-white" style={{ background: serviceButtonFill(couleur) }}>
             {t("planning.table.thisWeek")}
           </span>
         )}

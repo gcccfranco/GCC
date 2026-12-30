@@ -1,5 +1,12 @@
 {
   "common": {
+    "tri": {
+      "instructions": "Pour déplacer une ligne : Espace ou Entrée pour la saisir, flèches haut et bas pour la déplacer, Espace ou Entrée pour la poser, Échap pour annuler.",
+      "saisi": "« {{nom}} » saisi, position {{position}} sur {{total}}.",
+      "deplace": "« {{nom}} » en position {{position}} sur {{total}}.",
+      "pose": "« {{nom}} » posé en position {{position}} sur {{total}}.",
+      "annule": "Déplacement annulé : « {{nom}} » reste à sa place."
+    },
     "lectureImpossible": "Lecture impossible : vérifie ta connexion.",
     "noAccess": "Cette page est réservée aux musiciens de l'équipe.",
     "noAccessAide": "Demande à un responsable de Louange de t'ajouter.",
@@ -613,6 +620,8 @@
       "deleteLineConfirm": "Supprimer cette ligne ?",
       "deleteLineYes": "Supprimer",
       "lyricsRequired": "Les paroles ne peuvent pas être vides.",
+      "paroles": "Paroles de la ligne",
+      "supprimerLigne": "Supprimer la ligne",
       "annotation": "Annotation (x2, arpège, piano seul…)",
       "addChord": "Accord",
       "removeChord": "Supprimer l'accord",

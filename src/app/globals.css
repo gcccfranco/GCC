@@ -239,7 +239,7 @@
     --muted-foreground: 240 2.7% 43.5%; /* #6c6c72 */
     --accent: 240 8.3% 95.3%;        /* survol des menus */
     --accent-foreground: 240 3.4% 11.4%;
-    --destructive: 0 72% 51%;        /* #dc2828 : 4,8 sur blanc, 4,6 pour le texte #fafafa du bouton */
+    --destructive: 0 72% 44%;        /* #c11f1f : 6 sur blanc, 5,1 sur sa propre teinte à 10 % (« En retard ») */
     --destructive-foreground: 0 0% 98%;
     --border: 240 2% 89.5%;          /* filet, #e4e4e5 = rgba(60,60,67,.14) sur blanc */
     --input: 240 2% 89.5%;
