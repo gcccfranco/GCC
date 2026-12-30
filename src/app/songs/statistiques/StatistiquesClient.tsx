@@ -188,17 +188,18 @@ function StatistiquesContenu() {
   const profilsLus = useRef<Promise<UserProfile[]> | null>(null);
   const [profils, setProfils] = useState<UserProfile[] | null>(null);
   const [profilsNonLus, setProfilsNonLus] = useState(false);
+  const [essaiProfils, setEssaiProfils] = useState(0);
   useEffect(() => {
     if (loading || !peutFiltrerPresidence || !etat.service) return;
     const lus = (profilsLus.current ??= listProfiles());
     let vivant = true;
     lus.then((p) => { if (vivant) { setProfils(p); setProfilsNonLus(false); } }, () => {
-      // Ratée : rien de gardé, le prochain service choisi relit.
+      // Ratée : rien de gardé, « Réessayer » ou le prochain service choisi relit.
       if (profilsLus.current === lus) profilsLus.current = null;
       if (vivant) setProfilsNonLus(true);
     });
     return () => { vivant = false; };
-  }, [loading, peutFiltrerPresidence, etat.service]);
+  }, [loading, peutFiltrerPresidence, etat.service, essaiProfils]);
 
   const donnees = lecture.etat === "pret" ? lecture : null;
   const stats = useMemo(() => {
@@ -320,7 +321,7 @@ function StatistiquesContenu() {
         {lignesPresidence && lignesPresidence.length > 0 && (
           <CartePresidences key={[etat.periode, etat.du, etat.au, etat.service].join("|")}
             lignes={lignesPresidence} service={etat.service} aujourdhui={aujourdhui} nomService={nomService}
-            choisir={choisirPresidence} profils={profils} nonLus={profilsNonLus} />
+            choisir={choisirPresidence} profils={profils} nonLus={profilsNonLus} relire={() => setEssaiProfils((n) => n + 1)} />
         )}
         {nombre === 0 ? (
           <EtatVide
@@ -806,9 +807,9 @@ const RANGEE = "grid grid-cols-[minmax(0,1fr)_3rem_4.5rem] gap-x-3 sm:grid-cols-
 
 /** SP3 : « Présidences » (admins), aucune présidence choisie ; avec un service choisi, « Présidences à … »
  *  et, dessous, les membres du groupe qui n'ont pas présidé (P7). */
-function CartePresidences({ lignes, service, aujourdhui, nomService, choisir, profils, nonLus }: {
+function CartePresidences({ lignes, service, aujourdhui, nomService, choisir, profils, nonLus, relire }: {
   lignes: LignePresidence[]; service: string | null; aujourdhui: string; nomService: (s: string) => string;
-  choisir: (nom: string) => void; profils: UserProfile[] | null; nonLus: boolean;
+  choisir: (nom: string) => void; profils: UserProfile[] | null; nonLus: boolean; relire: () => void;
 }) {
   const { t } = useTranslation();
   const jourCourt = useJourCourt();
@@ -867,7 +868,7 @@ function CartePresidences({ lignes, service, aujourdhui, nomService, choisir, pr
           {t("stats.toutAfficher")}
         </Button>
       )}
-      {service && nonLus && <p role="alert" className="mt-2 border-t border-border/60 pt-2 text-sm text-destructive">{t("stats.presidencesAdmin.nonLus")}</p>}
+      {service && nonLus && <p role="alert" className="mt-2 border-t border-border/60 pt-2 text-sm text-destructive">{t("stats.presidencesAdmin.nonLus")}{" "}<button type="button" onClick={relire} className="min-h-11 font-semibold underline underline-offset-2">{t("common.retry")}</button></p>}
       {absents.length > 0 && (
         <div data-testid="presidences-absents" className="mt-2 border-t border-border/60 pt-1">
           <button type="button" aria-expanded={noms} onClick={() => setNoms((o) => !o)}

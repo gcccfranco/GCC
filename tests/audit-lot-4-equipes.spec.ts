@@ -49,7 +49,7 @@ test.describe("équipes de l'église", () => {
     await page.route(/firestore\.googleapis\.com/, (route) =>
       panne && estLectureDe(route, "equipes") ? route.fulfill({ status: 429, json: {} }) : route.fallback());
     await page.goto("/back-office/equipes");
-    const alerte = page.getByRole("alert").filter({ hasText: "Lecture des organigrammes impossible." });
+    const alerte = page.getByRole("alert").filter({ hasText: "Lecture impossible" });
     await expect(alerte).toBeVisible();
     await expect(page.getByTestId("equipe-da")).toBeVisible();
     await expect(page.getByRole("button", { name: "Modifier DA" })).toHaveCount(0);

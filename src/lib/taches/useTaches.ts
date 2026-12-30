@@ -45,7 +45,6 @@ export function useTaches(equipes: string[]) {
 
   useEffect(() => {
     const lecture = derniere;
-     
     void reload();
     const auPremierPlan = () => {
       if (key && document.visibilityState === "visible" && Date.now() - lueA.current > RELIRE_APRES_MS) void reload();

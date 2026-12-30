@@ -38,6 +38,7 @@ import { useAuth } from "@/lib/firebase/auth"
 import { useProfile } from "@/lib/firebase/users"
 import { canEditEvenement, canSeeEvenement, droitsDesPages, estDeLaReunion, estResponsable, estReunion } from "@/lib/access"
 import { deleteEvenement, deleteReunion, getEvenement, listReunionsDu } from "@/lib/firebase/evenements"
+import { ErreurFirestore } from "@/lib/firebase/setlists"
 import { listSujets } from "@/lib/firebase/sujets"
 import { isInfo } from "@/lib/evenements/agenda"
 import { PLANNING_COLORS } from "@/lib/serviceColors"
@@ -195,8 +196,10 @@ export function EvenementClient({ espace = "app", id: idDonne }: { espace?: "app
     setErreurSuppression(false)
     try {
       // Les sujets d'une réunion partent avec elle, en une fois : orphelins, leurs règles (qui lisent la
-      // réunion) ne les laisseraient plus ni lire ni supprimer.
-      if (reunion) await deleteReunion(e.id, (await listSujets(e.id).catch(() => [])).map((s) => s.id))
+      // réunion) ne les laisseraient plus ni lire ni supprimer. Pas lus (réseau, quota) : rien ne se supprime.
+      // La coordination hors de la réunion n'a pas le droit de les lire : la réunion part seule.
+      const sansDroit = (err: unknown) => { if (err instanceof ErreurFirestore && err.statut === 403) return []; throw err }
+      if (reunion) await deleteReunion(e.id, (await listSujets(e.id).catch(sansDroit)).map((s) => s.id))
       else await deleteEvenement(e.id)
       router.push(liste)
     } catch {

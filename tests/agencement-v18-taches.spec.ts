@@ -247,7 +247,7 @@ test.describe("en grand (deux volets)", () => {
     const cree = db.writes.find((w) => w.method === "POST" && w.path.startsWith("equipes/da/taches/"))!;
     expect(cree.data).toMatchObject({ titre: "Affiche de la retraite", equipe: "da", echeance: "2026-10-06", repetition: { rythme: "semaine" }, auteurUid: "uid-ruth" });
     const id = cree.path.split("/").pop();
-    await expect(page).toHaveURL(new RegExp(`/back-office/taches/da/${id}/?$`));
+    await expect(page).toHaveURL(new RegExp(`/back-office/taches/da/${id}/?\\?date=2026-10-06$`));
     await expect(detail(page).getByRole("heading", { level: 1, name: "Affiche de la retraite" })).toBeVisible();
     // Et la tâche est dans la section « Tâches » de la page de l'équipe.
     await page.getByRole("link", { name: "Tâches de DA", exact: true }).click();

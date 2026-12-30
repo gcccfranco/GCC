@@ -32,9 +32,13 @@ test("226 · setlists non lues : « Pas de setlist à venir » ne se dit pas (de
   const etat = await panne(page, (r) => collectionLue(r) === "setlists");
   await page.goto("/songs");
   await expect(page.locator("[data-choisis-un-chant]")).toBeVisible();
-  await expect.poll(() => etat.refus).toBeGreaterThan(0);
-  await page.waitForTimeout(800);
+  const volet = page.locator("[data-choisis-un-chant]");
+  await expect(volet.getByText("Lecture impossible")).toBeVisible();
   await expect(page.locator("[data-sans-setlist]")).toHaveCount(0);
+  etat.active = false;
+  await volet.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.locator("[data-sans-setlist]")).toBeVisible();
+  await expect(volet.getByText("Lecture impossible")).toHaveCount(0);
 });
 
 test("227 · la setlist d'une date où l'on sert paraît, même sans équipe à ce lieu (deux volets)", async ({ page }) => {
@@ -183,6 +187,34 @@ test("289 · compte rendu : celui posé entre-temps par quelqu'un d'autre s'affi
   await carte.getByRole("button", { name: "Retirer le lien du compte rendu" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Retirer" }).click();
   await expect.poll(() => db.doc(R)!.compteRendu ?? null).toBeNull();
+});
+
+test("288 · la coordination supprime une réunion dont elle ne peut pas retirer tous les sujets : les siens partent, puis la réunion", async ({ page }) => {
+  await sheets(page);
+  const db = await signInAs(page, ADMIN, { [R]: REUNION, [`${R}/sujets/a`]: sujet("Budget", 0), [`${R}/sujets/b`]: { ...sujet("Vidéo", 1), auteurUid: ADMIN.uid } }, "/back-office/reunions/r1");
+  const refus = { status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: 403, message: "refusé" } }) };
+  // Comme les règles : le lot est refusé en entier pour un seul sujet qu'on ne peut pas retirer.
+  await page.route(/firestore\.googleapis\.com/, (route) => {
+    const r = route.request();
+    return r.url().endsWith(":commit") || (r.method() === "DELETE" && cheminDe(r) === `${R}/sujets/a`) ? route.fulfill(refus) : route.fallback();
+  });
+  await page.getByRole("button", { name: "Plus d'actions" }).click();
+  await page.getByRole("menuitem", { name: "Supprimer" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await expect.poll(() => db.doc(R)).toBeUndefined();
+  expect(db.list(`${R}/sujets`)).toEqual([`${R}/sujets/a`]);
+});
+
+test("288 · sujets non lus : la réunion ne se supprime pas", async ({ page }) => {
+  await sheets(page);
+  const db = await signInAs(page, REFERENTE, { [R]: REUNION, [`${R}/sujets/a`]: sujet("Budget", 0) }, "/back-office/reunions/r1");
+  await expect(page.getByText("Budget")).toBeVisible();
+  await panne(page, (r) => collectionLue(r) === "sujets");
+  await page.getByRole("button", { name: "Plus d'actions" }).click();
+  await page.getByRole("menuitem", { name: "Supprimer" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await expect(page.getByText("Suppression impossible. Réessaie.").first()).toBeVisible();
+  expect(db.doc(R)).toBeDefined();
 });
 
 // ── Tâches : 290, 404, 405 ──────────────────────────────────────────────────

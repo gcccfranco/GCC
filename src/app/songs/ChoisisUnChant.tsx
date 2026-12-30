@@ -10,6 +10,7 @@ import { useSongsIndex } from "@/hooks/useSongsIndex";
 import { getSetlistsDepuis, getSetlistsFrom } from "@/lib/firebase/setlists";
 import type { FSSetlist } from "@/types/setList";
 import { useProfile } from "@/lib/firebase/users";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { datesServies, loadPlanningData } from "@/lib/planning/names";
 import { todayIso } from "@/lib/scene/dimanches";
 import { songHref } from "@/lib/setlist/songHref";
@@ -103,6 +104,8 @@ export function ChoisisUnChant() {
   const recentSlugs = useRecents();
   // `null` tant que la lecture n'a pas répondu : la carte « Pas de setlist » n'attend que la réponse.
   const [lues, setLues] = useState<FSSetlist[] | null>(null);
+  const [nonLues, setNonLues] = useState(false);
+  const [essai, setEssai] = useState(0);
   const [passees, setPassees] = useState<FSSetlist[]>([]);
 
   useEffect(() => {
@@ -113,14 +116,14 @@ export function ChoisisUnChant() {
     Promise.all([prochainesLues(user.uid, today), profile?.planningName ? loadPlanningData().catch(() => null) : null])
       .then(([toutes, planning]) => {
         const dates = planning && profile?.planningName ? datesServies(planning, profile.planningName) : undefined;
-        if (vivant) setLues(upcomingSetlists(toutes, user, profile, today, dates));
+        if (vivant) { setLues(upcomingSetlists(toutes, user, profile, today, dates)); setNonLues(false); }
       })
-      .catch(() => { /* hors ligne : ni cartes, ni « Pas de setlist » */ });
+      .catch(() => { if (vivant) setNonLues(true); });
     passeesLues(user.uid, today)
       .then((toutes) => { if (vivant) setPassees(toutes); })
       .catch(() => { /* hors ligne : pas de « Plus chantés » */ });
     return () => { vivant = false; };
-  }, [deuxVolets, loading, user, profile]);
+  }, [deuxVolets, loading, user, profile, essai]);
 
   const connecte = deuxVolets && !!user;
   const prochaines = connecte ? lues ?? [] : [];
@@ -161,6 +164,8 @@ export function ChoisisUnChant() {
             ))}
           </div>
         </section>
+      ) : connecte && nonLues && lues === null ? (
+        <EchecLecture reessayer={() => setEssai((n) => n + 1)} />
       ) : connecte && lues !== null && (
         <div data-sans-setlist className="bloc-info flex items-center gap-3.5 rounded-2xl px-[18px] py-3.5">
           <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-secondary text-foreground">

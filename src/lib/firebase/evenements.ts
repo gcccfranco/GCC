@@ -290,9 +290,13 @@ export async function majCompteRendu(id: string, compteRendu: CompteRendu | null
 }
 
 /** Supprime une réunion et ses sujets ensemble : une coupure ne laisse pas la réunion sans son ordre du jour. Qui peut
- *  supprimer la réunion mais pas tous ses sujets (coordination) supprime la réunion seule. */
+ *  supprimer la réunion mais pas tous ses sujets (coordination) : les siens d'abord, au mieux, puis la réunion. */
 export async function deleteReunion(id: string, sujets: string[]): Promise<void> {
-  if (!(await supprimerEnsemble([...sujets.map((s) => `evenements/${id}/sujets/${s}`), `evenements/${id}`]))) return deleteEvenement(id);
+  if (!(await supprimerEnsemble([...sujets.map((s) => `evenements/${id}/sujets/${s}`), `evenements/${id}`]))) {
+    const headers = await authHeader();
+    await Promise.allSettled(sujets.map((s) => fetch(`${FS_BASE}/evenements/${id}/sujets/${s}`, { method: "DELETE", headers })));
+    return deleteEvenement(id);
+  }
   viderGardesTableau();
   changed();
 }

@@ -52,7 +52,8 @@ Go de Timothée le 30/12/2026, même branche. Relus un par un dans le code avant
 - **327** : une idée à moitié écrite est gardée tant que l'app reste ouverte, par compte, chant et tonalité ; pas sur l'appareil.
 - **326** : « Modifier » une autre idée pendant une saisie demande dans la carte même : garder ou remplacer.
 - **228** : pour une classe de l'EDD, « n'ont pas présidé » compte l'EDD entière (elle ne range pas ses membres par classe).
-- **288, 404** : qui peut supprimer une réunion sans pouvoir retirer tous ses sujets supprime la réunion seule, comme avant.
+- **288, 404** : qui peut supprimer une réunion sans pouvoir retirer tous ses sujets retire les siens puis la réunion, comme
+  avant. Sujets non lus : rien ne se supprime.
 - **289** : un compte rendu changé entre-temps s'affiche ; rien n'est écrit, la personne décide.
 - **292** : un référent de l'équipe retiré d'une sous-équipe reste dans l'équipe ; un simple membre en sort, comme avant.
 - **406** : le message d'échec se lit dans la carte touchée, plus en haut de la page.

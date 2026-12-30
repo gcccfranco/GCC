@@ -173,8 +173,6 @@ export function MargeAffichage({ ouvert, onFermer, zh, aJianpu, jianpuVu, uid, m
       window.removeEventListener("pointercancel", lache);
       if (!engage) return;
       aGlisse.current = true;
-      // Le clic qui suit ce relâchement est ignoré, pas ceux d'après (Entrée ou Espace sur la poignée).
-      setTimeout(() => { aGlisse.current = false; }, 0);
       const h = el.getBoundingClientRect().height;
       // Remettre la hauteur de l'état : la vider laisserait la feuille sans hauteur quand l'état ne change pas
       // (tirée alors qu'elle est déjà haute), et elle déborderait par le haut de l'écran.
@@ -233,7 +231,8 @@ export function MargeAffichage({ ouvert, onFermer, zh, aJianpu, jianpuVu, uid, m
               data-testid="marge-poignee"
               aria-expanded={haute}
               aria-label={t(haute ? "margeAffichage.reduire" : "margeAffichage.agrandir")}
-              onClick={() => { if (!aGlisse.current) setHaute(!haute); }}
+              // Le clic qui finit un glisser est ignoré, pas Entrée ni Espace (`detail` à 0 : le clavier).
+              onClick={(e) => { if (!aGlisse.current || e.detail === 0) setHaute(!haute); }}
               className="mx-auto -mb-1 mt-0 flex h-6 w-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="h-1 w-9 rounded-full bg-border" />

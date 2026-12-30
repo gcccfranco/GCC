@@ -468,10 +468,12 @@ export function Personnes({ onCompte }: { onCompte?: (n: number) => void }) {
   const f = useFiltresPersonnes(d.profiles);
   const [editingUid, setEditingUid] = useState<string | null>(null);
   const { profiles, stats } = d;
+  const lus = !d.loadingProfiles && !d.illisible;
 
   useEffect(() => {
+    if (!lus) return; // pas de « 0 » pour des comptes qu'on n'a pas lus
     onCompte?.(profiles.length);
-  }, [onCompte, profiles.length]);
+  }, [onCompte, profiles.length, lus]);
 
   return (
     <div className="carte-groupe p-5 space-y-4">

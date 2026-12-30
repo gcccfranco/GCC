@@ -544,7 +544,7 @@ test.describe("B3 : Évènements", () => {
     await ouvrirB3(page, DA_ORG, "/back-office/reunions/reu-da");
     await expect(page.getByRole("heading", { name: "Réunion DA", exact: true })).toBeVisible();
     // Posée après la base simulée, cette route passe avant elle.
-    await page.route(/\/documents\/evenements\/reu-da$/, (route) => route.request().method() === "DELETE"
+    await page.route(/\/documents(\/evenements\/reu-da|:commit)$/, (route) => route.request().method() === "DELETE" || route.request().url().endsWith(":commit")
       ? route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: 403, message: "refusé" } }) })
       : route.fallback());
     await page.getByRole("button", { name: "Plus d'actions" }).click();

@@ -105,6 +105,7 @@ test("234 · Personnes : des comptes non lus se disent, et changer de groupe gar
   await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Changer de groupe" }).click();
   await expect.poll(() => p.refus).toBeGreaterThan(1);
   await expect(page.getByRole("heading", { name: "Gaspard Hermelin" })).toBeVisible();
+  await expect(page.getByRole("main").getByText(/Groupe Paix/).first(), "le nouveau groupe se lit, même sans relecture").toBeVisible();
 });
 
 test("235 · Sans compte : comptes non lus, aucun nom présenté comme sans compte", async ({ page }) => {

@@ -98,7 +98,6 @@ export function useInstrument(
       const v = localStorage.getItem("harmonie-instrument");
       if (v === "piano" || v === "guitare") retenu = v;
     } catch { /* stockage refusé : on reste sur le défaut */ }
-     
     setInstrument(
       preference === "guitare"
         ? instrumentDeLaPersonne(acces.piano, acces.guitare, uid) ?? retenu ?? "guitare"

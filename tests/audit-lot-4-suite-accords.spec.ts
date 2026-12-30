@@ -130,19 +130,58 @@ test("241 · section modulée : le panneau chiffre l'accord dans la tonalité de
   await expect(CHIFFRES(page)).toContainText("1 dans B");
 });
 
+test("334 · page Accords : l'instrument choisi pendant que le profil se lit reste choisi", async ({ page }) => {
+  await poser(page, {});
+  await signInAs(page, PIANO, {}, "/mes-services");
+  let lacher = () => {};
+  const attente = new Promise<void>((r) => { lacher = r; });
+  let lus = 0;
+  await page.route(/\/documents\/users\/u-odile(\?|$)/, async (route) => { await attente; lus++; await route.fallback(); });
+  await page.goto("/accords");
+  const guitare = page.getByRole("radio", { name: "Guitare" }).first();
+  await page.getByRole("radio", { name: "Piano" }).first().click();
+  await guitare.click();
+  await expect(guitare).toBeChecked();
+  lacher();
+  await expect.poll(() => lus).toBeGreaterThan(0);
+  await page.waitForTimeout(800); // l'effet du profil arrivé : c'est lui qui remettait le piano
+  await expect(guitare).toBeChecked();
+});
+
+test("242, 332 · guitariste, capo 2 : « Écouter » joue le son réel, le capo se dit ; un accord d'« Ensuite » garde « Ici »", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __freq: number[] };
+    w.__freq = [];
+    const d = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...a) { w.__freq.push(this.frequency.value); return d.apply(this, a as [number]); };
+  });
+  await page.route("**/audio/piano/*.mp3", (r) => r.abort()); // l'onde de secours : ses fréquences se lisent
+  await poser(page, { "jianpu-sheet-pref": "never", "perf-role-preset": "guitariste", "perf-capos": JSON.stringify({ "a-jamais-tu-es-saint": 2 }), [`perf-idees-harmonie-${PIANO.uid}`]: "1" });
+  await ouvrirApp(page, { ...PIANO, ...musicien("guitare") }, setlist(item("a-jamais-tu-es-saint", { keyOverride: "C#" })), `/musiciens/setlists/${ID}?chant=1`);
+  // C#, capo 2 : on lit des formes de B ; G# se joue F#.
+  const accord = onStage(page, '[data-section-uids~="chorus-4-3"] [data-accord-touchable="F#"]').first();
+  for (let n = 0; n < 12 && !(await accord.isVisible()); n++) { await page.keyboard.press("ArrowRight"); await page.waitForTimeout(400); }
+  await accord.click();
+  const panneau = page.locator("[data-accord-panneau]");
+  await expect(panneau).toContainText("Capo 2");
+  await panneau.getByRole("button", { name: /^Écouter/ }).first().click();
+  const classes = () => page.evaluate(() => [...new Set((window as unknown as { __freq: number[] }).__freq.map((f) => ((Math.round(69 + 12 * Math.log2(f / 440)) % 12) + 12) % 12))].sort((a, b) => a - b));
+  await expect.poll(classes, "sol dièse majeur : sol#, si#, ré#").toEqual([0, 3, 8]);
+  await expect(panneau.locator("[data-ici]")).toBeVisible();
+  const ensuite = panneau.getByRole("button", { name: /Ensuite/ });
+  if (await ensuite.count() && (await ensuite.first().getAttribute("aria-expanded")) === "false") await ensuite.first().click();
+  await panneau.locator("[data-ensuite] [data-accord-touchable]").first().click();
+  await expect(panneau.locator("[data-accord-nom]")).not.toHaveText("F#");
+  await expect(panneau.locator("[data-ici]")).toBeVisible();
+});
+
 // ── Idées d'harmonie : 238, 326, 327, 328 ───────────────────────────────────
 
 const idee = (over: Record<string, unknown> = {}) => ({ texte: "Tenir le 4", avant: "", apres: "", section: "", uid: PIANO.uid, auteur: "Odile Varenne", instrument: "piano", creeLe: "2026-10-01T10:00:00Z", ...over });
 const volet = (page: Page) => page.locator("[data-idees-harmonie]");
 
 test("238 · idées non lues : le volet le dit au lieu d'annoncer « aucune », puis se relit", async ({ page }) => {
-  let refuse = true;
-  await page.route(/firestore\.googleapis\.com/, (route) =>
-    refuse && collectionLue(route.request()) === "idees" ? route.fulfill({ status: 429, contentType: "application/json", body: "{}" }) : route.fallback());
-  // Posée avant la base simulée, elle passerait après : on la repose une fois l'app ouverte.
-  await ouvrirIdeesApp(page, PIANO, "hosanna", { "harmonie/hosanna/idees/i1": idee() }).catch(() => {});
-  await expect(volet(page)).toBeVisible();
-  refuse = true;
+  await ouvrirIdeesApp(page, PIANO, "hosanna", { "harmonie/hosanna/idees/i1": idee() });
   const etat = await panne(page, (r) => collectionLue(r) === "idees");
   await page.keyboard.press("Escape");
   await expect(volet(page)).toHaveCount(0);
@@ -212,7 +251,7 @@ for (const [nom, adresse, fichier, attendu] of [
     await expect(page.getByText(/Tu as fini tous|Aucune fiche/)).toHaveCount(0);
     coupe = false;
     await main.getByRole("button", { name: "Réessayer" }).first().click();
-    await expect(page.locator(attendu).first()).toBeVisible();
+    await expect(main.locator(attendu).first()).toBeVisible();
     await expect(main.getByText("Lecture impossible")).toHaveCount(0);
   });
 }

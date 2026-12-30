@@ -381,11 +381,13 @@ function Contenu({ slug, titre, sections, tonalite, tonaliteOrigine, instrument,
 
   // Une lecture refusée ne dit pas « aucune idée » : elle se dit, et se relit.
   const [nonLu, setNonLu] = useState(false);
+  const rejetsNonLus = useRef(false);
   const [essai, setEssai] = useState(0);
   useEffect(() => {
     let vivant = true;
+    rejetsNonLus.current = false;
     const rate = () => { if (vivant) setNonLu(true); };
-    getRejets(slug).then((r) => vivant && setRejets(r)).catch(rate).finally(() => vivant && setRecus((n) => n + 1));
+    getRejets(slug).then((r) => vivant && setRejets(r)).catch(() => { rejetsNonLus.current = true; rate(); }).finally(() => vivant && setRecus((n) => n + 1));
     getIdees(slug).then((i) => vivant && setIdees(i)).catch(rate).finally(() => vivant && setRecus((n) => n + 1));
     return () => { vivant = false; };
   }, [slug, essai]);
@@ -513,7 +515,7 @@ function Contenu({ slug, titre, sections, tonalite, tonaliteOrigine, instrument,
   const equipe = useEquipe({
     slug, idees, instrument, tonalite, tonaliteOrigine: tonaliteOrigine ?? tonalite,
     moi: user ? { uid: user.uid, nom } : null, admin: isAdminUser(user),
-    recharger: async () => setIdees(await getIdees(slug)), geste,
+    recharger: async () => { setIdees(await getIdees(slug)); setNonLu(rejetsNonLus.current); }, geste,
   });
 
   const modulations = onModuler && !sansFormes
@@ -863,7 +865,7 @@ function useEquipe({
   if (moi && cleReprise !== cleBrouillon) {
     setCleReprise(cleBrouillon);
     const garde = brouillons.get(cleBrouillon);
-    if (garde) poser(garde);
+    if (garde && !ouvert) poser(garde); // la tonalité change sous une saisie : elle reste
   }
   // Les accords s'écrivent dans la tonalité qu'on lit, et se rangent dans
   // celle du chant : l'idée reste juste pour qui le lit autrement.
@@ -885,14 +887,14 @@ function useEquipe({
   const modifier = (i: Idee) => poser(remplir(i));
 
   // « nouveau » tant que ce compte ne les a pas vues sur cet appareil.
-  const cleVues = `harmonie-vues-${moi?.uid ?? ""}`;
+  const cleVues = moi ? `harmonie-vues-${moi.uid}` : "";
   const [vues, setVues] = useState<string[]>([]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- lu une fois après le montage et figé : l'effet suivant réécrit le stockage
     try { setVues(JSON.parse(localStorage.getItem(cleVues) ?? "[]") as string[]); } catch { /* ignore */ }
   }, [cleVues]);
   useEffect(() => {
-    if (!idees.length) return;
+    if (!idees.length || !cleVues) return;
     // En plus de celles des autres chants, déjà vues.
     try {
       const deja = JSON.parse(localStorage.getItem(cleVues) ?? "[]") as string[];

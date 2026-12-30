@@ -418,17 +418,6 @@ export async function fakeFirestore(
     }
     const body = (request.postDataJSON() ?? {}) as { fields?: FsFields };
     const fields = body.fields ?? {};
-    // Suppression groupée (`:commit`, src/lib/firebase/suppressionGroupee.ts) : tout part ensemble.
-    const lot = (request.postDataJSON() as { writes?: { delete?: string }[] } | null)?.writes;
-    if (tail === ":commit" && lot?.length && lot.every((w) => w.delete)) {
-      for (const w of lot) {
-        const chemin = w.delete!.split("/documents/")[1];
-        writes.push({ method: "DELETE", path: chemin, data: {} });
-        store.delete(chemin);
-        versions.delete(chemin);
-      }
-      return json(route, { writeResults: lot.map(() => ({})) });
-    }
     if (method === "POST") {
       // Identifiant choisi (`?documentId=`, Pâques · Noël Q6) : déjà pris → 409, rien n'est écrit.
       const choisi = url.searchParams.get("documentId");
