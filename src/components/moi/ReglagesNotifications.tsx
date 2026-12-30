@@ -11,6 +11,7 @@ import { Bell } from "lucide-react";
 import { Drawer, DrawerContent, DrawerOverlay, DrawerPanneau, DrawerPortal, DrawerTitle } from "@/components/ui/drawer";
 import { GroupRow } from "@/components/ui/group";
 import { PushToggle } from "@/components/push/PushToggle";
+import { useProfile } from "@/lib/firebase/users";
 import { isPushSupported, isSubscribed } from "@/lib/push/client";
 
 export function ReglagesNotifications({ feuille }: { feuille: boolean }) {
@@ -18,9 +19,10 @@ export function ReglagesNotifications({ feuille }: { feuille: boolean }) {
   const [ouvert, setOuvert] = useState(false);
   const [activees, setActivees] = useState<boolean | null>(null);
 
+  const uid = useProfile().user?.uid;
   const lire = useCallback(() => {
-    (isPushSupported() ? isSubscribed() : Promise.resolve(false)).then(setActivees, () => setActivees(false));
-  }, []);
+    (uid && isPushSupported() ? isSubscribed(uid) : Promise.resolve(false)).then(setActivees, () => setActivees(false));
+  }, [uid]);
   useEffect(lire, [lire]);
 
   const changer = (o: boolean) => {

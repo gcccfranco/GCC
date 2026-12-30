@@ -464,24 +464,37 @@ self.addEventListener("push", (event) => {
 });
 
 // ─── Clic sur la notification ──────────────────────────────────────────────────
-// Focus un onglet existant de l'app si possible, sinon en ouvre un.
+// Une fenêtre de l'app est ouverte : elle passe devant et va elle-même à l'adresse (elle demande d'abord si une saisie
+// est en cours, `OuvrirNotification`). Si elle ne répond pas, le service worker la conduit ; à défaut, une fenêtre neuve.
+
+const REPONSE_MS = 1500;
+
+/** Donne l'adresse à la page ; vrai si elle répond qu'elle s'en charge. */
+function confierALaPage(client, url) {
+  return new Promise((resolve) => {
+    const canal = new MessageChannel();
+    const minuteur = setTimeout(() => resolve(false), REPONSE_MS);
+    canal.port1.onmessage = () => {
+      clearTimeout(minuteur);
+      resolve(true);
+    };
+    client.postMessage({ type: "ouvrir", url }, [canal.port2]);
+  });
+}
+
+async function ouvrirAdresse(url) {
+  const fenetres = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const client = fenetres.find((c) => new URL(c.url).origin === self.location.origin && "focus" in c);
+  if (client) {
+    await client.focus().catch(() => {});
+    if (await confierALaPage(client, url)) return;
+    // `navigate` refuse une page que ce service worker ne contrôle pas (rechargement forcé).
+    if (await client.navigate(url).catch(() => null)) return;
+  }
+  await self.clients.openWindow(url);
+}
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = (event.notification.data && event.notification.data.url) || "/";
-
-  event.waitUntil(
-    self.clients
-      .matchAll({ type: "window", includeUncontrolled: true })
-      .then((clientList) => {
-        for (const client of clientList) {
-          const url = new URL(client.url);
-          if (url.origin === self.location.origin && "focus" in client) {
-            client.navigate(target);
-            return client.focus();
-          }
-        }
-        return self.clients.openWindow(target);
-      })
-  );
+  event.waitUntil(ouvrirAdresse((event.notification.data && event.notification.data.url) || "/"));
 });

@@ -35,6 +35,7 @@ const TYPES_AFFICHES = NOTIF_TYPES.filter((type) => BACK_OFFICE || type !== "pet
 export function PushToggle() {
   const { t } = useTranslation();
   const { user } = useProfile();
+  const uid = user?.uid;
 
   const [supported, setSupported] = useState(true);
   const [needsInstall, setNeedsInstall] = useState(false);
@@ -57,9 +58,9 @@ export function PushToggle() {
     setNeedsInstall(isIOS() && !isStandalone());
     if (ok) {
       setDenied(permissionState() === "denied");
-      isSubscribed().then(setEnabled).catch(() => {});
+      if (uid) isSubscribed(uid).then(setEnabled).catch(() => {});
     }
-  }, []);
+  }, [uid]);
 
   // Charge les préférences par type une fois les notifs activées.
   useEffect(() => {

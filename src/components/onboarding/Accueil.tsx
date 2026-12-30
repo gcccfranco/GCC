@@ -115,9 +115,9 @@ export function ouvrirVisite() {
   window.dispatchEvent(new Event(EVENEMENT_VISITE));
 }
 
-async function notifsAProposer(): Promise<Notifs> {
+async function notifsAProposer(uid: string): Promise<Notifs> {
   if (isIOS() && !isStandalone()) return "iphone";
-  if (isPushSupported() && !(await isSubscribed().catch(() => true))) return "proposer";
+  if (isPushSupported() && !(await isSubscribed(uid).catch(() => true))) return "proposer";
   return "masquer";
 }
 
@@ -140,7 +140,7 @@ export function Accueil() {
       // Jamais vue ou vue dans une version plus ancienne (lot VB-R) : on l'ouvre, interrupteur ouvert ou coupé.
       const version = await getAccueilVu(user.uid);
       if (version >= VERSION_VISITE) return;
-      const n = await notifsAProposer();
+      const n = await notifsAProposer(user.uid);
       if (!alive) return;
       setNotifs(n);
       setMode("premiere");
@@ -156,7 +156,7 @@ export function Accueil() {
     if (loading || !user) return;
     let alive = true;
     const revoir = async () => {
-      const n = await notifsAProposer();
+      const n = await notifsAProposer(user.uid);
       if (!alive) return;
       setNotifs(n);
       setMode("revoir");

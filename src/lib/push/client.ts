@@ -35,10 +35,21 @@ export function permissionState(): NotificationPermission | "unsupported" {
   return Notification.permission;
 }
 
-export async function isSubscribed(): Promise<boolean> {
+/** Le compte pour qui cet appareil est abonné : l'abonnement est au navigateur, pas à la personne connectée. */
+const COMPTE = "pushCompte";
+const lireCompte = (): string | null => { try { return localStorage.getItem(COMPTE); } catch { return null; } };
+const poserCompte = (uid: string | null): void => {
+  try { if (uid) localStorage.setItem(COMPTE, uid); else localStorage.removeItem(COMPTE); } catch { /* stockage indisponible */ }
+};
+
+/** L'appareil est-il abonné pour ce compte ? Un abonnement d'avant cette marque revient au premier compte qui le lit. */
+export async function isSubscribed(uid: string): Promise<boolean> {
   if (!isPushSupported()) return false;
   const reg = await navigator.serviceWorker.ready;
-  return !!(await reg.pushManager.getSubscription());
+  if (!(await reg.pushManager.getSubscription())) return false;
+  const compte = lireCompte();
+  if (!compte) poserCompte(uid);
+  return !compte || compte === uid;
 }
 
 function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
@@ -67,7 +78,13 @@ export async function subscribeToPush(uid: string): Promise<void> {
   if (permission !== "granted") throw new Error("Permission refusée");
 
   const reg = await navigator.serviceWorker.ready;
-  const existant = await reg.pushManager.getSubscription();
+  let existant = await reg.pushManager.getSubscription();
+  const compte = lireCompte();
+  if (existant && compte && compte !== uid) {
+    // Abonné pour un autre compte : une adresse neuve, l'ancienne ne reçoit plus rien ici.
+    await existant.unsubscribe();
+    existant = null;
+  }
   const sub =
     existant ??
     (await reg.pushManager.subscribe({
@@ -99,6 +116,7 @@ export async function subscribeToPush(uid: string): Promise<void> {
     if (!existant) await sub.unsubscribe().catch(() => {});
     throw e;
   }
+  poserCompte(uid);
   compter("cmd.compte.push"); // un seul point pour le réglage du profil, l'invite et la visite
 }
 
@@ -110,6 +128,7 @@ export async function unsubscribeFromPush(uid: string): Promise<void> {
   if (!sub) return;
   const id = `${uid}__${await hashEndpoint(sub.endpoint)}`;
   await sub.unsubscribe().catch(() => {});
+  poserCompte(null);
   const headers = await authHeader();
   await fetch(`${FS_BASE}/pushSubscriptions/${id}`, { method: "DELETE", headers }).catch(() => {});
 }

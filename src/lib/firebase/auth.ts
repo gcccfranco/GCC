@@ -13,6 +13,7 @@ import { poserMarqueConnecte, useMarqueConnecte } from "@/lib/marqueConnecte";
 import { effacerCopieListe } from "@/lib/setlist/copieListe";
 import { viderGardesTableau } from "@/lib/tableauDeBord/gardes";
 import { balayerLesCopies, effacerToutesLesCopies, suivreLeCompte } from "@/lib/setlist/copieHorsLigne";
+import { permissionState, unsubscribeFromPush } from "@/lib/push/client";
 import { suivreLaFile } from "@/lib/partition/fileEnAttente";
 
 // Copies hors ligne liées au compte : un seul écouteur pour tout le site, installé une fois côté navigateur.
@@ -54,6 +55,11 @@ export async function signIn(email: string, password: string): Promise<User> {
 }
 
 export async function logOut(): Promise<void> {
+  // L'appareil cesse de recevoir les notifications de ce compte ; hors ligne ou trop lent, on se déconnecte quand même.
+  const uid = auth.currentUser?.uid;
+  if (uid && permissionState() === "granted") {
+    await Promise.race([unsubscribeFromPush(uid).catch(() => {}), new Promise((ok) => setTimeout(ok, 2000))]);
+  }
   // Les copies hors ligne des setlists (privées comprises) ne survivent pas à la session.
   await effacerToutesLesCopies();
   await effacerCopieListe();

@@ -88,7 +88,11 @@ test("après rechargement, un vrai changement de langue est écrit, et la garde 
   await expect.poll(langs).toEqual(["fr"]);
   await expect.poll(() => page.evaluate(() => localStorage.getItem("notifLang:uid-marc"))).toMatch(/^fr\|/);
   await page.reload();
-  await page.getByRole("button", { name: "切换为中文" }).first().click();
+  // Touché avant que la page réponde, le bouton ne fait rien : on touche jusqu'à voir l'écran changer.
+  await expect(async () => {
+    await page.getByRole("button", { name: "切换为中文" }).first().click({ timeout: 1000 });
+    await expect(page.getByRole("button", { name: "Changer en français" }).first()).toBeVisible({ timeout: 1000 });
+  }).toPass();
   await expect.poll(langs, "la bascule vers le chinois est écrite").toEqual(["fr", "zh-CN"]);
 
   // Même appareil, autre compte : la clé de Marc ne doit pas empêcher son écriture.

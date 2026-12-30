@@ -13,6 +13,7 @@ import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { BarreLaterale } from "@/components/layout/BarreLaterale";
 import { Accueil } from "@/components/onboarding/Accueil";
 import { PageTransition } from "@/components/layout/PageTransition";
+import { OuvrirNotification } from "@/components/push/OuvrirNotification";
 import { RefusTardif } from "@/components/planning/RefusTardif";
 import { UsageCompteur } from "@/components/UsageCompteur";
 import { LyricsCopyListener } from "@/components/song/LyricsCopyListener";
@@ -109,6 +110,7 @@ export default function RootLayout({
             <UsageCompteur />
             <EnvoiReglagesCompte />
             <RefusTardif />
+            <OuvrirNotification />
             <LyricsCopyListener />
             <Accueil />
             </ConfirmerProvider>

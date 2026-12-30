@@ -14,6 +14,7 @@ import { useProfile } from "@/lib/firebase/users";
 import { equipesDe, isAdminUser } from "@/lib/access";
 import { useScrollDirection } from "@/hooks/useScrollDirection";
 import { BACK_OFFICE } from "@/lib/backOffice";
+import { enFile } from "@/lib/planning/file";
 import { saveNotifLang } from "@/lib/firebase/notifPrefs";
 import { FondDeBarre } from "@/components/layout/FondDeBarre";
 import { espaceDe, labelDeSection } from "@/lib/navigation";
@@ -106,13 +107,20 @@ export function Navbar() {
     try {
       if (localStorage.getItem(storageKey) === marque) return;
     } catch {}
-    saveNotifLang(user.uid, lang)
+    // Une langue après l'autre, dans l'ordre des touchers ; la marque ne revient que pour celle que montre l'écran.
+    try {
+      localStorage.removeItem(storageKey);
+    } catch {}
+    enFile(storageKey, () => saveNotifLang(user.uid, lang))
       .then(() => {
+        if (sentLangRef.current !== key) return;
         try {
           localStorage.setItem(storageKey, marque);
         } catch {}
       })
-      .catch(() => {});
+      .catch(() => {
+        if (sentLangRef.current === key) sentLangRef.current = ""; // à renvoyer
+      });
   }, [user, currentLang]);
 
   const isActiveSongs = pathname.startsWith("/songs");
