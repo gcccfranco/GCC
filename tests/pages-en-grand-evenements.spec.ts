@@ -190,7 +190,13 @@ for (const largeur of [320, 360, 390]) {
       const barre = page.getByTestId("barre-fiche");
       await expect(barre).toBeVisible();
       expect(await sansDefilementLateral(page), "sans « Gérer » (membre)").toBe(true);
-      await page.goto("about:blank");
+      // Une page sans app, du même site : la session de Sacha s'efface, sinon la page de connexion peut la reprendre.
+      await page.goto("/songs-index.json");
+      await page.evaluate(() => new Promise<void>((ok, non) => {
+        const r = indexedDB.deleteDatabase("firebaseLocalStorageDb");
+        r.onsuccess = () => ok();
+        r.onerror = () => non(r.error);
+      }));
       await membre(page, ALICE, "/evenements/foot");
       const gerer = barre.getByRole("link", { name: langue === "fr" ? "Gérer dans le Back-Office" : "在后台管理" });
       const partager = barre.getByRole("button", { name: langue === "fr" ? "Partager" : /分享|共享/ });
