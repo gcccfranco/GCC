@@ -14,69 +14,76 @@ flowchart LR
     n10["/api/taches<br/>2 fichiers"]
   end
   subgraph C1["src/lib"]
-    n11["lib/(racine)<br/>20 fichiers"]
-    n12["lib/acces<br/>4 fichiers"]
-    n13["lib/calendrier<br/>7 fichiers"]
-    n14["lib/content<br/>1 fichier"]
-    n15["lib/equipes<br/>7 fichiers"]
-    n16["lib/evenements<br/>7 fichiers"]
-    n17["lib/fetes<br/>5 fichiers"]
-    n18["lib/groupes<br/>5 fichiers"]
-    n19["lib/petitdej<br/>3 fichiers"]
-    n20["lib/planning<br/>22 fichiers"]
-    n21["lib/push<br/>10 fichiers"]
-    n22["lib/report<br/>3 fichiers"]
-    n23["lib/reunions<br/>3 fichiers"]
-    n24["lib/scene<br/>6 fichiers"]
-    n25["lib/setlist<br/>20 fichiers"]
-    n26["lib/setlists<br/>1 fichier"]
-    n27["lib/taches<br/>5 fichiers"]
+    n11["lib/(racine)<br/>36 fichiers"]
+    n12["lib/acces<br/>6 fichiers"]
+    n13["lib/api<br/>2 fichiers"]
+    n14["lib/calendrier<br/>7 fichiers"]
+    n15["lib/content<br/>1 fichier"]
+    n16["lib/equipes<br/>8 fichiers"]
+    n17["lib/evenements<br/>8 fichiers"]
+    n18["lib/fetes<br/>6 fichiers"]
+    n19["lib/groupes<br/>5 fichiers"]
+    n20["lib/petitdej<br/>3 fichiers"]
+    n21["lib/planning<br/>31 fichiers"]
+    n22["lib/push<br/>11 fichiers"]
+    n23["lib/report<br/>3 fichiers"]
+    n24["lib/reunions<br/>3 fichiers"]
+    n25["lib/salles<br/>8 fichiers"]
+    n26["lib/scene<br/>4 fichiers"]
+    n27["lib/setlist<br/>29 fichiers"]
+    n28["lib/setlists<br/>1 fichier"]
+    n29["lib/taches<br/>5 fichiers"]
   end
   n0 -->|2| n11
   n0 -->|1| n12
-  n0 -->|1| n13
-  n0 -->|2| n16
-  n0 -->|2| n19
-  n0 -->|3| n20
-  n0 -->|6| n21
-  n0 -->|1| n23
-  n0 -->|2| n24
-  n0 -->|1| n26
-  n0 -->|2| n27
+  n0 -->|1| n14
+  n0 -->|2| n17
+  n0 -->|2| n20
+  n0 -->|3| n21
+  n0 -->|7| n22
+  n0 -->|1| n24
+  n0 -->|2| n26
+  n0 -->|1| n28
+  n0 -->|2| n29
   n1 -->|3| n11
-  n1 -->|2| n15
   n1 -->|2| n16
-  n1 -->|1| n18
-  n1 -->|3| n21
+  n1 -->|2| n17
+  n1 -->|1| n19
+  n1 -->|3| n22
   n2 -->|3| n11
-  n2 -->|3| n16
-  n2 -->|2| n21
+  n2 -->|3| n17
+  n2 -->|2| n22
   n3 -->|3| n11
-  n3 -->|6| n16
-  n3 -->|3| n17
-  n3 -->|3| n20
+  n3 -->|6| n17
+  n3 -->|3| n18
   n3 -->|3| n21
+  n3 -->|3| n22
   n4 -->|3| n11
-  n4 -->|2| n16
-  n4 -->|7| n20
-  n4 ==>|13| n21
+  n4 -->|2| n13
+  n4 -->|2| n17
+  n4 -->|8| n21
+  n4 ==>|14| n22
   n5 -->|5| n11
-  n5 -->|5| n16
-  n5 -->|1| n20
-  n5 ==>|21| n21
-  n5 -->|1| n25
+  n5 -->|3| n13
+  n5 -->|6| n17
+  n5 -->|1| n21
+  n5 ==>|21| n22
+  n5 -->|1| n27
   n6 -->|1| n11
-  n6 -->|4| n21
-  n6 -->|1| n22
-  n7 -->|1| n11
-  n7 -->|5| n21
-  n7 -->|2| n24
+  n6 -->|1| n13
+  n6 -->|1| n17
+  n6 -->|4| n22
+  n6 -->|1| n23
+  n7 -->|3| n11
+  n7 -->|2| n13
+  n7 -->|10| n22
+  n7 -->|2| n25
   n8 -->|2| n11
-  n8 -->|1| n20
-  n8 -->|5| n21
-  n8 -->|1| n25
-  n9 -->|1| n14
+  n8 -->|1| n13
+  n8 -->|5| n22
+  n8 -->|1| n27
+  n9 -->|1| n15
   n10 -->|2| n11
-  n10 -->|1| n20
-  n10 -->|10| n21
-  n10 -->|5| n27
+  n10 -->|1| n21
+  n10 -->|10| n22
+  n10 -->|5| n29

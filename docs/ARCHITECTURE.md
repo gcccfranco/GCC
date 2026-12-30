@@ -6,7 +6,7 @@ Site de partitions de louange bilingue (français et chinois) devenu l'app de l'
 
 Chaque diagramme décrit le code tel qu'il est aujourd'hui, avec les fichiers qui le portent. Ce qui n'a pas pu être vérifié est signalé comme incertain plutôt que deviné.
 
-Version interactive, lisible hors ligne (zoom, thème sombre) : [diagrammes/index.html](diagrammes/index.html). Généré le 25 octobre 2026.
+Version interactive, lisible hors ligne (zoom, thème sombre) : [diagrammes/index.html](diagrammes/index.html). Généré le 30 décembre 2026.
 
 ## Ce qui existe
 
@@ -710,7 +710,7 @@ sequenceDiagram
 
 Les fiches d'harmonie sont écrites en Markdown dans docs/harmonie et compilées au build ; une coquille dans une fiche fait échouer le build. Sur un chant, les suggestions sont calculées dans le navigateur à partir de ces règles ; l'équipe peut écarter une suggestion pour tout le monde ou écrire ses propres idées, gardées dans Firestore.
 
-**Fichiers clés** : `scripts/build-harmonie.ts`, `docs/harmonie/`, `public/harmonie-index.json`, `src/lib/harmonie/useHarmonie.ts`, `src/lib/harmonie/suggestions.ts`, `src/lib/firebase/harmonie.ts`, `src/components/harmonie/IdeesSheet.tsx`
+**Fichiers clés** : `scripts/build-harmonie.ts`, `docs/harmonie/`, `public/harmonie-index.json`, `src/lib/harmonie/useHarmonie.ts`, `src/lib/harmonie/suggestions.ts`, `src/lib/firebase/harmonie.ts`, `src/components/harmonie/HarmonieDuChant.tsx`
 
 ```mermaid
 sequenceDiagram
@@ -1092,39 +1092,42 @@ Qui importe qui, par grandes zones du dépôt, imports de type compris. Chaque n
 ```mermaid
 %% Généré par scripts/diagrammes/generer.ts (dependency-cruiser). Ne pas modifier à la main.
 flowchart LR
-  n0["scripts (build)<br/>20 fichiers"]
+  n0["scripts (build)<br/>33 fichiers"]
   n1["scripts/jianpu<br/>4 fichiers"]
-  n2["src/app (pages)<br/>154 fichiers"]
-  n3["src/app/api<br/>20 fichiers"]
-  n4["src/components<br/>200 fichiers"]
-  n5["src/hooks<br/>10 fichiers"]
-  n6["src/lib<br/>204 fichiers"]
+  n2["src/app (pages)<br/>211 fichiers"]
+  n3["src/app/api<br/>21 fichiers"]
+  n4["src/components<br/>326 fichiers"]
+  n5["src/hooks<br/>18 fichiers"]
+  n6["src/lib<br/>307 fichiers"]
   n7["src/locales<br/>2 fichiers"]
-  n8["src/types<br/>20 fichiers"]
-  n9["tests<br/>3 fichiers"]
-  n0 -->|25| n6
+  n8["src/types<br/>24 fichiers"]
+  n9["tests<br/>5 fichiers"]
+  n0 -->|1| n3
+  n0 -->|37| n6
   n0 -->|6| n8
-  n0 -->|3| n9
+  n0 -->|12| n9
   n1 -->|1| n6
   n1 -->|7| n9
-  n2 ==>|354| n4
-  n2 -->|42| n5
-  n2 ==>|491| n6
-  n2 ==>|65| n8
-  n3 ==>|166| n6
+  n2 ==>|472| n4
+  n2 -->|51| n5
+  n2 ==>|673| n6
+  n2 ==>|87| n8
+  n3 ==>|189| n6
   n3 -->|2| n7
-  n3 -->|10| n8
-  n4 -->|6| n2
-  n4 -->|47| n5
-  n4 ==>|656| n6
+  n3 -->|11| n8
+  n4 -->|11| n2
+  n4 ==>|81| n5
+  n4 ==>|1116| n6
   n4 -->|4| n7
-  n4 ==>|116| n8
-  n5 -->|10| n6
+  n4 ==>|155| n8
+  n5 -->|19| n6
   n5 -->|1| n8
-  n6 -->|1| n4
-  n6 -->|7| n7
-  n6 ==>|163| n8
-  n9 -->|3| n6
+  n6 -->|3| n4
+  n6 -->|1| n5
+  n6 -->|9| n7
+  n6 ==>|213| n8
+  n8 -->|1| n6
+  n9 -->|4| n6
   n9 -->|1| n8
 ```
 
@@ -1139,149 +1142,205 @@ Les dossiers de src/lib entre eux, imports de type exclus. firebase/setlists.ts 
 ```mermaid
 %% Généré par scripts/diagrammes/generer.ts (dependency-cruiser). Ne pas modifier à la main.
 flowchart LR
-  n0["lib/(racine)<br/>20 fichiers"]
-  n1["lib/acces<br/>4 fichiers"]
+  n0["lib/(racine)<br/>36 fichiers"]
+  n1["lib/acces<br/>6 fichiers"]
   n2["lib/accords<br/>4 fichiers"]
-  n3["lib/api<br/>1 fichier"]
-  n4["lib/calendrier<br/>7 fichiers"]
-  n5["lib/chordpro<br/>7 fichiers"]
-  n6["lib/content<br/>1 fichier"]
-  n7["lib/equipes<br/>7 fichiers"]
-  n8["lib/evenements<br/>7 fichiers"]
-  n9["lib/fetes<br/>5 fichiers"]
-  n10["lib/firebase<br/>26 fichiers"]
-  n11["lib/groupes<br/>5 fichiers"]
-  n12["lib/harmonie<br/>12 fichiers"]
-  n13["lib/jianpu<br/>4 fichiers"]
-  n14["lib/onboarding<br/>1 fichier"]
-  n15["lib/pdf<br/>2 fichiers"]
-  n16["lib/performance<br/>2 fichiers"]
-  n17["lib/petitdej<br/>3 fichiers"]
-  n18["lib/planning<br/>22 fichiers"]
-  n19["lib/push<br/>10 fichiers"]
-  n20["lib/report<br/>3 fichiers"]
-  n21["lib/reunions<br/>3 fichiers"]
-  n22["lib/scene<br/>6 fichiers"]
-  n23["lib/setlist<br/>20 fichiers"]
-  n24["lib/stats<br/>2 fichiers"]
-  n25["lib/tableauDeBord<br/>8 fichiers"]
-  n26["lib/taches<br/>5 fichiers"]
-  n0 -->|1| n1
-  n0 -->|1| n7
+  n3["lib/accueil<br/>4 fichiers"]
+  n4["lib/annotations<br/>6 fichiers"]
+  n5["lib/api<br/>2 fichiers"]
+  n6["lib/audio<br/>2 fichiers"]
+  n7["lib/calendrier<br/>7 fichiers"]
+  n8["lib/chordpro<br/>8 fichiers"]
+  n9["lib/content<br/>1 fichier"]
+  n10["lib/dates<br/>1 fichier"]
+  n11["lib/equipes<br/>8 fichiers"]
+  n12["lib/evenements<br/>8 fichiers"]
+  n13["lib/fetes<br/>6 fichiers"]
+  n14["lib/firebase<br/>29 fichiers"]
+  n15["lib/groupes<br/>5 fichiers"]
+  n16["lib/harmonie<br/>19 fichiers"]
+  n17["lib/jianpu<br/>4 fichiers"]
+  n18["lib/musiciens<br/>9 fichiers"]
+  n19["lib/onboarding<br/>1 fichier"]
+  n20["lib/partition<br/>5 fichiers"]
+  n21["lib/pdf<br/>4 fichiers"]
+  n22["lib/performance<br/>16 fichiers"]
+  n23["lib/petitdej<br/>3 fichiers"]
+  n24["lib/planning<br/>31 fichiers"]
+  n25["lib/push<br/>11 fichiers"]
+  n26["lib/report<br/>3 fichiers"]
+  n27["lib/reunions<br/>3 fichiers"]
+  n28["lib/salles<br/>8 fichiers"]
+  n29["lib/scene<br/>4 fichiers"]
+  n30["lib/setlist<br/>29 fichiers"]
+  n31["lib/stats<br/>3 fichiers"]
+  n32["lib/tableauDeBord<br/>5 fichiers"]
+  n33["lib/taches<br/>5 fichiers"]
+  n34["lib/utils<br/>2 fichiers"]
+  n0 -->|2| n1
   n0 -->|1| n8
   n0 -->|1| n11
-  n0 -->|2| n18
-  n0 -->|1| n19
+  n0 -->|1| n12
+  n0 -->|2| n14
+  n0 -->|1| n15
+  n0 -->|2| n22
+  n0 -->|2| n24
+  n0 -->|1| n25
+  n0 -->|1| n28
   n1 -->|2| n0
-  n1 -->|3| n7
-  n1 -->|3| n11
-  n1 -->|6| n18
-  n1 -->|1| n19
+  n1 -->|4| n11
+  n1 -->|5| n15
+  n1 -->|7| n24
+  n1 -->|1| n25
   n2 -->|3| n0
-  n3 -->|1| n5
-  n4 -->|4| n0
-  n4 -->|3| n8
-  n4 -->|1| n9
-  n4 -->|4| n10
-  n4 -->|2| n17
-  n4 -->|4| n18
-  n4 -->|1| n21
-  n4 -->|4| n22
-  n4 -->|3| n25
-  n4 -->|7| n26
-  n5 -->|1| n0
-  n6 -->|1| n5
-  n7 -->|3| n0
-  n7 -->|1| n1
-  n7 -->|1| n8
-  n7 -->|2| n11
-  n7 -->|2| n18
-  n7 -->|1| n19
-  n8 -->|4| n0
-  n8 -->|2| n10
-  n8 -->|3| n19
-  n8 -->|1| n26
-  n9 -->|2| n0
-  n9 -->|1| n7
+  n3 -->|1| n0
+  n3 -->|1| n15
+  n3 -->|3| n24
+  n3 -->|2| n28
+  n3 -->|1| n30
+  n3 -->|1| n32
+  n4 -->|1| n8
+  n4 -->|2| n22
+  n5 -->|1| n8
+  n5 -->|1| n25
+  n6 -->|2| n2
+  n7 -->|4| n0
+  n7 -->|3| n12
+  n7 -->|1| n13
+  n7 -->|4| n14
+  n7 -->|2| n23
+  n7 -->|5| n24
+  n7 -->|1| n27
+  n7 -->|1| n28
+  n7 -->|4| n29
+  n7 -->|3| n32
+  n7 -->|6| n33
+  n8 -->|1| n0
+  n8 -->|1| n30
   n9 -->|1| n8
-  n9 -->|1| n10
-  n9 -->|1| n11
-  n9 -->|2| n18
-  n9 -->|2| n22
-  n10 -->|2| n0
-  n10 -->|1| n8
-  n10 -->|3| n11
-  n10 -->|1| n17
-  n10 -->|2| n18
-  n10 -->|1| n21
-  n10 -->|1| n22
-  n10 -->|3| n23
-  n10 -->|1| n25
   n11 -->|3| n0
-  n11 -->|1| n7
-  n11 -->|1| n8
-  n11 -->|5| n18
-  n11 -->|1| n19
-  n12 -->|6| n0
-  n12 -->|1| n5
-  n12 -->|3| n10
-  n12 -->|1| n18
-  n13 -->|1| n0
-  n14 -->|1| n0
+  n11 -->|2| n1
+  n11 -->|1| n12
+  n11 -->|2| n15
+  n11 -->|2| n24
+  n11 -->|1| n25
+  n12 -->|7| n0
+  n12 -->|3| n14
+  n12 -->|3| n25
+  n12 -->|1| n32
+  n12 -->|1| n33
+  n13 -->|2| n0
+  n13 -->|1| n11
+  n13 -->|1| n12
+  n13 -->|1| n14
+  n13 -->|1| n15
+  n13 -->|2| n24
+  n13 -->|2| n29
+  n14 ==>|10| n0
   n14 -->|1| n1
-  n14 -->|1| n7
-  n14 -->|1| n11
-  n14 -->|1| n19
-  n15 -->|1| n5
-  n15 -->|4| n23
-  n16 -->|2| n0
-  n16 -->|2| n5
-  n16 -->|1| n13
-  n16 -->|2| n23
-  n17 -->|1| n18
-  n17 -->|1| n19
-  n18 -->|7| n0
-  n18 -->|2| n1
-  n18 -->|3| n10
-  n18 -->|3| n11
-  n18 -->|1| n17
-  n18 -->|1| n19
-  n19 -->|4| n0
-  n19 -->|2| n1
-  n19 -->|2| n7
-  n19 -->|1| n8
-  n19 -->|1| n10
-  n19 -->|2| n11
-  n19 -->|4| n18
-  n19 -->|1| n20
-  n21 -->|2| n0
-  n21 -->|1| n4
-  n21 -->|2| n8
-  n21 -->|1| n19
-  n21 -->|1| n26
-  n22 -->|2| n9
-  n22 -->|1| n10
-  n22 -->|1| n19
-  n23 -->|4| n0
-  n23 -->|1| n1
-  n23 -->|8| n5
-  n23 -->|1| n10
-  n23 -->|4| n18
-  n24 -->|1| n0
-  n24 -->|1| n18
-  n25 -->|4| n0
-  n25 -->|1| n1
-  n25 -->|2| n4
-  n25 -->|1| n7
-  n25 -->|1| n8
-  n25 -->|6| n10
-  n25 ==>|10| n18
-  n25 -->|2| n22
-  n25 -->|3| n26
-  n26 -->|2| n0
-  n26 -->|1| n7
-  n26 -->|2| n10
-  n26 -->|2| n19
+  n14 -->|1| n4
+  n14 -->|2| n12
+  n14 -->|1| n13
+  n14 -->|3| n15
+  n14 -->|2| n20
+  n14 -->|1| n23
+  n14 -->|4| n24
+  n14 -->|1| n25
+  n14 -->|1| n27
+  n14 -->|2| n28
+  n14 -->|2| n29
+  n14 -->|8| n30
+  n14 ==>|10| n32
+  n14 -->|2| n34
+  n15 -->|3| n0
+  n15 -->|1| n11
+  n15 -->|1| n12
+  n15 -->|5| n24
+  n15 -->|1| n25
+  n16 -->|9| n0
+  n16 -->|1| n2
+  n16 -->|1| n8
+  n16 -->|4| n14
+  n16 -->|1| n22
+  n16 -->|2| n24
+  n16 -->|1| n30
+  n17 -->|2| n0
+  n17 -->|1| n8
+  n17 -->|1| n30
+  n18 -->|1| n6
+  n18 -->|1| n14
+  n18 -->|2| n30
+  n19 -->|1| n0
+  n19 -->|1| n1
+  n19 -->|1| n11
+  n19 -->|1| n15
+  n19 -->|1| n25
+  n20 -->|2| n14
+  n20 -->|1| n17
+  n20 -->|1| n30
+  n21 -->|1| n8
+  n21 -->|4| n30
+  n22 -->|3| n0
+  n22 -->|3| n8
+  n22 -->|1| n14
+  n22 -->|1| n17
+  n22 -->|6| n30
+  n23 -->|1| n0
+  n23 -->|2| n24
+  n23 -->|1| n25
+  n24 ==>|10| n0
+  n24 -->|2| n1
+  n24 -->|3| n14
+  n24 -->|3| n15
+  n24 -->|1| n21
+  n24 -->|1| n23
+  n24 -->|1| n25
+  n25 -->|5| n0
+  n25 -->|2| n1
+  n25 -->|2| n11
+  n25 -->|1| n12
+  n25 -->|1| n14
+  n25 -->|2| n15
+  n25 -->|4| n24
+  n25 -->|1| n26
+  n27 -->|2| n0
+  n27 -->|1| n7
+  n27 -->|2| n12
+  n27 -->|1| n25
+  n27 -->|1| n33
+  n28 -->|2| n0
+  n28 -->|1| n13
+  n28 -->|5| n14
+  n28 -->|2| n24
+  n28 -->|1| n25
+  n28 -->|4| n29
+  n28 -->|2| n33
+  n29 -->|3| n10
+  n29 -->|1| n12
+  n29 -->|1| n13
+  n30 -->|6| n0
+  n30 -->|1| n1
+  n30 ==>|13| n8
+  n30 -->|1| n14
+  n30 -->|2| n17
+  n30 -->|6| n24
+  n31 -->|1| n0
+  n31 -->|2| n14
+  n31 -->|1| n24
+  n32 -->|5| n0
+  n32 -->|1| n1
+  n32 -->|3| n12
+  n32 -->|9| n14
+  n32 -->|2| n15
+  n32 ==>|10| n24
+  n32 -->|3| n29
+  n32 -->|3| n33
+  n33 -->|2| n0
+  n33 -->|1| n5
+  n33 -->|1| n10
+  n33 -->|1| n11
+  n33 -->|2| n14
+  n33 -->|2| n25
 ```
 
 [SVG](diagrammes/41-dependances-lib.svg)
@@ -1296,148 +1355,222 @@ Les dossiers de src/components entre eux, et vers src/lib et src/hooks regroupé
 %% Généré par scripts/diagrammes/generer.ts (dependency-cruiser). Ne pas modifier à la main.
 flowchart LR
   subgraph C0["src/components"]
-    n0["components/accords<br/>5 fichiers"]
-    n1["components/accueil<br/>2 fichiers"]
-    n2["components/admin<br/>8 fichiers"]
-    n3["components/auth<br/>3 fichiers"]
-    n4["components/backOffice<br/>17 fichiers"]
-    n5["components/calendrier<br/>6 fichiers"]
-    n6["components/customPanel<br/>1 fichier"]
-    n7["components/equipes<br/>3 fichiers"]
-    n8["components/evenements<br/>5 fichiers"]
-    n9["components/groupes<br/>9 fichiers"]
-    n10["components/guide<br/>2 fichiers"]
-    n11["components/harmonie<br/>17 fichiers"]
-    n12["components/jianpu<br/>2 fichiers"]
-    n13["components/layout<br/>24 fichiers"]
-    n14["components/mesServices<br/>3 fichiers"]
-    n15["components/messages<br/>3 fichiers"]
-    n16["components/moi<br/>4 fichiers"]
-    n17["components/onboarding<br/>1 fichier"]
-    n18["components/pdf<br/>6 fichiers"]
-    n19["components/performance<br/>2 fichiers"]
-    n20["components/planning<br/>19 fichiers"]
-    n21["components/profil<br/>1 fichier"]
-    n22["components/push<br/>2 fichiers"]
-    n23["components/report<br/>1 fichier"]
-    n24["components/reunions<br/>5 fichiers"]
-    n25["components/setlists<br/>20 fichiers"]
-    n26["components/song<br/>6 fichiers"]
-    n27["components/songs<br/>1 fichier"]
-    n28["components/taches<br/>6 fichiers"]
-    n29["components/ui<br/>16 fichiers"]
+    n0["components/(racine)<br/>1 fichier"]
+    n1["components/accords<br/>6 fichiers"]
+    n2["components/accueil<br/>3 fichiers"]
+    n3["components/admin<br/>9 fichiers"]
+    n4["components/auth<br/>4 fichiers"]
+    n5["components/backOffice<br/>5 fichiers"]
+    n6["components/calendrier<br/>6 fichiers"]
+    n7["components/customPanel<br/>1 fichier"]
+    n8["components/equipes<br/>4 fichiers"]
+    n9["components/evenements<br/>7 fichiers"]
+    n10["components/groupes<br/>9 fichiers"]
+    n11["components/guide<br/>2 fichiers"]
+    n12["components/harmonie<br/>19 fichiers"]
+    n13["components/jianpu<br/>3 fichiers"]
+    n14["components/layout<br/>30 fichiers"]
+    n15["components/mesServices<br/>5 fichiers"]
+    n16["components/messages<br/>3 fichiers"]
+    n17["components/moi<br/>4 fichiers"]
+    n18["components/musiciens<br/>24 fichiers"]
+    n19["components/navigation2<br/>13 fichiers"]
+    n20["components/onboarding<br/>2 fichiers"]
+    n21["components/partition<br/>3 fichiers"]
+    n22["components/pdf<br/>9 fichiers"]
+    n23["components/performance<br/>31 fichiers"]
+    n24["components/planning<br/>31 fichiers"]
+    n25["components/profil<br/>1 fichier"]
+    n26["components/push<br/>3 fichiers"]
+    n27["components/report<br/>1 fichier"]
+    n28["components/reunions<br/>7 fichiers"]
+    n29["components/salles<br/>6 fichiers"]
+    n30["components/setlists<br/>22 fichiers"]
+    n31["components/song<br/>15 fichiers"]
+    n32["components/songs<br/>3 fichiers"]
+    n33["components/stats<br/>2 fichiers"]
+    n34["components/taches<br/>8 fichiers"]
+    n35["components/ui<br/>24 fichiers"]
   end
   subgraph C1["Modules partagés"]
-    n30["src/hooks<br/>10 fichiers"]
-    n31["src/lib<br/>204 fichiers"]
+    n36["src/hooks<br/>18 fichiers"]
+    n37["src/lib<br/>307 fichiers"]
   end
-  n0 -->|1| n11
-  n0 -->|2| n13
-  n0 -->|2| n23
-  n0 -->|1| n29
-  n0 -->|1| n30
-  n0 -->|11| n31
-  n1 -->|3| n29
-  n1 -->|7| n31
-  n2 -->|1| n3
-  n2 -->|2| n7
-  n2 -->|1| n9
-  n2 -->|11| n13
-  n2 -->|7| n29
-  n2 -->|2| n30
-  n2 -->|38| n31
-  n3 -->|2| n29
-  n3 -->|7| n31
-  n4 -->|1| n5
-  n4 -->|4| n13
-  n4 -->|3| n29
-  n4 -->|2| n30
-  n4 ==>|101| n31
-  n5 -->|3| n29
-  n5 -->|22| n31
+  n0 -->|2| n37
+  n1 -->|3| n12
+  n1 -->|2| n14
+  n1 -->|2| n27
+  n1 -->|2| n31
+  n1 -->|2| n35
+  n1 -->|2| n36
+  n1 -->|29| n37
+  n2 -->|1| n11
+  n2 -->|1| n14
+  n2 -->|1| n18
+  n2 -->|2| n19
+  n2 -->|2| n24
+  n2 -->|3| n35
+  n2 -->|2| n36
+  n2 -->|26| n37
+  n3 -->|1| n4
+  n3 -->|2| n8
+  n3 -->|2| n10
+  n3 -->|20| n14
+  n3 -->|8| n35
+  n3 -->|2| n36
+  n3 ==>|50| n37
+  n4 -->|2| n14
+  n4 -->|6| n35
+  n4 -->|12| n37
+  n5 -->|5| n14
+  n5 -->|1| n35
+  n5 -->|19| n37
   n6 -->|1| n29
-  n6 -->|2| n31
-  n7 -->|1| n13
-  n7 -->|1| n29
-  n7 -->|4| n31
-  n8 -->|4| n29
-  n8 -->|12| n31
-  n9 -->|5| n13
-  n9 -->|1| n20
-  n9 -->|7| n29
-  n9 -->|2| n30
-  n9 -->|25| n31
-  n10 -->|1| n31
-  n11 -->|1| n0
-  n11 -->|13| n13
-  n11 -->|9| n29
-  n11 -->|9| n30
-  n11 -->|39| n31
-  n12 -->|2| n0
-  n12 -->|1| n25
-  n12 -->|1| n29
-  n12 -->|1| n30
-  n12 -->|3| n31
-  n13 -->|2| n23
-  n13 -->|7| n29
-  n13 -->|8| n30
-  n13 ==>|41| n31
-  n15 -->|2| n2
-  n15 -->|5| n13
-  n15 -->|1| n20
-  n15 -->|1| n29
+  n6 -->|3| n35
+  n6 -->|33| n37
+  n7 -->|1| n35
+  n7 -->|4| n37
+  n8 -->|1| n14
+  n8 -->|2| n35
+  n8 -->|7| n37
+  n9 -->|1| n3
+  n9 -->|1| n29
+  n9 -->|8| n35
+  n9 -->|1| n36
+  n9 -->|14| n37
+  n10 -->|4| n14
+  n10 -->|1| n24
+  n10 -->|7| n35
+  n10 -->|2| n36
+  n10 -->|28| n37
+  n11 -->|1| n35
+  n11 -->|3| n37
+  n12 -->|3| n1
+  n12 -->|18| n14
+  n12 -->|1| n31
+  n12 -->|14| n35
+  n12 -->|9| n36
+  n12 ==>|58| n37
+  n13 -->|2| n1
+  n13 -->|1| n30
+  n13 -->|1| n31
+  n13 -->|1| n35
+  n13 -->|1| n36
+  n13 -->|9| n37
+  n14 -->|1| n3
+  n14 -->|1| n18
+  n14 -->|1| n19
+  n14 -->|2| n27
+  n14 -->|10| n35
+  n14 -->|12| n36
+  n14 ==>|63| n37
+  n16 -->|2| n3
+  n16 -->|8| n14
+  n16 -->|1| n24
+  n16 -->|2| n35
+  n16 -->|2| n36
+  n16 -->|14| n37
+  n15 -->|8| n14
+  n15 -->|1| n18
+  n15 -->|2| n19
+  n15 -->|1| n26
   n15 -->|2| n30
-  n15 -->|12| n31
-  n14 -->|6| n13
-  n14 -->|1| n22
-  n14 -->|1| n25
-  n14 -->|3| n29
-  n14 -->|4| n30
-  n14 -->|22| n31
-  n16 -->|1| n22
-  n16 -->|2| n28
-  n16 -->|3| n29
-  n16 -->|23| n31
-  n17 -->|1| n29
-  n17 -->|8| n31
-  n18 -->|2| n29
-  n18 -->|1| n30
-  n18 -->|23| n31
-  n19 -->|1| n12
-  n19 -->|2| n26
-  n19 -->|3| n29
-  n19 -->|14| n31
-  n20 -->|17| n13
-  n20 -->|12| n29
-  n20 -->|2| n30
-  n20 ==>|63| n31
-  n21 -->|3| n29
-  n21 -->|4| n31
-  n22 -->|2| n29
-  n22 -->|8| n31
-  n23 -->|1| n29
-  n23 -->|3| n31
-  n24 -->|4| n13
-  n24 -->|4| n29
-  n24 -->|1| n30
-  n24 -->|12| n31
-  n25 -->|3| n13
-  n25 -->|3| n26
-  n25 -->|1| n27
-  n25 -->|15| n29
-  n25 -->|6| n30
-  n25 ==>|54| n31
-  n26 -->|4| n0
-  n27 -->|1| n13
-  n27 -->|3| n29
-  n26 -->|10| n31
-  n27 -->|1| n30
-  n27 -->|2| n31
-  n28 -->|7| n13
-  n28 -->|4| n29
-  n28 -->|3| n30
-  n28 -->|25| n31
-  n29 -->|16| n31
+  n15 -->|4| n35
+  n15 -->|5| n36
+  n15 -->|29| n37
+  n17 -->|1| n14
+  n17 -->|1| n26
+  n17 -->|2| n34
+  n17 -->|3| n35
+  n17 -->|22| n37
+  n18 -->|1| n14
+  n18 -->|1| n21
+  n18 -->|2| n23
+  n18 -->|2| n30
+  n18 -->|1| n31
+  n18 -->|6| n35
+  n18 -->|7| n36
+  n18 ==>|57| n37
+  n19 -->|6| n14
+  n19 -->|4| n15
+  n19 -->|5| n17
+  n19 -->|1| n18
+  n19 -->|1| n20
+  n19 -->|2| n24
+  n19 -->|1| n25
+  n19 -->|1| n27
+  n19 -->|2| n30
+  n19 -->|1| n33
+  n19 -->|14| n35
+  n19 -->|4| n36
+  n19 ==>|49| n37
+  n20 -->|2| n35
+  n20 -->|11| n37
+  n21 -->|5| n35
+  n21 -->|2| n36
+  n21 -->|7| n37
+  n22 -->|2| n35
+  n22 -->|1| n36
+  n22 -->|35| n37
+  n23 -->|2| n1
+  n23 -->|1| n12
+  n23 -->|1| n13
+  n23 -->|1| n14
+  n23 -->|11| n18
+  n23 -->|1| n21
+  n23 -->|18| n31
+  n23 -->|7| n35
+  n23 -->|1| n36
+  n23 ==>|87| n37
+  n24 -->|1| n3
+  n24 -->|22| n14
+  n24 -->|2| n19
+  n24 -->|15| n35
+  n24 -->|4| n36
+  n24 ==>|123| n37
+  n25 -->|1| n14
+  n25 -->|4| n35
+  n25 -->|6| n37
+  n26 -->|3| n14
+  n26 -->|2| n35
+  n26 -->|10| n37
+  n27 -->|1| n35
+  n27 -->|4| n37
+  n28 -->|1| n3
+  n28 -->|4| n14
+  n28 -->|1| n29
+  n28 -->|10| n35
+  n28 -->|2| n36
+  n28 -->|24| n37
+  n29 -->|8| n35
+  n29 -->|10| n37
+  n30 -->|7| n14
+  n30 -->|2| n18
+  n30 -->|4| n31
+  n30 -->|1| n32
+  n30 -->|20| n35
+  n30 -->|8| n36
+  n30 ==>|76| n37
+  n31 -->|4| n1
+  n31 -->|1| n23
+  n31 -->|7| n35
+  n32 -->|2| n14
+  n32 -->|1| n33
+  n32 -->|4| n35
+  n31 -->|2| n36
+  n31 ==>|42| n37
+  n32 -->|2| n36
+  n32 -->|11| n37
+  n33 -->|1| n14
+  n33 -->|2| n35
+  n33 -->|3| n36
+  n33 -->|5| n37
+  n34 -->|10| n14
+  n34 -->|7| n35
+  n34 -->|3| n36
+  n34 -->|28| n37
+  n35 -->|1| n36
+  n35 -->|25| n37
 ```
 
 [SVG](diagrammes/42-dependances-composants.svg)
@@ -1465,72 +1598,79 @@ flowchart LR
     n10["/api/taches<br/>2 fichiers"]
   end
   subgraph C1["src/lib"]
-    n11["lib/(racine)<br/>20 fichiers"]
-    n12["lib/acces<br/>4 fichiers"]
-    n13["lib/calendrier<br/>7 fichiers"]
-    n14["lib/content<br/>1 fichier"]
-    n15["lib/equipes<br/>7 fichiers"]
-    n16["lib/evenements<br/>7 fichiers"]
-    n17["lib/fetes<br/>5 fichiers"]
-    n18["lib/groupes<br/>5 fichiers"]
-    n19["lib/petitdej<br/>3 fichiers"]
-    n20["lib/planning<br/>22 fichiers"]
-    n21["lib/push<br/>10 fichiers"]
-    n22["lib/report<br/>3 fichiers"]
-    n23["lib/reunions<br/>3 fichiers"]
-    n24["lib/scene<br/>6 fichiers"]
-    n25["lib/setlist<br/>20 fichiers"]
-    n26["lib/setlists<br/>1 fichier"]
-    n27["lib/taches<br/>5 fichiers"]
+    n11["lib/(racine)<br/>36 fichiers"]
+    n12["lib/acces<br/>6 fichiers"]
+    n13["lib/api<br/>2 fichiers"]
+    n14["lib/calendrier<br/>7 fichiers"]
+    n15["lib/content<br/>1 fichier"]
+    n16["lib/equipes<br/>8 fichiers"]
+    n17["lib/evenements<br/>8 fichiers"]
+    n18["lib/fetes<br/>6 fichiers"]
+    n19["lib/groupes<br/>5 fichiers"]
+    n20["lib/petitdej<br/>3 fichiers"]
+    n21["lib/planning<br/>31 fichiers"]
+    n22["lib/push<br/>11 fichiers"]
+    n23["lib/report<br/>3 fichiers"]
+    n24["lib/reunions<br/>3 fichiers"]
+    n25["lib/salles<br/>8 fichiers"]
+    n26["lib/scene<br/>4 fichiers"]
+    n27["lib/setlist<br/>29 fichiers"]
+    n28["lib/setlists<br/>1 fichier"]
+    n29["lib/taches<br/>5 fichiers"]
   end
   n0 -->|2| n11
   n0 -->|1| n12
-  n0 -->|1| n13
-  n0 -->|2| n16
-  n0 -->|2| n19
-  n0 -->|3| n20
-  n0 -->|6| n21
-  n0 -->|1| n23
-  n0 -->|2| n24
-  n0 -->|1| n26
-  n0 -->|2| n27
+  n0 -->|1| n14
+  n0 -->|2| n17
+  n0 -->|2| n20
+  n0 -->|3| n21
+  n0 -->|7| n22
+  n0 -->|1| n24
+  n0 -->|2| n26
+  n0 -->|1| n28
+  n0 -->|2| n29
   n1 -->|3| n11
-  n1 -->|2| n15
   n1 -->|2| n16
-  n1 -->|1| n18
-  n1 -->|3| n21
+  n1 -->|2| n17
+  n1 -->|1| n19
+  n1 -->|3| n22
   n2 -->|3| n11
-  n2 -->|3| n16
-  n2 -->|2| n21
+  n2 -->|3| n17
+  n2 -->|2| n22
   n3 -->|3| n11
-  n3 -->|6| n16
-  n3 -->|3| n17
-  n3 -->|3| n20
+  n3 -->|6| n17
+  n3 -->|3| n18
   n3 -->|3| n21
+  n3 -->|3| n22
   n4 -->|3| n11
-  n4 -->|2| n16
-  n4 -->|7| n20
-  n4 ==>|13| n21
+  n4 -->|2| n13
+  n4 -->|2| n17
+  n4 -->|8| n21
+  n4 ==>|14| n22
   n5 -->|5| n11
-  n5 -->|5| n16
-  n5 -->|1| n20
-  n5 ==>|21| n21
-  n5 -->|1| n25
+  n5 -->|3| n13
+  n5 -->|6| n17
+  n5 -->|1| n21
+  n5 ==>|21| n22
+  n5 -->|1| n27
   n6 -->|1| n11
-  n6 -->|4| n21
-  n6 -->|1| n22
-  n7 -->|1| n11
-  n7 -->|5| n21
-  n7 -->|2| n24
+  n6 -->|1| n13
+  n6 -->|1| n17
+  n6 -->|4| n22
+  n6 -->|1| n23
+  n7 -->|3| n11
+  n7 -->|2| n13
+  n7 -->|10| n22
+  n7 -->|2| n25
   n8 -->|2| n11
-  n8 -->|1| n20
-  n8 -->|5| n21
-  n8 -->|1| n25
-  n9 -->|1| n14
+  n8 -->|1| n13
+  n8 -->|5| n22
+  n8 -->|1| n27
+  n9 -->|1| n15
   n10 -->|2| n11
-  n10 -->|1| n20
-  n10 -->|10| n21
-  n10 -->|5| n27
+  n10 -->|1| n21
+  n10 -->|10| n22
+  n10 -->|5| n29
 ```
 
 [SVG](diagrammes/43-dependances-api.svg)

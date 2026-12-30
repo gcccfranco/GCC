@@ -84,10 +84,14 @@ test("176 : revenir à la liste des setlists retrouve l'endroit quitté (télép
   const docs = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`setlists/s${i}`, setlist(i)]));
   await signInAs(page, { ...PERSONNE, serviceRoles: { "Culte Francophone": ["musicien"] } }, docs, "/setlists");
   await expect(page.getByText("Culte 5", { exact: true }).first()).toBeAttached();
+  // La place à l'écran d'une setlist du milieu : la page peut se tasser de quelques pixels au-dessus d'elle en se chargeant.
+  const haut = (href: string) => page.evaluate((h) => document.querySelector(`main a[href="${h}"]`)?.getBoundingClientRect().top ?? null, href);
   await page.evaluate(() => window.scrollTo(0, 700));
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("setlistsScrollPos"))).toBe("700");
+  const milieu = await page.evaluate(() => [...document.querySelectorAll('main a[href^="/setlists/s"]')].find((a) => a.getBoundingClientRect().top > 200)!.getAttribute("href")!);
+  const avant = (await haut(milieu))!;
   await page.reload();
-  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(700);
+  await expect.poll(async () => Math.abs(((await haut(milieu)) ?? 9999) - avant)).toBeLessThan(12);
 });
 
 test("111 : un réglage à deux valeurs se choisit aux flèches, avec un seul arrêt de tabulation", async ({ page }) => {

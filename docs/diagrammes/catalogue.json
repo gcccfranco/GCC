@@ -387,7 +387,7 @@
             "src/lib/harmonie/useHarmonie.ts",
             "src/lib/harmonie/suggestions.ts",
             "src/lib/firebase/harmonie.ts",
-            "src/components/harmonie/IdeesSheet.tsx"
+            "src/components/harmonie/HarmonieDuChant.tsx"
           ]
         }
       ]

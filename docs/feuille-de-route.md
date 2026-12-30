@@ -406,6 +406,8 @@ mode louange forScore (`spec-mode-louange-forscore.md`, mode unique depuis le 27
 (`audit-design-2026-11-02.md`) et lot CD (`spec-corrections-design.md`) ; équipe design et `/planche` (`orchestration.md` § 4).
 - Corrections de l'audit du 30/12/2026, lot 2 et sa suite, 62 défauts (fêtes et scène, salles, évènements, calendrier) :
   `spec-corrections-audit-lot-2.md`, codé le 30/12, pas en ligne.
+- Même audit, lot 5, 57 constats (hors-ligne, PDF, chinois, accessibilité, vitesse, apparence, documentation) :
+  `spec-corrections-audit-lot-5.md`, codé le 30/12, pas en ligne.
 
 **Écarté** (raisons : archive § 5) : liste admin des noms sans compte (existe déjà), capo conseillé (17/09/2026), QR code
 du site et autocomplétion d'adresse (18/09/2026), AA, AF.
