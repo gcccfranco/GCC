@@ -259,7 +259,7 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
       if (p) mp.enregistrer(p).catch(() => dire(t("maPartition.erreurEnregistrement")));
     },
     /** BC-7b : les accords du calque 简谱 retouchés, dans ma partition. */
-    onJianpu: (_ou, next) => void ecrire({ jianpuChords: next }),
+    onJianpu: (_ou, next) => ecrire({ jianpuChords: next }),
     /** BC-8 : « Essayer dans Ma version » : l'idée, dite dans la tonalité du volet, se pose dans le texte que je lis.
      *  Montrée tout de suite (point 2). Pas pendant une écriture (relecture) : une retouche en route n'est pas encore dans
      *  le texte lu, la suivante l'effacerait ; et une idée montrée puis refusée partirait avec la suivante. */

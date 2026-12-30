@@ -138,10 +138,11 @@ test.describe("partage : fonctions pures", () => {
   });
 
   test("le délai de 24 h du bouton manuel ne repart pas d'un envoi auto à l'équipe seule", () => {
-    expect(horodatageEnvoi({ auto: true, planningTouche: 0, maintenant: 500 })).toBeUndefined();
-    expect(horodatageEnvoi({ auto: true, planningTouche: 2, maintenant: 500 })).toBe(500);
-    expect(horodatageEnvoi({ auto: false, planningTouche: 0, maintenant: 500 })).toBe(500);
-    expect(horodatageEnvoi({ auto: false, planningTouche: 3, maintenant: 500 })).toBe(500);
+    expect(horodatageEnvoi({ auto: true, planningTouche: 0, envoyes: 3, maintenant: 500 })).toBeUndefined();
+    expect(horodatageEnvoi({ auto: true, planningTouche: 2, envoyes: 0, maintenant: 500 })).toBe(500);
+    expect(horodatageEnvoi({ auto: false, planningTouche: 0, envoyes: 1, maintenant: 500 })).toBe(500);
+    // Envoi manuel que personne n'a reçu : le bouton reste utilisable (audit lot 1, n° 79).
+    expect(horodatageEnvoi({ auto: false, planningTouche: 2, envoyes: 0, maintenant: 500 })).toBeUndefined();
   });
 
   test("la route lit l'équipe dans le document et garde la trace des prévenus (texte)", () => {

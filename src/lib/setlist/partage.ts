@@ -105,6 +105,6 @@ export function peutPrevenirEquipe(
 
 /** Valeur de `lastSentAt` à écrire après un envoi, ou `undefined` pour garder l'ancienne. Un envoi
  *  automatique à l'équipe seule ne doit pas relancer le délai de 24 h du bouton manuel : le planning
- *  n'a pas été prévenu. */
-export const horodatageEnvoi = (o: { auto: boolean; planningTouche: number; maintenant: number }): number | undefined =>
-  !o.auto || o.planningTouche > 0 ? o.maintenant : undefined;
+ *  n'a pas été prévenu. Un envoi manuel qui n'a atteint aucun appareil (`envoyes`) ne le lance pas non plus. */
+export const horodatageEnvoi = (o: { auto: boolean; planningTouche: number; envoyes: number; maintenant: number }): number | undefined =>
+  (o.auto ? o.planningTouche : o.envoyes) > 0 ? o.maintenant : undefined;

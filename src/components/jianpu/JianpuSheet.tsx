@@ -239,8 +239,8 @@ type JianpuSheetProps = {
    *  comme lui. `public/jianpu/chords.json` n'est jamais écrit. */
   chordEdits?: JianpuChords;
   /** Donné : toucher un accord le change ou l'efface, toucher une ligne
-   *  d'accords en ajoute un (modes « Adapter » et « Ma version »). */
-  onEditChords?: (next: JianpuChords) => void;
+   *  d'accords en ajoute un (modes « Adapter » et « Ma version »). Faux à l'arrivée : pas enregistré. */
+  onEditChords?: (next: JianpuChords) => Promise<boolean> | undefined;
   /** Un toucher vient d'ouvrir le pavé (le lecteur range alors son aide de la première prise). */
   onPaveOuvert?: () => void;
   // shortcut: CL-1 (docs/spec-corrections-louange.md) — découpe sans appelant, gardée tant que Timothée n'a pas vu la page entière
@@ -422,8 +422,9 @@ export function JianpuSheet({ entry, title, slug, layout = "flow", playedKey: de
 
   function poser(next: JianpuChords) {
     setEnvoyee(next);
-    onEditChords?.(next);
     setCible(null);
+    // Écriture refusée : l'accord ne reste pas affiché comme posé, sauf si une retouche plus récente est partie depuis.
+    void onEditChords?.(next)?.then((ecrit) => { if (!ecrit) setEnvoyee((cur) => (cur === next ? undefined : cur)); });
   }
 
   function enregistrer(accord: string) {

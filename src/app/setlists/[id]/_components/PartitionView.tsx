@@ -125,7 +125,7 @@ export function PartitionsView({
   onSelectLine?: (itemIndex: number, line: ChordProLine, sectionUid?: string) => void;
   onRevert?: (itemIndex: number) => void;
   /** Retouche d'accords sur un scan 简谱 (lot 9), dans l'item de la setlist. */
-  onEditJianpu?: (itemIndex: number, next: JianpuChords) => void;
+  onEditJianpu?: (itemIndex: number, next: JianpuChords) => Promise<boolean>;
   /** « Chant non chargé — Réessayer » : relit le contenu de ce seul chant. */
   onRetryChant?: (slug: string) => void | Promise<void>;
   /** Titre de chaque chant par slug (l'index) : un chant sans contenu garde son titre. */
@@ -402,7 +402,7 @@ function NormalSongItem({
   layout: PartitionLayout;
   onSelectLine?: (itemIndex: number, line: ChordProLine, sectionUid?: string) => void;
   onRevert?: (itemIndex: number) => void;
-  onEditJianpu?: (itemIndex: number, next: JianpuChords) => void;
+  onEditJianpu?: (itemIndex: number, next: JianpuChords) => Promise<boolean>;
   onRetryChant?: (slug: string) => void | Promise<void>;
   titre?: string;
   /** Premier chant de la setlist : l'aide des accords s'y pose sous les pastilles. */

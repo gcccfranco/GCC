@@ -187,7 +187,7 @@ function BlockRenderer({
   /** Lot BC : Crayon, outil Accord ou Paroles : chaque ligne devient touchable (jamais dans la copie de mesure). */
   onLigne?: (ligne: ChordProLine, sectionUid?: string) => void;
   /** BC-7b : Crayon, outil Accord, sur un scan 简谱 : un accord du calque touché ouvre le pavé ; la retouche va à ma partition. */
-  onJianpu?: (next: JianpuChords) => void;
+  onJianpu?: (next: JianpuChords) => Promise<boolean> | undefined;
   /** Le pavé du scan vient de s'ouvrir : l'aide de la première prise se range, comme au toucher d'une ligne. */
   onPaveScan?: () => void;
   /** BC-7c : Crayon, outil Accord ou Paroles : « Garder la mienne » / « Prendre celle du chant » sous un conflit. */
@@ -525,7 +525,7 @@ export type RetoucheLecteur = {
   /** Je lis la partition d'un autre : en garder une copie, qui devient la mienne (elle seule se retouche). */
   onGarderCopie: (slug: string) => void;
   /** BC-7b : les accords du calque 简谱 retouchés (outil Accord sur un scan), à écrire dans ma partition. */
-  onJianpu?: (ou: { slug: string; position: number }, next: JianpuChords) => void;
+  onJianpu?: (ou: { slug: string; position: number }, next: JianpuChords) => Promise<boolean> | undefined;
   /** BC-7c : régler le conflit `index` de ma partition de ce chant (« Garder la mienne » / « Prendre celle du chant »). */
   onConflit?: (slug: string, index: number, choix: "mienne" | "chant") => void;
   /** BC-8 : « Essayer dans Ma version » du volet Harmonie : l'idée se pose dans ma partition. */
@@ -3024,7 +3024,7 @@ export function PerformanceMode({
                   // BC-7b : outil Accord sur un scan, mêmes gardes que les lignes (ma partition lue, je lis la mienne).
                   if (!annotateMode || outilRetouche !== "accord" || !retouche?.onJianpu || block.kind !== "jianpu-sheet" || blocageRetouche(block.songSlug)) return undefined;
                   const ou = { slug: block.songSlug, position: block.position };
-                  return (next: JianpuChords) => { setAideRetouche(false); retouche.onJianpu!(ou, next); };
+                  return (next: JianpuChords) => { setAideRetouche(false); return retouche.onJianpu!(ou, next); };
                 })()}
                 onPaveScan={() => setAideRetouche(false)}
                 tranche={tranche && block.kind === "jianpu-sheet" ? { ...tranche, ...bornesX(block.entry.pages[block.pageIndex]?.w ?? 0, jianpuMarges?.[block.songSlug]?.[block.pageIndex]) } : undefined}

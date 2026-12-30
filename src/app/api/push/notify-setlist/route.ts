@@ -220,13 +220,13 @@ export async function POST(req: NextRequest) {
       result.recipients += r.recipients;
     }
 
-    // En auto sans destinataire joignable, on ne mémorise rien : la prochaine
+    // Sans destinataire joignable, on ne mémorise rien : la prochaine
     // sauvegarde réessaiera et le bouton manuel reste utilisable.
-    if (!auto || result.recipients > 0) {
+    if (result.recipients > 0) {
       // `recipients` ne compte que le planning ; l'équipe choisie a sa liste d'uids prévenus.
       const planningTouche = prefUids.filter((u) => uids.includes(u)).length;
       const equipePrevenue = equipeChoisie.filter((u) => prefUids.includes(u));
-      const envoyeLe = horodatageEnvoi({ auto: !!auto, planningTouche, maintenant: Date.now() });
+      const envoyeLe = horodatageEnvoi({ auto: !!auto, planningTouche, envoyes: result.sent, maintenant: Date.now() });
       await logRef.set(
         {
           ...(envoyeLe !== undefined ? { lastSentAt: envoyeLe } : {}),

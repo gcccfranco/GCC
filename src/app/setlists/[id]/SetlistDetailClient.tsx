@@ -50,6 +50,7 @@ import { RailSommaire } from "./_components/Sommaire";
 import { PresentationLink } from "./_components/PresentationLink";
 import { exporterFreeShow } from "./_components/ExportFreeShow";
 import { CartesFete, RepereFete, SousTitreFete, usePassageDeLaSetlist } from "./_components/FeteDeLaSetlist";
+import { memeValeur } from "@/lib/setlist/reprise";
 import { estUnChant, resoudrePropositions } from "@/lib/setlist/propositions";
 import { titreAffiche } from "@/lib/fetes/droits";
 import { parsePresentationUrl } from "@/lib/setlist/presentationLink";
@@ -299,6 +300,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   const [chantInitial, setChantInitial] = useState<number | undefined>(undefined);
   const [duplicating, setDuplicating] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+  const retourRef = useRef<number | undefined>(undefined);
   const [notifying, setNotifying] = useState(false);
   const [loadError, setLoadError] = useState(false);
   // Hors ligne (D1, décision C2) : date de lecture de la copie locale servie à la place de la setlist, sinon null.
@@ -356,6 +358,12 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   const [viseeCrayon, setViseeCrayon] = useState<CibleCrayon>("accord");
   const [editTarget, setEditTarget] = useState<LineEditState | null>(null);
   const [savingLine, setSavingLine] = useState(false);
+  /** Au retour d'une écriture, on ne ferme que la feuille d'où elle est partie, pas celle ouverte entre-temps. */
+  const fermerLigne = () => setEditTarget((cur) => (cur === editTarget ? null : cur));
+  // Setlist la plus récente et file des écritures d'une retouche (`persistOverride`).
+  const setlistRef = useRef<FSSetlist | null>(null);
+  useInsertionEffect(() => { setlistRef.current = setlist; }, [setlist]);
+  const ecrituresRef = useRef<Promise<unknown>>(Promise.resolve());
   const [confirmRevert, setConfirmRevert] = useState<number | null>(null);
   // Versions perso des chants (docs/spec-version-perso.md) : un document par
   // personne, chargé avec la setlist. La mienne remplace les accords et
@@ -1035,6 +1043,12 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
           })
         );
         setContents(allContents);
+        // Un chant qui manque encore : pas de PDF à trou, on dit lequel.
+        const manquants = [...new Set(slugsToFetch)].filter((slug) => !allContents[slug]);
+        if (manquants.length) {
+          flashFeedback(t("setlists.detail.pdfChantsManquants", { count: manquants.length, chants: manquants.map((slug) => songsMap[slug]?.title ?? slug).join(", ") }), 8000);
+          return;
+        }
         const { SetlistFullPDF } = await import("@/components/pdf/SetlistFullPDF");
         // Le rendu PDF n'exécute pas d'effets : les manifestes 简谱 doivent
         // être résolus avant l'appel.
@@ -1072,6 +1086,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
         ).toBlob();
         telechargerBlob(blob, pdfFileName(setlist.title, style, "partitions"));
       }
+    } catch {
+      flashFeedback(t("setlists.detail.pdfEchec"));
     } finally {
       setDownloading(false);
     }
@@ -1093,6 +1109,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     } catch {
       setDeleting(false);
       setConfirmDelete(false);
+      flashFeedback(t("setlists.detail.supprimerEchec"));
     }
   }
 
@@ -1108,12 +1125,14 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       router.push(`/setlists/${newId}/edit`);
     } catch {
       setDuplicating(false);
+      flashFeedback(t("setlists.detail.dupliquerEchec"));
     }
   }
 
-  function flashFeedback(msg: string) {
+  function flashFeedback(msg: string, duree = 3000) {
     setShareFeedback(msg);
-    window.setTimeout(() => setShareFeedback(null), 3000);
+    window.clearTimeout(retourRef.current);
+    retourRef.current = window.setTimeout(() => setShareFeedback(null), duree);
   }
 
   async function handleShare() {
@@ -1165,10 +1184,13 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       if (res.ok) {
         compter("cmd.setlist.notifier");
         flashFeedback(
-          t("setlists.detail.notifySent", {
-            defaultValue: "Équipe prévenue ({{count}} notifications envoyées).",
-            count: data.sent ?? 0,
-          })
+          data.sent
+            ? t("setlists.detail.notifySent", {
+                defaultValue: "Équipe prévenue ({{count}} notifications envoyées).",
+                count: data.sent,
+              })
+            : t("setlists.detail.notifyPersonne"),
+          data.sent ? undefined : 6000
         );
       } else {
         flashFeedback(
@@ -1205,9 +1227,9 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
 
   /** Où va la retouche : dans GCC Louange, toujours pour moi (lot BC) ; sur le site, toujours pour tout le culte
    *  (BC-6), et seulement pour qui règle la setlist. Plus de question « Pour moi / Pour tout le culte ». */
-  function demanderDestination(action: (d: Destination) => void) {
-    if (app) action("moi");
-    else if (canEdit) action("culte");
+  function demanderDestination<T>(action: (d: Destination) => T): T | undefined {
+    if (app) return action("moi");
+    return canEdit ? action("culte") : undefined;
   }
 
   /** `lecteur` (lot BC) : la ligne est touchée dans le lecteur de GCC Louange, qui dit son outil et son ordre. */
@@ -1291,19 +1313,28 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
    *  modifiée d'un item, en ré-appliquant sur l'état Firestore le plus frais :
    *  on n'écrase pas les modifications concurrentes des autres items, et un
    *  conflit sur le même chant est détecté au lieu d'être écrasé. */
-  async function persistOverride(
+  function persistOverride(...args: Parameters<typeof ecrireOverride>): Promise<boolean> {
+    // Une écriture à la fois : la suivante relit la setlist une fois la précédente en base, sinon elle l'effacerait.
+    const suite = ecrituresRef.current.then(() => ecrireOverride(...args));
+    ecrituresRef.current = suite;
+    return suite;
+  }
+  async function ecrireOverride(
     itemIndex: number,
     override: string | undefined,
     extra?: Partial<SetlistItem> | ((frais: SetlistItem) => Partial<SetlistItem>)
   ): Promise<boolean> {
-    if (!setlist) return false;
+    // `connue` : la setlist avec ce que les écritures précédentes de la file viennent d'y mettre.
+    const connue = setlistRef.current;
+    if (!setlist || !connue) return false;
     setSavingLine(true);
     try {
-      let base = setlist;
+      let base = connue;
       let version: string | null = null;
       try {
         const lu = await getSetlistAvecVersion(id);
-        const fresh = lu?.setlist;
+        // Comme à l'ouverture : une proposition dont le `.cho` est arrivé est déjà le chant (CF21).
+        const fresh = lu && { ...lu.setlist, items: resoudrePropositions(lu.setlist.items, Object.values(songsMap)) };
         version = lu?.version ?? null;
         if (fresh) {
           const local = setlist.items[itemIndex];
@@ -1313,9 +1344,14 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
           const overrideChanged =
             !structureChanged &&
             (remote.contentOverride ?? null) !== (local.contentOverride ?? null);
-          if (structureChanged || overrideChanged) {
+          // Un champ que cette écriture remplace (ordre, notes, accords du scan…) et que quelqu'un d'autre a changé.
+          const extraChanged =
+            !structureChanged && typeof extra === "object" &&
+            (Object.keys(extra) as (keyof SetlistItem)[]).some((k) => !memeValeur(remote[k], connue.items[itemIndex]?.[k]));
+          if (structureChanged || overrideChanged || extraChanged) {
             setSetlist(fresh);
-            setEditTarget(null);
+            setlistRef.current = fresh;
+            fermerLigne();
             flashFeedback(
               t("setlists.contentEdit.conflict", {
                 defaultValue: "La setlist a été modifiée entre-temps — vérifie puis réessaie.",
@@ -1337,7 +1373,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       });
       await updateSetlist(id, { items }, version);
       setSetlist({ ...base, items });
-      setEditTarget(null);
+      setlistRef.current = { ...base, items };
+      fermerLigne();
       const author = historyAuthor(profile);
       if (author) {
         historyPassRef.current = continuePass(historyPassRef.current, id, author, base);
@@ -1487,8 +1524,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       // Un choix posé sur autre chose que ma partition cacherait ma retouche : je la lis.
       const choisi = mesPartitions.choix[slug];
       if (choisi && choisi !== "mienne") mesPartitions.choisir(slug, "mienne");
-      setEditTarget(null);
-      setStructureTarget(null);
+      fermerLigne();
+      setStructureTarget((cur) => (cur === structureTarget ? null : cur));
       compter(cle);
       return true;
     } catch {
@@ -1508,17 +1545,16 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
 
   /** Retouche d'accords sur un scan 简谱 (lot 9, docs/spec-harmonie.md) : dans l'item de la setlist pour tout le culte —
    *  donc dans l'historique, avec la phrase des autres retouches —, dans ma partition pour moi. Le calque publié
-   *  (`public/jianpu/chords.json`) n'est jamais écrit. */
-  function handleEditJianpu(itemIndex: number, next: JianpuChords) {
-    if (!setlist) return;
+   *  (`public/jianpu/chords.json`) n'est jamais écrit. Rend faux si l'écriture a échoué : le scan retire l'accord. */
+  async function handleEditJianpu(itemIndex: number, next: JianpuChords): Promise<boolean> {
+    if (!setlist) return false;
     const item = setlist.items[itemIndex];
-    demanderDestination(async (dest) => {
-      if (dest === "moi") {
-        await ecrireMaPartition(item, { jianpuChords: next });
-        return;
-      }
-      if (await persistOverride(itemIndex, item.contentOverride ?? undefined, { jianpuChords: next })) compter("cmd.chant.adapter");
-    });
+    return (await demanderDestination(async (dest) => {
+      if (dest === "moi") return ecrireMaPartition(item, { jianpuChords: next });
+      const ecrit = await persistOverride(itemIndex, item.contentOverride ?? undefined, { jianpuChords: next });
+      if (ecrit) compter("cmd.chant.adapter");
+      return ecrit;
+    })) ?? false;
   }
 
   /** Applique un nouveau source complet : no-op si rien n'a changé, retrait automatique de la retouche si elle redevient
@@ -1656,7 +1692,12 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     if (!setlist || !editTarget) return;
     const cibleLigne = editTarget;
     const item = setlist.items[cibleLigne.itemIndex];
-    demanderDestination(async (dest) => {
+    // Feuille ouverte pendant une autre écriture : si le chant a bougé dessous, le numéro de ligne vise une autre ligne.
+    if (sourceForItem(item)?.split("\n")[cibleLigne.srcLine] !== cibleLigne.raw) {
+      flashFeedback(t("setlists.contentEdit.conflict", { defaultValue: "La setlist a été modifiée entre-temps — vérifie puis réessaie." }));
+      return;
+    }
+    void demanderDestination(async (dest) => {
       const m = editBase(item, cibleLigne, dest);
       if (!m) return;
       await applyNewSource(cibleLigne.itemIndex, fabriquer(m), m.extra, m.mine, dest);
@@ -2503,7 +2544,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
 
       {/* Retour visuel du partage (lien copié / setlist privée) */}
       {shareFeedback && (
-        <div role="status" data-retour-setlist className={`fixed bottom-[calc(1.5rem+var(--sab))] left-[calc(50%+var(--barre-laterale)/2)] -translate-x-1/2 ${app ? "z-[10020]" : "z-50"} px-4 py-2 rounded-full bg-foreground text-background text-sm shadow-lg`}>
+        <div role="status" data-retour-setlist className={`fixed bottom-[calc(1.5rem+var(--sab))] left-[calc(50%+var(--barre-laterale)/2)] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 ${app ? "z-[10020]" : "z-50"} px-4 py-2 rounded-full bg-foreground text-background text-sm shadow-lg`}>
           {shareFeedback}
         </div>
       )}
@@ -2658,7 +2699,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
             // BC-7b : les accords du calque 简谱, dans ma partition (`demanderDestination` : « moi » dans l'app).
             onJianpu: (ou, next) => {
               const i = setlist.items.findIndex((it) => it.songSlug === ou.slug && it.position === ou.position);
-              if (i >= 0) handleEditJianpu(i, next);
+              return i >= 0 ? handleEditJianpu(i, next) : undefined;
             },
           } : undefined}
           onPartager={app && user && !horsLigne ? (slug) => setPartageDe({ slug, ouvert: true }) : undefined}

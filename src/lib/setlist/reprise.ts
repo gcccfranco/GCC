@@ -16,7 +16,7 @@ function forme(v: unknown): unknown {
   }
   return v ?? null;
 }
-const memeValeur = (a: unknown, b: unknown): boolean => JSON.stringify(forme(a)) === JSON.stringify(forme(b));
+export const memeValeur = (a: unknown, b: unknown): boolean => JSON.stringify(forme(a)) === JSON.stringify(forme(b));
 
 /** Les champs de `saisie` qui diffèrent de `enregistre` (ce que l'éditeur a déjà écrit, ou chargé). */
 export function champsChanges(saisie: Champs, enregistre: Champs): Champs {
