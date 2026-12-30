@@ -924,14 +924,17 @@ test("« Recalculer depuis l'organigramme » : tous les membres des équipes, et
     "uid-rose": { poles: ["da"] }, "uid-hugo": { poles: ["da"] },
     "uid-hors": { poles: ["orga"] }, // pôle coché hors organigramme (D10) : on n'y touche pas ici
   });
-  expect(await recalculerDepuisOrganigramme(db)).toBe(2);
+  // Une référente nouvelle se confirme d'abord (lot 3 de l'audit) : rien n'est écrit avant.
+  expect(await recalculerDepuisOrganigramme(db)).toEqual({ maj: 0, nouveaux: [{ uid: "uid-rose", nom: "uid-rose", equipe: "regie" }] });
+  expect(ecrits).toEqual([]);
+  expect(await recalculerDepuisOrganigramme(db, ["uid-rose|regie"])).toEqual({ maj: 2, nouveaux: [] });
   expect(ecrits).toEqual([
     { uid: "uid-hugo", data: { dansEquipes: ["da", "regie"] } },
     { uid: "uid-rose", data: { dansEquipes: ["regie"], referentDe: ["regie"] } },
   ]);
   expect(users["uid-rose"].poles).toEqual(["da"]);
   // Relancé : rien n'a changé, rien n'est réécrit.
-  expect(await recalculerDepuisOrganigramme(db)).toBe(0);
+  expect(await recalculerDepuisOrganigramme(db)).toEqual({ maj: 0, nouveaux: [] });
 });
 
 test("destinataires d'une réunion d'équipe : les comptes dont le profil porte l'équipe", async () => {
