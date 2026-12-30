@@ -250,7 +250,8 @@ test("n° 322 : pendant l'envoi d'une musique, la feuille ne se ferme pas ; un r
   await page.keyboard.press("Escape");
   await page.waitForTimeout(800); // le temps d'une fermeture animée
   await expect(f).toBeVisible();
-  // Glissée vers le bas, elle ne reste pas à mi-chemin.
+  // Glissée vers le bas, elle ne reste pas à mi-chemin. L'heure avance : à peine ouverte, elle ne se glisse pas.
+  await page.clock.setFixedTime(new Date("2026-11-15T14:01:00+01:00"));
   const avant = (await f.boundingBox())!;
   await page.mouse.move(avant.x + avant.width / 2, avant.y + 30);
   await page.mouse.down();
