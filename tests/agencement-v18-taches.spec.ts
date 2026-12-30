@@ -405,7 +405,7 @@ test("« ⋯ › Supprimer » refusé par la base : un message, la fiche reste, 
   page.on("pageerror", (e) => erreurs.push(e.message));
   const db = await ouvrir(page, "/back-office/taches/da/t3");
   // Hors ligne ou droit perdu : Firestore refuse la suppression.
-  await page.route(/firestore\.googleapis\.com/, (route) => (route.request().method() === "DELETE"
+  await page.route(/firestore\.googleapis\.com/, (route) => (route.request().method() === "DELETE" || route.request().url().endsWith(":commit")
     ? route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: 403, message: "Missing or insufficient permissions.", status: "PERMISSION_DENIED" } }) })
     : route.fallback()));
   await page.getByRole("button", { name: "Plus d'actions" }).click();

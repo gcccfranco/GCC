@@ -402,6 +402,8 @@ lot 1 en ligne, lot 3 codé 12–18/10) ; relevé des écarts et corrections (`s
 mode louange forScore (`spec-mode-louange-forscore.md`, mode unique depuis le 27/10) ; sous-équipes de l'EDD
 (`spec-edd-sous-equipes.md`, 27/10) ; export FreeShow (`spec-export-freeshow.md`, FS) ; audit du design
 (`audit-design-2026-11-02.md`) et lot CD (`spec-corrections-design.md`) ; équipe design et `/planche` (`orchestration.md` § 4).
+- Corrections de l'audit du 30/12/2026, lot 2 (fêtes et scène, salles, évènements, calendrier) :
+  `spec-corrections-audit-lot-2.md`, codé le 30/12, pas en ligne.
 
 **Écarté** (raisons : archive § 5) : liste admin des noms sans compte (existe déjà), capo conseillé (17/09/2026), QR code
 du site et autocomplétion d'adresse (18/09/2026), AA, AF.
