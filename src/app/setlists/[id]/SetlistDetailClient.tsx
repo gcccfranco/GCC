@@ -364,6 +364,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   const setlistRef = useRef<FSSetlist | null>(null);
   useInsertionEffect(() => { setlistRef.current = setlist; }, [setlist]);
   const ecrituresRef = useRef<Promise<unknown>>(Promise.resolve());
+  const historiqueRef = useRef<Promise<unknown>>(Promise.resolve());
   const [confirmRevert, setConfirmRevert] = useState<number | null>(null);
   // Versions perso des chants (docs/spec-version-perso.md) : un document par
   // personne, chargé avec la setlist. La mienne remplace les accords et
@@ -1043,8 +1044,11 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
           })
         );
         setContents(allContents);
-        // Un chant qui manque encore : pas de PDF à trou, on dit lequel.
-        const manquants = [...new Set(slugsToFetch)].filter((slug) => !allContents[slug]);
+        // Un chant qui manque encore : pas de PDF à trou, on dit lequel. Un chant qui n'existe plus (absent de l'index)
+        // ne se chargera jamais : le PDF part sans lui, et le message le dit.
+        const sansContenu = [...new Set(slugsToFetch)].filter((slug) => !allContents[slug]);
+        const disparus = Object.keys(songsMap).length ? sansContenu.filter((slug) => !songsMap[slug]) : [];
+        const manquants = sansContenu.filter((slug) => !disparus.includes(slug));
         if (manquants.length) {
           flashFeedback(t("setlists.detail.pdfChantsManquants", { count: manquants.length, chants: manquants.map((slug) => songsMap[slug]?.title ?? slug).join(", ") }), 8000);
           return;
@@ -1085,6 +1089,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
           />
         ).toBlob();
         telechargerBlob(blob, pdfFileName(setlist.title, style, "partitions"));
+        if (disparus.length) flashFeedback(t("setlists.detail.pdfSansChants", { chants: disparus.join(", ") }), 8000);
       }
     } catch {
       flashFeedback(t("setlists.detail.pdfEchec"));
@@ -1378,8 +1383,11 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       const author = historyAuthor(profile);
       if (author) {
         historyPassRef.current = continuePass(historyPassRef.current, id, author, base);
-        await recordHistory(historyPassRef.current, { ...base, items }, (slug) => songsMap[slug]?.sections);
-        setHistoryVersion((v) => v + 1);
+        // Dans sa propre file : un historique qui traîne ne retient pas la retouche suivante.
+        const passage = historyPassRef.current;
+        historiqueRef.current = historiqueRef.current
+          .then(() => recordHistory(passage, { ...base, items }, (slug) => songsMap[slug]?.sections))
+          .then(() => setHistoryVersion((v) => v + 1), () => {});
       }
       return true;
     } catch (e) {

@@ -98,6 +98,23 @@ test("n° 22 : une création refusée garde le nom saisi et le dit ; l'échec n'
   await expect(panneau(page).getByRole("alert")).toHaveCount(0);
 });
 
+test("n° 22 : créée pendant qu'on a changé d'écran, la setlist ne laisse pas le formulaire prêt à la créer deux fois", async ({ page }) => {
+  await entrerApp(page, MOI, docs, "/musiciens?liste=1");
+  await expect(panneau(page).locator(`[data-setlist="${ID}"]`)).toBeVisible({ timeout: 30_000 });
+  let lacher = () => {};
+  const retenue = new Promise<void>((r) => { lacher = r; });
+  await page.route(/firestore\.googleapis\.com.*\/setlists(\?|$)/, async (route) => { if (route.request().method() === "POST") await retenue; await route.fallback(); });
+  await panneau(page).locator('[data-action="creer"]').click();
+  const f = panneau(page).locator("[data-creer-setlist]");
+  await f.getByRole("textbox").fill("Répétition du mardi");
+  await f.getByRole("button", { name: "OK" }).click();
+  await panneau(page).locator(`[data-setlist="${ID}"]`).click();
+  await expect(panneau(page).locator("[data-chant-setlist]")).toHaveCount(2);
+  lacher();
+  await expect(f).toHaveCount(0);
+  await expect(panneau(page).locator("[data-chant-setlist]")).toHaveCount(2);
+});
+
 test("n° 22 : un ajout refusé le dit dans la feuille « Ajouter un chant »", async ({ page }) => {
   await entrerApp(page, MOI, docs, "/musiciens?liste=1");
   await panneau(page).locator(`[data-setlist="${ID}"]`).click({ timeout: 30_000 });

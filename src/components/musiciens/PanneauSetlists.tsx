@@ -168,9 +168,9 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, slugJ
       const id = await createSetlist(data);
       const nouvelle: FSSetlist = { ...data, id, createdAt: new Date() };
       setListes((l) => l && { ...l, miennes: [nouvelle, ...l.miennes] });
-      // Le nom saisi reste tant que la setlist n'existe pas.
-      if (depart !== ecran.current) return;
+      // Le nom saisi reste tant que la setlist n'existe pas ; ensuite il part, même si on a changé d'écran (pas de doublon).
       setCreation(false);
+      if (depart !== ecran.current) return;
       setDossier("miennes");
       setOuverte(nouvelle);
     } catch {

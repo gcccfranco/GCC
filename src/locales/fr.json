@@ -339,6 +339,7 @@
       "notifyPersonne": "Personne n'a été prévenu : aucun appareil de l'équipe ne reçoit les notifications.",
       "pdfChantsManquants_one": "PDF non téléchargé, un chant n'a pas pu se charger : {{chants}}. Réessaie.",
       "pdfChantsManquants_other": "PDF non téléchargé, {{count}} chants n'ont pas pu se charger : {{chants}}. Réessaie.",
+      "pdfSansChants": "PDF téléchargé sans un chant introuvable : {{chants}}.",
       "pdfEchec": "Échec du téléchargement du PDF. Réessaie.",
       "supprimerEchec": "Échec de la suppression : la setlist est toujours là. Réessaie.",
       "dupliquerEchec": "Échec de la duplication. Réessaie.",

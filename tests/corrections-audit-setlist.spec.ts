@@ -106,6 +106,8 @@ test("n° 77 : deux retouches rapprochées sur deux chants sont toutes les deux 
     if (premiere) { premiere = false; await retenue; }
     await r.fallback();
   });
+  // L'historique ne répond jamais : il ne retient pas la seconde retouche.
+  await page.route(/\/history\//, () => {});
   await changerAccordDuScan(page);
   await expect.poll(() => premiere).toBe(false);
   await tonalitePourLEquipe(page, 1, "G");
@@ -209,6 +211,18 @@ test("n° 78 : un chant qui ne se charge pas arrête le PDF, et le message le no
   await expect(retour(page)).toHaveText("PDF non téléchargé, un chant n'a pas pu se charger : 一生爱你. Réessaie.", { timeout: 30_000 });
   await capture(page, "echec-pdf");
   expect(telecharges).toEqual([]);
+});
+
+test("n° 78 : un chant qui n'existe plus n'empêche pas le PDF, le message le dit", async ({ page }) => {
+  await ouvrir(page, setlist([...BASE, ligne({ songSlug: "chant-retire", position: 3 })]));
+  await ouvrirPartitions(page);
+  await cliquerMenuSetlist(page, /PDF/);
+  const [fichier] = await Promise.all([
+    page.waitForEvent("download", { timeout: 60_000 }),
+    page.getByRole("dialog", { name: "Quel PDF ?" }).getByRole("button", { name: "Télécharger" }).click(),
+  ]);
+  expect(fichier.suggestedFilename()).toMatch(/\.pdf$/);
+  await expect(retour(page)).toHaveText("PDF téléchargé sans un chant introuvable : chant-retire.");
 });
 
 test("n° 79 : « Prévenir l'équipe » sans personne à joindre ne dit pas « Équipe prévenue »", async ({ page }) => {

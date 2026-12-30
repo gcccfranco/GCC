@@ -3,7 +3,7 @@ import { readFileSync } from "fs";
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN_EMAIL, signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
 import { ajouterChant, attendreEditeur, boutonAjouter, champNotes, champPresidence, deuxColonnesAttendues, listeCourte, rechercheBibliotheque, reglerElement, volet } from "./helpers/editeurSetlist";
-import { buildFormItems, isFormInconnu, makeDefaultSections, type FormItem } from "../src/lib/setlist/formItems";
+import { buildFormItems, changerTonaliteFusion, isFormFusion, isFormInconnu, makeDefaultSections, type FormItem } from "../src/lib/setlist/formItems";
 import { buildSetlistItems } from "../src/lib/setlist/buildSetlistItems";
 import type { SetlistItem } from "../src/types/setList";
 import type { SongIndexEntry } from "../src/types/song";
@@ -214,6 +214,17 @@ test.describe("n° 81 : le mélange d'une fusion", () => {
     await expect.poll(() => items(db)[0].mixedStructure, { timeout: 10_000 }).toBeNull();
     await volet(page).getByRole("button", { name: "Mélanger" }).click();
     await expect.poll(() => items(db)[0].mixedStructure, { timeout: 10_000 }).toEqual(melange);
+  });
+
+  test("un mélange mis de côté suit la nouvelle tonalité de son chant (sans navigateur)", () => {
+    const [f] = buildFormItems([FUSION], MAP);
+    if (!isFormFusion(f)) throw new Error("fusion attendue");
+    const garde = f.mixedStructure!;
+    const chant = f.songs.find((s) => garde.some((m) => m.songSlug === s.song.slug && m.keyChange))!;
+    const vers = chant.song.originalKey === "G" ? "A" : "G";
+    const attendu = changerTonaliteFusion(f, chant.uid, vers).mixedStructure;
+    expect(changerTonaliteFusion({ ...f, mixedStructure: null, melangeGarde: garde }, chant.uid, vers).melangeGarde).toEqual(attendu);
+    expect(attendu).not.toEqual(garde);
   });
 
   test("« Réinitialiser » demande, puis repart de l'ordre des chants", async ({ page }) => {

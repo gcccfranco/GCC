@@ -338,6 +338,7 @@
       "notifyPersonne": "没有通知到任何人：团队中没有可接收通知的设备。",
       "pdfChantsManquants_one": "PDF 未下载，有诗歌无法加载：{{chants}}。请重试。",
       "pdfChantsManquants_other": "PDF 未下载，{{count}} 首诗歌无法加载：{{chants}}。请重试。",
+      "pdfSansChants": "PDF 已下载，但不含找不到的诗歌：{{chants}}。",
       "pdfEchec": "PDF 下载失败，请重试。",
       "supprimerEchec": "删除失败，歌单仍在，请重试。",
       "dupliquerEchec": "复制失败，请重试。",

@@ -6,7 +6,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { getSetlistAvecVersion } from "@/lib/firebase/setlists";
 import type { FSSetlist } from "@/types/setList";
-import { chargerIndexChants, relireIndexPour } from "@/hooks/useSongsIndex";
+import { chargerIndexChants, relireIndex } from "@/hooks/useSongsIndex";
 import { getProgramme } from "@/lib/firebase/programmes";
 import { anneeDe, feteDe, libelleEdition } from "@/lib/scene/fetes";
 import { resoudrePropositions } from "@/lib/setlist/propositions";
@@ -61,9 +61,8 @@ export function EditSetlistClient() {
       let index = lus;
       let songsMap = parSlug(index);
       // Un chant mis en ligne après l'index gardé ici : relu sur le réseau. Toujours inconnu, il reste tel quel dans la setlist.
-      const [manquant] = slugsInconnus(sl.items, songsMap);
-      if (manquant) {
-        index = await relireIndexPour(manquant).catch(() => lus);
+      if (slugsInconnus(sl.items, songsMap).length) {
+        index = await relireIndex().catch(() => lus);
         songsMap = parSlug(index);
         if (!vivant) return;
       }

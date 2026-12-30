@@ -120,11 +120,13 @@ export function changerTonaliteFusion(fusion: FormFusionItem, songUid: string, k
   const chant = fusion.songs.find((s) => s.uid === songUid);
   if (!chant) return fusion;
   const [de, vers] = [chant.keyOverride ?? chant.song.originalKey, keyOverride ?? chant.song.originalKey];
+  const suivre = (melange: FusionMixedSectionForm[]) => melange.map((m) =>
+    m.songSlug === chant.song.slug ? { ...m, ...decalerModulations({ keyChange: m.keyChange }, de, vers) } : m);
   return {
     ...fusion,
     songs: fusion.songs.map((s) => (s === chant ? { ...s, ...changerTonalite(s, keyOverride) } : s)),
-    mixedStructure: fusion.mixedStructure?.map((m) =>
-      m.songSlug === chant.song.slug ? { ...m, ...decalerModulations({ keyChange: m.keyChange }, de, vers) } : m) ?? null,
+    mixedStructure: fusion.mixedStructure ? suivre(fusion.mixedStructure) : null,
+    ...(fusion.melangeGarde ? { melangeGarde: suivre(fusion.melangeGarde) } : {}),
   };
 }
 

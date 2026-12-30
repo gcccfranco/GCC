@@ -19,7 +19,8 @@ Go de Timothée le 30/12/2026 (« Go pour le lot 1 ») : corriger les 33 défaut
 ## Décisions déléguées
 
 - **30/12, n° 78** : un chant qui ne se charge pas arrête le PDF des partitions, le message le nomme. Raison : un PDF
-  incomplet s'imprime sans qu'on s'en aperçoive.
+  incomplet s'imprime sans qu'on s'en aperçoive. Un chant qui n'existe plus au répertoire ne se chargera jamais : le PDF
+  part sans lui et le message le dit.
 - **30/12, n° 79** : un envoi manuel qui n'a atteint aucun appareil ne lance pas le délai de 24 h, même si des comptes ont
   été trouvés. Raison : personne n'a rien reçu.
 - **30/12, n° 166** : la feuille d'une ligne se ferme toujours pendant une écriture (pas de fenêtre bloquée si le réseau
@@ -34,3 +35,8 @@ Go de Timothée le 30/12/2026 (« Go pour le lot 1 ») : corriger les 33 défaut
   `louange-role-planning`, `ma-partition-reprise`).
 - **30/12/2026, page de la setlist** : n° 76 à 79, 163 à 166 (`tests/corrections-audit-setlist.spec.ts`).
 - Chaque test a été vu en échec sur l'ancien code. Aucun défaut écarté.
+- **30/12/2026, relecture du lot** : six constats repris (historique qui retenait la retouche suivante, PDF bloqué par un
+  chant retiré, mélange mis de côté qui suit la tonalité, formulaire de création, relecture de l'index, équipe notée
+  prévenue à tort), un laissé : retoucher deux fois le même chant pendant la même écriture demande de réessayer, rien
+  n'est perdu. Laissé aussi : un brouillon invisible peut rester si « Publier » échoue après le départ de la page ;
+  le supprimer risquerait d'effacer une setlist publiée dont la réponse s'est perdue.

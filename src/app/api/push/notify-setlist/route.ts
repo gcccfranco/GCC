@@ -220,9 +220,9 @@ export async function POST(req: NextRequest) {
       result.recipients += r.recipients;
     }
 
-    // Sans destinataire joignable, on ne mémorise rien : la prochaine
+    // Sans destinataire joignable (ou, en manuel, sans appareil atteint), on ne mémorise rien : la prochaine
     // sauvegarde réessaiera et le bouton manuel reste utilisable.
-    if (result.recipients > 0) {
+    if ((auto ? result.recipients : result.sent) > 0) {
       // `recipients` ne compte que le planning ; l'équipe choisie a sa liste d'uids prévenus.
       const planningTouche = prefUids.filter((u) => uids.includes(u)).length;
       const equipePrevenue = equipeChoisie.filter((u) => prefUids.includes(u));

@@ -23,6 +23,8 @@ export const BASE_URL_NAV2 = `http://localhost:${PORT + 3}`;
 const SPECS_GRAND_ECRAN = [
   // Lot AY (docs/spec-navigation-2.md) : la Navigation 2.0, aux quatre dispositions et à 1 440 px (critère N1).
   /navigation-2-[a-z-]+\.spec\.ts/,
+  // Corrections de l'audit, lot 1 (docs/spec-corrections-audit-lot-1.md) : app Musiciens, éditeur et page de la setlist.
+  /corrections-audit-(musiciens|editeur|setlist)\.spec\.ts/,
   // UP-7 : la note « 2ᵉ fois » et le badge « retouché seul » en mode louange.
   /louange-passage-unique\.spec\.ts/,
   // App Musiciens, T2 (docs/spec-app-musiciens.md) : les trois îlots et la barre de points, aux quatre dispositions et à 1 440 px.
