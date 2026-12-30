@@ -148,7 +148,7 @@ test("Je joue : s'ouvre avec la marge Affichage, cinq rôles et « Aucun », le 
   // Toucher le rôle actif le retire.
   await dialogue.getByRole("button", { name: /^Guitariste/ }).click();
   await expect(dialogue.getByRole("button", { name: /^Guitariste/ })).toHaveAttribute("aria-pressed", "false");
-  expect(await lire(page, "perf-role-preset-uid-anouk")).toBeNull();
+  expect(await lire(page, "perf-role-preset-uid-anouk"), "« aucun » se retient (audit, n° 223)").toBe("aucun");
 
   await page.keyboard.press("Escape");
   await expect(dialogue).toBeHidden();

@@ -3,6 +3,8 @@ import type { ElementTrait } from "@/types/partition";
 
 type Ancre = { section?: string; ligne?: number };
 
+export const nbLignes = (source: string | null | undefined) => (source ?? "").split("\n").length;
+
 /** Une ligne insérée ou supprimée dans une section : les traits des lignes d'après suivent leur ligne (n° 245 de l'audit
  *  du 30/12/2026). Le trait d'une ligne supprimée passe à sa voisine. `copie` : « Seulement ce passage » vient de copier
  *  la section `de` sous le nom `vers` ; mes traits y sont recopiés, sinon ils disparaîtraient de ce passage. */

@@ -61,7 +61,8 @@ import { ANCIEN_RAPPEL, type AnnotationData, type Stroke } from "@/lib/annotatio
 import { INDICES_TELEPHONE, ecrirePrereglages, lirePrereglages, type Prereglage } from "@/lib/annotations/prereglages";
 import { estSigne, estTrait } from "@/lib/annotations/ancres";
 import { SIGNES } from "@/lib/annotations/tampons";
-import { annuler as annulerHistorique, historiqueVide, noter, oublier, peutAnnuler, peutRetablir, retablir as retablirHistorique, type Historique } from "@/lib/annotations/historique";
+import { annuler as annulerHistorique, historiqueVide, noter, oublier, peutAnnuler, peutRetablir, retablir as retablirHistorique, suivreAilleurs, type Historique } from "@/lib/annotations/historique";
+import { memesTraits, reposerListe } from "@/lib/partition/rebaser";
 import { useConfirmer } from "@/components/layout/Confirmer";
 import { libelleLecture } from "@/components/partition/MenuJeLis";
 import type { Lecture, Marques } from "@/lib/partition/lecture";
@@ -502,6 +503,9 @@ interface PerformanceModeProps {
   partitionsEnEchec?: string[];
   /** Change quand une écriture de traits échoue : l'écran revient à l'état enregistré. */
   echecTraits?: number;
+  /** Change quand une ligne insérée ou supprimée a déplacé mes traits : les traits locaux et leur historique, posés sur
+   *  les anciennes lignes, s'effacent. */
+  traitsDeplaces?: number;
   /** Des traits n'ont pas pu s'écrire et attendent le retour du réseau (file locale) : la barre du Crayon dit « En attente ». */
   traitsEnAttente?: boolean;
   /** Menu Setlist, « ‹ Toutes mes setlists » : lit les setlists à venir (appelée à l'ouverture du menu) ; absente = pas de ligne. */
@@ -587,6 +591,7 @@ export function PerformanceMode({
   chantsCharges,
   partitionsEnEchec,
   echecTraits = 0,
+  traitsDeplaces = 0,
   traitsEnAttente = false,
   chargerToutesSetlists,
   onOuvrirSetlist,
@@ -613,7 +618,7 @@ export function PerformanceMode({
   const setShowTransitions = useCallback((v: boolean) => { setShowTransitionsEtat(v); ecrireRetenu(uid ? `perf-show-transitions-${uid}` : "perf-show-transitions", v); }, [uid]);
   const [hideLyrics, setHideLyrics] = useState(() => {
     if (roleOverridden) return false;
-    if (batteurHorsPlan) return lireRetenu("perf-hide-lyrics-hors-plan", false);
+    if (batteurHorsPlan) return lireRetenu(cleCompte("perf-hide-lyrics-hors-plan"), false);
     return lireRetenu("perf-hide-lyrics", rolePreset ? ROLE_PRESETS[rolePreset].hideLyrics : false);
   });
   // Disposition de la partition (cf. SectionView). Préférence par appareil
@@ -810,14 +815,14 @@ export function PerformanceMode({
   };
   /** Accords et Paroles réglés à la main : hors plan, le batteur a sa propre mémoire (celle du rôle est « éteint »). */
   const reglerAccords = (v: boolean) => { setShowChords(v); if (horsPlan) ecrireRetenu(uid ? `perf-show-chords-hors-plan-${uid}` : "perf-show-chords-hors-plan", v); };
-  const reglerSansParoles = (v: boolean) => { toggleHideLyrics(v); if (horsPlan) ecrireRetenu("perf-hide-lyrics-hors-plan", v); };
+  const reglerSansParoles = (v: boolean) => { toggleHideLyrics(v); if (horsPlan) ecrireRetenu(uid ? `perf-hide-lyrics-hors-plan-${uid}` : "perf-hide-lyrics-hors-plan", v); };
   const applyRolePreset = useCallback((id: RolePreset) => {
     const p = ROLE_PRESETS[id];
     setShowChords(p.chords);
     toggleHideLyrics(p.hideLyrics);
     setRolePreset(id);
     // Un batteur qui lit « Tout le chant » voit tout, sauf ce qu'il éteint ensuite lui-même (n° 340).
-    try { for (const c of [uid ? `perf-show-chords-hors-plan-${uid}` : "perf-show-chords-hors-plan", "perf-hide-lyrics-hors-plan"]) localStorage.removeItem(c); } catch { /* stockage refusé */ }
+    try { for (const c of ["perf-show-chords-hors-plan", "perf-hide-lyrics-hors-plan"]) localStorage.removeItem(uid ? `${c}-${uid}` : c); } catch { /* stockage refusé */ }
     // Ordre et disposition du rôle s'il en impose.
     if (p.ordre) onAffichageChange(p.ordre);
     else if (affichage === "structure") onAffichageChange("played");
@@ -1676,16 +1681,9 @@ export function PerformanceMode({
   // ── Traits accrochés au texte (MP-5, docs/spec-ma-partition.md, § Traits) ──
   // Mes traits écrits ici l'emportent sur ceux des props tant que le parent n'a pas fini d'enregistrer.
   const [miensLocaux, setMiensLocaux] = useState<Record<string, ElementTrait[]>>({});
-  // Une entrée locale s'efface dès que les props apportent la même liste (écriture faite), au changement de compte, ou après un échec d'écriture.
+  // Une entrée locale s'efface dès que les props apportent la même liste (écriture faite, plus bas), au changement de compte, après un échec d'écriture ou une ligne insérée.
   // eslint-disable-next-line react-hooks/set-state-in-effect -- traits locaux effacés au changement de compte ou après un échec d'écriture
-  useEffect(() => { setMiensLocaux({}); }, [uid, echecTraits]);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- traits locaux effacés quand les props apportent la même liste
-    setMiensLocaux((m) => {
-      const reste = Object.entries(m).filter(([slug, l]) => { const p = traits?.[slug]?.miens; return !(p && p.length === l.length && p.every((x, i) => x === l[i])); });
-      return reste.length === Object.keys(m).length ? m : Object.fromEntries(reste);
-    });
-  }, [traits]);
+  useEffect(() => { setMiensLocaux({}); }, [uid, echecTraits, traitsDeplaces]);
   const traitsChants = useMemo<TraitsParChant>(() => {
     const out: TraitsParChant = {};
     for (const slug of new Set([...Object.keys(traits ?? {}), ...Object.keys(miensLocaux)])) {
@@ -1718,7 +1716,8 @@ export function PerformanceMode({
     for (const [st, o] of projection.origines) tableTraits.current.set(st, [{ slug: o.slug, trait: o.trait }]);
   }, [projection]);
   const traitsChantsRef = useRef(traitsChants);
-  useInsertionEffect(() => { traitsChantsRef.current = traitsChants; });
+  const miensLocauxRef = useRef(miensLocaux);
+  useInsertionEffect(() => { traitsChantsRef.current = traitsChants; miensLocauxRef.current = miensLocaux; });
   /** Le canvas du Crayon a changé : un tracé neuf s'ancre (découpé par ligne), un tracé projeté disparu (gomme, effacer
    *  tout, annuler) retire son trait, un tracé d'avant revenu (annuler) le remet. Les autres traits restent intacts. */
   const surTracesCrayon = (nouveau: AnnotationData) => {
@@ -1780,13 +1779,37 @@ export function PerformanceMode({
   const poserHistorique = (h: Historique) => { historiqueRef.current = h; setHistorique(h); };
   // Un échec d'écriture ou un autre compte efface mes traits locaux : leur historique part avec eux.
   // eslint-disable-next-line react-hooks/set-state-in-effect -- historique remis à zéro avec les traits locaux
-  useEffect(() => { historiqueRef.current = historiqueVide(); setHistorique(historiqueVide()); }, [uid, echecTraits]);
+  useEffect(() => { historiqueRef.current = historiqueVide(); setHistorique(historiqueVide()); }, [uid, echecTraits, traitsDeplaces]);
+  // Les props changent : une écriture est revenue, avec ce qu'un autre appareil avait fait (n° 204). Mes traits locaux se
+  // reposent dessus, sinon le trait suivant effacerait les siens ; l'historique suit.
+  const traitsVus = useRef(traits);
+  useEffect(() => {
+    const vus = traitsVus.current;
+    traitsVus.current = traits;
+    if (vus === traits) return;
+    const locaux = miensLocauxRef.current;
+    const reste = { ...locaux };
+    const ailleurs: [string, ElementTrait[], ElementTrait[]][] = [];
+    for (const [slug, { miens }] of Object.entries(traits ?? {})) {
+      const avant = vus?.[slug]?.miens ?? [];
+      const montres = locaux[slug] ?? avant;
+      const suite = locaux[slug] ? reposerListe(avant, locaux[slug], miens) : miens;
+      if (locaux[slug]) {
+        if (memesTraits(suite, miens)) delete reste[slug];
+        else reste[slug] = suite;
+      }
+      if (!memesTraits(montres, suite)) ailleurs.push([slug, montres, suite]);
+    }
+    if (ailleurs.length) setHistorique((h) => { const suivi = ailleurs.reduce((x, c) => suivreAilleurs(x, ...c), h); historiqueRef.current = suivi; return suivi; });
+    if (Object.keys(locaux).length) setMiensLocaux(reste);
+  }, [traits]);
   const [dernierSlugTrace, setDernierSlugTrace] = useState<string | null>(null);
   const gesteNote = useRef(new Set<string>());
   const appliquerTraits = (suivants: Record<string, ElementTrait[]>, immediat?: boolean) => {
     // Mis à jour tout de suite : deux ⌘Z avant le rendu suivant lisent le bon état.
     const avant = traitsChantsRef.current;
     traitsChantsRef.current = { ...avant, ...Object.fromEntries(Object.entries(suivants).map(([slug, l]) => [slug, { miens: l, autres: avant[slug]?.autres ?? [] }])) };
+    miensLocauxRef.current = { ...miensLocauxRef.current, ...suivants };
     setMiensLocaux((m) => ({ ...m, ...suivants }));
     return Promise.all(Object.entries(suivants).map(async ([slug, l]) => (await onTraitsChange?.(slug, l, immediat)) !== false));
   };

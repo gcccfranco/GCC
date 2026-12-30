@@ -100,7 +100,8 @@ import { useZoneAssezLarge } from "@/hooks/useColonneHarmonie";
 import { decalerModulations, semitonesTo, getTransposedKey } from "@/lib/transpose";
 import { MargeAffichage, BOUTON_LECTURE } from "@/components/song/MargeAffichage";
 import { getPersonalKeys, setPersonalKey } from "@/lib/setlist/personalKeys";
-import { decalerTraits } from "@/lib/annotations/decaler";
+import { decalerTraits, nbLignes } from "@/lib/annotations/decaler";
+import { reposerListe } from "@/lib/partition/rebaser";
 import { EVENEMENT_REGLAGES } from "@/hooks/useReglagesAffichage";
 import { telechargerBlob, demanderPleinEcran } from "@/lib/telecharger";
 import {
@@ -448,10 +449,11 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     return out;
   }, [slugsPartitions, lectures, mesPartitions.mes, mesPartitions.partagees]);
   // Écritures des traits regroupées (≈ 800 ms) : un trait par tracé ferait une écriture par tracé.
-  const traitsEnAttente = useRef<Record<string, { traits: ElementTrait[]; minuterie: ReturnType<typeof setTimeout> }>>({});
-  const enregistrerTraitsRef = useRef<(slug: string, traits: ElementTrait[]) => Promise<boolean>>(async () => false);
+  const traitsEnAttente = useRef<Record<string, { traits: ElementTrait[]; depuis: ElementTrait[]; minuterie: ReturnType<typeof setTimeout> }>>({});
+  const enregistrerTraitsRef = useRef<(slug: string, traits: ElementTrait[], depuis: ElementTrait[]) => Promise<boolean>>(async () => false);
   // Un échec d'écriture des traits : le mode louange revient à l'état enregistré.
   const [echecTraits, setEchecTraits] = useState(0);
+  const [traitsDeplaces, setTraitsDeplaces] = useState(0);
   const envoyerTraitsRef = useRef<() => void>(() => {});
   useEffect(() => {
     // Sortie de la page ou de l'onglet : pas d'attente des 800 ms.
@@ -1458,17 +1460,20 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   /** Mode louange : mes traits d'un chant ont changé. Réécrit ma partition (créée au besoin, texte et `base` inchangés). */
   function traitsChanges(slug: string, traits: ElementTrait[], immediat?: boolean): Promise<boolean> | void {
     const en = traitsEnAttente.current[slug];
+    // Mes traits au moment du premier geste : l'écriture ne porte que ce que j'ai changé depuis.
+    const depuis = en?.depuis ?? mesPartitions.lireLocale(slug)?.traits ?? [];
     if (en) clearTimeout(en.minuterie);
     // Reprise des anciennes annotations : écrit sans délai et dit si l'écriture a réussi (l'ancien document n'est supprimé qu'alors).
     if (immediat) {
       delete traitsEnAttente.current[slug];
-      return enregistrerTraitsRef.current(slug, traits);
+      return enregistrerTraitsRef.current(slug, traits, depuis);
     }
     traitsEnAttente.current[slug] = {
       traits,
+      depuis,
       minuterie: setTimeout(() => {
         delete traitsEnAttente.current[slug];
-        void enregistrerTraitsRef.current(slug, traits);
+        void enregistrerTraitsRef.current(slug, traits, depuis);
       }, 800),
     };
   }
@@ -1477,11 +1482,11 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     for (const [slug, en] of Object.entries(traitsEnAttente.current)) {
       clearTimeout(en.minuterie);
       delete traitsEnAttente.current[slug];
-      void enregistrerTraitsRef.current(slug, en.traits);
+      void enregistrerTraitsRef.current(slug, en.traits, en.depuis);
     }
   }
   useInsertionEffect(() => { envoyerTraitsRef.current = envoyerTraits; });
-  async function enregistrerTraits(slug: string, traits: ElementTrait[]): Promise<boolean> {
+  async function enregistrerTraits(slug: string, traits: ElementTrait[], depuis: ElementTrait[]): Promise<boolean> {
     if (!user) return false;
     const chant = setlist?.items.find((i) => i.songSlug === slug) ?? setlist?.items.flatMap((i) => i.fusionSongs ?? []).find((f) => f.songSlug === slug);
     // Chant introuvable, ou lecture de ma partition pas aboutie : on ne réécrit rien (le document existant perdrait son
@@ -1499,7 +1504,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
         sectionOrigins: prev?.sectionOrigins,
         jianpuChords: prev?.jianpuChords,
         key: prev?.key ?? null,
-        traits,
+        traits: reposerListe(depuis, traits, prev?.traits ?? []),
         sharedWith: prev?.sharedWith ?? [],
         sharedTraits: prev?.sharedTraits ?? false,
       });
@@ -1546,8 +1551,12 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       ...patch,
     };
     setSavingLine(true);
+    // Une ligne de plus ou de moins : le lecteur oublie ses traits locaux et leur « Annuler », posés sur les anciennes lignes.
+    const deplace = typeof patch.content === "string" && nbLignes(patch.content) !== nbLignes(prev?.content ?? prev?.base ?? courante);
+    if (deplace && toutDeSuite) setTraitsDeplaces((n) => n + 1);
     try {
       await mesPartitions.enregistrer(p, toutDeSuite);
+      if (deplace) setTraitsDeplaces((n) => n + 1);
       // Un choix posé sur autre chose que ma partition cacherait ma retouche : je la lis.
       const choisi = mesPartitions.choix[slug];
       if (choisi && choisi !== "mienne") mesPartitions.choisir(slug, "mienne");
@@ -2725,6 +2734,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
           chantsCharges={Object.fromEntries([...slugsPartitions.map((s) => [s, !!mesPartitions.charges[s]]), ...ajoutsLocaux.map((a) => [a.slug, false])])}
           partitionsEnEchec={mesPartitions.echecs}
           echecTraits={echecTraits}
+          traitsDeplaces={traitsDeplaces}
           traitsEnAttente={mesPartitions.enAttente}
           chargerToutesSetlists={user ? chargerToutesSetlists : undefined}
           app={app ? { vue: vueConnue ? vueLecteur : undefined, vueDuPlanning } : undefined}

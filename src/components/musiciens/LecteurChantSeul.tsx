@@ -91,6 +91,7 @@ export function LecteurChantSeul({ slug }: { slug: string }) {
         traits: mienne.traits,
         onTraitsChange: mienne.traitsChanges,
         echecTraits: mienne.echecTraits,
+        traitsDeplaces: mienne.traitsDeplaces,
         chantsCharges: mienne.chantsCharges,
         partitionsEnEchec: mienne.partitionsEnEchec,
         traitsEnAttente: mienne.traitsEnAttente,

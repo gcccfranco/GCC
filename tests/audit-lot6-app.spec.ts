@@ -91,6 +91,13 @@ test("n° 218 : planning illisible : un musicien déjà reconnu reste dans l'app
   expect(await page.evaluate(() => localStorage.getItem("musiciens-reconnu"))).toBe("uid-lot6-planning");
 });
 
+test("n° 218, relecture : première visite et planning illisible : « Réessayer », pas « Réservé aux musiciens »", async ({ page }) => {
+  await page.route(/docs\.google\.com\/spreadsheets/, (r) => r.fulfill({ status: 429, body: "" }));
+  await entrerApp(page, { uid: "uid-lot6-planning", email: "lot6-planning@example.com", firstName: "Odile", lastName: "V.", planningName: "Odile V." }, {}, chantSeul("hosanna"));
+  await expect(page.getByRole("button", { name: "Réessayer" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Réservé aux musiciens")).toHaveCount(0);
+});
+
 test("n° 219 : une panne du serveur propose de réessayer et garde le dernier chant", async ({ page }) => {
   let panne = true;
   await page.route(/\/api\/song\/hosanna/, (r) => (panne ? r.fulfill({ status: 503, body: "{}" }) : r.fallback()));

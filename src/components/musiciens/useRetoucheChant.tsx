@@ -8,7 +8,8 @@ import { PartagerMaPartition } from "@/components/partition/PartagerMaPartition"
 import type { LigneTouchee, RetoucheLecteur } from "@/components/performance/PerformanceMode";
 import type { TraitsParChant } from "@/components/performance/hooks/useTraitsAncres";
 import type { SongContent } from "@/lib/api/songs";
-import { decalerTraits } from "@/lib/annotations/decaler";
+import { decalerTraits, nbLignes } from "@/lib/annotations/decaler";
+import { reposerListe } from "@/lib/partition/rebaser";
 import { deleteSourceLines, insererApresLaLigne, materializeSectionCopy, replaceSourceLine } from "@/lib/chordpro/editSource";
 import { parseChordPro } from "@/lib/chordpro/parser";
 import type { PartitionDeChant } from "@/lib/firebase/partitions";
@@ -79,6 +80,7 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
   const [ordre, setOrdre] = useState<MyStructureTarget | null>(null);
   const [partage, setPartage] = useState(false);
   const [enregistrement, setEnregistrement] = useState(false);
+  const [traitsDeplaces, setTraitsDeplaces] = useState(0);
   const [retour, setRetour] = useState<string | null>(null);
   const minuterieRetour = useRef<ReturnType<typeof setTimeout>>(undefined);
   const dire = (texte: string) => {
@@ -101,6 +103,9 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
     // Au retour, on ne ferme que les feuilles d'où l'écriture est partie, pas celle ouverte entre-temps.
     const [cibleDepart, ordreDepart] = [cible, ordre];
     setEnregistrement(true);
+    // Une ligne de plus ou de moins : le lecteur oublie ses traits locaux et leur « Annuler », posés sur les anciennes lignes.
+    const deplace = typeof patch.content === "string" && nbLignes(patch.content) !== nbLignes(prev?.content ?? prev?.base ?? origine);
+    if (deplace && toutDeSuite) setTraitsDeplaces((n) => n + 1);
     try {
       await mp.enregistrer({
         slug,
@@ -117,6 +122,7 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
         sharedTraits: prev?.sharedTraits ?? false,
         ...patch,
       }, toutDeSuite);
+      if (deplace) setTraitsDeplaces((n) => n + 1);
       // Un choix posé sur autre chose que ma partition cacherait ma retouche : je la lis.
       const choisi = mp.choix[slug];
       if (choisi && choisi !== "mienne") mp.choisir(slug, "mienne");
@@ -197,11 +203,12 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
   }
 
   // Écritures regroupées (≈ 800 ms), comme dans une setlist : un trait par tracé ferait une écriture par tracé.
-  const enAttente = useRef<{ traits: ElementTrait[]; minuterie: ReturnType<typeof setTimeout> } | null>(null);
+  // `depuis` : mes traits au moment du premier geste ; l'écriture ne porte que ce que j'ai changé depuis.
+  const enAttente = useRef<{ traits: ElementTrait[]; depuis: ElementTrait[]; minuterie: ReturnType<typeof setTimeout> } | null>(null);
   const [echecTraits, setEchecTraits] = useState(0);
-  const enregistrerTraitsRef = useRef<(l: ElementTrait[]) => Promise<boolean>>(async () => false);
+  const enregistrerTraitsRef = useRef<(l: ElementTrait[], depuis: ElementTrait[]) => Promise<boolean>>(async () => false);
   useInsertionEffect(() => {
-    enregistrerTraitsRef.current = async (l) => {
+    enregistrerTraitsRef.current = async (l, depuis) => {
       // Lecture de ma partition pas aboutie : on ne réécrit rien (le document existant perdrait son texte et son partage).
       const rate = () => { dire(t("maPartition.erreurEnregistrement")); setEchecTraits((n) => n + 1); return false; };
       if (!uid || origine === undefined || !mp.charges[slug]) return rate();
@@ -217,7 +224,7 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
           sectionOrigins: prev?.sectionOrigins,
           jianpuChords: prev?.jianpuChords,
           key: prev?.key ?? null,
-          traits: l,
+          traits: reposerListe(depuis, l, prev?.traits ?? []),
           sharedWith: prev?.sharedWith ?? [],
           sharedTraits: prev?.sharedTraits ?? false,
         });
@@ -232,7 +239,7 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
     if (!en) return;
     clearTimeout(en.minuterie);
     enAttente.current = null;
-    void enregistrerTraitsRef.current(en.traits);
+    void enregistrerTraitsRef.current(en.traits, en.depuis);
   });
   useEffect(() => {
     // Sortie de la page, de l'onglet ou du lecteur : pas d'attente des 800 ms.
@@ -243,10 +250,11 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
     return () => { window.removeEventListener("pagehide", envoyer); document.removeEventListener("visibilitychange", cache); envoyer(); };
   }, []);
   function traitsChanges(_slug: string, l: ElementTrait[], immediat?: boolean): Promise<boolean> | void {
+    const depuis = enAttente.current?.depuis ?? mp.lireLocale(slug)?.traits ?? [];
     if (enAttente.current) clearTimeout(enAttente.current.minuterie);
     enAttente.current = null;
-    if (immediat) return enregistrerTraitsRef.current(l);
-    enAttente.current = { traits: l, minuterie: setTimeout(() => { enAttente.current = null; void enregistrerTraitsRef.current(l); }, 800) };
+    if (immediat) return enregistrerTraitsRef.current(l, depuis);
+    enAttente.current = { traits: l, depuis, minuterie: setTimeout(() => { enAttente.current = null; void enregistrerTraitsRef.current(l, depuis); }, 800) };
   }
 
   const retouche: RetoucheLecteur = {
@@ -323,6 +331,7 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
     traits,
     traitsChanges,
     echecTraits,
+    traitsDeplaces,
     chantsCharges: { [slug]: !!mp.charges[slug] },
     partitionsEnEchec: mp.echecs,
     traitsEnAttente: mp.enAttente,

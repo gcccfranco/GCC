@@ -91,6 +91,40 @@ test("n° 204 : un trait tracé sur une page restée ouverte garde la retouche, 
   await expect(lu(page, "flottait")).toHaveCount(1);
 });
 
+test("n° 204, relecture : le deuxième trait et « Annuler » gardent aussi le trait de l'autre appareil", async ({ page }) => {
+  const db = await ouvrir(page, { [DOC]: partition() });
+  const autre = TRAIT(0.5);
+  db.set(DOC, partition({ traits: [autre], updatedAt: new Date() }));
+  const ecrits = () => db.doc(DOC)!.traits as unknown[];
+  await tracer(page, "sur la");
+  await expect.poll(() => ecrits().length).toBe(2);
+  await tracer(page, "planait");
+  await expect.poll(() => ecrits().length).toBe(3);
+  expect(ecrits()).toContainEqual(autre);
+  // Deux « Annuler » : mes deux traits partent, pas le sien.
+  const annuler = page.locator("[data-crayon-barre]").getByRole("button", { name: "Annuler", exact: true }).first();
+  await annuler.click();
+  await annuler.click();
+  await expect.poll(() => ecrits().length).toBe(1);
+  expect(ecrits()).toEqual([autre]);
+  await expect(annuler).toBeDisabled();
+});
+
+test("n° 203, relecture : une retouche rejouée garde l'heure où elle a été faite", async ({ page }) => {
+  const db = await ouvrir(page, { [DOC]: partition() });
+  // Le document daté de l'envoi battrait une retouche faite entre-temps sur un autre appareil, rejouée après.
+  await page.route(PARTITIONS, COUPURE);
+  await changer(page, "planait", "flottait");
+  await expect(lu(page, "flottait")).toHaveCount(1);
+  const changee = Date.now();
+  await page.waitForTimeout(1_500);
+  await page.unroute(PARTITIONS, COUPURE);
+  await page.reload();
+  await expect.poll(() => String(db.doc(DOC)!.content), { timeout: 20_000 }).toContain("flottait");
+  const date = new Date(db.doc(DOC)!.updatedAt as string).getTime();
+  expect(date, "le document porte l'heure de la retouche, pas celle de l'envoi").toBeLessThanOrEqual(changee);
+});
+
 test("n° 203 et 204 : le document change encore entre la relecture et l'écriture : rien n'est écrasé", async ({ page }) => {
   const db = await ouvrir(page, { [DOC]: partition() });
   let fait = false;

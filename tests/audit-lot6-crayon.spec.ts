@@ -389,6 +389,25 @@ test.describe("dans l'app", () => {
     expect(traits(db).map((tr) => [tr.ancre.section, tr.ancre.ligne])).toEqual([["verse-2", 0], ["chorus-3", 0]]);
   });
 
+  test("n° 245, relecture : après une ligne supprimée, « Annuler » ne remet pas les traits sur les anciennes lignes", async ({ page }) => {
+    const db = await app(page, { [MIENNE()]: partition({ traits: [trait("verse-2", 1)] }) });
+    await crayon(page);
+    await tracer(page);
+    await expect.poll(() => traits(db).length).toBe(2);
+    const annuler = page.locator("[data-crayon-barre]").getByRole("button", { name: "Annuler", exact: true }).first();
+    await expect(annuler).toBeEnabled();
+    await bascule(page).click();
+    await onStage(page, '[data-section-uids~="verse-2-1"] [data-ligne-crayon]').first().click();
+    await feuille(page).getByRole("button", { name: "Supprimer la ligne" }).click();
+    await feuille(page).locator("[data-confirmation-suppression]").getByRole("button", { name: "Supprimer", exact: true }).click();
+    await expect(feuille(page)).toBeHidden();
+    await expect.poll(() => db.doc(MIENNE())?.content).toBeTruthy();
+    await bascule(page).click();
+    await expect(annuler).toBeDisabled();
+    expect(traits(db)).toHaveLength(2);
+    expect(traits(db)[0].ancre.ligne).toBe(0);
+  });
+
   test("n° 348 et 349 : pendant la retouche, « Modifier les préréglages » ouvre le réglage et la loupe n'est pas offerte", async ({ page }) => {
     await app(page);
     await crayon(page);

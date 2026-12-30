@@ -17,7 +17,7 @@ const pareil = (a: unknown, b: unknown) => canon(a ?? null) === canon(b ?? null)
 
 /** Liste sans ordre utile (traits, uids) : ce que j'ai ajouté s'ajoute, ce que j'ai retiré part, le reste est à la base.
  *  Rejouer deux fois le même changement ne le double pas. */
-function liste<T>(avant: T[], apres: T[], base: T[]): T[] {
+export function reposerListe<T>(avant: T[], apres: T[], base: T[]): T[] {
   if (pareil(avant, base)) return apres;
   const compte = (l: T[]) => {
     const m = new Map<string, number>();
@@ -40,6 +40,9 @@ function liste<T>(avant: T[], apres: T[], base: T[]): T[] {
   }
   return out;
 }
+
+/** Les mêmes traits, dans le même ordre (relus de la base, ce ne sont plus les mêmes objets). */
+export const memesTraits = (a: ElementTrait[], b: ElementTrait[]) => a === b || pareil(a, b);
 
 /** Table (copies de sections, accords du scan) : clé par clé, la mienne si je l'ai changée, sinon celle de la base. */
 function table<T>(avant: Record<string, T> | undefined, apres: Record<string, T> | undefined, base: Record<string, T> | undefined): Record<string, T> | undefined {
@@ -89,7 +92,7 @@ export function rebaser(avant: PartitionDeChant | null, apres: PartitionDeChant,
   const [ja, jp, jb] = [a.jianpuChords, apres.jianpuChords, base.jianpuChords];
   const jianpuChords = pareil(ja, jb) ? jp : pareil(ja, jp) ? jb : {
     changed: table<string>(ja?.changed, jp?.changed, jb?.changed) ?? {},
-    added: liste(ja?.added ?? [], jp?.added ?? [], jb?.added ?? []),
+    added: reposerListe(ja?.added ?? [], jp?.added ?? [], jb?.added ?? []),
   };
   const sectionOrigins = table(a.sectionOrigins, apres.sectionOrigins, base.sectionOrigins);
   return {
@@ -101,8 +104,8 @@ export function rebaser(avant: PartitionDeChant | null, apres: PartitionDeChant,
     ...(sectionOrigins ? { sectionOrigins } : {}),
     ...(jianpuChords ? { jianpuChords } : {}),
     key: champ(a.key, apres.key, base.key),
-    traits: liste<ElementTrait>(a.traits, apres.traits, base.traits),
-    sharedWith: liste(a.sharedWith, apres.sharedWith, base.sharedWith),
+    traits: reposerListe<ElementTrait>(a.traits, apres.traits, base.traits),
+    sharedWith: reposerListe(a.sharedWith, apres.sharedWith, base.sharedWith),
     sharedTraits: champ(a.sharedTraits, apres.sharedTraits, base.sharedTraits),
   };
 }

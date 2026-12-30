@@ -34,6 +34,18 @@ for (const marque of [true, false]) {
   });
 }
 
+test("n° 201, relecture : ouvert sans réseau après l'autre compte, ce que je règle ne part pas chez lui", async ({ page }) => {
+  await poser(page, { ...DE_L_AUTRE, "reglages-compte-dernier": AUTRE, [`reglages-compte-connues-${AUTRE}`]: JSON.stringify(DE_L_AUTRE), [`reglages-compte-connues-${MOI.uid}`]: '{"perf-font-scale":"1.1"}' });
+  await page.addInitScript(() => {
+    const vrai = window.fetch;
+    window.fetch = (u, o) => (String(u instanceof Request ? u.url : u).includes("reglages/louange") ? Promise.reject(new TypeError("hors ligne")) : vrai(u, o));
+  });
+  await ouvrirApp(page, MOI, {}, CHANT);
+  expect(await lire(page, "perf-font-scale"), "mes derniers réglages connus").toBe("1.1");
+  expect(await lire(page, "perf-capos")).toBeNull();
+  expect(await lire(page, "reglages-compte-dernier")).toBe(MOI.uid);
+});
+
 test("n° 201 : un compte sans réglages ne reçoit pas ceux de l'autre", async ({ page }) => {
   await poser(page, { ...DE_L_AUTRE, "reglages-compte-dernier": AUTRE });
   const db = await ouvrirApp(page, MOI, {}, CHANT);

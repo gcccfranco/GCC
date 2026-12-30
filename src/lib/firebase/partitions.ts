@@ -110,7 +110,8 @@ async function verifier(res: Response): Promise<void> {
 
 /** Écrit mon changement (`avant` → `apres`, fait à l'instant `le`) sur le document tel qu'il est maintenant : relu juste
  *  avant, réuni (`rebaser`), puis écrit seulement s'il n'a pas bougé entre les deux ; sinon on recommence. Rend le document
- *  écrit. `updatedAt` est horodaté ici. Lève si la lecture ou l'écriture échoue. */
+ *  écrit. `updatedAt` est l'heure du changement, pas celle de l'envoi : rejoué plus tard, il ne passe pas pour plus récent
+ *  qu'une retouche faite entre-temps sur un autre appareil. Lève si la lecture ou l'écriture échoue. */
 export async function enregistrerPartition(avant: PartitionDeChant | null, apres: PartitionDeChant, le: number): Promise<PartitionDeChant> {
   const adresse = `${FS_BASE}/partitions/${encodeURIComponent(idPartition(apres.ownerUid, apres.slug))}`;
   for (let essai = 1; ; essai++) {
@@ -122,17 +123,20 @@ export async function enregistrerPartition(avant: PartitionDeChant | null, apres
     void _slug; void _ignore;
     const propres = Object.fromEntries(Object.entries({ ...brut, traits: traitsAplatis(brut.traits) }).filter(([, v]) => v !== undefined));
     const garde = doc ? (doc.updateTime ? `?currentDocument.updateTime=${encodeURIComponent(doc.updateTime)}` : "") : "?currentDocument.exists=false";
-    const maintenant = new Date();
+    const date = new Date(Math.max(le, doc ? new Date(versPartition(doc).updatedAt ?? 0).getTime() : 0));
     const res = await fetch(adresse + garde, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", ...(await authHeader()) },
-      body: JSON.stringify({ fields: { ...toFsFields(propres), updatedAt: { timestampValue: maintenant.toISOString() } } }),
+      body: JSON.stringify({ fields: { ...toFsFields(propres), updatedAt: { timestampValue: date.toISOString() } } }),
       signal: delaiMax(10_000),
     });
     // Le document a bougé depuis la relecture (autre appareil, autre onglet) : on relit.
-    if (essai < 4 && (res.status === 409 || res.status === 404 || (res.status === 400 && (await res.clone().text()).includes("FAILED_PRECONDITION")))) continue;
+    if (res.status === 409 || res.status === 404 || (res.status === 400 && (await res.clone().text()).includes("FAILED_PRECONDITION"))) {
+      if (essai < 4) continue;
+      throw new Error("partition : le document change sans cesse"); // sans statut : passager, le changement reste en file
+    }
     await verifier(res);
-    return { ...p, updatedAt: maintenant };
+    return { ...p, updatedAt: date };
   }
 }
 

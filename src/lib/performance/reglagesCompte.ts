@@ -196,7 +196,16 @@ export function synchroniser(uid: string, pret: () => void): () => void {
       garderConnues(uid, base);
     })
     // Lecture en échec : l'appareil sert ; seul ce qui diffère des dernières valeurs connues du compte partira.
-    .catch(() => {})
+    // Appareil laissé par un autre compte : les siens s'en vont aussi, et l'appareil devient celui de ce compte. Sinon ce
+    // qu'il règle hors ligne partirait sur le compte de l'autre à son retour.
+    .catch(() => {
+      if (arrete || !autre) return;
+      const connues = lireConnues(uid) ?? {};
+      oublierAutreCompte();
+      appliquer(uid, connues);
+      base = instantane(uid);
+      try { localStorage.setItem(DERNIER_COMPTE, uid); } catch { /* stockage indisponible */ }
+    })
     .finally(() => {
       if (arrete) return;
       pret();

@@ -1,6 +1,7 @@
 // Annuler / Rétablir des traits, par chant (docs/spec-mode-louange-forscore-2.md, AN-3a). Module pur : l'appelant
 // garde l'Historique (immuable) et applique les états rendus. Un état = la liste de mes traits d'un chant.
 
+import { reposerListe } from "@/lib/partition/rebaser";
 import type { ElementTrait } from "@/types/partition";
 
 /** Une action qui touche plusieurs chants (Tout effacer, trait à cheval) porte le même `groupe` dans chacun. */
@@ -27,6 +28,14 @@ export function noter(h: Historique, changements: Record<string, ElementTrait[]>
 export function oublier(h: Historique, slugs: string[]): Historique {
   const sans = (piles: Record<string, Entree[]>) => Object.fromEntries(Object.entries(piles).filter(([slug]) => !slugs.includes(slug)));
   return { ...h, annuler: sans(h.annuler), retablir: sans(h.retablir) };
+}
+
+/** Un autre appareil a changé mes traits (`avant` → `apres`). S'il en a ajouté, chaque état les reçoit : Annuler ne les
+ *  retire pas. S'il en a retiré ou déplacé, les états d'avant ne valent plus : oubliés. */
+export function suivreAilleurs(h: Historique, slug: string, avant: ElementTrait[], apres: ElementTrait[]): Historique {
+  if (reposerListe(avant, [], apres).length !== apres.length - avant.length) return oublier(h, [slug]);
+  const suivre = (piles: Record<string, Entree[]>) => (piles[slug] ? { ...piles, [slug]: piles[slug].map((e) => ({ ...e, etats: reposerListe(avant, e.etats, apres) })) } : piles);
+  return { ...h, annuler: suivre(h.annuler), retablir: suivre(h.retablir) };
 }
 
 /** Dépile le sommet de `de` pour `slug` et, avec lui, les entrées du même groupe en tête des autres chants ; elles

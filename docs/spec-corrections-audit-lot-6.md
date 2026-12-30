@@ -9,7 +9,9 @@ simulateur »), sur `sous-domaines` ; rien vers `main`. 71 constats de l'audit d
 - **Ma partition ne s'écrase plus** (203, 204, 248) : chaque écriture est un changement (avant → après) reposé sur le
   document relu juste avant (`src/lib/partition/rebaser.ts`), avec sa version (`updateTime`). Deux lignes différentes
   changées sur deux appareils se gardent toutes les deux ; les traits s'ajoutent. « Enregistré » ne s'affiche que si les
-  traits sont dans la base ou dans la file de l'appareil.
+  traits sont dans la base ou dans la file de l'appareil. Une liste de traits s'écrit toujours avec son point de départ
+  (`depuis`, `reposerListe`), « Annuler » compris : jamais « ce que l'écran montre ». Une retouche rejouée plus tard porte
+  l'heure où elle a été faite.
 - **Enchaînement** (202, 249) : les traits vont dans ma partition de chaque chant ; tempo, mesure, accents et subdivision
   se règlent et se retiennent.
 - **Réglages du compte** (201, 221 à 223) : ils partent avec le compte qui les a faits, clé par clé ; capo, tonalité et
@@ -37,6 +39,10 @@ simulateur »), sur `sous-domaines` ; rien vers `main`. 71 constats de l'audit d
 - **216** : lire une autre version puis « Ordre de mes sections » : l'app propose de lire ma partition, ou d'en garder une copie.
 - **220** : à l'ajout, la tonalité est la recommandée du chant, sinon celle du chant ; jamais la mienne.
 - **245** : le trait d'une ligne supprimée passe à la ligne voisine, plutôt que de disparaître.
+- **245, « Annuler »** : après une ligne insérée ou supprimée, « Annuler » du Crayon repart de zéro ; ses états d'avant
+  visaient les anciennes lignes. De même si un autre appareil a retiré ou déplacé des traits.
+- **203, file d'avant ce lot** : une retouche déjà en attente au moment de la mise à jour n'a ni départ ni heure ; si la
+  base a changé la même ligne ou la tonalité, la base gagne. Une seule fois.
 - **250** : les minutes s'appliquent en sortant du champ ou sur Entrée.
 - **254** : « Marche » sans son ni bande allume la bande.
 - **255** : les anciennes annotations ne disent pas leur chant ; si un autre chant de la setlist a les mêmes sections, l'app
@@ -72,6 +78,14 @@ simulateur »), sur `sous-domaines` ; rien vers `main`. 71 constats de l'audit d
   Setlists liste les copies ; « Les setlists » de la page hors ligne tombe au-dessus de la zone du bas.
 - 203, 204 : une retouche sur l'iPhone en mode avion, une autre sur l'iPad, puis le réseau.
 - 217, 219 : écrans d'erreur, zones sûres.
+
+## Relecture (30/12)
+
+Neuf points, un seul bloquant : le deuxième trait sur une page restée ouverte retirait encore les traits de l'autre appareil.
+Corrigés, chacun avec un test rouge avant (sauf 340 et le quatrième essai, relus seulement) : traits et « Annuler » (204,
+245), heure d'une retouche rejouée (203), appareil prêté puis ouvert sans réseau (201), première visite avec un planning
+illisible (218), mémoire du batteur par compte (340), quatre collisions de suite gardées en file (203). Deux tests anciens
+suivent le nouveau comportement : `louange-je-joue` (« aucun » se retient) et `app-musiciens-chant-seul` (rang des passages).
 
 ## Avancement
 
