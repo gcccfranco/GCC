@@ -169,6 +169,24 @@ function jsFields(fields: FsFields): Record<string, unknown> {
   return Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, jsValue(v)]));
 }
 
+type Filtre = {
+  fieldFilter?: { field: { fieldPath: string }; op: string; value: unknown };
+  compositeFilter?: { op: string; filters: Filtre[] };
+};
+/** Le document passe-t-il ce filtre `where` ? (ARRAY_CONTAINS, EQUAL, GREATER_THAN sur une date ; ET / OU.) */
+function garde(doc: Record<string, unknown>, f: Filtre): boolean {
+  if (f.compositeFilter) {
+    const { op, filters } = f.compositeFilter;
+    return op === "OR" ? filters.some((x) => garde(doc, x)) : filters.every((x) => garde(doc, x));
+  }
+  const { field, op, value } = f.fieldFilter!;
+  const v = doc[field.fieldPath];
+  const x = jsValue(value);
+  if (op === "ARRAY_CONTAINS") return Array.isArray(v) && v.includes(x);
+  if (op === "GREATER_THAN") return Date.parse(String(v)) > Date.parse(String(x));
+  return v === x;
+}
+
 /** Segments d'un chemin de champ Firestore : « a.b », un segment entre accents
  *  graves s'il n'est pas un identifiant (« fini.`tous-les-accords` »). */
 function cheminDeChamp(f: string): string[] {
@@ -344,6 +362,10 @@ export async function fakeFirestore(
           const x = String(jsValue(f.value));
           return f.op === "EQUAL" ? v === x : f.op === "GREATER_THAN_OR_EQUAL" ? v >= x : f.op === "LESS_THAN_OR_EQUAL" ? v <= x : true;
         }));
+      }
+      // La cloche (audit 30/12/2026, point 3) : les miennes et celles de tous, ET / OU compris.
+      if (q.from[0].collectionId === "notifications" && q.where) {
+        paths = paths.filter((p) => garde(jsFields(store.get(p) ?? {}), q.where as Filtre));
       }
       if (order) {
         paths.sort((a, b) => sortKey(a).localeCompare(sortKey(b)));

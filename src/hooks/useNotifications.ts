@@ -81,7 +81,7 @@ export function useNotifications() {
         // Back-office coupé (lot 18) : la section Évènements n'est pas en ligne.
         BACK_OFFICE ? getEvenementsSince(since, MAX_ITEMS) : Promise.resolve([]),
         getSetlistsSince(since, MAX_ITEMS),
-        getNotifsSince(since, MAX_ITEMS),
+        getNotifsSince(user.uid, since, MAX_ITEMS),
       ]);
 
       const admin = isAdminUser(user);
@@ -130,8 +130,8 @@ export function useNotifications() {
         });
       }
 
-      // Push ponctuels (manuels / rappels / diffusions). Ciblage côté client :
-      // on ne garde que ceux qui me visent (destinataire exact) ou diffusés à tous.
+      // Push ponctuels (manuels / rappels / diffusions) : ceux qui me visent ou diffusés à tous. La requête le fait
+      // déjà, sauf dans son repli sans index (`getNotifsSince`).
       for (const n of notifs) {
         if (!n.everyone && !n.recipients.includes(user.uid)) continue;
         const ts = n.createdAt?.getTime() ?? 0;

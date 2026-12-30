@@ -32,6 +32,18 @@ dépôt privé : sa décision). Rien vers `main`. Branche `sous-domaines`.
   saisie en attente reste à l'écran et sur l'appareil, retrouvée en rouvrant l'éditeur. Raison : l'enregistrement part
   2 s après chaque changement, une question à chaque croisement serait une gêne.
 
+## Index à créer (point 3)
+
+Console Firebase → Firestore Database → Index → Composite → « Créer un index », deux fois. Rien à publier d'autre.
+
+| Collection | Champ 1 | Champ 2 | Portée |
+|---|---|---|---|
+| `notifications` | `recipients` : Tableaux (*Arrays*) | `createdAt` : Décroissant | Collection |
+| `notifications` | `everyone` : Croissant | `createdAt` : Décroissant | Collection |
+
+Sans eux, rien ne casse : la cloche lit comme avant (les vingt dernières de toute l'église), et passe d'elle-même à la
+nouvelle lecture au chargement suivant leur création (quelques minutes).
+
 ## Avancement
 - **30/12/2026, points 1 et 2** : règles modifiées, essayées dans l'émulateur (5 cas) ; phrase d'échec dans la feuille de partage (test ajouté, téléphone et tablette). **Règles à publier par Timothée.**
 - **30/12/2026, points 6, 8, 11, 12, 13** : faits. Le passage du matin tourne en entier dans l'émulateur
@@ -45,3 +57,6 @@ dépôt privé : sa décision). Rien vers `main`. Branche `sous-domaines`.
   étaient rouges dans le cloud (« quitter l'éditeur… », « une privée avec équipe prévient… ») parce qu'ils sortaient du
   site par `history.back()` : ils quittent maintenant par le bouton « Retour ». « dimanche-4 » (hauteur du champ de notes)
   y reste rouge, avec ou sans ce lot.
+- **30/12/2026, point 3** : la cloche demande les notifications qui me visent et celles de tous (`requeteCloche`), une seule
+  requête comme avant. Essayée dans l'émulateur (`scripts/test-regles.ts`) et au navigateur, avec et sans les index.
+  **Index à créer par Timothée.**

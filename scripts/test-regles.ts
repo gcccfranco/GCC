@@ -4,6 +4,7 @@
 // Lancer : npm run test:regles (télécharge firebase-tools et l'émulateur au premier lancement ; demande Java 21).
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
+import { requeteCloche } from "../src/lib/firebase/requeteCloche";
 
 const HOTE = process.env.FIRESTORE_EMULATOR_HOST;
 if (!HOTE) throw new Error("FIRESTORE_EMULATOR_HOST absent : lancer par `npm run test:regles`");
@@ -107,4 +108,17 @@ test("cloche : un membre lit les siennes et celles pour tous, personne n'écrit"
   assert.deepEqual(await requete("anna", ou("notifications", "recipients", "ARRAY_CONTAINS", "anna")), { statut: 200, ids: ["n1"] });
   assert.equal((await requete(null, ou("notifications", "recipients", "ARRAY_CONTAINS", "anna"))).statut, 403);
   assert.equal(await ecrire("anna", "/notifications/n2", { recipients: liste("bruno") }), 403);
+});
+
+test("cloche : la requête de l'app rend les miennes et celles pour tous, après la date donnée", async () => {
+  const n = (id: string, minute: string, ...uids: string[]) => ecrire("owner", `/notifications/${id}`, {
+    recipients: liste(...uids), everyone: { booleanValue: uids.length === 0 }, createdAt: { timestampValue: `2026-12-30T10:${minute}:00Z` },
+  });
+  await n("ancienne", "00", "anna");
+  await n("mienne", "10", "anna", "bruno");
+  await n("a-bruno", "20", "bruno");
+  await n("pour-tous", "30");
+  assert.deepEqual(await requete("anna", requeteCloche("anna", 0, 20)), { statut: 200, ids: ["ancienne", "mienne", "pour-tous"] });
+  assert.deepEqual(await requete("anna", requeteCloche("anna", Date.parse("2026-12-30T10:05:00Z"), 20)), { statut: 200, ids: ["mienne", "pour-tous"] });
+  assert.deepEqual(await requete("anna", requeteCloche("anna", 0, 1)), { statut: 200, ids: ["pour-tous"] });
 });

@@ -126,3 +126,38 @@ test("cloche : un évènement d'équipe porte le nom de l'équipe, pas son code"
   await expect(menu).toContainText("TEAM DÉCORATION");
   await expect(menu).not.toContainText("equipe:");
 });
+
+// Audit du 30/12/2026, point 3 : un envoi à beaucoup de monde crée une notification par personne ; les vingt dernières
+// de l'église n'étaient alors plus les miennes.
+const rappel = (recipients: string[], minutes: number, title: string) => ({
+  title, body: "", url: "/accueil", kind: "reminder", recipients, everyone: recipients.length === 0, createdAt: new Date(Date.now() - minutes * 60_000),
+});
+const BEAUCOUP = {
+  ...Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`notifications/autre-${i}`, rappel([`uid-autre-${i}`], 1 + i, "Rappel d'un autre")])),
+  "notifications/le-mien": rappel([CLEMENCE.uid], 60, "Mon rappel fictif"),
+  "notifications/a-tous": rappel([], 90, "Annonce fictive à tous"),
+};
+
+test("cloche : mon rappel reste, même après vingt-cinq rappels à d'autres", async ({ page }) => {
+  await signInAs(page, CLEMENCE, BEAUCOUP, "/accords");
+  await page.getByRole("button", { name: "Notifications" }).first().click();
+  await expect(page.getByRole("menu")).toContainText("Mon rappel fictif");
+  await expect(page.getByRole("menu")).toContainText("Annonce fictive à tous");
+  await expect(page.getByRole("menu")).not.toContainText("Rappel d'un autre");
+});
+
+test("cloche : index pas encore créés, la lecture d'avant prend le relais", async ({ page }) => {
+  let refus = 0;
+  await signInAs(page, CLEMENCE, { "notifications/le-mien": rappel([CLEMENCE.uid], 60, "Mon rappel fictif"), "notifications/autre": rappel(["uid-autre"], 5, "Rappel d'un autre") }, "/songs");
+  await page.route(/documents:runQuery/, (route) => {
+    const corps = route.request().postData() ?? "";
+    if (!/"collectionId":"notifications"/.test(corps) || !/"op":"OR"/.test(corps)) return route.fallback();
+    refus++;
+    return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify([{ error: { code: 400, message: "The query requires an index.", status: "FAILED_PRECONDITION" } }]) });
+  });
+  await page.goto("/accords");
+  await page.getByRole("button", { name: "Notifications" }).first().click();
+  await expect(page.getByRole("menu")).toContainText("Mon rappel fictif");
+  await expect(page.getByRole("menu")).not.toContainText("Rappel d'un autre");
+  expect(refus).toBe(1);
+});

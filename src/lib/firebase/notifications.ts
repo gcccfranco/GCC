@@ -1,10 +1,11 @@
 import { FS_BASE, authHeader, lireRequete, checkRest, fromFsValue, type RawDoc } from "./setlists";
+import { requeteCloche } from "./requeteCloche";
 
 // Lecture des notifications « cloche » (collection écrite côté serveur, cf.
 // src/lib/push/notifications.ts). Même chemin léger et incrémental que
 // getAnnoncesSince : si `sinceMs > 0`, ne lit que les docs créés APRÈS.
-// Le ciblage par destinataire se fait CÔTÉ CLIENT (cf. useNotifications) :
-// cohérent avec le modèle de confidentialité assumé du projet (read si connecté).
+// La requête ne demande que les miennes et celles de tous (audit du 30/12/2026, point 3) : lire les dernières de toute
+// l'église puis trier ici en perdait dès qu'un envoi en créait plus de vingt.
 
 export interface PushNotif {
   id: string;
@@ -34,23 +35,26 @@ function fromFsNotif(raw: RawDoc): PushNotif {
   };
 }
 
-export async function getNotifsSince(sinceMs: number, max: number): Promise<PushNotif[]> {
-  const structuredQuery: Record<string, unknown> = {
-    from: [{ collectionId: "notifications" }],
-    orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
-    limit: max,
-  };
-  if (sinceMs > 0) {
-    structuredQuery.where = {
-      fieldFilter: {
-        field: { fieldPath: "createdAt" },
-        op: "GREATER_THAN",
-        value: { timestampValue: new Date(sinceMs).toISOString() },
-      },
-    };
+// Index absents : retenu jusqu'au prochain chargement de la page, pour ne pas refaire à chaque relève une requête refusée.
+let indexAbsents = false;
+
+/** Mes notifications et celles de tous, créées après `sinceMs`. Tant que les index manquent (HTTP 400), lit comme avant
+ *  les dernières de toute l'église : l'appelant garde donc son filtre par destinataire. */
+export async function getNotifsSince(uid: string, sinceMs: number, max: number): Promise<PushNotif[]> {
+  if (!indexAbsents) {
+    const res = await fetch(`${FS_BASE}:runQuery`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(await authHeader()) },
+      body: JSON.stringify({ structuredQuery: requeteCloche(uid, sinceMs, max) }),
+    });
+    if (res.status !== 400) {
+      // Une lecture ratée lève (BUG-03, lot AY) : rendre [] ferait avancer le curseur de la cloche (`useNotifications`).
+      await checkRest(res);
+      return ((await res.json()) as Array<{ document?: RawDoc }>).flatMap((r) => (r.document ? [fromFsNotif(r.document)] : []));
+    }
+    indexAbsents = true;
   }
-  // Une lecture ratée lève (BUG-03, lot AY) : rendre [] ferait avancer le curseur de la cloche (`useNotifications`).
-  const docs = await lireRequete("", structuredQuery);
+  const docs = await lireRequete("", requeteCloche(null, sinceMs, max));
   if (!docs) throw new Error("Lecture des notifications impossible");
   return docs.map(fromFsNotif);
 }
