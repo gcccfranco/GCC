@@ -108,6 +108,7 @@ test("membre : ni gestion du programme ni onglet Scène vide", async ({ page }) 
 });
 
 test("la page du programme montre son titre (calculé, Q11) et son jour J", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-10-01T10:00:00")); // après la fête, le titre change
   await signInAs(page, JO, { "programmes/noel": NOEL }, "/evenements/scene");
   await expect(page.getByRole("heading", { name: "Noël 2026", exact: true })).toBeVisible();
   await expect(page.getByText(/^Jour J : jeudi 24 décembre/)).toBeVisible();

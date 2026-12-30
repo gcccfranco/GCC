@@ -5,7 +5,7 @@ sequenceDiagram
   participant FS as Firestore REST
   participant API as /api/evenements/<br/>inscription
   participant AD as Firebase Admin
-  Note over E,API: Back-office : page et route répondent 404 en ligne (interrupteur coupé sur Vercel)
+  Note over E,API: Back-office : sans l'interrupteur, page et route répondent 404 (il est posé en ligne)
   U->>E: ouvre la fiche
   E->>FS: GET evenements/id
   U->>E: S'inscrire, avec 0 à 5 invités

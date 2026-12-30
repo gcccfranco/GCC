@@ -25,7 +25,7 @@ Version interactive, lisible hors ligne (zoom, thème sombre) : [diagrammes/inde
 | Signalements | présent | Firestore + push aux admins, sans email. |
 | Harmonie | présent | Fiches compilées au build, suggestions par chant, idées de l'équipe. |
 | Interface FR / 中文 | présent | i18next, fr.json et zh-CN.json, langue gardée sur l'appareil. |
-| Évènements, tâches, équipes, scène | back-office | Codés, mais coupés en ligne par l'interrupteur du back-office. |
+| Évènements, tâches, équipes, scène | back-office | Ouverts en local et en ligne, derrière l'interrupteur du back-office. |
 | Import ou transcription automatique en ChordPro | absent | Spec « en attente » ; seule la proposition d'un chant existe. |
 | Android : TWA / Bubblewrap | absent | Rien dans le dépôt. |
 | iOS : Capacitor | absent | Rien dans le dépôt. |
@@ -34,7 +34,7 @@ Version interactive, lisible hors ligne (zoom, thème sombre) : [diagrammes/inde
 
 ### Architecture
 
-Les chants sont des fichiers du dépôt, transformés en pages statiques au build. Tout ce qui change (setlists, profils, abonnements push) vit dans Firestore, que le navigateur lit en REST avec le jeton Firebase Auth. Les 20 routes API font ce que le client ne doit pas faire seul : envoyer des push, écrire avec des droits élevés, servir le contenu d'un chant. Le service worker ne met en cache que ce qui vient du site lui-même.
+Les chants sont des fichiers du dépôt, transformés en pages statiques au build. Tout ce qui change (setlists, profils, abonnements push) vit dans Firestore, que le navigateur lit en REST avec le jeton Firebase Auth. Les 21 routes API font ce que le client ne doit pas faire seul : envoyer des push, écrire avec des droits élevés, servir le contenu d'un chant. Le service worker ne met en cache que ce qui vient du site lui-même.
 
 **Fichiers clés** : `next.config.ts`, `vercel.json`, `src/app/layout.tsx`, `public/sw.js`, `src/lib/firebase/config.ts`, `src/lib/firebase/setlists.ts`, `src/lib/push/admin.ts`, `src/lib/planning/sheets.ts`, `.github/workflows/deploy.yml`
 
@@ -49,7 +49,7 @@ flowchart LR
 
   subgraph VERCEL["Vercel"]
     STATIC["Pages pré-rendues<br/>+ fichiers de public/"]
-    API["20 routes API<br/>/api/* (Node.js)"]
+    API["21 routes API<br/>/api/* (Node.js)"]
     CRON["Cron quotidien<br/>08:00 UTC"]
   end
 
@@ -545,7 +545,7 @@ sequenceDiagram
 
 ### Service worker, cache et hors-ligne
 
-Le service worker est enregistré par un script en ligne dans layout.tsx. Les pages passent d'abord par le réseau, avec une course de 3 s : réseau lent, hors ligne ou erreur 5xx, la copie en cache est servie et rafraîchie en fond ; une page jamais ouverte affiche /hors-ligne.html. Les fichiers hashés de Next.js viennent d'abord du cache ; l'index des chants, les polices, le contenu des chants et les scans 简谱 sont servis tout de suite puis rafraîchis en fond. La page d'une setlist demande au service worker de garder sa propre adresse, ses chants et leurs scans ; la setlist elle-même (Firestore) est gardée par la page, 14 jours, liée au compte. Cache gcc-louange-v5, plafonné (/_next/static et /jianpu/, les moins utilisés partent d'abord). Sur un serveur local, rien n'est mis en cache.
+Le service worker est enregistré par un script en ligne dans layout.tsx. Les pages passent d'abord par le réseau, avec une course de 3 s : réseau lent, hors ligne ou erreur 5xx, la copie en cache est servie et rafraîchie en fond ; une page jamais ouverte affiche /hors-ligne.html. Les fichiers hashés de Next.js viennent d'abord du cache ; l'index des chants, les polices, le contenu des chants et les scans 简谱 sont servis tout de suite puis rafraîchis en fond. La page d'une setlist demande au service worker de garder sa propre adresse, ses chants et leurs scans ; la setlist elle-même (Firestore) est gardée par la page, 14 jours, liée au compte. Cache gcc-louange-v8, plafonné (/_next/static et /jianpu/, les moins utilisés partent d'abord). Sur un serveur local, rien n'est mis en cache.
 
 **Fichiers clés** : `public/sw.js`, `public/hors-ligne.html`, `src/lib/setlist/copieHorsLigne.ts`, `src/app/layout.tsx`, `src/app/manifest.ts`, `vercel.json`
 
@@ -681,7 +681,7 @@ sequenceDiagram
 
 ### Évènements : s'inscrire
 
-Fonction du back-office, coupée en ligne : pages et routes répondent 404 tant que l'interrupteur n'est pas posé sur Vercel. L'inscription passe par une route serveur pour que la place et le compteur s'écrivent dans une même transaction ; on peut s'inscrire sans compte si l'organisateur l'autorise.
+Fonction du back-office, ouverte en ligne ; sans l'interrupteur, pages et routes répondent 404. L'inscription passe par une route serveur pour que la place et le compteur s'écrivent dans une même transaction ; on peut s'inscrire sans compte si l'organisateur l'autorise.
 
 **Fichiers clés** : `src/app/evenements/[id]/`, `src/app/api/evenements/inscription/route.ts`, `src/lib/evenements/agenda.ts`, `src/lib/evenements/serveur.ts`, `src/lib/firebase/evenements.ts`, `src/lib/backOffice.ts`
 
@@ -693,7 +693,7 @@ sequenceDiagram
   participant FS as Firestore REST
   participant API as /api/evenements/<br/>inscription
   participant AD as Firebase Admin
-  Note over E,API: Back-office : page et route répondent 404 en ligne (interrupteur coupé sur Vercel)
+  Note over E,API: Back-office : sans l'interrupteur, page et route répondent 404 (il est posé en ligne)
   U->>E: ouvre la fiche
   E->>FS: GET evenements/id
   U->>E: S'inscrire, avec 0 à 5 invités
@@ -1459,7 +1459,7 @@ flowchart LR
     n4["/api/planning<br/>2 fichiers"]
     n5["/api/push<br/>4 fichiers"]
     n6["/api/report<br/>1 fichier"]
-    n7["/api/scene<br/>1 fichier"]
+    n7["/api/salles<br/>2 fichiers"]
     n8["/api/setlist<br/>1 fichier"]
     n9["/api/song<br/>1 fichier"]
     n10["/api/taches<br/>2 fichiers"]
@@ -1538,7 +1538,7 @@ flowchart LR
 ## Points incertains
 
 - Déploiement : le déclenchement par l'intégration Git de Vercel, et le fait qu'une CI rouge n'empêche pas la mise en ligne, sont déduits ; rien dans le dépôt ne le décrit.
-- Tâches, équipes et programmes de scène n'ont pas de diagramme de séquence : ils sont coupés en ligne et n'apparaissent ici que dans le modèle de données du back-office et dans les dépendances.
+- Tâches, équipes et programmes de scène n'ont pas de diagramme de séquence : ils n'apparaissent ici que dans le modèle de données du back-office et dans les dépendances.
 - Modèles de données : champs principaux seulement. Firestore n'impose pas de schéma, un document ancien peut porter des champs qui n'y figurent pas.
 - Conversion d'un chant proposé en .cho : pratique manuelle, absente du code.
 - Pipeline 简谱 : les scans sources sont hors du dépôt, les étapes amont ne se vérifient pas depuis un clone.
@@ -1550,7 +1550,7 @@ flowchart LR
 - **songs-index.json ne sert pas à la liste** (doc périmée) : La doc dit que la liste et la recherche lisent songs-index.json ; en réalité /songs reçoit les chants au build. L'index sert à l'éditeur et à la page d'une setlist, et à Harmonie.
 - **Un détour par chant dans une setlist** (performance) : Avec trailingSlash: true, /api/song/slug redirige vers /api/song/slug/ (308, vérifié en ligne). fetchSongAST appelle l'adresse sans barre finale : un aller-retour de plus pour chaque chant de la vue Partitions.
 - **Le client REST de Firestore s'appelle setlists.ts** (structure) : FS_BASE, authHeader et toFsFields vivent dans src/lib/firebase/setlists.ts et sont importés par 30 fichiers, push et évènements compris ; annotations.ts en garde sa propre copie. L'identifiant du projet Firebase est écrit en dur dans 7 fichiers, alors que la config Firebase le reçoit d'ailleurs.
-- **Firebase Admin rangé dans push/** (structure) : src/lib/push/admin.ts initialise l'Admin SDK pour 14 routes API, dont beaucoup n'envoient aucun push. Le même dossier mélange modules serveur (admin.ts, send.ts) et module navigateur (client.ts) : seul un commentaire empêche d'importer les premiers côté client.
+- **Firebase Admin rangé dans push/** (structure) : src/lib/push/admin.ts initialise l'Admin SDK pour 19 routes API, dont beaucoup n'envoient aucun push. Le même dossier mélange modules serveur (admin.ts, send.ts) et module navigateur (client.ts) : seul un commentaire empêche d'importer les premiers côté client.
 - **Hors ligne, le live n'est pas garanti** (hors-ligne) : Une setlist n'est gardée hors ligne (copie de la page, 14 jours, liée au compte, avec ses chants et leurs scans 简谱) que si elle a été ouverte en ligne sur l'appareil. Une setlist jamais ouverte avant la coupure ne s'affiche pas.
 - **L'app installée démarre là où rien n'est préchargé** (hors-ligne) : start_url vaut /planning/, qui n'est pas préchargée : un premier lancement hors ligne, avant toute visite du planning, affiche /hors-ligne.html.
 - **Du code mort visible** (code mort) : hasJianpu vaut faux pour tous les chants (le format {jianpu:} en ligne n'est plus utilisé) et n'est lu nulle part ; le type Setlist de src/types/setList.ts n'est importé nulle part, c'est FSSetlist qui sert.

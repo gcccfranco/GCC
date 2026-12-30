@@ -73,7 +73,7 @@
     {
       "nom": "Évènements, tâches, équipes, scène",
       "etat": "back-office",
-      "detail": "Codés, mais coupés en ligne par l'interrupteur du back-office."
+      "detail": "Ouverts en local et en ligne, derrière l'interrupteur du back-office."
     },
     {
       "nom": "Import ou transcription automatique en ChordPro",
@@ -99,7 +99,7 @@
         {
           "id": "01-architecture",
           "titre": "Architecture",
-          "resume": "Les chants sont des fichiers du dépôt, transformés en pages statiques au build. Tout ce qui change (setlists, profils, abonnements push) vit dans Firestore, que le navigateur lit en REST avec le jeton Firebase Auth. Les 20 routes API font ce que le client ne doit pas faire seul : envoyer des push, écrire avec des droits élevés, servir le contenu d'un chant. Le service worker ne met en cache que ce qui vient du site lui-même.",
+          "resume": "Les chants sont des fichiers du dépôt, transformés en pages statiques au build. Tout ce qui change (setlists, profils, abonnements push) vit dans Firestore, que le navigateur lit en REST avec le jeton Firebase Auth. Les 21 routes API font ce que le client ne doit pas faire seul : envoyer des push, écrire avec des droits élevés, servir le contenu d'un chant. Le service worker ne met en cache que ce qui vient du site lui-même.",
           "fichiers": [
             "next.config.ts",
             "vercel.json",
@@ -308,7 +308,7 @@
         {
           "id": "21-pwa-cache",
           "titre": "Service worker, cache et hors-ligne",
-          "resume": "Le service worker est enregistré par un script en ligne dans layout.tsx. Les pages passent d'abord par le réseau, avec une course de 3 s : réseau lent, hors ligne ou erreur 5xx, la copie en cache est servie et rafraîchie en fond ; une page jamais ouverte affiche /hors-ligne.html. Les fichiers hashés de Next.js viennent d'abord du cache ; l'index des chants, les polices, le contenu des chants et les scans 简谱 sont servis tout de suite puis rafraîchis en fond. La page d'une setlist demande au service worker de garder sa propre adresse, ses chants et leurs scans ; la setlist elle-même (Firestore) est gardée par la page, 14 jours, liée au compte. Cache gcc-louange-v5, plafonné (/_next/static et /jianpu/, les moins utilisés partent d'abord). Sur un serveur local, rien n'est mis en cache.",
+          "resume": "Le service worker est enregistré par un script en ligne dans layout.tsx. Les pages passent d'abord par le réseau, avec une course de 3 s : réseau lent, hors ligne ou erreur 5xx, la copie en cache est servie et rafraîchie en fond ; une page jamais ouverte affiche /hors-ligne.html. Les fichiers hashés de Next.js viennent d'abord du cache ; l'index des chants, les polices, le contenu des chants et les scans 简谱 sont servis tout de suite puis rafraîchis en fond. La page d'une setlist demande au service worker de garder sa propre adresse, ses chants et leurs scans ; la setlist elle-même (Firestore) est gardée par la page, 14 jours, liée au compte. Cache gcc-louange-v8, plafonné (/_next/static et /jianpu/, les moins utilisés partent d'abord). Sur un serveur local, rien n'est mis en cache.",
           "fichiers": [
             "public/sw.js",
             "public/hors-ligne.html",
@@ -366,7 +366,7 @@
         {
           "id": "25-evenements",
           "titre": "Évènements : s'inscrire",
-          "resume": "Fonction du back-office, coupée en ligne : pages et routes répondent 404 tant que l'interrupteur n'est pas posé sur Vercel. L'inscription passe par une route serveur pour que la place et le compteur s'écrivent dans une même transaction ; on peut s'inscrire sans compte si l'organisateur l'autorise.",
+          "resume": "Fonction du back-office, ouverte en ligne ; sans l'interrupteur, pages et routes répondent 404. L'inscription passe par une route serveur pour que la place et le compteur s'écrivent dans une même transaction ; on peut s'inscrire sans compte si l'organisateur l'autorise.",
           "fichiers": [
             "src/app/evenements/[id]/",
             "src/app/api/evenements/inscription/route.ts",
@@ -504,7 +504,7 @@
   ],
   "incertitudes": [
     "Déploiement : le déclenchement par l'intégration Git de Vercel, et le fait qu'une CI rouge n'empêche pas la mise en ligne, sont déduits ; rien dans le dépôt ne le décrit.",
-    "Tâches, équipes et programmes de scène n'ont pas de diagramme de séquence : ils sont coupés en ligne et n'apparaissent ici que dans le modèle de données du back-office et dans les dépendances.",
+    "Tâches, équipes et programmes de scène n'ont pas de diagramme de séquence : ils n'apparaissent ici que dans le modèle de données du back-office et dans les dépendances.",
     "Modèles de données : champs principaux seulement. Firestore n'impose pas de schéma, un document ancien peut porter des champs qui n'y figurent pas.",
     "Conversion d'un chant proposé en .cho : pratique manuelle, absente du code.",
     "Pipeline 简谱 : les scans sources sont hors du dépôt, les étapes amont ne se vérifient pas depuis un clone.",
@@ -534,7 +534,7 @@
     {
       "titre": "Firebase Admin rangé dans push/",
       "genre": "structure",
-      "detail": "src/lib/push/admin.ts initialise l'Admin SDK pour 14 routes API, dont beaucoup n'envoient aucun push. Le même dossier mélange modules serveur (admin.ts, send.ts) et module navigateur (client.ts) : seul un commentaire empêche d'importer les premiers côté client."
+      "detail": "src/lib/push/admin.ts initialise l'Admin SDK pour 19 routes API, dont beaucoup n'envoient aucun push. Le même dossier mélange modules serveur (admin.ts, send.ts) et module navigateur (client.ts) : seul un commentaire empêche d'importer les premiers côté client."
     },
     {
       "titre": "Hors ligne, le live n'est pas garanti",

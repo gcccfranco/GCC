@@ -10,14 +10,14 @@ export const meta = {
 
 const COMMIT = args && args.commit
 if (!COMMIT) throw new Error('args attendus : { commit, build? }')
-const CONTEXTE = `Dépôt /home/user/GCC (Next.js 16, App Router, TypeScript, Firebase Auth + Firestore en REST, Vercel), branche ui/apple-design, commit audité ${COMMIT}. Environ 83 000 lignes dans src/.
+const CONTEXTE = `Dépôt /home/user/GCC (Next.js 16, App Router, TypeScript, Firebase Auth + Firestore en REST, Vercel), branche sous-domaines, commit audité ${COMMIT}. Environ 83 000 lignes dans src/.
 RÈGLES STRICTES :
 - Lecture seule : ne modifie AUCUN fichier, aucun état git (pas de checkout, stash, commit, pull). Pas de serveur, pas de Playwright, pas de npm install (d'autres tests peuvent tourner sur les ports 3100, 3101, 3300).
 - Cherche par commande : \`graphify explain "<Symbole>"\` pour un nom de fonction ou de composant, \`git grep -ln\` puis \`git grep -n\` pour le reste, \`sed -n 'a,bp'\`. Garde le contexte court : n'ouvre que les passages utiles.
 - Chaque constat est PROUVÉ : chemin:ligne lu dans le fichier lui-même, citation courte. Rien de déduit d'un nom de fichier. Pas de spéculation : si tu n'as pas pu établir un point, ne le rends pas.
 - Choix assumés, à NE PAS signaler : les règles Firestore autorisent read: if signedIn() sur toutes les setlists et tous les profils (filtrage isPrivate côté client seulement) ; Firestore en REST (pas de SDK WebChannel) ; WebKit écarté des tests ; firestore.rules publié à la main.
 - Zones gelées (docs/audit-ui-apple-design.md § 2 « Restent gelés ») : couleurs de serviceColors.ts, logo, couleurs des accords/简谱/sections (--chord-color, --jianpu-color, --sec-*), l'intérieur du calque 简谱 (JianpuSheet, calques certifiés), l'export PDF. Un défaut DANS ces zones se rend avec gele: true.
-- L'interrupteur BACK_OFFICE (src/lib/backOffice.ts, NEXT_PUBLIC_BACK_OFFICE === "1") est absent en ligne : précise si un constat concerne le site en ligne, le back-office local, ou les deux.
+- L'interrupteur BACK_OFFICE (src/lib/backOffice.ts, NEXT_PUBLIC_BACK_OFFICE === "1") est posé en local ET en ligne : un constat du Back-Office concerne donc le site en ligne.
 - Sévérité : P1 = faille, perte de données, geste ou page cassés, le dimanche peut casser ; P2 = incohérence visible, risque réel, sensation dégradée ; P3 = finition, dette.
 - delegable : qui peut corriger — "haiku" (mécanique, texte, une ligne), "sonnet" (modification décidée sur plusieurs fichiers), "opus" (demande débogage, conception ou jugement), "timothee" (décision produit avant tout code).
 - 4 à 12 constats au plus, classés du plus grave au moins grave. Mieux vaut 5 constats sûrs que 12 douteux. Rédige en français.`
@@ -97,7 +97,7 @@ const fmt = (f, i) => `#${i} [${f.severite}] ${f.titre}\nPortée : ${f.portee}\n
 
 const verifierUn = (f, dim) => agent(`${CONTEXTE}
 
-Un chercheur a rendu ce constat (dimension ${dim}). Ton rôle : le RÉFUTER si possible. Sois sceptique : relis toi-même chaque preuve citée dans le fichier, cherche le code qui protège déjà contre ce cas (garde ailleurs, test existant, règle Firestore, middleware), vérifie que le scénario d'impact est réellement atteignable par un utilisateur, et que la sévérité est juste. Vérifie aussi si le constat a été corrigé depuis : \`git fetch -q origin ui/apple-design\` (si erreur de verrou, réessaie une fois) puis \`git diff ${COMMIT} origin/ui/apple-design -- <fichiers cités>\` ; s'il est corrigé sur origin, verdict deja_corrige.
+Un chercheur a rendu ce constat (dimension ${dim}). Ton rôle : le RÉFUTER si possible. Sois sceptique : relis toi-même chaque preuve citée dans le fichier, cherche le code qui protège déjà contre ce cas (garde ailleurs, test existant, règle Firestore, middleware), vérifie que le scénario d'impact est réellement atteignable par un utilisateur, et que la sévérité est juste. Vérifie aussi si le constat a été corrigé depuis : \`git fetch -q origin sous-domaines\` (si erreur de verrou, réessaie une fois) puis \`git diff ${COMMIT} origin/sous-domaines -- <fichiers cités>\` ; s'il est corrigé sur origin, verdict deja_corrige.
 Dans le doute sur la réalité du défaut, verdict incertain (pas confirme).
 
 CONSTAT :
@@ -106,7 +106,7 @@ ${fmt(f, 0)}`, { label: `verif:${dim}:${f.titre.slice(0, 40)}`, phase: 'Contre-v
 
 const verifierLot = (fs, dim) => agent(`${CONTEXTE}
 
-Un chercheur a rendu ces constats de finition (dimension ${dim}). Pour CHACUN, essaie de le réfuter : relis la preuve, vérifie qu'il est réel et visible, et s'il a été corrigé depuis (\`git fetch -q origin ui/apple-design\` puis \`git diff ${COMMIT} origin/ui/apple-design -- <fichier>\`). Rends un verdict par index.
+Un chercheur a rendu ces constats de finition (dimension ${dim}). Pour CHACUN, essaie de le réfuter : relis la preuve, vérifie qu'il est réel et visible, et s'il a été corrigé depuis (\`git fetch -q origin sous-domaines\` puis \`git diff ${COMMIT} origin/sous-domaines -- <fichier>\`). Rends un verdict par index.
 
 ${fs.map(fmt).join('\n\n')}`, { label: `verif-lot:${dim}`, phase: 'Contre-vérifier', schema: VERDICTS_LOT, model: 'sonnet', effort: 'low' })
   .then(r => fs.map((f, i) => {
