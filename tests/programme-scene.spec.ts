@@ -99,6 +99,7 @@ test("coordination : sans aucun programme, l'onglet Noël du Back-Office crée l
 // P7 : plus de nom à modifier, de programme à créer, masquer ou supprimer.
 
 test("membre : ni gestion du programme ni onglet Scène vide", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-10-01T10:00:00")); // après le jour J, plus rien ne se réserve
   await signInAs(page, JO, { "programmes/noel": NOEL }, "/evenements/scene");
   await expect(page.getByRole("button", { name: /^Réserver \d/ }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Modifier le programme" })).toHaveCount(0);
