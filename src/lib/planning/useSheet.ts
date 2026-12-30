@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { copiesServiesSheet } from "./sheets";
+import { echecsSheet } from "./sheets";
 import { useLectures } from "./useLectures";
 
 type SheetStatus = "loading" | "fresh" | "stale";
@@ -11,8 +11,8 @@ type SheetStatus = "loading" | "fresh" | "stale";
  * - `loading` : requête en cours (on affiche le fallback compilé) ;
  * - `fresh`   : données en ligne reçues ;
  * - `stale`   : requête échouée ou vide → on reste sur le fallback, qui peut
- *   être périmé ; ou lignes reçues dont une lecture a échoué et a été remplacée
- *   par une copie en mémoire (`copiesServiesSheet` a avancé pendant la lecture). À signaler à l'utilisateur (cf. StaleBanner) pour qu'il ne
+ *   être périmé ; ou lignes reçues dont une lecture du Sheet a échoué
+ *   (`echecsSheet` a avancé pendant la lecture). À signaler à l'utilisateur (cf. StaleBanner) pour qu'il ne
  *   lise pas un planning faux sans le savoir.
  *
  * `grille` : la grille de l'app dont ces lignes viennent aussi ; `lue` dit si elle a répondu. Le Google Sheet seul
@@ -36,13 +36,13 @@ export function useSheet<T>(fetcher: () => Promise<T[]>, fallback: T[], grille?:
 
   useEffect(() => {
     let alive = true;
-    const copiesAvant = copiesServiesSheet();
+    const copiesAvant = echecsSheet();
     void suivre(grille ? [grille] : [], () => fetcher()
       .then((d) => {
         if (!alive) return;
         if (d.length) {
           setRows(d);
-          setStatus(copiesServiesSheet() > copiesAvant ? "stale" : "fresh");
+          setStatus(echecsSheet() > copiesAvant ? "stale" : "fresh");
         } else {
           setStatus("stale");
         }

@@ -15,6 +15,7 @@ import { AjouterDate } from "@/components/planning/AjouterDate"
 import { GRILLE_CAMPUS_MATIN, GRILLE_CAMPUS_SOIR, PREMIERE_ANNEE_APP, anneesDuPlanning, lignesDeLAnnee, lignesSimples } from "@/lib/planning/grilles"
 import { StaleBanner } from "@/components/planning/StaleBanner"
 import { useLectures } from "@/lib/planning/useLectures"
+import { nbEchecs } from "@/lib/planning/lectures"
 import { useGrilleApp } from "@/lib/planning/useGrilleApp"
 import { poserDate } from "@/lib/firebase/planningGrille"
 import { noterChangement } from "@/lib/firebase/planningHistorique"
@@ -55,11 +56,15 @@ function CampusPage() {
   const matinApp = useGrilleApp(GRILLE_CAMPUS_MATIN.key, peutMatin)
   const soirApp = useGrilleApp(GRILLE_CAMPUS_SOIR.key, peutSoir)
 
-  const chargerCartes = () =>
-    fetchCampus().then(({ louange: l, entrainement: e }) => {
+  const [stale, setStale] = useState(false)
+  const chargerCartes = () => {
+    const avant = nbEchecs("Campus_Louange")
+    return fetchCampus().then(({ louange: l, entrainement: e }) => {
+      setStale(nbEchecs("Campus_Louange") > avant)
       if (l.length) setLouange(l)
       if (e.length) setEntrainement(e)
     })
+  }
 
   const { suivre, lue: lues, illisible } = useLectures()
   const chargerGrilles = useCallback(
@@ -142,7 +147,7 @@ function CampusPage() {
       </BarreDeGrille>
 
       <StaleBanner
-        show={false}
+        show={stale}
         illisible={illisible(GRILLE_CAMPUS_MATIN.key, GRILLE_CAMPUS_SOIR.key) || matinApp.illisible || soirApp.illisible}
         onReessayer={() => { void chargerGrilles(); void chargerCartes(); matinApp.relire(); soirApp.relire() }}
       />

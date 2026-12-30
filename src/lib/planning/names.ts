@@ -8,6 +8,7 @@ import {
   fetchCulte, fetchDejeuner, fetchPaix, fetchFidelite,
   fetchBonte, fetchEDD, fetchCampus,
   fetchIntergroupe, fetchInterfranco, fetchPetitDej,
+  echecsSheet,
 } from "./sheets"
 import { PREMIERE_ANNEE_APP, completerMusiciensFidelite, marquerDimanchesSpeciaux } from "./grilles"
 import { PUBLISHABLE_PLANNINGS, getPublishedQuarters, triRank } from "./releases"
@@ -31,6 +32,8 @@ export interface PlanningData {
   interfranco: string[][]
   /** Une grille de l'app ou l'état de publication n'a pas pu être lu : « rien » n'y veut pas dire « aucun service ». */
   incomplet?: true
+  /** Un onglet du Sheet n'a pas répondu : ses lignes viennent d'une copie ou des données de secours. */
+  perime?: true
 }
 
 /** Audit perf P2 (n° 2) : dans le navigateur, les appels simultanés (le cadre commun monte `useAccesHarmonie`
@@ -57,6 +60,7 @@ export const loadPlanningAvecBrouillons = (aSuivre: readonly string[]): Promise<
 
 async function lirePlanningData(aSuivre: readonly string[] = []): Promise<PlanningData> {
   const echecsAvant = nbEchecsDeLApp()
+  const sheetAvant = echecsSheet()
   const [culte, dejeuner, petitDej, paix, fidelite, bonte, edd, campus, intergroupe, interfranco] =
     await Promise.all([
       fetchCulte(), fetchDejeuner(), fetchPetitDej(), fetchPaix(), fetchFidelite(),
@@ -78,6 +82,7 @@ async function lirePlanningData(aSuivre: readonly string[] = []): Promise<Planni
     intergroupe,
     interfranco,
   }
+  if (echecsSheet() > sheetAvant) data.perime = true
   // Lot U2 (Q14) : derrière l'interrupteur ; en ligne, le Sheet est lu tel quel.
   if (!BACK_OFFICE) return data
   const an = new Date().getFullYear()

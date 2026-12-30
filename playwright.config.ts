@@ -23,6 +23,8 @@ export const BASE_URL_NAV2 = `http://localhost:${PORT + 3}`;
 const SPECS_GRAND_ECRAN = [
   // Corrections de l'audit, lot 4 (docs/spec-corrections-audit-lot-4.md).
   /audit-lot-4-[a-z-]+\.spec\.ts/,
+  // Lot 5 (docs/spec-corrections-audit-lot-5.md).
+  /audit-lot-5-[a-z-]+\.spec\.ts/,
   // Lot AY (docs/spec-navigation-2.md) : la Navigation 2.0, aux quatre dispositions et à 1 440 px (critère N1).
   /navigation-2-[a-z-]+\.spec\.ts/,
   // Corrections de l'audit, lot 1 (docs/spec-corrections-audit-lot-1.md) : app Musiciens, éditeur et page de la setlist.

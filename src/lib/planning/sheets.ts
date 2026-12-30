@@ -68,9 +68,12 @@ const SHEET_TTL_MS = 5 * 60_000
 const SHEET_DELAI_MS = 8_000
 const sheetCache = new Map<string, { at: number; rows: string[][] }>()
 
-// Lectures ratées dont la dernière copie en mémoire a été resservie : le navigateur (useSheet) compare ce
-// compteur avant et après une lecture pour savoir que les lignes reçues peuvent être périmées.
-let copiesServies = 0
+/** Lectures en cours, par onglet : les trois classes de l'EDD lisent le même, une seule requête part. */
+const enVol = new Map<string, Promise<string[][]>>()
+
+// Lectures ratées, remplacées par la copie en mémoire, les données de secours ou rien : une page compare ce compteur
+// avant et après une lecture pour savoir que ce qu'elle montre peut être périmé ou incomplet.
+let echecs = 0
 
 /** Remet à zéro le décompte des lectures (début du cron) ; le journal est commun à toutes les sources (`lectures.ts`). */
 export const reinitialiserLecturesSheet = reinitialiserPassage
@@ -78,9 +81,9 @@ export const reinitialiserLecturesSheet = reinitialiserPassage
 /** Lectures réseau tentées et sources dont la lecture a échoué (copie en mémoire resservie ou non). */
 export const lecturesSheet = lecturesDuPassage
 
-/** Nombre de fois où une lecture ratée a été remplacée par la copie en mémoire (jamais remis à zéro). */
-export function copiesServiesSheet(): number {
-  return copiesServies
+/** Nombre de lectures du Sheet ratées (jamais remis à zéro). */
+export function echecsSheet(): number {
+  return echecs
 }
 
 /** Cellule comparable : sans accents ni casse, sans espaces de bord. */
@@ -112,6 +115,15 @@ export function enTeteAttendu(sheet: string, rows: string[][]): boolean {
 export async function fetchSheet(sheet: string): Promise<string[][]> {
   const hit = sheetCache.get(sheet)
   if (hit && Date.now() - hit.at < SHEET_TTL_MS) return hit.rows
+  let lecture = enVol.get(sheet)
+  if (!lecture) {
+    lecture = lireOnglet(sheet, hit).finally(() => enVol.delete(sheet))
+    enVol.set(sheet, lecture)
+  }
+  return lecture
+}
+
+async function lireOnglet(sheet: string, hit?: { rows: string[][] }): Promise<string[][]> {
   noterLecture()
   try {
     const res = await fetch(csvUrl(sheet), { cache: "no-store", signal: delaiMax(SHEET_DELAI_MS) })
@@ -129,7 +141,7 @@ export async function fetchSheet(sheet: string): Promise<string[][]> {
     // Un échec ne remplace JAMAIS la copie en mémoire : on réutilise la dernière si on en a une,
     // sinon vide (loadPlanningData basculera alors sur les données de secours statiques).
     noterEchec(sheet, () => fetchSheet(sheet))
-    if (hit) copiesServies++
+    echecs++
     return hit?.rows ?? []
   }
 }

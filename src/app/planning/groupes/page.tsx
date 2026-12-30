@@ -9,7 +9,7 @@ import { PlanningGrille } from "@/components/planning/PlanningGrille"
 import { StaleBanner } from "@/components/planning/StaleBanner"
 import { getCurrentTri, getAnnee, getTri } from "@/lib/planning/utils"
 import { PAIX_FALLBACK, FIDELITE_FALLBACK, FIDELITE_MUSIC_FALLBACK, BONTE_FALLBACK } from "@/lib/planning/data"
-import { fetchPaix, fetchFidelite, fetchBonte, fetchInterfranco, fetchIntergroupe, copiesServiesSheet } from "@/lib/planning/sheets"
+import { fetchPaix, fetchFidelite, fetchBonte, fetchInterfranco, fetchIntergroupe, echecsSheet } from "@/lib/planning/sheets"
 import { GRILLE_BONTE, GRILLE_FIDELITE, GRILLE_PAIX, avecCases, completerMusiciensFidelite, dimanchesDe, dimanchesSpeciaux, vueTrimestrielle } from "@/lib/planning/grilles"
 import { AnneeSelecteur } from "@/components/planning/AnneeSelecteur"
 import { BandeauAnnee } from "@/components/planning/BandeauAnnee"
@@ -82,7 +82,7 @@ function GroupesPage() {
 
   const { suivre, lue: lues, illisible } = useLectures()
   const charger = useCallback(() => {
-    const copiesAvant = copiesServiesSheet()
+    const copiesAvant = echecsSheet()
     void suivre(["paix", "fidelite", "fideliteMusiciens", "bonte", "interfranco", "intergroupe"], async () => {
       const results = await Promise.allSettled([
         fetchPaix().then(d => { if (d.length) setPaix(d) }),
@@ -91,7 +91,7 @@ function GroupesPage() {
         fetchInterfranco().then(setInterfranco),
         fetchIntergroupe().then(setIntergroupe),
       ])
-      setStale(results.some(r => r.status === "rejected") || copiesServiesSheet() > copiesAvant)
+      setStale(results.some(r => r.status === "rejected") || echecsSheet() > copiesAvant)
       setLoading(false)
     })
   }, [suivre])

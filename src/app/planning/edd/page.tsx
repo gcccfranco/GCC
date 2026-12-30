@@ -15,6 +15,7 @@ import { StaleBanner } from "@/components/planning/StaleBanner"
 import { RefusDeGrille } from "@/components/planning/RefusDeGrille"
 import type { MotifDuRefus } from "@/lib/planning/grilleAffichage"
 import { useLectures } from "@/lib/planning/useLectures"
+import { nbEchecs } from "@/lib/planning/lectures"
 import { useGrilleApp } from "@/lib/planning/useGrilleApp"
 import { useProfile } from "@/lib/firebase/users"
 import { canEditPlanning, isAdminUser } from "@/lib/access"
@@ -40,8 +41,10 @@ function EddPage() {
   const [loading, setLoading] = useState(true)
 
   const { suivre, lue: lues, illisible } = useLectures()
+  const [stale, setStale] = useState(false)
   const charger = useCallback(() => {
-    void suivre(Object.values(CLES_EDD), () => fetchEDD().then(d => setEddData(d))).finally(() => setLoading(false))
+    const avant = nbEchecs("EDD")
+    void suivre(Object.values(CLES_EDD), () => fetchEDD().then(d => { setEddData(d); setStale(nbEchecs("EDD") > avant) })).finally(() => setLoading(false))
   }, [suivre])
   useEffect(() => { charger() }, [charger])
 
@@ -99,7 +102,7 @@ function EddPage() {
         <FiltreDeNom filtre={filtre} couleur={COLOR} />
       </BarreDeGrille>
 
-      <StaleBanner show={false} illisible={illisible(definition.key) || app.illisible} onReessayer={() => { charger(); app.relire() }} />
+      <StaleBanner show={stale} illisible={illisible(definition.key) || app.illisible} onReessayer={() => { charger(); app.relire() }} />
       {refusTardif && <RefusDeGrille motif={refusTardif.motif} planning={refusTardif.planning} />}
       <BandeauAnnee annee={effAnnee} brouillon={false} dimanches={suivante ? dimanchesDe(effAnnee).length : null} />
 

@@ -19,7 +19,6 @@ import { CarteEquipe } from "@/components/setlists/CarteEquipe"
 import { EnTeteFeuille } from "@/components/ui/en-tete-feuille"
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer"
 import { StaleBanner } from "@/components/planning/StaleBanner"
-import { copiesServiesSheet } from "@/lib/planning/sheets"
 import { datesServies } from "@/lib/planning/names"
 import { libelleDuService } from "@/lib/planning/libelles"
 import { libelleRole } from "@/components/mesServices/PastilleRole"
@@ -356,9 +355,8 @@ export function AccueilNav2() {
   const maintenantLu = maintenant()
   const dimanche = dimancheAffiche(maintenantLu)
 
-  // Données de secours servies à la place du Sheet : le bandeau des données périmées, comme `/planning`.
-  const [copiesAvant] = useState(() => copiesServiesSheet())
-  const stale = !!data && copiesServiesSheet() > copiesAvant
+  // Le Sheet n'a pas répondu : le bandeau des données périmées, comme `/planning`.
+  const stale = !!data?.perime
 
   // Le prochain jour où je sers : tous ses services ensemble, jamais un puis trois (BUG-01).
   const prochain = aVenir.length ? aVenir.filter((s) => s.date === aVenir[0].date) : []

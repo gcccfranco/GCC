@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { isFirstSundayOfMonth } from "../src/lib/planning/utils";
-import { copiesServiesSheet, enTeteAttendu, fetchSheet, lecturesSheet, parseCSV, reinitialiserLecturesSheet } from "../src/lib/planning/sheets";
+import { echecsSheet, enTeteAttendu, fetchSheet, lecturesSheet, parseCSV, reinitialiserLecturesSheet } from "../src/lib/planning/sheets";
 import { bilanLectures, lireAvecRelecture, messageOngletsIllisibles } from "../src/lib/planning/relecture";
 import { ajouterAuxRappels } from "../src/lib/push/reminderMessage";
 import type { ReminderService } from "../src/types/rappels";
@@ -85,16 +85,25 @@ test.describe("fetchSheet : copie resservie et onglet renommé (A2 ter)", () => 
 
   test("une copie resservie après un échec fait avancer le compteur lu par useSheet (bandeau « périmé »)", async () => {
     globalThis.fetch = csv("a,b\n1,2") as typeof fetch;
-    const avant = copiesServiesSheet();
+    const avant = echecsSheet();
     expect(await fetchSheet("t-copie")).toEqual([["a", "b"], ["1", "2"]]);
-    expect(copiesServiesSheet()).toBe(avant);
+    expect(echecsSheet()).toBe(avant);
     maintenant += 6 * 60_000;
     globalThis.fetch = (() => Promise.resolve(new Response("", { status: 503 }))) as typeof fetch;
     expect(await fetchSheet("t-copie")).toEqual([["a", "b"], ["1", "2"]]);
-    expect(copiesServiesSheet()).toBe(avant + 1);
-    // Sans copie : vide, pas de copie servie.
+    expect(echecsSheet()).toBe(avant + 1);
+    // Sans copie : vide, et compté aussi (la page montre alors ses données de secours, audit du 30/12/2026, n° 82).
     expect(await fetchSheet("t-sans-copie")).toEqual([]);
-    expect(copiesServiesSheet()).toBe(avant + 1);
+    expect(echecsSheet()).toBe(avant + 2);
+  });
+
+  test("le même onglet demandé trois fois à la fois : une seule requête (EDD, audit du 30/12/2026, n° 191)", async () => {
+    let requetes = 0;
+    const reponse = csv("a,b\n1,2");
+    globalThis.fetch = (() => { requetes++; return reponse(); }) as unknown as typeof fetch;
+    const lus = await Promise.all([1, 2, 3].map(() => fetchSheet("t-ensemble")));
+    expect(requetes).toBe(1);
+    for (const l of lus) expect(l).toEqual([["a", "b"], ["1", "2"]]);
   });
 
   test("l'en-tête attendu : un CSV d'un autre onglet (le premier du classeur) compte pour un échec, la copie reste", async () => {
