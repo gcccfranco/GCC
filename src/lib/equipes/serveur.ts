@@ -144,11 +144,21 @@ export async function recalculerRattachement(
   return { maj, ignores };
 }
 
+/** Un référent que l'organigramme annonce et que le profil n'a pas encore. `equipe` : une équipe, ou `louange:<s>` pour
+ *  une sous-équipe. */
+export type ReferentNouveau = { uid: string; nom: string; equipe: string };
+export const cleReferent = (r: Pick<ReferentNouveau, "uid" | "equipe">) => `${r.uid}|${r.equipe}`;
+
 /** « Recalculer depuis l'organigramme » (bouton admin, lot U6, R4) : pose les champs recopiés de
  *  tous les comptes rangés dans une équipe ou cités dans un groupe (lot 2, OG20) — les profils
  *  d'avant R4 ne les ont pas — et de ceux qui portent encore un comité ou un droit par rôle sans
- *  être cités (une recopie qui a échoué après une écriture) : ils les perdent. */
-export async function recalculerDepuisOrganigramme(db: FirebaseFirestore.Firestore): Promise<number> {
+ *  être cités (une recopie qui a échoué après une écriture) : ils les perdent.
+ *  Un référent se nomme par un admin seul (lot RS, Q16) : ceux que l'organigramme ajoute sont d'abord rendus
+ *  (`nouveaux`), sans rien écrire ; l'admin les lit et les renvoie dans `confirmes` (`cleReferent`). */
+export async function recalculerDepuisOrganigramme(
+  db: FirebaseFirestore.Firestore,
+  confirmes: readonly string[] = [],
+): Promise<{ maj: number; nouveaux: ReferentNouveau[] }> {
   const [equipes, groupes, users] = await Promise.all([lireEquipes(db), lireGroupes(db), db.collection("users").get()]);
   const restes = users.docs.filter((d) => {
     const x = d.data();
@@ -157,7 +167,20 @@ export async function recalculerDepuisOrganigramme(db: FirebaseFirestore.Firesto
       || ["remplitParRole", "publieParRole", "notifieParRole", "sousEquipes", "referentSous", "lieuxLouange", "lieuxRegie", "joue"].some((k) => liste(k).length > 0);
   }).map((d) => d.id);
   const uids = [...equipes.flatMap((e) => e.membres.map((m) => m.uid)), ...groupes.flatMap(comptesCites), ...restes];
-  return (await recalculerRattachement(db, uids, equipes, groupes)).maj;
+  const cites = new Set(uids);
+  const nouveaux = users.docs.filter((d) => cites.has(d.id)).flatMap((d) => {
+    const x = d.data();
+    const liste = (k: string) => (Array.isArray(x[k]) ? (x[k] as string[]) : []);
+    const { listes } = recopieDuCompte(d.id, x, equipes, groupes);
+    // Les comités viennent de groupes/{id}, dont président et VP ne s'écrivent que par un admin.
+    const equipesNouvelles = listes.referentDe.filter((id) => !COMITES.includes(id) && !liste("referentDe").includes(id));
+    const sousNouvelles = listes.referentSous.filter((id) => !liste("referentSous").includes(id)).map((id) => `louange:${id}`);
+    const nom = [x.firstName, x.lastName].filter(Boolean).join(" ") || String(x.planningName ?? d.id);
+    return [...equipesNouvelles, ...sousNouvelles].map((equipe) => ({ uid: d.id, nom, equipe }));
+  });
+  const aConfirmer = nouveaux.filter((r) => !confirmes.includes(cleReferent(r)));
+  if (aConfirmer.length) return { maj: 0, nouveaux };
+  return { maj: (await recalculerRattachement(db, uids, equipes, groupes)).maj, nouveaux: [] };
 }
 
 /** Les cinq documents groupes/{id} (lot 2), lus avec les défauts du modèle ; un document absent

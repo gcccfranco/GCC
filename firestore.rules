@@ -3,12 +3,9 @@ rules_version = '2';
 // Règles de sécurité Firestore — à publier dans la console Firebase :
 // https://console.firebase.google.com/project/gcclouange/firestore/rules
 //
-// Lot AO : ancien ∪ nouveau, compatible avec le code en ligne ; à publier à la main par Timothée.
-// (« Les accès viennent de l'organigramme », docs/spec-acces-organigramme.md, « Règles : ancien ∪ nouveau ».)
-// Chaque règle touchée accepte l'ancien droit (rôles du profil, cases cochées par un admin) OU le nouveau (ce que le
-// serveur recopie de l'organigramme sur le profil : `dansEquipes`, `referentDe`, `sousEquipes`, `referentSous`,
-// `lieuxLouange`, `lieuxRegie`, `joue`) : jamais l'un sans l'autre, pour que `main`, qui tourne en ligne dans
-// l'ancien mode, garde tous ses gestes. Une dernière passe retirera l'ancien côté le jour où il disparaît (AO-F).
+// Lot AO (« Les accès viennent de l'organigramme », docs/spec-acces-organigramme.md) : les droits viennent de ce que le
+// serveur recopie de l'organigramme sur le profil (`dansEquipes`, `referentDe`, `sousEquipes`, `referentSous`,
+// `lieuxLouange`, `lieuxRegie`, `joue`). À publier à la main par Timothée.
 //
 // Lot RS (« les droits de gestion viennent d'une liste Responsabilités », docs/spec-responsabilites.md) : les droits de
 // gestion (plannings, Comité Orga) se lisent dans `users/{uid}.responsabilites` (`planning:<x>`, `orga`), écrite par les
@@ -17,6 +14,9 @@ rules_version = '2';
 // Lot RS, RS-D : l'ancien côté est retiré (cases `coordination` et `plannings`, `remplitParRole`, `referentDe` louange /
 // edd / regie, `dansEquipes` orga, droit `annonces` et sections par l'organigramme, condition Régie par colonnes) ; à publier
 // APRÈS la mise en ligne du lot RS sur main.
+// Lot 3 des corrections d'audit (docs/spec-corrections-audit-lot-3.md, 30/12/2026) : la passe annoncée par le lot AO est
+// faite ; `equipes` et `serviceRoles` du profil n'ouvrent plus rien ici, l'organigramme seul compte. À publier APRÈS avoir
+// vérifié que chacun est placé dans l'organigramme.
 //
 // Modèle d'accès :
 // - Setlists : lecture réservée aux connectés (le filtrage par service se fait côté client) ;
@@ -27,18 +27,17 @@ rules_version = '2';
 //   modifie, même privée ; elle ne la supprime pas et ne change ni `editeurs`, ni
 //   `rolesPartage`, ni `isPrivate`.
 //   Exception : le lien de présentation (presentationUrl) peut aussi être posé par
-//   la régie inscrite au planning ce jour-là — via /api/setlist/presentation
-//   (Firebase Admin, qui lit le planning), jamais par le client. Aucune règle ici.
+//   la Régie de ce lieu dans l'organigramme (`lieuxRegie`) — via /api/setlist/presentation
+//   (Firebase Admin), jamais par le client. Aucune règle ici.
 //   Historique (setlists/{id}/history) : lu par les connectés, écrit par qui peut
 //   modifier la setlist, chacun sur ses propres entrées.
 //   Lot AO : une setlist PUBLIQUE ne se crée que dans une catégorie ouverte à son auteur (peutCreerSetlistDans :
-//   rôle de `serviceRoles`, ou lieu de Louange / groupe / classe de l'EDD de l'organigramme) ; une setlist privée
+//   lieu de Louange / groupe / classe de l'EDD de l'organigramme, ou planning géré) ; une setlist privée
 //   (copie, brouillon perso) reste libre ; un admin crée partout. Elle ne devient pas publique, ni ne change de
 //   catégorie, vers une catégorie fermée à son propriétaire (« privée puis publique »).
 // - Profils (users/{uid}) : chacun crée le sien à l'inscription ; une fois créé,
 //   seuls les admins peuvent le modifier. Lot AO : les champs que le serveur recopie de l'organigramme
-//   (sous-équipes, lieux, instruments) sont refusés à la création, comme `dansEquipes` ; `serviceRoles` reste permis
-//   (l'inscription en ligne l'écrit encore).
+//   (sous-équipes, lieux, instruments) sont refusés à la création, comme `dansEquipes` ; `serviceRoles` aussi.
 // - Évènements (evenements/{id}, lot 6) : « pour = eglise » public, le reste
 //   pour les connectés ; inscriptions lues par les connectés, écrites par le
 //   serveur seulement ; invités nommés d'un membre (lot BA) lus par lui et par qui gère.
@@ -49,25 +48,21 @@ rules_version = '2';
 //   ajoutés par les personnes de la réunion ; ordre et « traité » par
 //   l'organisateur et les admins ; retirés par l'auteur, l'organisateur, un admin.
 // - Programmes de scène (programmes/{id}, lot 3 bis) : lus par les connectés ;
-//   écrits par la coordination (admins et Comité Orga par `responsabilites` ; lot RS, RS-D). Créneaux
-//   (programmes/{id}/creneaux) : tout connecté en pose un à son nom — depuis le
-//   lot U1, dans une saison ouverte et pour les groupes permis (reservable()) ;
-//   auteur + coordination le modifient ou le retirent.
+//   écrits par la coordination (admins et Comité Orga par `responsabilites` ; lot RS, RS-D). Anciens créneaux
+//   (programmes/{id}/creneaux) : plus rien ne les écrit, admins seuls.
 // - Réservations de salles (reservations/{id}, chantier AR, lot 3) : lues par les connectés ; tout connecté
 //   réserve à son nom ; auteur + coordination les modifient ou les retirent. Lot 5 : un créneau de fête en est une
 //   (`fete`), soumise à reservable() comme les anciens créneaux, qui restent tels quels (plus rien ne les écrit).
 // - Organigramme (equipes/{id}, lot 16) : lu par les connectés ; écrit par les
-//   admins et par les comptes portant le droit `equipes` (lot AO : aussi les membres d'Orga, le référent de l'équipe,
-//   et, pour Louange, un référent de sous-équipe). Le rattachement qui en
-//   découle (users/{uid}.dansEquipes et referentDe) reste écrit par le serveur seul.
+//   admins, les membres d'Orga, le référent de l'équipe et, pour Louange, un référent de sous-équipe ; supprimé
+//   par les admins seuls. Le rattachement qui en
+//   découle (users/{uid}.dansEquipes et referentDe) reste écrit par le serveur seul, et les référents se
+//   nomment par les admins seuls (lot RS, Q16 : vérifié par le serveur à la recopie, les règles ne lisent pas la liste).
 // - config/app : état des inscriptions (registrationOpen), lisible publiquement,
 //   modifiable par les admins depuis la page /admin.
 // - Plannings remplis dans l'app (plannings/{key}/dimanches, lot 17) : lus
-//   publiquement (pages planning consultées sans compte) ; écrits par les
-//   admins et par les profils dont `plannings` porte la clé du planning, ou `remplitParRole`
-//   (rôle d'un groupe, recopié par le serveur, lot 2, docs/spec-organigrammes-groupes.md). Lot AO : aussi, par
-//   l'organigramme, le référent Louange (les plannings du culte), le référent EDD (les trois classes), Orga (la Table) ;
-//   le référent Régie ne change que les colonnes Sono, Sono Live, PPT du culte.
+//   publiquement (pages planning consultées sans compte) ; écrits par les admins et par le gestionnaire du
+//   planning (`planning:<x>` dans `responsabilites`, lot RS), toute la grille ; ni les référents, ni Orga.
 // - Organigrammes des groupes (groupes/{g}, lot 2) : lus par les connectés ; tenus par les admins
 //   et par le président et les VP du groupe ; président, VP et plafond des VP : admins seuls.
 //
@@ -229,34 +224,22 @@ service cloud.firestore {
       allow read: if signedIn() && estDeLEquipe(resource.data.equipe);
     }
 
+    // Anciennes annonces : aucun écran ne les lit ni ne les écrit plus (30/12/2026).
     match /annonces/{id} {
       allow read: if signedIn();
-      // Publication : admins + membres dont le profil liste la section dans `annonces`
-      allow create: if signedIn() && (
-        isAdmin()
-        || (hasProfile()
-            && request.resource.data.section in profile().get('annonces', [])
-            && request.resource.data.authorId == request.auth.uid)
-      );
-      // Modification/suppression : auteur + admins
-      allow update, delete: if signedIn() && (
-        isAdmin() || resource.data.authorId == request.auth.uid
-      );
+      allow write: if isAdmin();
     }
 
     // Organigramme (lot 16, docs/spec-organigramme.md). Lu par tout membre
-    // connecté (l'écran est nominatif : rien sans compte) ; écrit par les admins
-    // et par les comptes à qui un admin a donné le droit `equipes` sur leur
-    // profil (D4, rouverte par Timothée le 18/09/2026 : « pouvoir donner la
-    // possibilité à certains de modifier tout l'organigramme »).
+    // connecté (l'écran est nominatif : rien sans compte) ; écrit par les admins,
+    // les membres d'Orga et les référents.
     // `users/{uid}.dansEquipes` n'est PAS ouvert pour autant : placer quelqu'un dans
     // une équipe passe par /api/equipes/rattachement (Admin SDK, qui revérifie ce même
     // droit) — `allow update` sur users/{uid} reste aux admins.
     // Miroir client : canVoirEquipes / canEditerEquipes (src/lib/access.ts).
-    // Lot AO : ancien ∪ nouveau — aussi les membres d'Orga (« coordination générale », `dansEquipes` recopié par le serveur).
+    // Lot AO : les membres d'Orga (« coordination générale », `dansEquipes` recopié par le serveur).
     function isEquipier() {
-      return isAdmin() || (hasProfile() && (profile().get('equipes', false) == true
-                                            || 'orga' in profile().get('dansEquipes', [])));
+      return isAdmin() || (hasProfile() && 'orga' in profile().get('dansEquipes', []));
     }
 
     // Lot AO : le référent d'une équipe tient son équipe (`referentDe` ∋ id) ; pour Louange, un référent de
@@ -270,20 +253,20 @@ service cloud.firestore {
 
     match /equipes/{id} {
       allow read: if signedIn();
-      allow create, update, delete: if signedIn() && (isEquipier() || peutEcrireEquipe(id));
+      allow create, update: if signedIn() && (isEquipier() || peutEcrireEquipe(id));
+      // Aucun écran ne supprime une équipe.
+      allow delete: if isAdmin();
     }
 
     // Équipes (lot 1 du chantier « équipes et groupes », docs/spec-equipes-sans-poles.md) : est d'une
     // équipe qui y figure (`dansEquipes`, recopié par le serveur) ; « louange » aussi à toute personne
-    // qui a un rôle de service, une clé de `serviceRoles` suffit (décisions 5 et 42), ou un groupe
-    // (champ `groupe` non vide, recopié par le serveur, lot 2, OG38). En est référent
+    // qui a un groupe (champ `groupe` non vide, recopié par le serveur, lot 2, OG38). En est référent
     // qui y est référent (`referentDe`, recopié par le serveur). Les admins sont des deux partout.
     // Miroir : estDeLEquipe / estReferentDe (src/lib/access.ts).
     function estDeLEquipe(equipe) {
       return isAdmin() || (hasProfile() && (
         equipe in profile().get('dansEquipes', [])
-        || (equipe == 'louange' && (profile().get('serviceRoles', {}).size() > 0
-                                    || profile().get('groupe', '') != ''))));
+        || (equipe == 'louange' && profile().get('groupe', '') != '')));
     }
     function estReferentDe(equipe) {
       return isAdmin() || (hasProfile() && equipe in profile().get('referentDe', []));
@@ -372,12 +355,8 @@ service cloud.firestore {
 
       match /creneaux/{cid} {
         allow read: if signedIn();
-        allow create: if signedIn() && request.resource.data.auteurUid == request.auth.uid
-          && (isCoordination() || gereUnPlanning() || reservable(id, request.resource.data.qui));
-        allow update: if signedIn() && (isCoordination()
-          || (resource.data.auteurUid == request.auth.uid
-              && (gereUnPlanning() || reservable(id, request.resource.data.qui))));
-        allow delete: if signedIn() && (isCoordination() || resource.data.auteurUid == request.auth.uid);
+        // Un créneau est une réservation de la Scène (reservations/{id}, lot 5) : plus rien n'écrit ici.
+        allow write: if isAdmin();
       }
     }
 
@@ -560,10 +539,15 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // L'équipe d'une setlist : 30 personnes au plus. Miroir : EQUIPE_MAX (src/lib/setlist/partage.ts).
+    function equipeBornee() {
+      return request.resource.data.get('editeurs', []).size() <= 30;
+    }
+
     match /setlists/{id} {
       allow read: if signedIn();
-      // Création : le créateur doit se déclarer propriétaire (ownerId = uid)
-      allow create: if signedIn()
+      // Création : le créateur doit se déclarer propriétaire (ownerId = uid) et avoir complété son profil.
+      allow create: if signedIn() && (hasProfile() || isAdmin()) && equipeBornee()
         && request.resource.data.get('ownerId', null) == request.auth.uid
         // Une setlist de fête naît de /api/fetes/saisir (Admin SDK), jamais d'un navigateur
         // (docs/spec-chants-fetes.md, « Droits en double »).
@@ -598,7 +582,8 @@ service cloud.firestore {
               && request.resource.data.get('isPrivate', false) == resource.data.get('isPrivate', false))
           || peutCreerSetlistDans(request.resource.data.get('category', ''))
         )
-        // L'équipe : seuls le propriétaire et les admins la changent.
+        // L'équipe : seuls le propriétaire et les admins la changent, et jamais au-delà de la borne.
+        && (request.resource.data.get('editeurs', []) == resource.data.get('editeurs', []) || equipeBornee())
         && (
           resource.data.get('ownerId', '') == request.auth.uid
           || isAdmin()
@@ -662,20 +647,15 @@ service cloud.firestore {
       }
     }
 
-    // Lot AO : où l'on crée une setlist publique, ancien ∪ nouveau. Ancien (miroir de categoryLevel ≥ create) : la
-    // clé de `serviceRoles` avec un rôle chanteur / musicien / présidence, ou, pour un groupe (Paix, Fidélité,
-    // Bonté) ou une classe de l'EDD, la seule présence de la clé. Nouveau (miroir de categoriesCreables,
+    // Lot AO : où l'on crée une setlist publique (miroir de categoriesCreables,
     // src/lib/acces/organigramme.ts) : membre de Louange et la catégorie est dans `lieuxLouange` ; la catégorie du
     // `groupe` (id « paix », « fidelite », « bonte ») ; membre d'`edd` et une des trois classes. La Régie (lieuxRegie)
     // n'y crée pas : lecture seule.
-    // Lot RS : ancien ∪ nouveau — le gestionnaire d'un planning crée dans les catégories de son service (miroir de
+    // Lot RS : le gestionnaire d'un planning crée dans les catégories de son service (miroir de
     // categoriesDesPlannings, src/lib/acces/responsabilites.ts).
     function peutCreerSetlistDans(category) {
       return hasProfile() && (
-        profile().get('serviceRoles', {}).get(category, []).hasAny(['chanteur', 'musicien', 'presidence'])
-        || (category in ['Groupe Paix', 'Groupe Fidélité', 'Groupe Bonté', '中班', '大班', '高班']
-            && category in profile().get('serviceRoles', {}))
-        || ('louange' in profile().get('dansEquipes', []) && category in profile().get('lieuxLouange', []))
+        ('louange' in profile().get('dansEquipes', []) && category in profile().get('lieuxLouange', []))
         || (category == 'Groupe Paix' && profile().get('groupe', '') == 'paix')
         || (category == 'Groupe Fidélité' && profile().get('groupe', '') == 'fidelite')
         || (category == 'Groupe Bonté' && profile().get('groupe', '') == 'bonte')

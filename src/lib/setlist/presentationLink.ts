@@ -1,4 +1,4 @@
-import { normalizeName, type Servant } from "@/lib/planning/names";
+import { normalizeName } from "@/lib/planning/names";
 import type { NotifLang } from "@/types/user";
 
 // Lien de la présentation (PPT) rangé dans la setlist par la régie.
@@ -13,29 +13,6 @@ export function parsePresentationUrl(raw: string): string | null {
   } catch {
     return null;
   }
-}
-
-/** La personne (nom de planning de son profil) est-elle inscrite à la régie
- *  (Sono, PPT ; Campus : régie de la séance) pour le service de cette setlist ?
- *  `servants` = servantsForDate(planning, date de la setlist). Serveur : seul
- *  lui lit le planning, les règles Firestore ne le peuvent pas. */
-export function isOnDutyRegie(
-  servants: Servant[],
-  setlist: { category: string; leader?: string | null; moment?: "matin" | "soir" },
-  planningName: string,
-): boolean {
-  const me = normalizeName(planningName);
-  if (!me) return false;
-  return servants.some(
-    (s) =>
-      s.serviceRole === "regie" &&
-      s.category === setlist.category &&
-      normalizeName(s.name) === me &&
-      // Campus : matin et soir d'un même jour ont chacun leur régie (même
-      // départage que la notification « setlist prête »).
-      (setlist.category !== "Campus" ||
-        (setlist.moment ? s.moment === setlist.moment : normalizeName(s.leader) === normalizeName(setlist.leader ?? ""))),
-  );
 }
 
 /** Comptes à prévenir quand le lien est posé ou remplacé : tous ceux dont le

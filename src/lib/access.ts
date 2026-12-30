@@ -223,8 +223,8 @@ export function peutPlacerMembre(
   return isAdminUser(user) || (backOffice ? org.peutPlacerMembre(profile, equipeId, sousEquipes) : profile?.equipes === true);
 }
 
-/** Changer les référents d'une équipe (lot AO, B3) : Orga, le référent Louange pour Louange et ses sous-équipes,
- *  les admins — ni un référent de sous-équipe, ni celui d'une autre équipe. Ancien mode : comme tenir l'organigramme. */
+/** Changer les référents d'une équipe. Lot RS (Q16) : les admins seuls. Ancien mode : comme tenir l'organigramme.
+ *  Miroir : le serveur, à la recopie (`appelantPeut`, src/lib/equipes/serveur.ts) ; les règles ne lisent pas la liste. */
 export function peutChangerReferents(
   user: AuthUser | null, profile: ProfilTenir | null, equipeId: string, backOffice: boolean = BACK_OFFICE
 ): boolean {
@@ -531,7 +531,7 @@ export function peutOrdonnerSujets(user: AuthUser | null, e: EvenementDroits): b
  *  Lot AO (`backOffice`) : plus de case `plannings`. Lot RS (Q5, Q10) : le gestionnaire du planning (`planning:<x>`,
  *  `colonnesRemplies` de l'organigramme) remplit toute sa grille ; ni les référents, ni les rôles de groupe, ni Orga
  *  ne remplissent plus ; un planning sans gestionnaire n'est rempli que par les admins.
- *  Miroir serveur : plannings/{key}/dimanches dans firestore.rules (ancien ∪ nouveau, tranche AO-C). */
+ *  Miroir serveur : plannings/{key}/dimanches dans firestore.rules (peutEcrirePlanning). */
 export function canEditPlanning(
   user: { email?: string | null } | null,
   profile: ({ plannings?: string[] } & ProfilOrganigramme) | null,
@@ -779,10 +779,9 @@ export function canSeeSetlist(
     d.date === setlist.date && d.categorie === setlist.category && (!d.moment || !setlist.moment || d.moment === setlist.moment));
 }
 
-/** Lien de la présentation (PPT) : qui peut modifier la setlist, plus la régie
- *  inscrite au planning ce jour-là. `regie` = régie de service (serveur, qui lit
- *  le planning) ou, côté client, simple rôle régie dans la catégorie pour
- *  afficher le bouton — le serveur tranche. Miroir : /api/setlist/presentation
+/** Lien de la présentation (PPT) : qui peut modifier la setlist, plus la Régie
+ *  de ce lieu dans l'organigramme : `regie` = `estRegieDeLaSetlist`, côté serveur comme côté
+ *  client. Un nom inscrit au planning ne suffit pas (30/12/2026). Miroir : /api/setlist/presentation
  *  (écriture Admin, firestore.rules inchangé). */
 export function canSetPresentationLink(
   user: AuthUser,
@@ -876,7 +875,7 @@ export function estRegieDeFete(
   return !!setlist.fete && !!profile?.dansEquipes?.includes("regie");
 }
 
-/** Régie de la setlist, côté client (affichage). Lot AO (interrupteur ouvert seulement) : « Où il sert » à la
+/** Régie de la setlist (affichage et /api/setlist/presentation). Lot AO (interrupteur ouvert seulement) : « Où il sert » à la
  *  Régie (`lieuxRegie`) au lieu du rôle `regie` du profil. Fête : TEAM RÉGIE (`estRegieDeFete`). */
 export function estRegieDeLaSetlist(
   profile: UserProfile | null,

@@ -101,6 +101,26 @@ test.describe("T5 : Équipes › Organigramme", () => {
     expect(envois).toEqual([{ tous: true }]);
   });
 
+  test("« Recalculer » : des référents nouveaux se lisent et se confirment avant toute écriture", async ({ page }) => {
+    const envois: unknown[] = [];
+    await page.route("**/api/equipes/rattachement", (route) => {
+      const corps = route.request().postDataJSON() as { confirmes?: string[] };
+      envois.push(corps);
+      const json = corps.confirmes ? { ok: true, maj: 2, nouveaux: [] } : { ok: true, maj: 0, nouveaux: [{ uid: "u-1", nom: "Elsa N.", equipe: "da" }, { uid: "u-2", nom: "Tom R.", equipe: "louange:choristes" }] };
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(json) });
+    });
+    await ouvrir(page, "/back-office/equipes");
+    const lancer = async () => { await enTete(page).getByRole("button", { name: "Recalculer depuis l'organigramme" }).click(); await repondreDansLeSite(page, "Recalculer"); };
+    await lancer();
+    await expect(fenetreDuSite(page)).toContainText("Elsa N. (DA), Tom R. (Choristes)");
+    await repondreDansLeSite(page, "Annuler");
+    expect(envois).toEqual([{ tous: true }]);
+    await lancer();
+    await repondreDansLeSite(page, "Confirmer et recalculer");
+    await expect(enTete(page).getByText("2 profils mis à jour.")).toBeVisible();
+    expect(envois.at(-1)).toEqual({ tous: true, confirmes: ["u-1|da", "u-2|louange:choristes"] });
+  });
+
   test("le sous-titre porte l'année en cours", async ({ page }) => {
     await ouvrir(page, "/back-office/equipes", DOCS, ADMIN, new Date("2027-02-01T10:00:00"));
     await expect(enTete(page)).toContainText("Organigramme GCC Franco 2027");

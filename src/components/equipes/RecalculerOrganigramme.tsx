@@ -21,19 +21,37 @@ export function useRecalculOrganigramme() {
   const [etat, setEtat] = useState<"busy" | number | null>(null);
   const [erreur, setErreur] = useState("");
 
+  const nomEquipe = (id: string) => id.startsWith("louange:")
+    ? t(`acces.sousEquipe.${id.slice("louange:".length)}`) : t(`equipes.court.${id}`, { defaultValue: id });
+
+  async function demander(confirmes: string[]) {
+    const res = await fetch("/api/equipes/rattachement", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(await authHeader()) },
+      body: JSON.stringify(confirmes.length ? { tous: true, confirmes } : { tous: true }),
+    });
+    viderCacheProfils(); // même en cas d'échec : le serveur a pu écrire (lot LF)
+    const json = (await res.json().catch(() => ({}))) as { maj?: number; nouveaux?: { uid: string; nom: string; equipe: string }[]; error?: string };
+    if (!res.ok) throw new Error(json.error ?? `Erreur ${res.status}`);
+    return json;
+  }
+
   async function recalculer() {
     if (!(await confirmer({ titre: t("equipes.recalcul.question"), texte: t("equipes.recalcul.aide"), action: t("equipes.recalcul.action") }))) return;
     setEtat("busy");
     setErreur("");
     try {
-      const res = await fetch("/api/equipes/rattachement", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(await authHeader()) },
-        body: JSON.stringify({ tous: true }),
-      });
-      viderCacheProfils(); // même en cas d'échec : le serveur a pu écrire (lot LF)
-      const json = (await res.json().catch(() => ({}))) as { maj?: number; error?: string };
-      if (!res.ok) throw new Error(json.error ?? `Erreur ${res.status}`);
+      let json = await demander([]);
+      // Des référents nouveaux : rien n'est écrit tant que l'admin ne les a pas lus et confirmés.
+      if (json.nouveaux?.length) {
+        const qui = json.nouveaux.map((r) => `${r.nom} (${nomEquipe(r.equipe)})`).join(", ");
+        if (!(await confirmer({
+          titre: t("equipes.recalcul.referents", { count: json.nouveaux.length }), texte: t("equipes.recalcul.referentsTexte", { qui }),
+          action: t("equipes.recalcul.referentsAction"),
+        }))) { setEtat(null); return; }
+        json = await demander(json.nouveaux.map((r) => `${r.uid}|${r.equipe}`));
+        if (json.nouveaux?.length) throw new Error(t("equipes.recalcul.change"));
+      }
       setEtat(json.maj ?? 0);
     } catch (e) {
       setErreur(e instanceof Error ? e.message : t("equipes.recalcul.erreur"));

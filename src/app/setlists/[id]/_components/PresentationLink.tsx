@@ -10,7 +10,7 @@ import { compter } from "@/lib/usage";
 import { parsePresentationUrl } from "@/lib/setlist/presentationLink";
 
 /** Lien de la présentation (PPT) de la setlist : ouvert par tous, ajouté ou
- *  changé par la régie du jour et ceux qui modifient la setlist (le serveur
+ *  changé par la Régie de ce lieu (organigramme) et ceux qui modifient la setlist (le serveur
  *  vérifie). Voir docs/spec-regie.md. */
 export function PresentationLink({
   setlistId,

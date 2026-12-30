@@ -50,10 +50,11 @@ function bloc(debut: string): string {
 
 const sansEspaces = (t: string) => t.replace(/\s+/g, " ");
 
-test.describe("les règles : lot AO, ancien ∪ nouveau", () => {
+test.describe("les règles : lot AO, l'organigramme", () => {
   test("les règles : la phrase du lot, en tête du fichier", () => {
     const tete = regles.slice(0, regles.indexOf("service cloud.firestore"));
-    expect(tete).toContain("Lot AO : ancien ∪ nouveau, compatible avec le code en ligne ; à publier à la main par Timothée");
+    expect(tete).toContain("Lot AO (« Les accès viennent de l'organigramme »");
+    expect(tete).toContain("`equipes` et `serviceRoles` du profil n'ouvrent plus rien ici");
   });
 
   test("les règles : users create refuse les champs de l'organigramme et serviceRoles", () => {
@@ -80,15 +81,16 @@ test.describe("les règles : lot AO, ancien ∪ nouveau", () => {
     expect(f).not.toContain("referentSous");
   });
 
-  test("les règles : equipes/{id} = droit Équipes ∪ Orga ∪ référent de l'équipe ∪ référent de sous-équipe pour Louange", () => {
+  test("les règles : equipes/{id} = Orga ∪ référent de l'équipe ∪ référent de sous-équipe pour Louange", () => {
     const equipier = sansEspaces(fonction("isEquipier"));
-    expect(equipier).toContain("profile().get('equipes', false) == true");
+    expect(equipier).not.toContain("'equipes'");
     expect(equipier).toContain("'orga' in profile().get('dansEquipes', [])");
     const ecrire = sansEspaces(fonction("peutEcrireEquipe"));
     expect(ecrire).toContain("id in profile().get('referentDe', [])");
     expect(ecrire).toContain("id == 'louange' && profile().get('referentSous', []).size() > 0");
     const match = sansEspaces(bloc("match /equipes/{id}"));
-    expect(match).toContain("allow create, update, delete: if signedIn() && (isEquipier() || peutEcrireEquipe(id))");
+    expect(match).toContain("allow create, update: if signedIn() && (isEquipier() || peutEcrireEquipe(id))");
+    expect(match).toContain("allow delete: if isAdmin()");
     // Le choix de confiance est dit dans le fichier.
     expect(regles).toContain("la limite « sa sous-équipe seulement » est côté navigateur");
   });
@@ -118,12 +120,10 @@ test.describe("les règles : lot AO, ancien ∪ nouveau", () => {
     expect(create).toContain("request.resource.data.get('isPrivate', false) == true || isAdmin() || peutCreerSetlistDans(request.resource.data.get('category', ''))");
   });
 
-  test("les règles : peutCreerSetlistDans = serviceRoles d'avant ∪ lieux de Louange ∪ groupe ∪ EDD", () => {
+  test("les règles : peutCreerSetlistDans = lieux de Louange ∪ groupe ∪ EDD", () => {
     const f = sansEspaces(fonction("peutCreerSetlistDans"));
-    // Ancien : miroir de categoryLevel ≥ create.
-    expect(f).toContain("profile().get('serviceRoles', {}).get(category, []).hasAny(['chanteur', 'musicien', 'presidence'])");
-    expect(f).toContain("category in ['Groupe Paix', 'Groupe Fidélité', 'Groupe Bonté', '中班', '大班', '高班'] && category in profile().get('serviceRoles', {})");
-    // Nouveau : miroir de categoriesCreables.
+    expect(f).not.toContain("serviceRoles");
+    // Miroir de categoriesCreables.
     expect(f).toContain("'louange' in profile().get('dansEquipes', []) && category in profile().get('lieuxLouange', [])");
     for (const [cat, id] of [["Groupe Paix", "paix"], ["Groupe Fidélité", "fidelite"], ["Groupe Bonté", "bonte"]]) {
       expect(f).toContain(`category == '${cat}' && profile().get('groupe', '') == '${id}'`);
@@ -146,12 +146,13 @@ test.describe("les règles : lot AO, ancien ∪ nouveau", () => {
     expect(update).toContain("hasAny(['supprimeeLe', 'supprimeePar'])");
   });
 
-  test("les règles : ce qui n'est pas du lot AO n'a pas bougé (estDeLEquipe, tientGroupe, annonces, programmes)", () => {
+  test("les règles : estDeLEquipe, tientGroupe, programmes ; annonces et anciens créneaux aux admins seuls", () => {
     const estDe = sansEspaces(fonction("estDeLEquipe"));
-    expect(estDe).toContain("profile().get('serviceRoles', {}).size() > 0");
+    expect(estDe).not.toContain("serviceRoles");
     expect(estDe).toContain("profile().get('groupe', '') != ''");
     expect(sansEspaces(fonction("tientGroupe"))).toContain("('comite-' + g) in profile().get('referentDe', [])");
-    expect(sansEspaces(bloc("match /annonces/{id}"))).toContain("request.resource.data.section in profile().get('annonces', [])");
+    expect(sansEspaces(bloc("match /annonces/{id}"))).toContain("allow write: if isAdmin()");
+    expect(sansEspaces(bloc("match /creneaux/{cid}"))).toContain("allow write: if isAdmin()");
     expect(sansEspaces(bloc("match /programmes/{id}"))).toContain("allow create, update, delete: if isCoordination()");
   });
 });
@@ -262,9 +263,22 @@ test.describe("le serveur : recopie, droit de tenir l'organigramme, audiences (b
       { "u-ghost": { lieuxRegie: ["Campus"], joue: ["piano"], sousEquipes: ["musiciens"] }, "u-aline": {}, "u-propre": { dansEquipes: [] } },
       { louange: equipeLouange },
     );
-    expect(await recalculerDepuisOrganigramme(db)).toBe(2);
+    expect(await recalculerDepuisOrganigramme(db)).toEqual({ maj: 2, nouveaux: [] });
     expect(users["u-ghost"]).toMatchObject({ lieuxRegie: [], joue: [], sousEquipes: [] });
     expect(users["u-aline"]).toMatchObject({ lieuxLouange: ["Campus"] });
+  });
+
+  test("recalculerDepuisOrganigramme : un référent nouveau est nommé d'abord, rien ne s'écrit sans sa confirmation", async () => {
+    const { db, ecrits, users } = fausseBase(
+      { "u-aline": { firstName: "Aline" }, "u-bruno": { referentDe: ["da"], dansEquipes: ["da"] } },
+      { da: { membres: [{ uid: "u-aline", nom: "Aline", referent: true }, { uid: "u-bruno", nom: "Bruno", referent: true }] } },
+    );
+    const nouveaux = [{ uid: "u-aline", nom: "Aline", equipe: "da" }];
+    expect(await recalculerDepuisOrganigramme(db)).toEqual({ maj: 0, nouveaux });
+    expect(await recalculerDepuisOrganigramme(db, ["u-aline|regie"]), "une autre équipe ne vaut pas").toEqual({ maj: 0, nouveaux });
+    expect(ecrits).toEqual([]);
+    expect(await recalculerDepuisOrganigramme(db, ["u-aline|da"])).toEqual({ maj: 1, nouveaux: [] });
+    expect(users["u-aline"]).toMatchObject({ referentDe: ["da"] });
   });
 
   test("exigerDroitEquipes : nouveau mode, quiconque tient quelque chose ; ancien mode, comme avant", async () => {
@@ -416,7 +430,7 @@ test.describe("les règles : lot RS, la liste Responsabilités s'ajoute à l'anc
     const tete = regles.slice(0, regles.indexOf("service cloud.firestore"));
     expect(tete).toContain("Lot RS");
     expect(tete).toContain("Lot RS, RS-D : l'ancien côté est retiré");
-    expect(tete).toContain("Lot AO : ancien ∪ nouveau, compatible avec le code en ligne");
+    expect(tete).toContain("Lot AO (« Les accès viennent de l'organigramme »");
   });
 
   test("responsabilites() et gerePlanning(key) : la table en dur est celle de RESPONSABILITES_PLANNING", () => {
@@ -487,19 +501,7 @@ test.describe("les règles : lot RS, la liste Responsabilités s'ajoute à l'anc
     expect(plannings).toContain("allow create: if peutEcrirePlanning(key) && request.resource.data.authorUid == request.auth.uid;");
   });
 
-  test("créneaux de scène : create = coordination ∪ gestionnaire ∪ reservable ; update de l'auteur idem", () => {
-    const creneaux = sansEspaces(bloc("match /creneaux/{cid}"));
-    const create = creneaux.slice(creneaux.indexOf("allow create"), creneaux.indexOf("allow update"));
-    expect(create).toContain("request.resource.data.auteurUid == request.auth.uid");
-    expect(create).toContain("isCoordination() || gereUnPlanning() || reservable(id, request.resource.data.qui)");
-    const update = creneaux.slice(creneaux.indexOf("allow update"), creneaux.indexOf("allow delete"));
-    expect(update).toContain("isCoordination()");
-    expect(update).toContain("resource.data.auteurUid == request.auth.uid && (gereUnPlanning() || reservable(id, request.resource.data.qui))");
-    // La suppression n'a pas bougé.
-    expect(creneaux).toContain("allow delete: if signedIn() && (isCoordination() || resource.data.auteurUid == request.auth.uid)");
-  });
-
-  test("peutCreerSetlistDans : une condition par service gestionnaire, et toutes les anciennes", () => {
+  test("peutCreerSetlistDans : une condition par service gestionnaire, et l'organigramme", () => {
     const f = sansEspaces(fonction("peutCreerSetlistDans"));
     for (const [cat, cle] of [
       ["Culte Francophone", "planning:culte"], ["Intergroupe", "planning:intergroupe"], ["Interfranco", "planning:interfranco"],
@@ -510,8 +512,7 @@ test.describe("les règles : lot RS, la liste Responsabilités s'ajoute à l'anc
     expect(f).toContain("category in ['中班', '大班', '高班'] && 'planning:edd' in responsabilites()");
     // Pas de catégorie pour la Table.
     expect(f).not.toContain("planning:table");
-    // L'ancien reste.
-    expect(f).toContain("profile().get('serviceRoles', {}).get(category, []).hasAny(['chanteur', 'musicien', 'presidence'])");
+    // L'organigramme.
     expect(f).toContain("'louange' in profile().get('dansEquipes', []) && category in profile().get('lieuxLouange', [])");
     expect(f).toContain("category == 'Groupe Paix' && profile().get('groupe', '') == 'paix'");
     expect(f).toContain("'edd' in profile().get('dansEquipes', []) && category in ['中班', '大班', '高班']");

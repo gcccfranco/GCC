@@ -16,7 +16,8 @@ export const dynamic = "force-dynamic";
 // cette route qui les repose, après avoir revérifié que l'appelant a bien le droit de tenir
 // l'organigramme. Elle n'écrit que ce que les équipes disent — l'appelant ne choisit que les
 // comptes à recalculer. `{ tous: true }` (bouton admin « Recalculer depuis l'organigramme »,
-// lot U6, R4) le fait pour tous les membres des équipes : admins seuls.
+// lot U6, R4) le fait pour tous les membres des équipes : admins seuls ; s'il ajoute des référents, la réponse les nomme
+// (`nouveaux`) sans rien écrire, et l'appel se refait avec `confirmes`.
 
 export async function POST(req: NextRequest) {
   // Back-office coupé (lot 18, docs/spec-mise-en-ligne.md) : la route n'existe pas en ligne.
@@ -25,10 +26,11 @@ export async function POST(req: NextRequest) {
     const user = await optionalUser(req);
     await exigerDroitEquipes(user);
     const raw = await req.json().catch(() => ({}));
-    const body = (raw && typeof raw === "object" ? raw : {}) as { tous?: unknown };
+    const body = (raw && typeof raw === "object" ? raw : {}) as { tous?: unknown; confirmes?: unknown };
     if (body.tous === true) {
       if (!isAdminEmail(user!.email)) throw new HttpError(403, "Réservé aux admins");
-      return NextResponse.json({ ok: true, maj: await recalculerDepuisOrganigramme(adminDb()) });
+      const confirmes = Array.isArray(body.confirmes) ? body.confirmes.filter((c): c is string => typeof c === "string").slice(0, 500) : [];
+      return NextResponse.json({ ok: true, ...(await recalculerDepuisOrganigramme(adminDb(), confirmes)) });
     }
     const uids = lireUidsRattachement(raw);
     const equipe = lireEquipeRattachement(raw);

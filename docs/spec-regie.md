@@ -42,16 +42,12 @@ depuis la setlist. Elle doit pouvoir :
 - Affiché dans l'en-tête de la setlist : bouton « Présentation », ouvert dans un
   nouvel onglet. **Visible par tout membre qui voit la setlist.**
 - Peuvent l'ajouter, le changer ou le retirer :
-  - la **régie inscrite au planning ce jour-là** (colonnes Sono et PPT ; Campus :
-    colonne régie de la séance) ;
+  - la **Régie de ce lieu dans l'organigramme** (« Où il sert », `lieuxRegie` ; Timothée, 30/12/2026 : un nom
+    inscrit au planning ne suffit plus) ;
   - ceux qui peuvent déjà modifier la setlist ;
   - les admins.
-- L'écriture passe par une route serveur (`POST /api/setlist/presentation`) :
-  elle seule peut lire le planning pour vérifier la régie du jour. La régie est
-  reconnue par le **nom de planning de son profil**.
-- Le bouton « Ajouter » s'affiche pour les membres qui ont le rôle régie dans la
-  catégorie ; le serveur tranche (message clair si la personne n'est pas de
-  service ce jour-là).
+- L'écriture passe par une route serveur (`POST /api/setlist/presentation`), avec la même règle que le bouton
+  (`estRegieDeLaSetlist`, `src/lib/access.ts`).
 - Ajouter le lien **ne compte pas comme une modification** de la setlist
   (`updatedAt` inchangé : pas de repère « setlist mise à jour »).
 - Dupliquer une setlist ne recopie pas le lien.

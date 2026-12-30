@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { ouvrirPartitions, ouvrirSommaire } from "./helpers/setlist";
-import { isOnDutyRegie, parsePresentationUrl } from "../src/lib/setlist/presentationLink";
-import type { Servant } from "../src/lib/planning/names";
+import { canSetPresentationLink, estRegieDeLaSetlist } from "../src/lib/access";
+import type { UserProfile } from "../src/types/user";
+import type { FSSetlist } from "../src/types/setList";
+import { parsePresentationUrl } from "../src/lib/setlist/presentationLink";
 import { cliquerMenuSetlist } from "./helpers/menuSetlist";
 
 // Chantier Régie (docs/spec-regie.md) : ce dont la régie se sert avant le
@@ -190,21 +192,15 @@ test.describe("lien de présentation", () => {
 });
 
 test.describe("régie de service (règle du serveur)", () => {
-  const servant = (over: Partial<Servant>): Servant =>
-    ({ name: "Test R.", category: "Culte Francophone", serviceRole: "regie", leader: "", ...over });
-  const culte = { date: "2026-09-14", category: "Culte Francophone", leader: "Présidence" };
-
-  test("la régie du jour est reconnue par son nom de planning (Sono ou PPT)", () => {
-    expect(isOnDutyRegie([servant({ name: "test r" })], culte, "Test R.")).toBe(true);
-    expect(isOnDutyRegie([servant({ serviceRole: "musicien" })], culte, "Test R."), "musicien").toBe(false);
-    expect(isOnDutyRegie([servant({ category: "Groupe Paix" })], culte, "Test R."), "autre service").toBe(false);
-    expect(isOnDutyRegie([servant({})], culte, ""), "profil sans nom de planning").toBe(false);
-  });
-
-  test("Campus : seulement la régie de la séance (matin ou soir)", () => {
-    const campus = { ...culte, category: "Campus", moment: "soir" as const };
-    expect(isOnDutyRegie([servant({ category: "Campus", moment: "soir" })], campus, "Test R.")).toBe(true);
-    expect(isOnDutyRegie([servant({ category: "Campus", moment: "matin" })], campus, "Test R.")).toBe(false);
+  test("la Régie de ce lieu dans l'organigramme pose le lien ; un nom de planning ne suffit pas (audit 84, 133)", () => {
+    const u = { uid: "u-r", email: "r@example.com" };
+    const culte = { id: "s", ownerId: "autre", date: "2026-09-14", category: "Culte Francophone", items: [] } as unknown as FSSetlist;
+    const de = (p: Record<string, unknown>) => ({ uid: "u-r", planningName: "Test R.", serviceRoles: {}, ...p }) as unknown as UserProfile;
+    const peut = (p: Record<string, unknown>, s = culte) => canSetPresentationLink(u, de(p), s, estRegieDeLaSetlist(de(p), s, true), true);
+    expect(peut({ lieuxRegie: ["Culte Francophone"] })).toBe(true);
+    expect(peut({ lieuxRegie: ["Campus"] }), "autre lieu").toBe(false);
+    expect(peut({}), "le nom de planning seul").toBe(false);
+    expect(peut({ lieuxRegie: ["Culte Francophone"] }, { ...culte, isPrivate: true }), "setlist privée").toBe(false);
   });
 
   test("seuls les liens https sont acceptés", () => {

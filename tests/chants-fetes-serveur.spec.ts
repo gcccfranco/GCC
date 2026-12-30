@@ -320,7 +320,9 @@ test.describe("CF-B · interrupteur et routes (CF24, CF15, CF27) — texte des s
     expect(garde).toBeGreaterThan(src.indexOf("const setlist ="));
     expect(garde).toBeLessThan(src.indexOf("canSetPresentationLink(user"));
     expect(garde).toBeLessThan(src.indexOf("ref.update"));
-    expect(src).toMatch(/setlist\.fete\s*\?\s*estRegieDeFete\(profile, setlist\)/);
+    // `estRegieDeLaSetlist` rend `estRegieDeFete` pour une fête (testé plus haut) ; aucun planning lu.
+    expect(src).toContain("estRegieDeLaSetlist(safeProfile, setlist)");
+    expect(src).not.toContain("loadPlanningData");
   });
 
   test("notify-setlist : une fête → 404 sans BACK_OFFICE, 400 avec, avant la catégorie, les sorties auto et le 403", () => {

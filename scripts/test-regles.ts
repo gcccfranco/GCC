@@ -122,3 +122,67 @@ test("cloche : la requête de l'app rend les miennes et celles pour tous, après
   assert.deepEqual(await requete("anna", requeteCloche("anna", Date.parse("2026-12-30T10:05:00Z"), 20)), { statut: 200, ids: ["mienne", "pour-tous"] });
   assert.deepEqual(await requete("anna", requeteCloche("anna", 0, 1)), { statut: 200, ids: ["pour-tous"] });
 });
+
+// ─── droits par l'organigramme (corrections d'audit, lot 3) ───────────────────
+
+const vrai = { booleanValue: true };
+const carte = (fields: Record<string, unknown>) => ({ mapValue: { fields } });
+const profil = (uid: string, fields: Record<string, unknown> = {}) => ecrire("owner", `/users/${uid}`, { email: texte(`${uid}@example.com`), ...fields });
+
+test("organigramme : Orga et les référents écrivent, l'ancienne case `equipes` non ; personne ne supprime", async () => {
+  const equipe = { nom: texte("x") };
+  await ecrire("owner", "/equipes/da", equipe);
+  await profil("anna", { equipes: vrai });
+  await profil("bruno", { dansEquipes: liste("orga") });
+  await profil("chloe", { dansEquipes: liste("da"), referentDe: liste("da") });
+  assert.equal(await ecrire("anna", "/equipes/da", equipe), 403);
+  assert.equal(await ecrire("bruno", "/equipes/da", equipe), 200);
+  assert.equal(await ecrire("chloe", "/equipes/da", equipe), 200);
+  assert.equal(await ecrire("chloe", "/equipes/regie", equipe), 403, "une autre équipe");
+  for (const qui of ["bruno", "chloe"]) assert.equal(await supprimer(qui, "/equipes/da"), 403);
+});
+
+const setlist = (uid: string, plus: Record<string, unknown> = {}) => ({ ownerId: texte(uid), category: texte("Campus"), ...plus });
+
+test("setlists : créées là où l'organigramme le permet, avec un profil", async () => {
+  await profil("anna", { serviceRoles: carte({ Campus: liste("musicien") }) });
+  await profil("bruno", { dansEquipes: liste("louange"), lieuxLouange: liste("Campus") });
+  await profil("chloe", { groupe: texte("paix") });
+  await profil("david", { responsabilites: liste("planning:campus") });
+  assert.equal(await ecrire("anna", "/setlists/a1", setlist("anna")), 403, "les anciens rôles n'ouvrent plus");
+  assert.equal(await ecrire("bruno", "/setlists/b1", setlist("bruno")), 200);
+  assert.equal(await ecrire("bruno", "/setlists/b2", setlist("bruno", { category: texte("Groupe Paix") })), 403);
+  assert.equal(await ecrire("chloe", "/setlists/c1", setlist("chloe", { category: texte("Groupe Paix") })), 200);
+  assert.equal(await ecrire("david", "/setlists/d1", setlist("david")), 200);
+  assert.equal(await ecrire("anna", "/setlists/a2", setlist("anna", { isPrivate: vrai })), 200, "une setlist privée reste libre");
+  assert.equal(await ecrire("eva", "/setlists/e1", setlist("eva", { isPrivate: vrai })), 403, "sans profil");
+});
+
+test("setlists : trente personnes au plus dans l'équipe", async () => {
+  const equipe = (n: number) => liste(...Array.from({ length: n }, (_, i) => `u${i}`));
+  await profil("anna");
+  const privee = (n: number, titre = "x") => setlist("anna", { isPrivate: vrai, title: texte(titre), editeurs: equipe(n) });
+  assert.equal(await ecrire("anna", "/setlists/s1", privee(31)), 403);
+  assert.equal(await ecrire("anna", "/setlists/s1", privee(30)), 200);
+  assert.equal(await ecrire("anna", "/setlists/s1", privee(31)), 403);
+  await ecrire("owner", "/setlists/s2", privee(31));
+  assert.equal(await ecrire("anna", "/setlists/s2", privee(31, "y")), 200, "une équipe plus grande d'avant ne bloque pas le reste");
+});
+
+test("tâches Louange : l'organigramme ou un groupe, plus les anciens rôles", async () => {
+  await ecrire("owner", "/equipes/louange/taches/t1", { equipe: texte("louange") });
+  await profil("anna", { serviceRoles: carte({ Campus: liste("musicien") }) });
+  await profil("bruno", { dansEquipes: liste("louange") });
+  await profil("chloe", { groupe: texte("paix") });
+  assert.equal(await lire("anna", "/equipes/louange/taches/t1"), 403);
+  assert.equal(await lire("bruno", "/equipes/louange/taches/t1"), 200);
+  assert.equal(await lire("chloe", "/equipes/louange/taches/t1"), 200);
+});
+
+test("anciennes annonces et anciens créneaux : lus, plus écrits par les membres", async () => {
+  await profil("anna", { annonces: liste("eglise"), responsabilites: liste("orga") });
+  await ecrire("owner", "/annonces/x", { authorId: texte("anna"), section: texte("eglise") });
+  assert.equal(await lire("anna", "/annonces/x"), 200);
+  assert.equal(await ecrire("anna", "/annonces/x", { authorId: texte("anna"), section: texte("eglise") }), 403);
+  assert.equal(await ecrire("anna", "/programmes/p/creneaux/c", { auteurUid: texte("anna"), qui: liste() }), 403);
+});

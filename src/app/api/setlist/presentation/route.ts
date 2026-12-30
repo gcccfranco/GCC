@@ -5,12 +5,10 @@ import { authentifier } from "@/lib/api/authentifier";
 import { sendPushToUids } from "@/lib/push/send";
 import { recordNotification } from "@/lib/push/notifications";
 import { loadPlanningNameIndex, filterUidsByNotifPref, loadNotifLangs } from "@/lib/push/recipients";
-import { loadPlanningData, servantsForDate } from "@/lib/planning/names";
-import { canEditSetlist, canSetPresentationLink, estRegieDeFete } from "@/lib/access";
+import { canSetPresentationLink, estRegieDeLaSetlist } from "@/lib/access";
 import { BACK_OFFICE } from "@/lib/backOffice";
 import { apresEnvoi, reserverPuisEnvoyer } from "@/lib/push/reserver";
 import {
-  isOnDutyRegie,
   parsePresentationUrl,
   presentationNotifKey,
   presidentRecipients,
@@ -22,9 +20,9 @@ import type { UserProfile } from "@/types/user";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Lien de la présentation (PPT) d'une setlist (docs/spec-regie.md). Passe par le
-// serveur parce que la régie du jour ne peut être reconnue qu'en lisant le
-// planning, ce que les règles Firestore ne savent pas faire. `url` vide = retirer.
+// Lien de la présentation (PPT) d'une setlist (docs/spec-regie.md). Le posent : qui peut modifier la setlist, et la
+// Régie cochée pour ce lieu dans l'organigramme (`lieuxRegie`, écrit par le serveur seul). Un nom inscrit au planning
+// ne suffit pas (Timothée, 30/12/2026). `url` vide = retirer.
 // `updatedAt` n'est pas touché : ajouter le lien n'est pas modifier la setlist. `majLe` l'est (synchro de la liste, lot LF).
 // Lien posé ou remplacé → le président de la setlist est prévenu (lot 2,
 // docs/spec-notif-president.md) ; retrait ou lien inchangé → rien.
@@ -85,20 +83,10 @@ export async function POST(req: NextRequest) {
   const profile = ((await db.collection("users").doc(user.uid).get()).data() ?? null) as UserProfile | null;
   const safeProfile = profile && { ...profile, serviceRoles: profile.serviceRoles ?? {} };
 
-  // Le planning n'est lu que si l'édition ne suffit pas déjà. Une setlist de fête n'a pas de planning
-  // de catégorie : la régie y est TEAM RÉGIE (CF27, décision 45, Q7).
-  // Lot AO (interrupteur ouvert seulement) : la Régie qui sert à ce lieu (`lieuxRegie`, cochée dans l'organigramme)
-  // compte aussi, sans être inscrite au planning du jour.
-  const regieDuLieu = BACK_OFFICE && !setlist.isPrivate && (profile?.lieuxRegie ?? []).includes(setlist.category);
-  const regie = setlist.fete
-    ? estRegieDeFete(profile, setlist)
-    : !canEditSetlist(user, safeProfile, setlist) &&
-      !setlist.isPrivate &&
-      (regieDuLieu ||
-        isOnDutyRegie(servantsForDate(await loadPlanningData(), (setlist.date ?? "").slice(0, 10)), setlist, profile?.planningName ?? ""));
-  if (!canSetPresentationLink(user, safeProfile, setlist, regie)) {
+  // La même règle que le bouton de la page (`estRegieDeLaSetlist` ; une setlist de fête : TEAM RÉGIE, CF27).
+  if (!canSetPresentationLink(user, safeProfile, setlist, estRegieDeLaSetlist(safeProfile, setlist))) {
     return NextResponse.json(
-      { error: "Seule la régie inscrite au planning ce jour-là (ou qui peut modifier la setlist) peut changer ce lien." },
+      { error: "Seules la Régie de ce lieu (organigramme) et les personnes qui peuvent modifier la setlist changent ce lien." },
       { status: 403 },
     );
   }
