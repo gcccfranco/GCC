@@ -22,9 +22,9 @@ function Champ({ cle, valeur, onChange, nom }: { cle: keyof Entrainement; valeur
       onChange={(e) => {
         const brut = e.target.value.replace(/\D/g, "").slice(0, 3);
         setTexte(brut);
-        const n = parseInt(brut, 10);
-        if (Number.isFinite(n) && n >= min && n <= max) onChange(n);
       }}
+      // Appliquée à la sortie du champ ou sur Entrée : « 1 » tapé avant « 15 » arrêterait le métronome en marche.
+      onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
       onBlur={() => {
         const n = parseInt(texte ?? "", 10);
         if (Number.isFinite(n)) onChange(Math.min(max, Math.max(min, n)));

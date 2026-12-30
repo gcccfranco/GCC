@@ -50,6 +50,7 @@ export function BandeTemps({
         <button
           type="button"
           data-bande-ouvrir
+          data-menu-declencheur
           aria-label={t("performance.metronomeBande", { tempo, mesure: `${mesure.temps}/${mesure.unite}` })}
           onClick={onOuvrir}
         />

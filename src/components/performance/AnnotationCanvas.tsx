@@ -136,14 +136,20 @@ interface Props {
   unite?: (x: number, y: number) => number;
   /** AN-5 : page affichée ; un champ de texte encore ouvert à son changement est fermé, jamais posé sur la nouvelle page. */
   cle?: number;
+  /** Ce que représente un texte affiché (son trait) : il survit à une rotation, pas le tracé, redessiné à neuf. */
+  origineDe?: (s: Stroke) => unknown;
+  /** Un texte rouvert est validé : seul son texte change (vide : il est retiré), pas sa place. */
+  onTexteModifie?: (origine: unknown, texte: string) => void;
 }
 
-export function AnnotationCanvas({ data, onChange, zoom, pan, onZoomPanChange, clipPath, tool, color, size, alpha, fond, tailleGomme, inerte, onDebutGeste, doigtLibre, contactInitial, onTraitStylet, signe, unite, cle }: Props) {
+export function AnnotationCanvas({ data, onChange, zoom, pan, onZoomPanChange, clipPath, tool, color, size, alpha, fond, tailleGomme, inerte, onDebutGeste, doigtLibre, contactInitial, onTraitStylet, signe, unite, cle, origineDe, onTexteModifie }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { t, i18n } = useTranslation();
 
   // Pointeurs actifs sur le canvas (multi-touch). 1 = tracé, 2 = pincer/déplacer.
-  const pointers = useRef<Map<number, Pan>>(new Map());
+  const pointers = useRef<Map<number, Pan & { doigt?: boolean }>>(new Map());
+  // Gomme au doigt : rien ne s'efface tant que le doigt n'a pas bougé ou n'est pas levé (un second doigt = la loupe).
+  const gommeEnAttente = useRef<[number, number] | null>(null);
   const drawingPointer = useRef<number | null>(null);
   // Geste pince/déplacement en cours (figé au démarrage du 2e pointeur)
   const gesture = useRef<null | { startDist: number; startZoom: number; startPan: Pan; startMid: Pan }>(null);
@@ -214,7 +220,7 @@ export function AnnotationCanvas({ data, onChange, zoom, pan, onZoomPanChange, c
   // ── AN-5 : texte, tampons et formes ──
   const toEcran = ([x, y]: [number, number]): [number, number] => [x * (window.innerWidth / (data.w || window.innerWidth)) * zoom + pan.x, y * (window.innerHeight / (data.h || window.innerHeight)) * zoom + pan.y];
   // Champ de saisie d'un texte : à l'endroit touché (px écran) ; `cible` = texte rouvert en modification.
-  const [champ, setChamp] = useState<null | { x: number; y: number; texte: string; cible?: Stroke }>(null);
+  const [champ, setChamp] = useState<null | { x: number; y: number; texte: string; cible?: Stroke; origine?: unknown }>(null);
   const champRef = useRef(champ);
   const champEl = useRef<HTMLInputElement>(null);
   useEffect(() => { champRef.current = null; setChamp(null); }, [cle]); // eslint-disable-line react-hooks/set-state-in-effect -- ferme le champ au changement de page
@@ -231,6 +237,7 @@ export function AnnotationCanvas({ data, onChange, zoom, pan, onZoomPanChange, c
     if (c.cible) {
       if (v === c.cible.texte) return;
       onDebutGeste?.();
+      if (c.origine !== undefined && onTexteModifie) { onTexteModifie(c.origine, v); return; }
       onChange({ ...data, strokes: v ? data.strokes.map((s) => (s === c.cible ? { ...s, texte: v } : s)) : data.strokes.filter((s) => s !== c.cible) });
     } else if (v) {
       onDebutGeste?.();
@@ -239,13 +246,13 @@ export function AnnotationCanvas({ data, onChange, zoom, pan, onZoomPanChange, c
   };
 
   const eraseAt = useCallback(
-    (clientX: number, clientY: number) => {
-      const [ox, oy] = toOrig(clientX, clientY);
+    (...points: [number, number][]) => {
+      const o = points.map(([x, y]) => toOrig(x, y));
       // Gomme de taille fixe à l'écran → rayon en espace données = rayon écran
       // ramené par l'échelle viewport↔données et par le zoom de la loupe.
       const w = window.innerWidth;
       const radius = (SIZES.eraser[tailleGomme] * ((data.w || w) / w)) / zoom;
-      const remaining = data.strokes.filter((s) => !strokeHitTest(s, ox, oy, radius));
+      const remaining = data.strokes.filter((s) => !o.some(([ox, oy]) => strokeHitTest(s, ox, oy, radius)));
       if (remaining.length !== data.strokes.length) {
         onChange({ ...data, strokes: remaining });
       }
@@ -294,6 +301,7 @@ export function AnnotationCanvas({ data, onChange, zoom, pan, onZoomPanChange, c
     drawingPointer.current = null;
     livePoints.current = [];
     deplacement.current = null;
+    gommeEnAttente.current = null;
     hideCursor();
     redraw(); // efface le segment live partiel
   };
@@ -310,12 +318,22 @@ export function AnnotationCanvas({ data, onChange, zoom, pan, onZoomPanChange, c
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function debuterTrace(id: number, x: number, y: number) {
+  // La page change pendant un trait (pédale, flèches) : le trait commencé est abandonné, pas posé sur la nouvelle page.
+  const cleVue = useRef(cle);
+  useEffect(() => {
+    if (cleVue.current === cle) return;
+    cleVue.current = cle;
+    if (drawingPointer.current !== null) cancelStroke();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cle]);
+
+  function debuterTrace(id: number, x: number, y: number, doigt = false) {
     drawingPointer.current = id;
     onDebutGeste?.();
     showCursorAt(x, y);
     if (tool === "eraser") {
-      eraseAt(x, y);
+      if (doigt) gommeEnAttente.current = [x, y];
+      else eraseAt([x, y]);
       return;
     }
     livePoints.current = [[x, y]];
@@ -354,7 +372,7 @@ export function AnnotationCanvas({ data, onChange, zoom, pan, onZoomPanChange, c
     deplacement.current = null;
     if (sg.nature === "texte") {
       if (d?.nouveau) onChange({ ...data, strokes: data.strokes.map((s) => (s === d.cible ? { ...s, points: [d.nouveau!] } : s)) });
-      else if (d) { const [x, y] = toEcran(d.cible.points[0]); ouvrirChamp({ x, y, texte: d.cible.texte ?? "", cible: d.cible }); }
+      else if (d) { const [x, y] = toEcran(d.cible.points[0]); ouvrirChamp({ x, y, texte: d.cible.texte ?? "", cible: d.cible, origine: origineDe?.(d.cible) }); }
       else ouvrirChamp({ x: a[0], y: a[1], texte: "" });
       return;
     }
@@ -384,8 +402,14 @@ export function AnnotationCanvas({ data, onChange, zoom, pan, onZoomPanChange, c
       e.stopPropagation();
     }
     if (paume) return;
+    // Main posée avant le stylet : quand le doigt ne dessine pas, c'est le stylet qui compte. La paume est oubliée, sa loupe aussi.
+    if (e.pointerType === "pen" && doigtLibre) {
+      for (const [id, p] of pointers.current) if (p.doigt) pointers.current.delete(id);
+      if (pointers.current.size < 2) gesture.current = null;
+      if (pointers.current.size === 0) suppressDraw.current = false;
+    }
     try { (e.target as HTMLElement).setPointerCapture(e.pointerId); } catch { /* pointeur simulé : refusé */ }
-    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY, doigt: e.pointerType === "touch" });
 
     // 2e pointeur → bascule en geste pincer + déplacement
     if (pointers.current.size === 2) {
@@ -398,7 +422,7 @@ export function AnnotationCanvas({ data, onChange, zoom, pan, onZoomPanChange, c
 
     // 1 pointeur = tracé (sauf juste après un geste : attendre le relâchement total)
     if (suppressDraw.current || inerte || doigtSeul(e)) return;
-    debuterTrace(e.pointerId, e.clientX, e.clientY);
+    debuterTrace(e.pointerId, e.clientX, e.clientY, e.pointerType === "touch");
   }
 
   function onPointerMove(e: React.PointerEvent) {
@@ -424,7 +448,10 @@ export function AnnotationCanvas({ data, onChange, zoom, pan, onZoomPanChange, c
     if (e.pointerId !== drawingPointer.current) return;
     e.preventDefault();
     if (tool === "eraser") {
-      eraseAt(e.clientX, e.clientY);
+      const a = gommeEnAttente.current;
+      if (a && Math.hypot(e.clientX - a[0], e.clientY - a[1]) < 6) return;
+      gommeEnAttente.current = null;
+      eraseAt(...(a ? [a] : []), [e.clientX, e.clientY]);
       return;
     }
     if (signe) {
@@ -461,7 +488,12 @@ export function AnnotationCanvas({ data, onChange, zoom, pan, onZoomPanChange, c
     if (e.pointerId !== drawingPointer.current) return;
     drawingPointer.current = null;
     if (e.pointerType === "touch") hideCursor(); // au doigt, pas de survol après le lever
-    if (tool === "eraser") return;
+    if (tool === "eraser") {
+      const a = gommeEnAttente.current;
+      gommeEnAttente.current = null;
+      if (a) eraseAt(a);
+      return;
+    }
     const pts = livePoints.current;
     livePoints.current = [];
     if (pts.length === 0) return;
@@ -479,6 +511,12 @@ export function AnnotationCanvas({ data, onChange, zoom, pan, onZoomPanChange, c
     };
     onChange({ ...data, strokes: [...data.strokes, stroke] });
     if (e.pointerType === "pen") onTraitStylet?.();
+  }
+
+  // Geste repris par le système (bord de l'écran, notification) : comme un lever, sans rien enregistrer.
+  function onPointerCancel(e: React.PointerEvent) {
+    if (e.pointerId === drawingPointer.current) cancelStroke();
+    onPointerUp(e);
   }
 
   // Diamètre du cercle qui suit le pointeur : empreinte de la gomme (= 2× son rayon,
@@ -500,7 +538,7 @@ export function AnnotationCanvas({ data, onChange, zoom, pan, onZoomPanChange, c
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onPointerCancel={onPointerCancel}
         onPointerLeave={hideCursor}
       />
 

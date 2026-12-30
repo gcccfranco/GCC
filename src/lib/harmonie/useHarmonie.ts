@@ -37,6 +37,8 @@ export interface AccesHarmonie {
   chargement: boolean;
   /** Connecté, mais son profil n'a pas pu être lu : on ne sait pas encore s'il a accès (≠ pas d'accès). */
   echec: boolean;
+  /** Un planning n'a pas pu être lu : ses services manquent peut-être, « pas musicien » n'est pas sûr. */
+  planningEnEchec: boolean;
   relire: () => void;
 }
 
@@ -67,6 +69,7 @@ export function useAccesHarmonie({ relireSiNon = false }: { relireSiNon?: boolea
   const nom = BACK_OFFICE && estMusicien(user, profile, []) ? "" : profile?.planningName?.trim() ?? "";
   const uid = user?.uid ?? "";
   const [services, setServices] = useState<{ role: string }[] | null>(null);
+  const [planningEnEchec, setPlanningEnEchec] = useState(false);
 
   useEffect(() => {
     // Sans nom de planning, il n'y a rien à lire : l'accès se joue alors sur
@@ -80,11 +83,13 @@ export function useAccesHarmonie({ relireSiNon = false }: { relireSiNon?: boolea
     loadPlanningData()
       .then((data) => {
         const services = findMyServices(data, nom);
+        // `perime`, `incomplet` : vrais aussi quand la lecture ratée était celle d'un autre écran, partagée ici.
+        const lu = echecsSheet() === echecsAvant && !data.perime && !data.incomplet;
         // Un onglet qui n'a pas répondu ne se garde pas six heures.
-        if (echecsSheet() === echecsAvant) garderRoles(uid, nom, services);
-        if (vivant) setServices(services);
+        if (lu) garderRoles(uid, nom, services);
+        if (vivant) { setPlanningEnEchec(!lu); setServices(services); }
       })
-      .catch(() => { if (vivant) setServices([]); });
+      .catch(() => { if (vivant) { setPlanningEnEchec(true); setServices([]); } });
     return () => { vivant = false; };
   }, [loading, nom, uid, relireSiNon]);
 
@@ -96,9 +101,10 @@ export function useAccesHarmonie({ relireSiNon = false }: { relireSiNon?: boolea
       musicien: estMusicien(user, profile, (nom ? services : []) ?? []),
       chargement: loading || (Boolean(nom) && services === null),
       echec: echec && !!user,
+      planningEnEchec,
       relire,
     };
-  }, [user, profile, nom, services, loading, echec, relire]);
+  }, [user, profile, nom, services, loading, echec, planningEnEchec, relire]);
 }
 
 /** L'instrument de la personne quand elle n'en a qu'un : celui de « Je joue » (pianiste, guitariste), sinon celui de

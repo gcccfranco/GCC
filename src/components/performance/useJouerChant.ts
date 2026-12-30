@@ -9,7 +9,7 @@ type Entree = { block: SongHeaderBlock; index: number };
 /** Menu Setlist, onglet « Tous les chants » : toucher un chant y va (déjà dans la setlist ou ajouté) ou l'ajoute
  *  après le chant en cours puis y va ; « / » ouvre l'onglet, champ actif (ordinateur). */
 export function useJouerChant({
-  songEntries, pages, goToPage, positionCourante, onJouerChant, onRetirerChant, slugCourant, pageDansChant, popoverOuvert, setPopoverOuvert, annotateMode, misEnPage,
+  songEntries, pages, goToPage, positionCourante, onJouerChant, onRetirerChant, slugCourant, pageDansChant, popoverOuvert, setPopoverOuvert, annotateMode, misEnPage, onEchec,
 }: {
   songEntries: Entree[];
   pages: number[][];
@@ -26,11 +26,17 @@ export function useJouerChant({
   /** Vrai quand la mise en page répond aux blocs en cours : avant, les pages sont provisoires et le chant ajouté
    *  n'y est pas encore à sa place (on y irait, puis la pagination refaite laisserait la page sur le chant suivant). */
   misEnPage: () => boolean;
+  /** Le chant touché n'a pas pu être lu. */
+  onEchec: () => void;
 }) {
   const [ongletSetlist, setOngletSetlist] = useState<"setlist" | "chants">("setlist");
   const [focusRecherche, setFocusRecherche] = useState(false);
   // Chant visé et page dans ce chant, une fois la mise en page refaite ; `retire` : on attend aussi qu'il ait quitté la suite.
-  const enAttente = useRef<{ slug: string; page: number; retire?: string } | null>(null);
+  const enAttente = useRef<{ slug: string; page: number; retire?: string; annule?: boolean } | null>(null);
+  /** On est allé ailleurs (page tournée, autre chant) : une réponse tardive n'y ramène plus. */
+  const oublierAttente = useCallback(() => {
+    if (enAttente.current && !enAttente.current.retire) { enAttente.current.annule = true; enAttente.current = null; }
+  }, []);
   // Où l'on était (chant de la setlist, page 0-based dans ce chant) avant le premier passage vers un ajout.
   const [retourPoint, setRetourPoint] = useState<{ slug: string; page: number } | null>(null);
   const estAjout = (slug?: string) => songEntries.some((e) => e.block.songSlug === slug && !Number.isInteger(e.block.position));
@@ -61,16 +67,22 @@ export function useJouerChant({
     // Premier passage d'un chant de la setlist vers un ajout (déjà ouvert ou à ajouter) : on note où l'on était.
     const dansSetlist = songEntries.some((e) => e.block.songSlug === slug && Number.isInteger(e.block.position));
     const depuis = !dansSetlist && !retourPoint && slugCourant && songEntries.some((e) => e.block.songSlug === slugCourant && Number.isInteger(e.block.position)) ? { slug: slugCourant, page: pageDansChant } : null;
+    oublierAttente();
     if (aller(slug)) {
+      // Déjà ajouté : « Avec / Sans 简谱 » choisi cette fois s'applique aussi.
+      if (!dansSetlist) void onJouerChant?.(slug, avecJianpu, positionCourante);
       if (depuis && songEntries.some((e) => e.block.songSlug === slug && !Number.isInteger(e.block.position))) setRetourPoint(depuis);
       return;
     }
-    enAttente.current = { slug, page: 0 };
+    const attente: NonNullable<typeof enAttente.current> = { slug, page: 0 };
+    enAttente.current = attente;
     void onJouerChant?.(slug, avecJianpu, positionCourante).then((ok) => {
-      if (!ok) enAttente.current = null;
-      else if (depuis) setRetourPoint(depuis);
+      if (!ok) {
+        if (enAttente.current === attente) enAttente.current = null;
+        onEchec();
+      } else if (depuis && !attente.annule) setRetourPoint(depuis);
     });
-  }, [aller, onJouerChant, positionCourante, retourPoint, slugCourant, pageDansChant, songEntries]);
+  }, [aller, oublierAttente, onEchec, onJouerChant, positionCourante, retourPoint, slugCourant, pageDansChant, songEntries]);
 
   const retirer = useCallback((slug: string) => {
     const i = songEntries.findIndex((e) => e.block.songSlug === slug);
@@ -100,5 +112,5 @@ export function useJouerChant({
     return () => window.removeEventListener("keydown", h);
   }, [onJouerChant, annotateMode, popoverOuvert, setPopoverOuvert]);
 
-  return { ongletSetlist, setOngletSetlist: (o: "setlist" | "chants") => { setFocusRecherche(false); setOngletSetlist(o); }, focusRecherche, jouer, retirer: onRetirerChant ? retirer : undefined, retour };
+  return { ongletSetlist, setOngletSetlist: (o: "setlist" | "chants") => { setFocusRecherche(false); setOngletSetlist(o); }, focusRecherche, jouer, oublierAttente, retirer: onRetirerChant ? retirer : undefined, retour };
 }

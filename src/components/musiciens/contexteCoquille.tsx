@@ -24,6 +24,8 @@ type ValeurCoquille = {
   setSlugLu: (slug: string | undefined) => void;
   /** Le lecteur y pose sa fonction. */
   poserAllerChant: (f: AllerChant) => void;
+  /** « Afficher dans les chants » : ouvre le panneau Chants sur le chant lu, même s'il était déjà ouvert ailleurs. */
+  montrerDansChants: () => void;
 };
 export const ContexteCoquille = createContext<ValeurCoquille | null>(null);
 /** `null` hors de l'app Musiciens (mode louange du site). */

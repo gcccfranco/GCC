@@ -12,7 +12,7 @@ import { FOND_SOMBRE, SURFACE_MENU_CLAIRE, SURFACE_MENU_SOMBRE, contraste } from
 import { SIZES } from "./AnnotationCanvas";
 import { accrocheSuivante, lirePosition, normaliser, placerBarre, poserBarre, type PositionBarre, type Zone } from "@/lib/performance/barreAnnotation";
 
-export type EtatTraits = "chargement" | "enregistre" | "en-attente";
+export type EtatTraits = "indisponible" | "chargement" | "enregistre" | "en-attente";
 export type DispositionBarre = "telephone" | "tablette" | "large";
 type MenuId = "reglage" | "gomme" | "signes" | "plus";
 const CLE_POSITION = "annot-barre-position";
@@ -89,7 +89,12 @@ export function BarreAnnotation(p: {
   // Un toucher hors du menu ouvert le ferme (les barres arrêtent les évènements React, d'où l'écouteur du document).
   useEffect(() => {
     if (!ouvert) return;
-    const ferme = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest("[data-menu-annotation]")) setOuvert(null); };
+    const ferme = (e: PointerEvent) => {
+      if ((e.target as HTMLElement).closest("[data-menu-annotation]")) return;
+      setOuvert(null);
+      // Ce toucher ferme le menu, rien d'autre : ni point d'encre, ni gomme, ni tampon sur la page.
+      if ((e.target as HTMLElement).tagName === "CANVAS") { e.preventDefault(); e.stopPropagation(); }
+    };
     // Échap ferme d'abord le menu : marqué, il ne sort pas du Crayon (PerformanceMode ignore un Échap déjà consommé).
     const echap = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); setOuvert(null); } };
     document.addEventListener("pointerdown", ferme, true);
@@ -219,7 +224,7 @@ export function BarreAnnotation(p: {
       {t("performance.tools.done")}
     </button>
   );
-  const texteEtat = t(`performance.tools.${p.etat === "chargement" ? "loading" : p.etat === "en-attente" ? "pending" : "saved"}`);
+  const texteEtat = p.etat === "indisponible" ? t("performance.tools.unavailable") : t(`performance.tools.${p.etat === "chargement" ? "loading" : p.etat === "en-attente" ? "pending" : "saved"}`);
   // Un mot, pas une icône : une icône seule se lisait comme une seconde sortie. Colonne de 52 px et téléphone (rangée de
   // 396 px avec le bouton des signes) : petit mot, sur deux lignes au besoin, coupé n'importe où plutôt que de déborder.
   const etat = (
@@ -326,7 +331,7 @@ export function BarreAnnotation(p: {
       </Btn>
       {ouvert === "plus" && (
         <Popover className={`${pop("d")} min-w-56`}>
-          <button type="button" onClick={() => setOuvert("reglage")} className="flex h-11 w-full items-center gap-2 rounded-lg px-2 text-sm text-foreground hover:bg-muted">
+          <button type="button" onClick={() => { if (p.retouche?.outil) p.retouche.onOutil(null); setOuvert("reglage"); }} className="flex h-11 w-full items-center gap-2 rounded-lg px-2 text-sm text-foreground hover:bg-muted">
             <Pencil className="h-5 w-5" />
             {t("performance.tools.editPresets")}
           </button>
@@ -336,7 +341,7 @@ export function BarreAnnotation(p: {
               <span className="h-4 w-4 rounded-full bg-background" />
             </span>
           </button>
-          {(p.disposition !== "large" || colonne) && (
+          {(p.disposition !== "large" || colonne) && !p.retouche?.outil && (
             <Rubrique titre={t("performance.tools.loupe")}>{loupe(false)}</Rubrique>
           )}
           {!tel && (

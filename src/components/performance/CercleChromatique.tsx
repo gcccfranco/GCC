@@ -115,7 +115,7 @@ export function CercleChromatique({ valeur, fond, onChange }: { valeur: string; 
           value={Math.round(Math.min(85, Math.max(15, l)))}
           aria-label={t("performance.cercle.luminosite")}
           className="h-11 min-w-0 flex-1 cursor-pointer accent-[hsl(var(--primary))]"
-          onChange={(e) => onChange(hslVersHex(h, s, Number(e.target.value)))}
+          onChange={(e) => onChange(hslVersHex(h, s0, Number(e.target.value)))}
           onKeyDown={(e) => e.stopPropagation()}
           onPointerUp={() => compter("cmd.louange.cercle")}
           onKeyUp={(e) => { if (e.key.startsWith("Arrow") || ["Home", "End", "PageUp", "PageDown"].includes(e.key)) compter("cmd.louange.cercle"); }}

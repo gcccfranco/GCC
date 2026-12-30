@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { SetlistDetailClient } from "@/app/setlists/[id]/SetlistDetailClient";
 import { chargerIndexChants } from "@/hooks/useSongsIndex";
 import { adresseDernier, ecrirePageDernier, ecrirePanneau, lireDernier, lirePageDernier, lirePanneau, rangJoue, type PanneauGauche } from "@/lib/musiciens/memoire";
+import { garderSurAppareil } from "@/lib/setlist/gardeServices";
 import { ContexteCoquille, ContexteCouche, SignalPret, type AAjouter, type AllerChant } from "./contexteCoquille";
 import { LecteurChantSeul } from "./LecteurChantSeul";
 import { PanneauChants } from "./PanneauChants";
@@ -65,6 +66,9 @@ export function Coquille({ children }: { children: ReactNode }) {
     if (p !== "setlists") setAAjouter(null);
   }, []);
 
+  const [montrer, setMontrer] = useState(0);
+  const montrerDansChants = useCallback(() => { setMontrer((n) => n + 1); setPanneau("chants"); }, [setPanneau]);
+
   // L'accueil (D13) est le panneau Setlists seul ; il reste à l'écran tant que la setlist touchée se prépare.
   const surAccueil = affiche?.type === "accueil";
   // Au lancement, ou au retour d'une page Outils, le panneau arrive avec le premier écran prêt, sans glisser.
@@ -75,6 +79,8 @@ export function Coquille({ children }: { children: ReactNode }) {
   const [plein, setPlein] = useState(surAccueil);
   if (plein ? !surAccueil && (panneau !== null || rendu === null) : surAccueil) setPlein(surAccueil);
 
+  // L'accueil de l'app reste sur l'appareil : sans réseau, c'est par lui qu'on la rouvre (n° 414).
+  useEffect(() => garderSurAppareil(["/musiciens/"]), []);
   // Liste des chants lue d'avance : le panneau Chants s'ouvre plein.
   useEffect(() => { chargerIndexChants().catch(() => {}); }, []);
 
@@ -93,7 +99,7 @@ export function Coquille({ children }: { children: ReactNode }) {
     return () => { document.documentElement.style.overflow = avant; };
   }, [avecLecteur]);
 
-  const valeur = useMemo(() => ({ panneau, phase, rendu, epingle, setPanneau, setAAjouter, setSlugLu, poserAllerChant }), [panneau, phase, rendu, epingle, setPanneau, poserAllerChant]);
+  const valeur = useMemo(() => ({ panneau, phase, rendu, epingle, setPanneau, setAAjouter, setSlugLu, poserAllerChant, montrerDansChants }), [panneau, phase, rendu, epingle, setPanneau, poserAllerChant, montrerDansChants]);
   const fermer = () => setPanneau(null);
   /** La setlist jouée a changé en base : on la relit, l'ancienne restant affichée, et le lecteur rouvre sur ce chant à
    *  cette page (lue sous `?chant=` et dans la page retenue par le nouveau lecteur). */
@@ -113,6 +119,7 @@ export function Coquille({ children }: { children: ReactNode }) {
           <PanneauChants
             epingle={epingle}
             slugCourant={cible?.type === "chant" ? cible.slug : slugLu}
+            montrer={montrer}
             onFermer={fermer}
             onJouer={() => { if (!epingle) fermer(); }}
           />

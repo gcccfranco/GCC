@@ -92,12 +92,13 @@ export function ecrirePanneau(p: PanneauGauche | null) {
 
 /** Dernière setlist ouverte dans le lecteur : « Ajouter à « … » » du menu du chant, pour un chant joué seul (T6). */
 const DERNIERE_SETLIST = "musiciens-derniere-setlist";
-export type SetlistVue = { id: string; titre: string };
+/** `par` : le compte qui peut la modifier (absent : elle ne se propose pas, l'écriture serait refusée). */
+export type SetlistVue = { id: string; titre: string; par?: string };
 
 export function lireDerniereSetlist(): SetlistVue | null {
   try {
     const d = JSON.parse(localStorage.getItem(DERNIERE_SETLIST) ?? "null");
-    return d && typeof d.id === "string" && typeof d.titre === "string" ? { id: d.id, titre: d.titre } : null;
+    return d && typeof d.id === "string" && typeof d.titre === "string" ? { id: d.id, titre: d.titre, par: typeof d.par === "string" ? d.par : undefined } : null;
   } catch { return null; }
 }
 

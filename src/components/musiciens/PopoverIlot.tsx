@@ -46,6 +46,8 @@ export function PopoverIlot({ id, ancre, largeur, label, onFermer, children }: {
     boite?.querySelector<HTMLElement>("button, input")?.focus({ preventScroll: true });
     const h = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
+      // Saisie du tempo : Échap annule la saisie, le panneau reste.
+      if ((e.target as HTMLElement).closest?.("[data-panneau-tempo-saisie]")) return;
       e.preventDefault();
       e.stopPropagation();
       fermerRef.current();

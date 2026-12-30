@@ -9,13 +9,14 @@ export interface SongContent {
   source: string;
 }
 
-export async function fetchSongAST(slug: string): Promise<SongContent | null> {
+export async function fetchSongAST(slug: string, direPanne?: () => void): Promise<SongContent | null> {
   try {
     const res = await fetch(`/api/song/${slug}`);
-    if (!res.ok) return null;
+    if (!res.ok) { if (res.status !== 404) direPanne?.(); return null; }
     const song = await res.json();
     return { slug, ast: parseChordPro(song.chordProSource), source: song.chordProSource };
   } catch {
+    direPanne?.();
     return null;
   }
 }

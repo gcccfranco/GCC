@@ -88,7 +88,8 @@ function SheetBody({ target, saving, onSave }: Omit<Props, "onClose" | "target">
   function save() {
     const ids = items.map((i) => i.sectionId);
     // Identique à la présidence : rien à garder pour moi.
-    onSave(JSON.stringify(ids) === JSON.stringify(presidencyIds) ? null : ids);
+    // Avec le rang de chaque passage : deux refrains au même nom ne se distinguaient plus (« Seulement ce passage »).
+    onSave(JSON.stringify(ids) === JSON.stringify(presidencyIds) ? null : ids.map((id, i) => `${id}-${i}`));
   }
 
   return (

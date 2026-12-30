@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useInsertionEffect, useMemo, useRef } from "react";
 import { type AnnotationData, ANCIEN_RAPPEL, memeEcran, recaler, deserializeAnnotations } from "@/lib/annotations/strokes";
 import { loadAnnotation } from "@/lib/firebase/annotations";
 
@@ -119,7 +119,13 @@ export function useAnnotationsPage({
   }, [user, setlistId, currentPageKey, anciennesClesStr, anciennesStr]);
 
   /** Après « Recopier dans ma partition » : l'ancien calque se vide (le document est supprimé par l'appelant). */
-  const viderAnciennes = () => { setPageAnnotations((p) => p && { ...p, strokes: [] }); setCleLue(null); };
+  const cleLueRef = useRef(cleLue);
+  useInsertionEffect(() => { cleLueRef.current = cleLue; });
+  const viderAnciennes = (cle: string) => {
+    if (cleLueRef.current !== cle) return; // page tournée pendant l'écriture : ce calque-là est celui d'une autre page
+    setPageAnnotations((p) => p && { ...p, strokes: [] });
+    setCleLue(null);
+  };
 
   return { annotationsIndispo, annotations, annotationsSuivante, ancienneCompositionTraits, cleLue, viderAnciennes, autreEcran };
 }

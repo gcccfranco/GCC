@@ -222,7 +222,7 @@ export function PanneauMetronome({
                     onBlur={valider}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") valider();
-                      else if (e.key === "Escape") { e.preventDefault(); setSaisie(null); }
+                      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); setSaisie(null); }
                     }}
                     className="h-[72px] w-[132px] rounded-lg border border-foreground bg-background text-center text-[64px] font-bold leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
@@ -332,7 +332,8 @@ export function PanneauMetronome({
           </Groupe>
 
           {/* (f) binaire / ternaire et subdivisions : la bande les joue, son allumé (subdivisions douces) */}
-          <Groupe titre={t("panneauMetronome.subdivision")} mention="">
+          {/* Mesure composée (6/8, 12/8) : elle se bat déjà en croches, la subdivision n'y change rien. */}
+          {!mesure.compose && <Groupe titre={t("panneauMetronome.subdivision")} mention="">
             <Segment
               label={t("panneauMetronome.subdivision")}
               valeurs={[{ id: "binaire", nom: t("panneauMetronome.binaire") }, { id: "ternaire", nom: t("panneauMetronome.ternaire") }]}
@@ -356,7 +357,7 @@ export function PanneauMetronome({
                 </button>
               ))}
             </div>
-          </Groupe>
+          </Groupe>}
 
           {/* (f2) son : jamais retenu allumé ; le son choisi et le volume le sont */}
           <Groupe titre={t("panneauMetronome.son")} mention="">

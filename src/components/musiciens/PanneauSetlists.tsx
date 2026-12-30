@@ -7,6 +7,7 @@ import { useProfile } from "@/lib/firebase/users";
 import { createSetlist, getMySetlists, getSetlist, getSetlists, getSetlistsFrom, modifierSetlist } from "@/lib/firebase/setlists";
 import { canEditSetlist, canSeeSetlist, creatableCategories } from "@/lib/access";
 import { datesServies, loadPlanningData } from "@/lib/planning/names";
+import { listerCopies } from "@/lib/setlist/copieHorsLigne";
 import { aujourdhuiLocal } from "@/lib/setlist/liste";
 import { itemDeChant } from "@/lib/musiciens/ajoutSetlist";
 import { rangJoue, suivreDernier } from "@/lib/musiciens/memoire";
@@ -64,6 +65,7 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, slugJ
   const { user, profile } = useProfile();
   const [listes, setListes] = useState<Record<Dossier, FSSetlist[]> | null>(null);
   const [echec, setEchec] = useState(false);
+  const [copies, setCopies] = useState<FSSetlist[]>([]);
   const [dossier, setDossier] = useState<Dossier | null>(plein ? "aVenir" : null);
   const [ouverte, setOuverte] = useState<FSSetlist | null>(null);
   const [idDemande, setIdDemande] = useState<string | null>(setlistCourante ?? null);
@@ -96,7 +98,12 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, slugJ
       const visible = (s: FSSetlist) => !s.isDraft && (!s.isPrivate || s.ownerId === user.uid) && canSeeSetlist(user, profile, s, dates);
       const passees = toutes.filter((s) => s.date && s.date < aujourdhui && !s.isPrivate && visible(s)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, PASSEES_MAX);
       if (vivant) setListes({ aVenir: avenir.filter((s) => s.date >= aujourdhui && !s.isPrivate && visible(s)), passees, miennes });
-    }).catch(() => { if (vivant) setEchec(true); });
+    }).catch(async () => {
+      // Sans réseau, les copies gardées sur l'appareil restent jouables (n° 414) : les prochaines d'abord.
+      const gardees = (await listerCopies(user.uid)).map((c) => c.setlist);
+      const passee = (s: FSSetlist) => (s.date < aujourdhui ? 1 : 0);
+      if (vivant) { setCopies(gardees.sort((a, b) => passee(a) - passee(b) || (passee(a) ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)))); setEchec(true); }
+    });
     return () => { vivant = false; };
   }, [user, profile]);
 
@@ -207,6 +214,14 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, slugJ
   const titre = ouverte ? titreAffiche(ouverte, langue) : dossier ? t(`appMusiciens.setlists.dossiers.${dossier}`) : t("appMusiciens.ilots.setlists");
   const bouton = "grid h-9 w-9 place-items-center rounded-full bg-[#2c2c2e] text-[#f2f2f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70";
 
+  const ligne = (s: FSSetlist) => (
+    <li key={s.id}>
+      <button type="button" data-setlist={s.id} onClick={() => { changerDEcran(); setOuverte(s); setIdDemande(s.id); }} className={`flex min-h-12 w-full flex-col justify-center rounded-[10px] px-3 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-[#2c2c2e] ${s.id === setlistCourante ? "bg-[#3a3a3c] font-bold" : ""}`}>
+        <span className="truncate text-[15px] font-medium">{titreAffiche(s, langue)}</span>
+        <span className="truncate text-[13px] text-[#98989f]">{[s.date ? formatDate(s.date, i18n.language) : "", t("appMusiciens.setlists.nombreChants", { count: s.items.filter(estChant).length })].filter(Boolean).join(" · ")}</span>
+      </button>
+    </li>
+  );
   let corps: React.ReactNode;
   if (idDemande && !ouverte) corps = <p className="px-4 py-3 text-sm text-[#98989f]">{t("common.loading")}</p>;
   else if (ouverte) {
@@ -256,7 +271,12 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, slugJ
         {echecIci && !ajout && alerteEchec}
       </div>
     );
-  } else if (echec) corps = <p className="px-4 py-3 text-sm text-[#98989f]">{t("appMusiciens.erreur")}</p>;
+  } else if (echec) corps = (
+    <>
+      <p className="px-4 py-3 text-sm text-[#98989f]">{t("appMusiciens.erreur")}{copies.length > 0 && ` ${t("appMusiciens.setlists.surAppareil")}`}</p>
+      {copies.length > 0 && <ul data-copies className="px-2 pb-6">{copies.map(ligne)}</ul>}
+    </>
+  );
   else if (!listes) corps = <p className="px-4 py-3 text-sm text-[#98989f]">{t("common.loading")}</p>;
   else if (dossier === null) corps = (
     <ul className="px-2 pt-1">
@@ -274,14 +294,7 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, slugJ
   );
   else corps = listes[dossier].length ? (
     <ul className="px-2 pb-6">
-      {listes[dossier].map((s) => (
-        <li key={s.id}>
-          <button type="button" data-setlist={s.id} onClick={() => { changerDEcran(); setOuverte(s); setIdDemande(s.id); }} className={`flex min-h-12 w-full flex-col justify-center rounded-[10px] px-3 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-[#2c2c2e] ${s.id === setlistCourante ? "bg-[#3a3a3c] font-bold" : ""}`}>
-            <span className="truncate text-[15px] font-medium">{titreAffiche(s, langue)}</span>
-            <span className="truncate text-[13px] text-[#98989f]">{[s.date ? formatDate(s.date, i18n.language) : "", t("appMusiciens.setlists.nombreChants", { count: s.items.filter(estChant).length })].filter(Boolean).join(" · ")}</span>
-          </button>
-        </li>
-      ))}
+      {listes[dossier].map(ligne)}
     </ul>
   ) : <p className="px-4 py-3 text-sm text-[#98989f]">{t("appMusiciens.setlists.aucune")}</p>;
   const noteDossier = !ouverte && dossier === "passees" && listes && listes.passees.length >= PASSEES_MAX

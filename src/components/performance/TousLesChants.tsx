@@ -176,7 +176,7 @@ export function ContenuTousLesChants({
               const sous = s.titlePinyin || s.artist;
               const indispo = !disponible(s.slug);
               return (
-                <li key={s.slug} id={`tlc-li-${s.slug}`}>
+                <li key={s.slug} id={`tlc-li-${s.slug}`} className="scroll-mt-14">
                   <button
                     type="button"
                     data-chant-slug={s.slug}

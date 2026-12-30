@@ -181,7 +181,7 @@ export function MenuLouange({
         // fermait d'abord, et le clic le rouvrait.
         onInteractOutside={(e) => {
           const cible = e.target instanceof Element ? e.target : null;
-          if (cible?.closest(`[data-menu-declencheur="${id}"]`)) e.preventDefault();
+          if (cible?.closest(`[data-menu-declencheur="${id}"]${id === "metronome" ? ", [data-bande-ouvrir]" : ""}`)) e.preventDefault();
         }}
         {...arreter}
       >

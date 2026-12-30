@@ -8,6 +8,7 @@ import { PartagerMaPartition } from "@/components/partition/PartagerMaPartition"
 import type { LigneTouchee, RetoucheLecteur } from "@/components/performance/PerformanceMode";
 import type { TraitsParChant } from "@/components/performance/hooks/useTraitsAncres";
 import type { SongContent } from "@/lib/api/songs";
+import { decalerTraits } from "@/lib/annotations/decaler";
 import { deleteSourceLines, insererApresLaLigne, materializeSectionCopy, replaceSourceLine } from "@/lib/chordpro/editSource";
 import { parseChordPro } from "@/lib/chordpro/parser";
 import type { PartitionDeChant } from "@/lib/firebase/partitions";
@@ -16,7 +17,7 @@ import type { UserProfile } from "@/types/user";
 import { lire, resoudreConflit, type Lecture } from "@/lib/partition/lecture";
 import { useMesPartitions } from "@/lib/partition/useMesPartitions";
 import { pastillesDuPlan, type PastillePassage } from "@/lib/setlist/passages";
-import { idDeSection, structUidAt } from "@/lib/setlist/sectionOrigins";
+import { idDeSection, ordreAvecCopies, structUidAt } from "@/lib/setlist/sectionOrigins";
 import { semitonesTo } from "@/lib/transpose";
 import { poserLIdee } from "@/lib/harmonie/appliquer";
 import { compter } from "@/lib/usage";
@@ -67,6 +68,12 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
     ...(lecture?.jianpuChords ? { jianpuChords: lecture.jianpuChords } : {}),
   };
 
+  // Traits du Crayon (MP-5) : les miens, toujours ; ceux de la partition partagée que je lis, si son auteur les partage.
+  const traits: TraitsParChant = useMemo(() => {
+    const partagee = mp.partagees.find((p) => p.slug === slug && p.ownerUid === lecture?.valeur);
+    return { [slug]: { miens: mienne?.traits ?? [], autres: partagee?.sharedTraits ? partagee.traits : [] } };
+  }, [slug, lecture?.valeur, mienne, mp.partagees]);
+
   const [cible, setCible] = useState<Cible | null>(null);
   const [portee, setPortee] = useState<"all" | "one">("one");
   const [ordre, setOrdre] = useState<MyStructureTarget | null>(null);
@@ -83,8 +90,10 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
 
   /** Réécrit ma partition (créée au besoin), puis je la lis. `base` = le chant d'origine quand le texte change.
    *  `toutDeSuite` : la page la montre sans attendre le retour de l'écriture (« Essayer », dont le volet est déjà fermé). */
-  async function ecrire(patch: Partial<Pick<PartitionDeChant, "content" | "structure" | "sectionOrigins" | "jianpuChords">>, toutDeSuite = false): Promise<boolean> {
+  async function ecrire(patch: Partial<Pick<PartitionDeChant, "content" | "structure" | "sectionOrigins" | "jianpuChords">>, toutDeSuite = false, retracer: (traits: ElementTrait[]) => ElementTrait[] = (traits) => traits): Promise<boolean> {
     if (!uid || origine === undefined) return false;
+    // Un trait tout juste tracé part d'abord : écrit après, avec ses anciennes lignes, il écraserait les nouvelles.
+    envoyerTraits.current();
     // Lecture de ma partition pas aboutie : on ne réécrit rien (le document existant perdrait son texte, ses traits et son partage).
     if (!mp.charges[slug]) { dire(t("maPartition.erreurEnregistrement")); return false; }
     // Telle qu'elle est maintenant, écritures en route comprises (un trait tout juste tracé).
@@ -103,7 +112,7 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
         sectionOrigins: prev?.sectionOrigins,
         jianpuChords: prev?.jianpuChords,
         key: prev?.key ?? null,
-        traits: prev?.traits ?? [],
+        traits: retracer(prev?.traits ?? []),
         sharedWith: prev?.sharedWith ?? [],
         sharedTraits: prev?.sharedTraits ?? false,
         ...patch,
@@ -184,14 +193,9 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
         structure: structure!.map((ov, k) => (k === cible.structIndex ? `${mat.newSectionId}-${k}` : ov)),
         sectionOrigins: { ...mienne?.sectionOrigins, [mat.newSectionId]: cible.repeatedSectionId! },
       } : {}),
-    });
+    }, false, (traits) => decalerTraits(traits, mat?.source ?? sourceLue, prochain, mat ? { de: cible.repeatedSectionId!, vers: mat.newSectionId } : undefined));
   }
 
-  // Traits du Crayon (MP-5) : les miens, toujours ; ceux de la partition partagée que je lis, si son auteur les partage.
-  const traits: TraitsParChant = useMemo(() => {
-    const partagee = mp.partagees.find((p) => p.slug === slug && p.ownerUid === lecture?.valeur);
-    return { [slug]: { miens: mienne?.traits ?? [], autres: partagee?.sharedTraits ? partagee.traits : [] } };
-  }, [slug, lecture?.valeur, mienne, mp.partagees]);
   // Écritures regroupées (≈ 800 ms), comme dans une setlist : un trait par tracé ferait une écriture par tracé.
   const enAttente = useRef<{ traits: ElementTrait[]; minuterie: ReturnType<typeof setTimeout> } | null>(null);
   const [echecTraits, setEchecTraits] = useState(0);
@@ -302,7 +306,7 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
         onDeleteLine={() => retoucher((source, c) => deleteSourceLines(source, [c.srcLine, ...(c.pinyinSrcLine !== undefined ? [c.pinyinSrcLine] : []), ...(c.jianpuSrcLine !== undefined ? [c.jianpuSrcLine] : [])]))}
         surLecteur
       />
-      <MyStructureSheet target={ordre} saving={enregistrement} onClose={() => setOrdre(null)} onSave={(s) => void ecrire({ structure: s })} surLecteur />
+      <MyStructureSheet target={ordre} saving={enregistrement} onClose={() => setOrdre(null)} onSave={(s) => void ecrire({ structure: s ?? ordreAvecCopies(null, ordre?.ast.sections.map((x) => x.id) ?? [], mienne?.structure ?? null, mienne?.sectionOrigins) })} surLecteur />
       {/* BC-3 : « Partager ma partition… » d'Options › Version lue. Sans setlist, l'équipe proposée est celle du prochain culte qui joue ce chant. */}
       {uid && <PartagerMaPartition surLecteur ouvert={partage} onOpenChange={setPartage} slug={slug} uid={uid} setlistId={null} mp={mp} />}
     </>

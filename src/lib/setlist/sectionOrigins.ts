@@ -63,6 +63,20 @@ export function structureWithCopies(
   return out;
 }
 
+/** Structures de ma partition écrites avant le 30/12/2026 : l'id seul, donc le même nom pour deux passages. Un nom écrit
+ *  deux fois est forcément un id seul (un uid porte son rang) : on lui donne son rang. */
+export function distinguerPassages(structure: string[] | null): string[] | null {
+  return structure && structure.map((ov, i) => (structure.indexOf(ov) !== structure.lastIndexOf(ov) ? `${ov}-${i}` : ov));
+}
+
+/** « Réinitialiser » l'ordre de mes sections : l'ordre du dessous (`base`, sinon celui du chant), mes passages retouchés
+ *  à leur place. `null` : rien à garder pour moi. Sans cela, une copie se jouait en plus, à la fin. */
+export function ordreAvecCopies(base: string[] | null, sectionIds: string[], mien: string[] | null, origins: Record<string, string> | undefined): string[] | null {
+  if (!mien || !origins || !sectionIds.some((id) => originOf(origins, id) !== null)) return null;
+  const lecteur = base?.length ? base : sectionIds.filter((id) => originOf(origins, id) === null).map((id, i) => `${id}-${i}`);
+  return structureWithCopies(lecteur, mien, origins);
+}
+
 /** Champs à écrire pour rétablir le chant original : la structure et les
  *  réglages par section (notes, transitions, nuances, modulations) quittent les
  *  sections matérialisées pour celles dont elles ont été copiées. */

@@ -29,9 +29,11 @@ const cleJouee = (s: SongIndexEntry) => s.recommendedKey ?? s.originalKey ?? "";
 
 /** Panneau Chants (D2, D12, T3) : six filtres, liste groupée sous A à Z (un chant chinois par son pinyin, comme la page Chants ; Timothée, 16/12/2026), (i)
  *  des métadonnées. Toucher un chant le joue seul ; le tiroir se referme, épinglé il reste ouvert. */
-export function PanneauChants({ epingle, slugCourant, onFermer, onJouer }: {
+export function PanneauChants({ epingle, slugCourant, montrer = 0, onFermer, onJouer }: {
   epingle: boolean;
   slugCourant?: string;
+  /** Change à chaque « Afficher dans les chants » : la liste revient à « Tous », sur le chant lu. */
+  montrer?: number;
   onFermer: () => void;
   /** Appelé quand un chant est touché (avant la navigation). */
   onJouer?: (slug: string) => void;
@@ -45,12 +47,22 @@ export function PanneauChants({ epingle, slugCourant, onFermer, onJouer }: {
   const [fiche, setFiche] = useState<SongIndexEntry | null>(null);
   const liste = useRef<HTMLDivElement>(null);
   // À l'ouverture, le chant lu est en vue dans la liste (« Afficher dans les chants », menu du chant).
-  const montre = useRef(false);
+  const montre = useRef(-1);
+  const [demande, setDemande] = useState(montrer);
+  if (demande !== montrer) { setDemande(montrer); setFiltre("tous"); setGroupe(null); setFiche(null); }
   useEffect(() => {
-    if (montre.current || !songs || !slugCourant) return;
-    montre.current = true;
+    if (montre.current === demande || !songs || !slugCourant) return;
+    montre.current = demande;
     liste.current?.querySelector(`[data-chant="${CSS.escape(slugCourant)}"]`)?.scrollIntoView({ block: "center" });
-  }, [songs, slugCourant]);
+  }, [songs, slugCourant, demande]);
+  // La fiche (i) prend la place de la liste, les chants d'un groupe celle des groupes : au retour, on reprend où on l'avait laissée.
+  const defilement = useRef(0);
+  const ouvrirFiche = (s: SongIndexEntry) => { defilement.current = liste.current?.scrollTop ?? 0; setFiche(s); };
+  const [ficheVue, setFicheVue] = useState(false);
+  if (ficheVue !== !!fiche) setFicheVue(!!fiche);
+  useLayoutEffect(() => { if (!ficheVue && defilement.current) { liste.current?.scrollTo({ top: defilement.current }); defilement.current = 0; } }, [ficheVue]);
+  const defilementGroupes = useRef(0);
+  useLayoutEffect(() => { if (groupe === null && defilementGroupes.current) { liste.current?.scrollTo({ top: defilementGroupes.current }); defilementGroupes.current = 0; } }, [groupe]);
   const ordonnes = useMemo(() => (songs ? [...songs].sort(comparerChants) : []), [songs]);
 
   // Pendant l'entrée du panneau, seulement les rangées à l'écran, autour du chant lu ; la liste entière une fois posé
@@ -92,7 +104,7 @@ export function PanneauChants({ epingle, slugCourant, onFermer, onJouer }: {
     return [];
   }, [filtre, ordonnes, zh, t]);
 
-  const choisirFiltre = (f: FiltreChants) => { setFiltre(f); setGroupe(null); setFiche(null); liste.current?.scrollTo({ top: 0 }); };
+  const choisirFiltre = (f: FiltreChants) => { defilement.current = 0; defilementGroupes.current = 0; setFiltre(f); setGroupe(null); setFiche(null); liste.current?.scrollTo({ top: 0 }); };
   const jouer = (slug: string) => {
     onJouer?.(slug);
     if (slug !== slugCourant) router.push(`/musiciens/chants/${encodeURIComponent(slug)}`);
@@ -110,7 +122,7 @@ export function PanneauChants({ epingle, slugCourant, onFermer, onJouer }: {
             {s.tempo ? <span>♩ {s.tempo}</span> : null}
           </span>
         </button>
-        <button type="button" data-chant-info onClick={() => setFiche(s)} aria-label={t("appMusiciens.chants.infos", { titre: s.title })} title={t("appMusiciens.chants.infos", { titre: s.title })} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[#98989f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+        <button type="button" data-chant-info onClick={() => ouvrirFiche(s)} aria-label={t("appMusiciens.chants.infos", { titre: s.title })} title={t("appMusiciens.chants.infos", { titre: s.title })} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[#98989f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
           <Icone nom="info" taille={22} trait={1.5} />
         </button>
       </li>
@@ -130,7 +142,7 @@ export function PanneauChants({ epingle, slugCourant, onFermer, onJouer }: {
     <ul className="px-2 pb-4">
       {groupes.map((g) => (
         <li key={g.cle}>
-          <button type="button" data-groupe={g.cle} onClick={() => { setGroupe(g.cle); liste.current?.scrollTo({ top: 0 }); }} className="flex min-h-12 w-full items-center gap-2 rounded-[10px] px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-[#2c2c2e]">
+          <button type="button" data-groupe={g.cle} onClick={() => { defilementGroupes.current = liste.current?.scrollTop ?? 0; setGroupe(g.cle); liste.current?.scrollTo({ top: 0 }); }} className="flex min-h-12 w-full items-center gap-2 rounded-[10px] px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-[#2c2c2e]">
             <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{g.label}</span>
             <span className="text-[13px] text-[#98989f]">{g.chants.length}</span>
             <Icone nom="chevronDroite" taille={18} className="text-[#98989f]" />

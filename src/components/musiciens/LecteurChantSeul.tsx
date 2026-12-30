@@ -6,7 +6,10 @@ import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { PerformanceMode } from "@/components/performance/PerformanceMode";
 import { usePreferencesAffichage } from "@/app/setlists/[id]/_hooks/usePreferencesAffichage";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { fetchSongAST, type SongContent } from "@/lib/api/songs";
+import { urlsJianpuAGarder, useJianpuManifest } from "@/lib/jianpu/images";
+import { garderSurAppareil } from "@/lib/setlist/gardeServices";
 import { useProfile } from "@/lib/firebase/users";
 import { vueMusicien } from "@/lib/planning/rolePlanning";
 import { ecrireDernier } from "@/lib/musiciens/memoire";
@@ -22,18 +25,35 @@ export function LecteurChantSeul({ slug }: { slug: string }) {
   const router = useRouter();
   const { user, profile, loading, echec } = useProfile();
   const [contenu, setContenu] = useState<SongContent | null | undefined>(undefined);
+  // Une panne (réseau, serveur) n'est pas un chant disparu : on propose de réessayer, et le dernier chant reste retenu.
+  const [panne, setPanne] = useState(false);
+  const [essai, setEssai] = useState(0);
   const { layout, jianpuPref, changeLayout, changeJianpuPref } = usePreferencesAffichage(user?.uid ?? null, loading);
 
   useEffect(() => {
     let vivant = true;
-    void fetchSongAST(slug).then((c) => { if (vivant) setContenu(c); });
+    let enPanne = false;
+    void fetchSongAST(slug, () => { enPanne = true; }).then((c) => { if (vivant) { setPanne(enPanne); setContenu(c); } });
     return () => { vivant = false; };
-  }, [slug]);
+  }, [slug, essai]);
   useEffect(() => { if (contenu) ecrireDernier({ slug }); }, [contenu, slug]);
+  // L'app se rouvre sur ce chant : sa page, son contenu et son scan 简谱 restent sur l'appareil (n° 414).
+  const manifeste = useJianpuManifest();
+  useEffect(() => {
+    if (!contenu || !manifeste) return;
+    return garderSurAppareil([`/musiciens/chants/${encodeURIComponent(slug)}/`, `/api/song/${slug}`, ...urlsJianpuAGarder(manifeste, [slug])]);
+  }, [contenu, manifeste, slug]);
   const mienne = useRetoucheChant(slug, contenu, user?.uid, profile);
 
   // Couche cachée pendant ce temps (Coquille).
   if (contenu === undefined) return null;
+  if (contenu === null && panne) return (
+    <div className="fixed inset-0 flex flex-col items-center justify-center gap-3 px-4">
+      <SignalPret />
+      <EchecLecture reessayer={() => setEssai((n) => n + 1)} />
+      <Link href={LISTE_APP} className="text-sm text-foreground hover:underline">{t("appMusiciens.ilots.setlists")}</Link>
+    </div>
+  );
   if (contenu === null) return (
     <div className="fixed inset-0 flex flex-col items-center justify-center gap-3 px-4">
       <SignalPret />

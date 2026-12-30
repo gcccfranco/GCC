@@ -491,7 +491,7 @@ interface PerformanceModeProps {
   /** GCC Louange (lot BC, BC-3) : « Partager ma partition… » d'Options › Version lue ; la page ouvre la feuille de partage. */
   onPartager?: (slug: string) => void;
   /** « Changer pour toute l'équipe » (armure) : la tonalité de la setlist change pour ce chant ; absent = pas de bouton (seuls les éditeurs l'ont). */
-  onChangerEquipe?: (slug: string, k: string) => void;
+  onChangerEquipe?: (slug: string, k: string, position?: number) => void;
   /** Traits accrochés au texte, par chant : les miens, et ceux de la partition partagée que je lis (si son auteur les partage). */
   traits?: TraitsParChant;
   /** Mes traits d'un chant ont changé : à écrire dans ma partition (regroupé par le parent). */
@@ -606,13 +606,14 @@ export function PerformanceMode({
   // la page setlist juste avant l'emportent toujours. Sans valeur retenue : celle de l'instrument.
   const cleCompte = (cle: string) => (uid ? `${cle}-${uid}` : cle);
   const [showChords, setShowChordsEtat] = useState(() =>
-    initialShowChords ?? (batteurHorsPlan ? true : lireRetenu(cleCompte("perf-show-chords"), storedRole && !roleOverridden ? ROLE_PRESETS[storedRole].chords : true)),
+    initialShowChords ?? (batteurHorsPlan ? lireRetenu(cleCompte("perf-show-chords-hors-plan"), true) : lireRetenu(cleCompte("perf-show-chords"), storedRole && !roleOverridden ? ROLE_PRESETS[storedRole].chords : true)),
   );
   const setShowChords = useCallback((v: boolean) => { setShowChordsEtat(v); ecrireRetenu(uid ? `perf-show-chords-${uid}` : "perf-show-chords", v); }, [uid]);
   const [showTransitions, setShowTransitionsEtat] = useState(() => lireRetenu(cleCompte("perf-show-transitions"), true));
   const setShowTransitions = useCallback((v: boolean) => { setShowTransitionsEtat(v); ecrireRetenu(uid ? `perf-show-transitions-${uid}` : "perf-show-transitions", v); }, [uid]);
   const [hideLyrics, setHideLyrics] = useState(() => {
-    if (roleOverridden || batteurHorsPlan) return false;
+    if (roleOverridden) return false;
+    if (batteurHorsPlan) return lireRetenu("perf-hide-lyrics-hors-plan", false);
     return lireRetenu("perf-hide-lyrics", rolePreset ? ROLE_PRESETS[rolePreset].hideLyrics : false);
   });
   // Disposition de la partition (cf. SectionView). Préférence par appareil
@@ -784,6 +785,7 @@ export function PerformanceMode({
   // Dans les menus (popover, feuille du bas) la surface n'est pas le fond de la barre : la couleur y est corrigée contre elle.
   const couleurMenus = garderContraste(couleurChoix, stageTheme === "dark" ? SURFACE_MENU_SOMBRE : SURFACE_MENU_CLAIRE);
 
+  const horsPlan = rolePreset === "batteur" && affichage !== "structure";
   const toggleHideLyrics = useCallback((v: boolean) => {
     setHideLyrics(v);
     try { localStorage.setItem("perf-hide-lyrics", v ? "1" : "0"); } catch { /* ignore */ }
@@ -806,11 +808,16 @@ export function PerformanceMode({
     compter("cmd.chant.jeJoue");
     if (id === "batteur") compter("cmd.louange.feuilleDeRoute");
   };
+  /** Accords et Paroles réglés à la main : hors plan, le batteur a sa propre mémoire (celle du rôle est « éteint »). */
+  const reglerAccords = (v: boolean) => { setShowChords(v); if (horsPlan) ecrireRetenu(uid ? `perf-show-chords-hors-plan-${uid}` : "perf-show-chords-hors-plan", v); };
+  const reglerSansParoles = (v: boolean) => { toggleHideLyrics(v); if (horsPlan) ecrireRetenu("perf-hide-lyrics-hors-plan", v); };
   const applyRolePreset = useCallback((id: RolePreset) => {
     const p = ROLE_PRESETS[id];
     setShowChords(p.chords);
     toggleHideLyrics(p.hideLyrics);
     setRolePreset(id);
+    // Un batteur qui lit « Tout le chant » voit tout, sauf ce qu'il éteint ensuite lui-même (n° 340).
+    try { for (const c of [uid ? `perf-show-chords-hors-plan-${uid}` : "perf-show-chords-hors-plan", "perf-hide-lyrics-hors-plan"]) localStorage.removeItem(c); } catch { /* stockage refusé */ }
     // Ordre et disposition du rôle s'il en impose.
     if (p.ordre) onAffichageChange(p.ordre);
     else if (affichage === "structure") onAffichageChange("played");
@@ -948,13 +955,13 @@ export function PerformanceMode({
   const chordsShown = (showChords || hideLyrics) && !structureMode;
   const poserAccords = (v: boolean) => {
     quitterStructureSeule();
-    if (!v && lyricsHidden) toggleHideLyrics(false);
-    setShowChords(v);
+    if (!v && lyricsHidden) reglerSansParoles(false);
+    reglerAccords(v);
   };
   const poserParoles = (v: boolean) => {
     quitterStructureSeule();
-    if (!v && !(showChords && !structureMode)) setShowChords(true);
-    toggleHideLyrics(!v);
+    if (!v && !(showChords && !structureMode)) reglerAccords(true);
+    reglerSansParoles(!v);
   };
 
   // Toucher Affichage garde le rôle. Quitter la vue ossature rend paroles et
@@ -1757,6 +1764,15 @@ export function PerformanceMode({
     setDernierSlugTrace([...touches][0]);
     appliquerTraits(Object.fromEntries([...touches].map((slug) => [slug, suivants[slug]])));
   };
+  /** Un texte rouvert puis validé : son trait garde sa place (écrit dans la marge d'un autre écran, il y reste). */
+  const modifierTexteCrayon = (origine: unknown, texte: string) => {
+    const { slug, trait } = origine as { slug: string; trait: ElementTrait };
+    const actuels = traitsChantsRef.current[slug]?.miens ?? [];
+    if (!actuels.includes(trait)) return;
+    poserHistorique(noter(historiqueRef.current, { [slug]: actuels }));
+    setDernierSlugTrace(slug);
+    appliquerTraits({ [slug]: texte ? actuels.map((tr) => (tr === trait ? { ...tr, texte } as ElementTrait : tr)) : actuels.filter((tr) => tr !== trait) });
+  };
   // Annuler / Rétablir / Tout effacer (AN-3a) : un historique par chant (src/lib/annotations/historique.ts), gardé tant que le mode louange est ouvert.
   const confirmer = useConfirmer();
   const [historique, setHistorique] = useState<Historique>(historiqueVide);
@@ -1784,6 +1800,14 @@ export function PerformanceMode({
     // Ma partition pas encore lue : l'écriture écraserait le document existant (comme le Crayon).
     if (!slugs.length || slugs.some((slug) => chantsCharges?.[slug] === false)) return;
     recopieEnCours.current = true;
+    // L'ancien document ne dit pas son chant : une autre page de la setlist, d'un autre chant aux mêmes sections, le lit
+    // aussi. On prévient, et il reste (n° 255).
+    const memeCle = computePageKey(blocks, currentPageIndices, "");
+    const partagee = pages.some((idx, k) => k !== currentPage && computePageKey(blocks, idx, "") === memeCle && !idx.some((i) => { const b = blocks[i]; return !!b && "songSlug" in b && !!b.songSlug && slugs.includes(b.songSlug); }));
+    if (partagee && !(await confirmer({ titre: t("performance.recopier"), texte: t("performance.recopierAutreChant"), action: t("performance.recopierAction") }))) {
+      recopieEnCours.current = false;
+      return;
+    }
     // L'ancien document va partir : ni Annuler ni Rétablir ne doivent rendre un état d'avant la recopie, ces annotations y manquent.
     poserHistorique(oublier(historiqueRef.current, slugs));
     try {
@@ -1791,7 +1815,8 @@ export function PerformanceMode({
       // Écriture refusée : rien n'est supprimé, l'ancien calque reste (le parent a dit l'échec).
       if (!ecrit.every(Boolean)) return;
       const cle = cleLue;
-      viderAnciennes();
+      viderAnciennes(cle);
+      if (partagee) return;
       // shortcut: un échec de suppression se tait ; l'ancien calque reviendrait à la prochaine ouverture de la page (traits en double), à reprendre si on s'en plaint.
       deleteAnnotation(user.uid, setlistId, cle).catch(() => {});
     } finally {
@@ -1833,7 +1858,6 @@ export function PerformanceMode({
     setAnnotZoom(z);
     setAnnotPan(clampPan(z, { x: x - ((x - annotPan.x) / annotZoom) * z, y: y - ((y - annotPan.y) / annotZoom) * z }));
   };
-  const etatTraits = slugsCrayon.some((slug) => chantsCharges?.[slug] === false) ? "chargement" : traitsEnAttente ? "en-attente" : "enregistre";
   // Un seul bandeau : celui de la taille (il a un bouton qui règle le problème) passe avant.
   const alerteComposition = !!user && !annotateMode && showAnnotations && ancienneCompositionTraits && !alerteAnnotations;
   // S1 : l'ancienne annotation de la page vient d'un écran d'une autre taille. Dit barres affichées seulement : la
@@ -1845,17 +1869,21 @@ export function PerformanceMode({
   const crayonPret = !surAjout && slugsCrayon.every((slug) => chantsCharges?.[slug] !== false);
   // Lecture de ma partition en échec : le Crayon se montre désactivé et dit pourquoi au toucher (stylet et appui long ne font rien).
   const crayonIndispo = !crayonPret && !surAjout && slugsCrayon.some((slug) => partitionsEnEchec?.includes(slug));
+  // Un chant ajouté n'a pas de ma partition lue ici : ce n'est pas une lecture en route, même quand il partage la page.
+  const ajoutSurPage = surAjout || songEntries.some((e) => !Number.isInteger(e.block.position) && slugsCrayon.includes(e.block.songSlug ?? ""));
+  const etatTraits = ajoutSurPage || crayonIndispo ? "indisponible" : slugsCrayon.some((slug) => chantsCharges?.[slug] === false) ? "chargement" : traitsEnAttente ? "en-attente" : "enregistre";
   const basculerAnnotation = () => {
     setPopoverOuvert(null);
     // Annotations éteintes : ce qu'on trace disparaîtrait à « Terminé ».
     if (!annotateMode && !showAnnotations) setShowAnnotations(true);
-    if (!annotateMode) { setPrereglagesDe({ uid, liste: lirePrereglages(uid) }); setPrereglageActif(0); setSigneCle(null); }
+    if (!annotateMode) { setPrereglagesDe({ uid, liste: lirePrereglages(uid) }); setPrereglageActif(0); setSigneCle(null); setGommeCrayon(false); }
     if (!annotateMode && slugAnnote) {
       const memo = getTailleAnnotee(uid, setlistId, slugAnnote);
       if (memo !== null && Math.round(memo * 100) !== Math.round(fontScale * 100)) appliquerTaille(memo);
     }
     setDemi(false);
     setEntreeStylet(false);
+    setRangeeGardee(false);
     setContactInitial(null);
     setOutilRetouche(null);
     setAideRetouche(false);
@@ -1877,6 +1905,8 @@ export function PerformanceMode({
   // AN-2 : entrée par le stylet (premier trait repris par le canvas, sortie automatique), réglage « le doigt ne dessine pas »
   // (par appareil : absent = le doigt dessine, "1" allumé, "0" éteint à la main), appui long, avis.
   const [entreeStylet, setEntreeStylet] = useState(false);
+  const [rangeeGardee, setRangeeGardee] = useState(false);
+  const rangeeRef = useRef(false);
   const [contactInitial, setContactInitial] = useState<{ x: number; y: number; id: number } | null>(null);
   const [doigtLibre, setDoigtLibre] = useState(() => { try { return localStorage.getItem("annot-doigt-libre") === "1"; } catch { return false; } });
   const doigtLibreRef = useRef(doigtLibre);
@@ -1887,6 +1917,7 @@ export function PerformanceMode({
     setDoigtLibre(v);
   };
   const surTraitStylet = () => {
+    setRangeeGardee(false);
     let absent = false;
     try { absent = localStorage.getItem("annot-doigt-libre") === null; } catch { /* stockage refusé : ni réglage ni avis */ }
     if (absent) { reglerDoigtLibre(true); setAvisDoigt("doigt"); }
@@ -1940,7 +1971,14 @@ export function PerformanceMode({
     setDemi(false);
     setCurrentPage(p);
   }, []);
-  const { ongletSetlist, setOngletSetlist, focusRecherche, jouer, retirer, retour } = useJouerChant({
+  const [avisChant, setAvisChant] = useState(false);
+  useEffect(() => {
+    if (!avisChant) return;
+    const id = setTimeout(() => setAvisChant(false), 4000);
+    return () => clearTimeout(id);
+  }, [avisChant]);
+  const { ongletSetlist, setOngletSetlist, focusRecherche, jouer, oublierAttente, retirer, retour } = useJouerChant({
+    onEchec: useCallback(() => setAvisChant(true), []),
     // App Musiciens : « / » ouvre Rechercher (D17), pas le menu « Tous les chants » du mode louange.
     songEntries, pages, goToPage, positionCourante: currentEntry?.block.position ?? 0, onJouerChant: app ? undefined : onJouerChant, popoverOuvert, setPopoverOuvert, annotateMode,
     onRetirerChant, slugCourant: currentEntry?.block.songSlug, pageDansChant: currentPage - (currentEntry ? pages.findIndex((p) => p.includes(currentEntry.index)) : 0),
@@ -1956,6 +1994,7 @@ export function PerformanceMode({
   const pageRef = useRef(currentPage);
   useInsertionEffect(() => { pageRef.current = currentPage; });
   const tourner = useCallback((sens: 1 | -1) => {
+    oublierAttente();
     const n = pageRef.current;
     if (demiOn && !annotateModeRef.current) {
       if (demiRef.current && demiPossible(n)) {
@@ -1987,7 +2026,7 @@ export function PerformanceMode({
     if (n + sens >= 0 && n + sens < pages.length) pageRef.current = n + sens;
     demiRef.current = false;
     goToPage(n + sens, pages.length);
-  }, [demiOn, demiPossible, pages.length, goToPage]);
+  }, [demiOn, demiPossible, pages.length, goToPage, oublierAttente]);
   // Aucune coupe ne convient entre les deux pages : tour normal.
   const echecDemi = useCallback(() => {
     setDemi(false);
@@ -2043,15 +2082,17 @@ export function PerformanceMode({
           return;
         }
       }
+      const metroOuvert = popoverOuvert === "metronome" || (menuApp === "metronome" && ongletMetro === "metronome");
       // Métronome (MT-4) : Espace = Marche / Arrêt, T = Taper, quand la bande est affichée ou la fenêtre Métronome ouverte
       // (sinon Espace garde son rôle). Rien dans un champ ; un bouton qui a le focus au clavier garde Espace (natif).
-      if ((e.key === " " || e.key.toLowerCase() === "t") && !e.ctrlKey && !e.metaKey && !e.altKey && (metronome || popoverOuvert === "metronome")
-        && (!popoverOuvert || popoverOuvert === "metronome") && (popoverOuvert === "metronome" || !cible?.closest("[role=dialog]"))
+      if ((e.key === " " || e.key.toLowerCase() === "t") && !e.ctrlKey && !e.metaKey && !e.altKey && (metronome || metroOuvert)
+        && (!popoverOuvert || popoverOuvert === "metronome") && (metroOuvert || !cible?.closest("[role=dialog]"))
         && !cible?.closest("select, [contenteditable]")
         && !(e.key === " " && !focusAuPointeur.current && cible?.closest("button, a[href], summary, [role=button], [role=link], [role=slider], [role=radio], [role=switch], [role=checkbox], [role=tab], [role^=menuitem], [role=option]"))) {
         e.preventDefault();
         if (e.repeat) return;
-        if (e.key === " ") setMetroMarche((m) => !m);
+        // eslint-disable-next-line react-hooks/immutability -- déclarée plus bas ; appelée à la frappe, jamais pendant le rendu
+        if (e.key === " ") basculerMarche();
         // eslint-disable-next-line react-hooks/immutability -- déclarée plus bas ; appelée à la frappe, jamais pendant le rendu
         else taper();
         return;
@@ -2065,7 +2106,7 @@ export function PerformanceMode({
           const pedale = ["ArrowLeft", "ArrowRight", "PageUp", "PageDown"].includes(e.key);
           if (!pedale || popoverOuvert === "affichage" || cible?.closest("select, [role=slider], [role=radio], [role=tab], [role=option], [role=listbox], [role^=menuitem]")) return;
           setPopoverOuvert(null);
-        } else if (cible?.closest("[role=dialog]")) return;
+        } else if (cible?.closest("[role=dialog], [role=alertdialog]")) return;
         // Espace active le bouton, le lien, le curseur ou l'élément de menu qui a le focus (comportement natif)
         // seulement si le focus y est venu au clavier (pas de pointerdown depuis le dernier Tab / Échap) ; un focus resté après un clic, un toucher ou
         // rendu par la fermeture d'un menu ouvert à la souris laisse Espace (pédale) tourner la page.
@@ -2112,7 +2153,14 @@ export function PerformanceMode({
     if (e.pointerType === "pen") {
       // Le stylet ne tourne jamais la page ; sur la page, il ouvre le Crayon et son premier trait est repris par le canvas.
       if (!surPage) return;
+      annulerAppui(); // un doigt posé juste avant : son appui long refermerait le Crayon
+      // La barre qui revient ferait descendre la page sous la pointe : la page garde sa place jusqu'au bout du premier trait.
+      const garder = rangeeRef.current;
+      // Demi-page : la moitié du haut montre déjà la page suivante, c'est elle qu'on annote.
+      const enHaut = !!(e.target as HTMLElement).closest("[data-demi-haut]");
       entrerCrayonRef.current!();
+      setRangeeGardee(garder);
+      if (enHaut) setCurrentPage(pageRef.current + 1);
       setEntreeStylet(true);
       setContactInitial({ x: e.clientX, y: e.clientY, id: e.pointerId });
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* pointeur simulé : le canvas reprendra la capture */ }
@@ -2140,7 +2188,7 @@ export function PerformanceMode({
           setTimeout(() => {
             annulerAppui();
             tapStart.current = null; // le lever qui suit ne tourne pas la page ni ne bascule la barre
-            entrerCrayonRef.current?.();
+            if (!annotateModeRef.current) entrerCrayonRef.current?.();
           }, APPUI_CRAYON_MS),
         ],
       };
@@ -2234,6 +2282,11 @@ export function PerformanceMode({
   const { valeurs: valeursEntr, changerValeurs: changerValeursEntr, cases: casesEntr, changerCase: changerCaseEntr, ouvert: entrOuvert, setOuvert: setEntrOuvert, ouvertRef: entrOuvertRef, entr } = useEntrainement();
   const [tempoPasse, setTempoPasse] = useState<number | null>(null); // tempo joué par l'accélération, passager : jamais écrit
   const taper = useTaper(fixerTempo);
+  // Ni son ni bande : le métronome tournerait sans rien montrer. La bande s'allume avec la marche.
+  const basculerMarche = () => {
+    if (!metroMarche && !son && !metronome) setMetronome(true);
+    setMetroMarche(!metroMarche);
+  };
   const tempoAffiche = tempoPasse ?? tempoLiseret ?? TEMPO_DEPART;
   useEffect(() => { if (entrOuvertRef.current) return; setMetroMarche(false); couperSonRef.current(); }, [tempoChantId, entrOuvertRef]); // arrêt au changement de chant
   useEffect(() => {
@@ -2312,7 +2365,7 @@ export function PerformanceMode({
       portee={app ? "compte" : "appareil"}
       capo={capoActive ? currentCapo : undefined}
       onCapo={capoActive ? (n) => setCapo(entreeSlug!, Math.min(11, n)) : undefined}
-      onChangerEquipe={onChangerEquipe ? (k) => onChangerEquipe(entreeSlug!, k) : undefined}
+      onChangerEquipe={onChangerEquipe && !surAjout ? (k) => onChangerEquipe(entreeSlug!, k, currentEntry?.block.position) : undefined}
     />
   ) : undefined;
   // Barre cachée : l'armure flotte dans le coin seulement quand l'en-tête du chant n'est pas sur la page affichée.
@@ -2382,7 +2435,7 @@ export function PerformanceMode({
     decompte={decompte}
     changerDecompte={changerDecompte}
     marche={metroMarche}
-    onMarche={() => setMetroMarche((m) => !m)}
+    onMarche={basculerMarche}
     bande={metronome}
     setBande={setMetronome}
     couleur={couleurMenus}
@@ -2410,12 +2463,15 @@ export function PerformanceMode({
   useEffect(() => { direSlugLu?.(slugLu); }, [direSlugLu, slugLu]);
   useEffect(() => {
     if (!couche?.active) return;
-    coquille?.poserAllerChant((id, rang, slug) => {
+    if (!coquille) return;
+    coquille.poserAllerChant((id, rang, slug) => {
       const cible = id === setlistLue ? chantsJoues[rang - 1] : undefined;
       const page = cible && (!slug || cible.block.songSlug === slug) ? pages.findIndex((p) => p.includes(cible.index)) : -1;
       if (page >= 0) goToPage(page, pages.length);
       return page >= 0;
     });
+    // Lecteur retiré (chant suivant en erreur) : le panneau doit rouvrir la setlist, pas parler à un lecteur absent.
+    return () => coquille.poserAllerChant(() => false);
   });
   const allerApp = (page: number) => { goToPage(page, pages.length); if (!panneauEpingle && panneauG !== null) setPanneauG(null); };
   const sectionsApp = reperes.map((r) => ({ uid: r.uid, nom: formatSectionName(r.section, t), cle: paletteKeyOf(r.section), page: r.page }));
@@ -2424,7 +2480,7 @@ export function PerformanceMode({
     .map((page) => ({ page, nom: [...sectionsApp].reverse().find((s) => s.page <= page)?.nom }));
   const sommaireApp = app?.chantSeul ? undefined : songEntries.map(({ block, index }, i) => ({
     uid: block.uid, titre: block.title, sous: block.titlePinyin || block.artist || undefined, cle: block.songKey,
-    rang: Number.isInteger(block.position) ? block.position : undefined, page: pages.findIndex((p) => p.includes(index)), courant: i === currentSongEntryIdx,
+    rang: Number.isInteger(block.position) ? songEntries.slice(0, i + 1).filter((e) => Number.isInteger(e.block.position)).length : undefined, page: pages.findIndex((p) => p.includes(index)), courant: i === currentSongEntryIdx,
   })).filter((c) => c.page >= 0);
   const sectionsCherchables = currentEntry ? blocks.flatMap((b, i) => {
     if (b.kind !== "section" || i <= currentEntry.index || (nextEntry && i >= nextEntry.index)) return [];
@@ -2437,7 +2493,8 @@ export function PerformanceMode({
     setMarques({ slug: entreeSlug, pages: basculerPageMarquee(entreeSlug, currentPage - songStartPage) });
   };
   // « Ajouter à « … » » : la setlist lue, sinon (chant joué seul) la dernière setlist vue.
-  const cibleAjout = !app ? null : app.chantSeul ? lireDerniereSetlist() : { id: setlistId, titre: setlistTitle };
+  const vueAvant = app?.chantSeul ? lireDerniereSetlist() : null;
+  const cibleAjout = !app ? null : app.chantSeul ? (vueAvant?.par && vueAvant.par === uid ? vueAvant : null) : { id: setlistId, titre: setlistTitle };
   const dansSetlistLue = !app?.chantSeul && !!currentEntry && Number.isInteger(currentEntry.block.position);
   const ajoutMenu: AjoutSetlist | undefined = cibleAjout && entreeSlug ? {
     titre: cibleAjout.titre,
@@ -2446,7 +2503,8 @@ export function PerformanceMode({
     onAjouter: () => {
       const slug = entreeSlug;
       setAjoutApp({ slug, etat: "enCours", dedans: false });
-      ajouterChantASetlist(cibleAjout.id, slug, astArmure?.metadata.recommendedKey ?? cleJouee)
+      // Ma tonalité personnelle ne va pas à l'équipe : la recommandée, sinon celle du chant.
+      ajouterChantASetlist(cibleAjout.id, slug, astArmure?.metadata.recommendedKey ?? null)
         .then((r) => setAjoutApp({ slug, etat: r === "fait" ? "fait" : "", dedans: r === "deja" }))
         .catch(() => setAjoutApp({ slug, etat: "echec", dedans: false }));
     },
@@ -2505,7 +2563,21 @@ export function PerformanceMode({
     const l = lectures?.[slug];
     if (!l) return;
     if (l.options.some((o) => o.type === "mienne") && !(await confirmer({ titre: t("maPartition.partage.remplacerTitre"), texte: t("maPartition.partage.remplacerTexte"), action: t("maPartition.partage.garderCopie") }))) return;
+    // Ma partition est remplacée : « Annuler » rendrait mes traits d'avant et retirerait ceux de la copie.
+    setHistorique((h) => { const suite = oublier(h, [slug]); historiqueRef.current = suite; return suite; });
     retouche?.onGarderCopie(slug);
+  };
+  /** « Ordre de mes sections » règle ma partition : si j'en lis une autre, on le dit et on propose d'y revenir (ou d'en
+   *  garder une copie). Réglé sur le texte d'un autre, l'ordre perdait mes passages retouchés, ou les siens. */
+  const ouvrirMaVersion = async (slug: string) => {
+    const b = blocageRetouche(slug);
+    if (b !== "partagee" && b !== "autre") { onMaVersion?.(slug); return; }
+    if (b === "autre") {
+      if (await confirmer({ titre: t("appMusiciens.menuChant.maVersion"), texte: t("performance.retouche.autre"), action: t("performance.retouche.lireLaMienne") })) onChoisirLecture?.(slug, "mienne");
+      return;
+    }
+    const nom = lectures?.[slug]?.options.find((o) => o.valeur === lectures[slug].valeur)?.nom ?? "";
+    if (await confirmer({ titre: t("appMusiciens.menuChant.maVersion"), texte: t("performance.retouche.partagee", { nom }), action: t("maPartition.partage.garderCopie") })) await garderCopieLue(slug);
   };
   const noteRetouche = ((): { texte: string; action?: string; agir?: () => void } | null => {
     if (blocagePage === "indispo") return { texte: t("performance.crayonIndispo") };
@@ -2543,7 +2615,8 @@ export function PerformanceMode({
       ? currentEntry.block.steps
       : undefined;
   // A12, CI-22 : barre escamotée, page avec rappel, hors demi-page : une seule ligne (voir `titreCourant`).
-  const rangeeUnique = !!titreCourant && !!rappel && !demiActif;
+  const rangeeUnique = (!!titreCourant || rangeeGardee) && !!rappel && !demiActif;
+  useInsertionEffect(() => { rangeeRef.current = rangeeUnique; });
   const sectionsDeLaPage = new Set(
     currentPageIndices.flatMap((i) => {
       const b = blocks[i];
@@ -2638,7 +2711,7 @@ export function PerformanceMode({
                 if (actif) clearRolePreset();
                 else { applyRolePreset(id); compterRole(id); }
                 setAccueilRole(false);
-                if (etatPastille === "propose") setEtatPastille("fini"); // choisi à la main : plus de proposition
+                if (etatPastille !== "fini") setEtatPastille("fini"); // choisi à la main : plus de proposition, plus rien à annuler
               }}
               className={`flex min-h-14 w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${actif ? "" : "hover:bg-muted/60 active:bg-muted"}`}
               // Rôle retenu : fond léger de la couleur personnelle (décision 23), comme la planche.
@@ -2660,7 +2733,7 @@ export function PerformanceMode({
         <button
           type="button"
           aria-pressed={rolePreset === null && !accueilRole}
-          onClick={() => { clearRolePreset(); setAccueilRole(false); if (etatPastille === "propose") setEtatPastille("fini"); }}
+          onClick={() => { clearRolePreset(); setAccueilRole(false); if (etatPastille !== "fini") setEtatPastille("fini"); }}
           className={`flex min-h-14 w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${rolePreset === null && !accueilRole ? "" : "hover:bg-muted/60 active:bg-muted"}`}
           style={rolePreset === null && !accueilRole ? { background: "color-mix(in srgb, var(--couleur-icones) 12%, transparent)" } : undefined}
         >
@@ -3357,11 +3430,14 @@ export function PerformanceMode({
           alpha={prereglages[prereglageActif].alpha}
           fond={fondTrait}
           tailleGomme={tailleGomme}
-          inerte={etatTraits === "chargement"}
+          inerte={etatTraits === "chargement" || etatTraits === "indisponible"}
           doigtLibre={doigtLibre}
           contactInitial={contactInitial}
           onTraitStylet={surTraitStylet}
-          onDebutGeste={() => { gesteNote.current = new Set(); }}
+          // Une paume posée avant le stylet ne tourne pas la page en se levant.
+          onDebutGeste={() => { gesteNote.current = new Set(); tapStart.current = null; }}
+          origineDe={(s) => projection.origines.get(s)}
+          onTexteModifie={modifierTexteCrayon}
           onChange={surTracesCrayon}
           zoom={annotZoom}
           pan={annotPan}
@@ -3419,6 +3495,12 @@ export function PerformanceMode({
         )}
       </div>
 
+      <div role="status" data-avis-chant className="pointer-events-none absolute inset-x-2 flex justify-center" style={{ zIndex: 30, bottom: "calc(5rem + var(--sab, 0px))" }}>
+        {avisChant && (
+          <div className="material-panel rounded-xl px-4 py-2 text-sm text-foreground [box-shadow:var(--shadow-flottant)]">{t("performance.songOpenError")}</div>
+        )}
+      </div>
+
       {/* ── Métronome visuel : liseré silencieux, sous le chrome ── */}
       {metronome ? (
         <BandeTemps
@@ -3427,8 +3509,8 @@ export function PerformanceMode({
           accents={accents}
           marche={metroMarche}
           pos={posMetro}
-          onMarche={() => setMetroMarche((m) => !m)}
-          onOuvrir={() => basculerMenu("metronome")}
+          onMarche={basculerMarche}
+          onOuvrir={() => { if (!app) { basculerMenu("metronome"); return; } choisirOngletMetro("metronome"); setPopoverOuvert(null); setMenuApp((m) => (m === "metronome" ? null : "metronome")); }}
           top={showChrome ? `${barres.haut}px` : "var(--sat, 0px)"}
           telephone={telephone}
         />
@@ -3509,7 +3591,7 @@ export function PerformanceMode({
           bande={metronome}
           tempoRegle={tempoPasse ?? tempoLiseret}
           marche={metroMarche}
-          onMarche={() => setMetroMarche((m) => !m)}
+          onMarche={basculerMarche}
         />
         )}
 
@@ -3631,16 +3713,16 @@ export function PerformanceMode({
               portee="compte"
               capo={capoActive ? currentCapo : undefined}
               onCapo={capoActive ? (n) => setCapo(entreeSlug!, Math.min(11, n)) : undefined}
-              onChangerEquipe={onChangerEquipe ? (k) => onChangerEquipe(entreeSlug!, k) : undefined}
+              onChangerEquipe={onChangerEquipe && !surAjout ? (k) => onChangerEquipe(entreeSlug!, k, currentEntry?.block.position) : undefined}
             />
           ) : undefined}
-          onMaVersion={onMaVersion && entreeSlug && (dansSetlistLue || app?.chantSeul) && chantsCharges?.[entreeSlug] !== false ? () => onMaVersion(entreeSlug) : undefined}
+          onMaVersion={onMaVersion && entreeSlug && (dansSetlistLue || app?.chantSeul) && chantsCharges?.[entreeSlug] !== false ? () => void ouvrirMaVersion(entreeSlug) : undefined}
           marquee={songStartPage >= 0 && marquesChant.includes(currentPage - songStartPage)}
           onMarquer={basculerMarque}
           ajout={ajoutMenu}
-          onAjouterAutre={entreeSlug ? () => { coquille?.setAAjouter({ slug: entreeSlug, titre: currentEntry?.block.title ?? entreeSlug, cle: astArmure?.metadata.recommendedKey ?? cleJouee }); setPanneauG("setlists"); } : undefined}
+          onAjouterAutre={entreeSlug ? () => { coquille?.setAAjouter({ slug: entreeSlug, titre: currentEntry?.block.title ?? entreeSlug, cle: astArmure?.metadata.recommendedKey ?? null }); setPanneauG("setlists"); } : undefined}
           onSections={telephone || reserveG > 0 ? () => setPanneauG("sections") : undefined}
-          onAfficherDansChants={() => setPanneauG("chants")}
+          onAfficherDansChants={() => coquille?.montrerDansChants()}
           onFermer={() => setMenuApp(null)}
         />
       )}</Presence>
@@ -3648,7 +3730,7 @@ export function PerformanceMode({
         <PanneauOutils
           epingle={false}
           onAnnoter={user && !horsLigne && (crayonPret || crayonIndispo) ? (crayonIndispo ? signalerCrayonIndispo : basculerAnnotation) : undefined}
-          onMaVersion={onMaVersion && entreeSlug && (dansSetlistLue || app?.chantSeul) && chantsCharges?.[entreeSlug] !== false ? () => onMaVersion(entreeSlug) : undefined}
+          onMaVersion={onMaVersion && entreeSlug && (dansSetlistLue || app?.chantSeul) && chantsCharges?.[entreeSlug] !== false ? () => void ouvrirMaVersion(entreeSlug) : undefined}
           idees={peutHarmonie ? { allume: reglageIdees, set: (v) => { ecrireReglageIdees(uid, v); setReglageIdees(v); } } : undefined}
           onMetronome={() => { choisirOngletMetro("metronome"); setMenuApp("metronome"); }}
           onDiapason={() => { choisirOngletMetro("diapason"); setMenuApp("metronome"); }}

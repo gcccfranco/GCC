@@ -182,6 +182,7 @@ export function CurseurPage({ total, courante, reperes, libelle, texteValeur, pa
           const delta = e.key === "PageDown" || e.key === " " ? 1 : e.key === "PageUp" ? -1 : 0;
           if (delta === 0) return;
           e.preventDefault();
+          e.stopPropagation(); // sinon Espace lancerait aussi le métronome
           onAller(courante + delta);
         }}
       />

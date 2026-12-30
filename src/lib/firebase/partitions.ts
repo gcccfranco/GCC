@@ -2,7 +2,7 @@ import { delaiMax } from "@/lib/delaiMax";
 import { FS_BASE, authHeader, checkRest, fromFsValue, toFsFields, type RawDoc } from "@/lib/firebase/setlists";
 import { traitsAplatis, traitsValides } from "@/lib/annotations/ancres";
 import { rebaser } from "@/lib/partition/rebaser";
-import { repairCopyIds } from "@/lib/setlist/sectionOrigins";
+import { distinguerPassages, repairCopyIds } from "@/lib/setlist/sectionOrigins";
 import type { ChoixPartitions, Partition } from "@/types/partition";
 
 // Ma partition (docs/spec-ma-partition.md, « Rangement ») : `partitions/{uid}__{songSlug}`, un document par personne
@@ -37,7 +37,7 @@ function versPartition(doc: RawDoc): PartitionDeChant {
     base: (d.base as string | null) ?? null,
     // Même réparation à la lecture que les versions perso (« Seulement ce passage »).
     content: content && sectionOrigins ? repairCopyIds(content, sectionOrigins) : content,
-    structure: (d.structure as string[] | null) ?? null,
+    structure: distinguerPassages((d.structure as string[] | null) ?? null),
     ...(sectionOrigins ? { sectionOrigins } : {}),
     ...(jianpuChords ? { jianpuChords } : {}),
     key: (d.key as string | null) ?? null,

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Fuse from "fuse.js";
 import { useSongsIndex } from "@/hooks/useSongsIndex";
 import { OPTIONS_RECHERCHE_CHANTS } from "@/lib/setlist/bibliotheque";
@@ -37,7 +37,9 @@ export function Rechercher({ sections, debutChant, slugCourant, onAller, onFerme
 }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { songs } = useSongsIndex();
+  const { songs, erreur, reessayer } = useSongsIndex();
+  // Le chant demandé par l'adresse : celui affiché peut encore être l'ancien, le temps que le nouveau se prépare.
+  const adresse = usePathname();
   const [requete, setRequete] = useState("");
   const q = requete.trim();
   const fuse = useMemo(() => new Fuse(songs ?? [], OPTIONS_RECHERCHE_CHANTS), [songs]);
@@ -55,7 +57,8 @@ export function Rechercher({ sections, debutChant, slugCourant, onAller, onFerme
 
   const jouer = (slug: string) => {
     onFermer();
-    if (slug !== slugCourant) router.push(`/musiciens/chants/${encodeURIComponent(slug)}`);
+    const vers = `/musiciens/chants/${encodeURIComponent(slug)}`;
+    if (slug !== slugCourant || (adresse.startsWith("/musiciens/chants/") && adresse.replace(/\/$/, "") !== vers)) router.push(vers);
   };
   const titre = (texte: string) => <p className="px-3 pb-1 pt-3 text-[13px] font-semibold uppercase tracking-[0.04em] text-[#98989f]">{texte}</p>;
   const ligneChant = (s: SongIndexEntry, groupe: string) => (
@@ -108,7 +111,12 @@ export function Rechercher({ sections, debutChant, slugCourant, onAller, onFerme
         )}
         <section data-groupe-recherche="chants">
           {titre(q ? t("appMusiciens.recherche.chants") : t("appMusiciens.chants.filtres.tous"))}
-          {!songs ? <p className="px-3 py-2 text-sm text-[#98989f]">{t("common.loading")}</p>
+          {!songs && erreur ? (
+            <div role="alert" className="flex flex-wrap items-center gap-x-3 px-3 text-sm text-[#98989f]">
+              <span>{t("appMusiciens.chants.erreur")}</span>
+              <button type="button" data-recherche-reessayer onClick={reessayer} className="min-h-11 rounded-lg px-1 font-semibold text-white underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">{t("common.retry")}</button>
+            </div>
+          ) : !songs ? <p className="px-3 py-2 text-sm text-[#98989f]">{t("common.loading")}</p>
             : chants.length === 0 ? <p className="px-3 py-2 text-sm text-[#98989f]">{t("appMusiciens.recherche.aucun")}</p>
             : <ul>{chants.map((s) => ligneChant(s, "c"))}</ul>}
         </section>

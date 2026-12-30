@@ -32,6 +32,17 @@ export function demanderPrecache(urls: string[]): void {
   } catch { /* pas de service worker */ }
 }
 
+/** Comme `demanderPrecache`, et de nouveau quand un service worker prend la main (mise à jour, premier contrôle) : il n'a
+ *  pas reçu le message. Rend de quoi arrêter. */
+export function garderSurAppareil(urls: string[]): () => void {
+  const envoyer = () => demanderPrecache(urls);
+  envoyer();
+  let sw: ServiceWorkerContainer | undefined;
+  try { sw = navigator.serviceWorker; } catch { /* pas de service worker */ }
+  sw?.addEventListener("controllerchange", envoyer);
+  return () => sw?.removeEventListener("controllerchange", envoyer);
+}
+
 /** Sans nouvelle du service worker pendant ce temps (il en donne après chaque adresse), la garde compte comme ratée. */
 const SILENCE_MS = 45_000;
 

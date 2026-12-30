@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useState, useRef } from "react";
+import { useCallback, useEffect, useEffectEvent, useInsertionEffect, useLayoutEffect, useMemo, useState, useRef } from "react";
 import Link from "next/link";
 import { useJouerDansApp } from "@/components/musiciens/JouerDansApp";
 import { useParams, useRouter } from "next/navigation";
@@ -80,7 +80,7 @@ import type { PartitionDeChant } from "@/lib/firebase/partitions";
 import type { ElementTrait } from "@/types/partition";
 import { BarreCrayon, type CibleCrayon } from "@/components/partition/BarreCrayon";
 import { adresseVue, lireAdresse, poser, surLaSetlist } from "@/lib/setlist/adresseVue";
-import { demanderPrecache, urlsAGarder } from "@/lib/setlist/gardeServices";
+import { garderSurAppareil, urlsAGarder } from "@/lib/setlist/gardeServices";
 import { jianpuPngDataUrl, loadJianpuCadrage, loadJianpuChords, loadJianpuManifest, scansAbsentsDuCache, useJianpuManifest } from "@/lib/jianpu/images";
 import { interrupteurAllume, sheetEnabled } from "@/lib/jianpu/preference";
 import { aDesRetouches } from "@/lib/jianpu/retouches";
@@ -100,6 +100,8 @@ import { useZoneAssezLarge } from "@/hooks/useColonneHarmonie";
 import { decalerModulations, semitonesTo, getTransposedKey } from "@/lib/transpose";
 import { MargeAffichage, BOUTON_LECTURE } from "@/components/song/MargeAffichage";
 import { getPersonalKeys, setPersonalKey } from "@/lib/setlist/personalKeys";
+import { decalerTraits } from "@/lib/annotations/decaler";
+import { EVENEMENT_REGLAGES } from "@/hooks/useReglagesAffichage";
 import { telechargerBlob, demanderPleinEcran } from "@/lib/telecharger";
 import {
   replaceSourceLine,
@@ -108,7 +110,7 @@ import {
   materializeSectionCopy,
 } from "@/lib/chordpro/editSource";
 import { finDEnregistrement } from "@/lib/setlist/enregistrementsEnCours";
-import { structUidAt, revertSectionOrigins, idDeSection } from "@/lib/setlist/sectionOrigins";
+import { ordreAvecCopies, structUidAt, revertSectionOrigins, idDeSection } from "@/lib/setlist/sectionOrigins";
 import { pastillesDuPlan, type PastillePassage } from "@/lib/setlist/passages";
 import { TOUCHER_44 } from "@/lib/toucher44";
 import { Retour } from "@/components/layout/EnTetePage";
@@ -157,6 +159,8 @@ type EditBase = {
   jianpuSrcLine?: number;
   extra?: Partial<SetlistItem>;
   mine?: Partial<Pick<PartitionDeChant, "structure" | "sectionOrigins">>;
+  /** « Seulement ce passage » : la section copiée, pour que mes traits la suivent. */
+  copie?: { de: string; vers: string };
 };
 
 
@@ -646,14 +650,12 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
 
   // Bandeau D4 : le focus y arrive (« Réessayer »), Échap le ferme.
   const bandeauChantsOuvert = !!chantsManquants && !performanceMode;
+  const fermerBandeau = useEffectEvent(() => fermerLeBandeauDesChants());
   useEffect(() => {
     if (!bandeauChantsOuvert) return;
     boutonReessayerRef.current?.focus();
     const surTouche = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setChantsManquants(null);
-      setEssaiEchoue(false);
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      if (e.key === "Escape") fermerBandeau();
     };
     document.addEventListener("keydown", surTouche);
     return () => document.removeEventListener("keydown", surTouche);
@@ -673,28 +675,35 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   // et la page de chacun de ses chants, et les scans 简谱 de ceux qui en ont un (/jianpu/index.json donne leurs pages).
   useEffect(() => {
     if (!setlist || copieLueLe !== null || !jianpuManifest) return;
-    const urls = urlsAGarder(setlist, jianpuManifest);
-    const envoyer = () => demanderPrecache(urls);
-    envoyer();
-    // Un nouveau service worker qui prend la main (mise à jour, premier contrôle) : il n'a pas reçu le message.
-    let sw: ServiceWorkerContainer | undefined;
-    try { sw = navigator.serviceWorker; } catch { /* pas de service worker */ }
-    sw?.addEventListener("controllerchange", envoyer);
-    return () => sw?.removeEventListener("controllerchange", envoyer);
-  }, [id, setlist, copieLueLe, jianpuManifest]);
+    // Dans GCC Louange, sa page à elle d'abord : l'app se rouvre dessus (n° 414).
+    const page = app ? [`/musiciens/setlists/${encodeURIComponent(setlist.id)}/`] : [];
+    return garderSurAppareil([...page, ...urlsAGarder(setlist, jianpuManifest)]);
+  }, [app, setlist, copieLueLe, jianpuManifest]);
 
   // Partitions préchargées juste après l'affichage de la liste (Q14) : la
   // bascule les trouve prêtes.
-  const prechargees = useRef(false);
+  // Chaque chant se demande une fois : la vraie setlist, arrivée après la copie, peut en avoir de plus (n° 213).
+  const demandes = useRef(new Set<string>());
+  const dansLeLecteur = useRef(false);
+  useEffect(() => { dansLeLecteur.current = performanceMode; }, [performanceMode]);
+  const chargerNouveaux = useEffectEvent(async (items: SetlistItem[]) => {
+    const manquants = await loadContents(items);
+    if (manquants.length && dansLeLecteur.current) flashFeedback(t("setlists.detail.chantsNonCharges", { count: manquants.length }), 6000);
+  });
   useEffect(() => {
-    if (!setlist || prechargees.current) return;
-    prechargees.current = true;
-    const items = setlist.items;
-    requestAnimationFrame(() => loadContents(items));
-  }, [setlist, loadContents]);
+    if (!setlist) return;
+    const slugsDe = (it: SetlistItem) => (it.type === "fusion" && it.fusionSongs ? it.fusionSongs.map((fs) => fs.songSlug) : it.songSlug ? [it.songSlug] : []);
+    const nouveaux = setlist.items.filter((it) => slugsDe(it).some((slug) => !demandes.current.has(slug)));
+    if (!nouveaux.length) return;
+    for (const slug of nouveaux.flatMap(slugsDe)) demandes.current.add(slug);
+    requestAnimationFrame(() => void chargerNouveaux(nouveaux));
+  }, [setlist]);
 
   useEntreeLouange({ setlist, loadContents, entrerEnLouange, ouvrirSurChant: setChantInitial, app: !!app });
   // C7 : le retour du navigateur ferme le mode louange du site (`ouvrirLouange`, `fermerLouange`, plus bas).
+  const essaiLouange = useRef(0);
+  const montee = useRef(true);
+  useEffect(() => { montee.current = true; return () => { montee.current = false; }; }, []);
   const fermerLouangeRef = useRef(fermerLouange);
   useEffect(() => { fermerLouangeRef.current = fermerLouange; });
   useEffect(() => {
@@ -1512,8 +1521,11 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     patch: Partial<Pick<PartitionDeChant, "content" | "structure" | "sectionOrigins" | "jianpuChords">>,
     cle: string = "cmd.chant.maVersion",
     toutDeSuite = false,
+    retracer: (traits: ElementTrait[]) => ElementTrait[] = (traits) => traits,
   ): Promise<boolean> {
     if (!user) return false;
+    // Un trait tout juste tracé, pas encore écrit : il part d'abord, avec ses anciennes lignes, sinon il écraserait les nouvelles.
+    envoyerTraits();
     const slug = item.songSlug;
     const courante = sourceDuCulte(item);
     // Telle qu'elle est maintenant, écritures en route comprises : dans le lecteur de l'app, un trait tout juste tracé (lot BC).
@@ -1528,7 +1540,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       sectionOrigins: prev?.sectionOrigins,
       jianpuChords: prev?.jianpuChords,
       key: prev?.key ?? null,
-      traits: prev?.traits ?? [],
+      traits: retracer(prev?.traits ?? []),
       sharedWith: prev?.sharedWith ?? [],
       sharedTraits: prev?.sharedTraits ?? false,
       ...patch,
@@ -1580,6 +1592,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     extra?: Partial<SetlistItem>,
     mine?: EditBase["mine"],
     dest: Destination = "moi",
+    /** Mes traits, à leur place dans le nouveau texte (ligne insérée ou supprimée). */
+    retracer?: (traits: ElementTrait[]) => ElementTrait[],
   ) {
     if (!setlist) return;
     const item = setlist.items[itemIndex];
@@ -1596,7 +1610,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       setEditTarget(null);
       return;
     }
-    await ecrireMaPartition(item, { content: next === sourceDuCulte(item) ? null : next, ...mine });
+    await ecrireMaPartition(item, { content: next === sourceDuCulte(item) ? null : next, ...mine }, undefined, false, retracer);
   }
 
   /** Ligne d'une section répétée par la structure : duplique la section dans
@@ -1668,6 +1682,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     if (!mat) return null;
     return {
       source: mat.source,
+      copie: { de: t.repeatedSectionId, vers: mat.newSectionId },
       srcLine: t.srcLine + mat.lineOffset,
       pinyinSrcLine: t.pinyinSrcLine !== undefined ? t.pinyinSrcLine + mat.lineOffset : undefined,
       jianpuSrcLine: t.jianpuSrcLine !== undefined ? t.jianpuSrcLine + mat.lineOffset : undefined,
@@ -1715,7 +1730,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     void demanderDestination(async (dest) => {
       const m = editBase(item, cibleLigne, dest);
       if (!m) return;
-      await applyNewSource(cibleLigne.itemIndex, fabriquer(m), m.extra, m.mine, dest);
+      const next = fabriquer(m);
+      await applyNewSource(cibleLigne.itemIndex, next, m.extra, m.mine, dest, (traits) => decalerTraits(traits, m.source, next, m.copie));
     });
   }
 
@@ -1753,7 +1769,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   async function handleSaveOrdre(structure: string[] | null) {
     if (!setlist || !structureTarget) return;
     const item = setlist.items[structureTarget.itemIndex];
-    await ecrireMaPartition(item, { structure });
+    const mienne = mesPartitions.lireLocale(item.songSlug) ?? mesPartitions.mes[item.songSlug];
+    await ecrireMaPartition(item, { structure: structure ?? ordreAvecCopies(item.structureOverride ?? null, structureTarget.ast.sections.map((s) => s.id), mienne?.structure ?? null, mienne?.sectionOrigins) });
   }
 
   async function handleRevert(itemIndex: number) {
@@ -1902,6 +1919,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       demanderPleinEcran();
     } catch { /* non supporté */ }
     await entrerEnLouange(true);
+    // Page quittée pendant l'attente : la suivante ne reste pas en plein écran.
+    if (!montee.current && document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
   /** Aucun chant de la setlist n'a son contenu : « Continuer quand même » n'a rien à montrer (le mode Louange
    *  resterait sur « Mise en page… »). */
@@ -1934,6 +1953,9 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
    *  le mode Louange ne s'ouvre pas en silence : le bandeau « N chants non chargés » propose de réessayer
    *  ou de continuer quand même (D4). */
   async function entrerEnLouange(pleinEcran: boolean): Promise<boolean> {
+    const moi = ++essaiLouange.current;
+    // « Continuer », « Fermer » ou la sortie de la page pendant l'attente : cet essai ne décide plus de rien.
+    const depasse = () => moi !== essaiLouange.current || !montee.current;
     const manquants = setlist ? await loadContents(setlist.items) : [];
     // Hors ligne, un chant dont le scan 简谱 n'est pas dans le cache du navigateur est « non chargé » aussi
     // (image cassée sinon). On ne sait que ce que le cache dit : en ligne, rien n'est vérifié.
@@ -1943,6 +1965,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
         if (!manquants.includes(slug)) manquants.push(slug);
       }
     }
+    if (depasse()) return true;
     if (manquants.length) {
       setChantsManquants(manquants);
       if (pleinEcran && document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -1968,6 +1991,9 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     setPerformanceMode(false);
     setAjoutsLocaux([]);
     setChantInitial(undefined);
+    // Tonalité, taille, pinyin et style ont pu changer dans le lecteur : la page les relit.
+    setPersonalKeys(getPersonalKeys(id));
+    window.dispatchEvent(new Event(EVENEMENT_REGLAGES));
     if (app) router.push("/musiciens?liste=1");
     else if (!parRetour && window.history.state?.louange) window.history.back();
   }
@@ -1987,12 +2013,16 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     }
   }
   function fermerLeBandeauDesChants() {
+    essaiLouange.current++;
     setChantInitial(undefined);
     setChantsManquants(null);
     setEssaiEchoue(false);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    // L'app n'a pas de page de setlist à montrer derrière le bandeau : on revient à la liste.
+    if (app) router.push("/musiciens?liste=1");
   }
   function continuerSansLesChants() {
+    essaiLouange.current++;
     try {
       demanderPleinEcran();
     } catch { /* non supporté */ }
@@ -2575,7 +2605,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
 
       {/* Retour visuel du partage (lien copié / setlist privée) */}
       {shareFeedback && (
-        <div role="status" data-retour-setlist className={`fixed bottom-[calc(1.5rem+var(--sab))] left-[calc(50%+var(--barre-laterale)/2)] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 ${app ? "z-[10020]" : "z-50"} px-4 py-2 rounded-full bg-foreground text-background text-sm shadow-lg`}>
+        <div role="status" data-retour-setlist className={`fixed bottom-[calc(1.5rem+var(--sab))] left-[calc(50%+var(--barre-laterale)/2)] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 ${app || performanceMode ? "z-[10020]" : "z-50"} px-4 py-2 rounded-full bg-foreground text-background text-sm shadow-lg`}>
           {shareFeedback}
         </div>
       )}
@@ -2650,13 +2680,17 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
           })}
           choixScan={choixScanDesAjouts(ajoutsLocaux)}
           onJouerChant={async (slug, avecJianpu, positionCourante) => {
-            if (stageItems.some((it) => it.songSlug === slug)) return true;
+            const dedans = stageItems.some((it) => it.songSlug === slug);
             if (!contents[slug]) {
               const res = await fetchSongAST(slug);
               if (!res) return false;
               setContents((prev) => ({ ...prev, [slug]: res }));
             }
-            setAjoutsLocaux((prev) => [...prev, { slug, position: positionApres(itemsAvecAjouts(stageItems, prev), positionCourante), jianpu: avecJianpu }]);
+            if (dedans) return true;
+            // Déjà ajouté (touché deux fois, ou « Avec / Sans » changé) : le même, avec le choix d'aujourd'hui.
+            setAjoutsLocaux((prev) => prev.some((a) => a.slug === slug)
+              ? prev.map((a) => (a.slug === slug ? { ...a, jianpu: avecJianpu } : a))
+              : [...prev, { slug, position: positionApres(itemsAvecAjouts(stageItems, prev), positionCourante), jianpu: avecJianpu }]);
             return true;
           }}
           onRetirerChant={(slug) => setAjoutsLocaux((prev) => prev.filter((a) => a.slug !== slug))}
@@ -2681,8 +2715,9 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
             const i = setlist.items.findIndex((it) => it.songSlug === slug);
             if (i >= 0) void choisirLecture(i, valeur);
           } : undefined}
-          onChangerEquipe={canEdit ? (slug, k) => {
-            const i = setlist.items.findIndex((it) => it.songSlug === slug);
+          onChangerEquipe={canEdit ? (slug, k, position) => {
+            // Le même chant peut être joué deux fois : celui qu'on lit, pas le premier.
+            const i = setlist.items.findIndex((it) => it.songSlug === slug && (position === undefined || it.position === position));
             if (i >= 0) void changerPourLEquipe(i, k);
           } : undefined}
           traits={traitsParChant}
@@ -2696,7 +2731,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
           onChantCourant={app ? (position) => {
             const n = setlist.items.filter((it) => it.type !== "transition" && it.type !== "proposition").findIndex((it) => it.position === position) + 1;
             if (n >= 1) ecrireDernier({ setlistId: id, chant: n });
-            ecrireDerniereSetlist({ id, titre: setlist.title });
+            ecrireDerniereSetlist({ id, titre: setlist.title, par: user && canEditSetlist(user, profile, setlist) ? user.uid : undefined });
           } : (position) => { joue.current = { ouvert: joue.current?.ouvert ?? position, n: position }; }}
           onMaVersion={app && user && !horsLigne ? (slug) => ouvrirOrdre(slug) : undefined}
           // Lot BC : le Crayon du lecteur retouche ma partition (la feuille de la vue Partitions, destination « moi »).

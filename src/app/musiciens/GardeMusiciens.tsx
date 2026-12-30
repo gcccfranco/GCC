@@ -26,7 +26,8 @@ export function GardeMusiciens({ children }: { children: React.ReactNode }) {
   const { user, loading, echec } = useProfile();
   const acces = useAccesHarmonie({ relireSiNon: true });
   const { chargement } = acces;
-  const horsLigne = echec || (typeof navigator !== "undefined" && !navigator.onLine);
+  // Planning non lu (Google occupé) : comme hors ligne, on ne sait pas s'il est encore musicien.
+  const horsLigne = echec || acces.planningEnEchec || (typeof navigator !== "undefined" && !navigator.onLine);
   // Lancement (docs/spec-corrections-app-installee.md, A2) : le compte reconnu entre sans attendre le planning (un
   // Google Sheet, plusieurs secondes) ; la vérification se fait derrière, et il ressort s'il n'est plus musicien.
   // Une première visite sur l'appareil attend comme avant.

@@ -3,10 +3,11 @@ import type { SetlistItem } from "@/types/setList";
 /** Chant ajouté depuis « Tous les chants » : local à cet appareil, le temps du mode louange (docs/spec-louange-tous-les-chants.md, Q1). */
 export type AjoutLocal = { slug: string; position: number; jianpu: boolean };
 
-/** Entre la position courante et la suivante plus grande (ou +1 s'il n'y en a pas). */
+/** Entre la position courante et la suivante plus grande, jamais un nombre entier : c'est ce qui dit « ajouté » (un chant
+ *  ajouté après le dernier de la setlist recevait un entier et passait pour un des siens). */
 export function positionApres(items: SetlistItem[], positionCourante: number): number {
   const suivantes = items.map((i) => i.position).filter((p) => p > positionCourante);
-  return suivantes.length ? (positionCourante + Math.min(...suivantes)) / 2 : positionCourante + 1;
+  return (positionCourante + Math.min(...suivantes, Math.floor(positionCourante) + 1)) / 2;
 }
 
 export function itemsAvecAjouts(items: SetlistItem[], ajouts: AjoutLocal[]): SetlistItem[] {
