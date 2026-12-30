@@ -1017,7 +1017,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     try {
       const { pdf } = await import("@react-pdf/renderer");
       if (style === "liste") {
-        const { SetlistOverviewPDF } = await import("@/components/pdf/SetlistOverviewPDF");
+        const [{ SetlistOverviewPDF }, { preparerPolices }] = await Promise.all([import("@/components/pdf/SetlistOverviewPDF"), import("@/lib/pdf/polices")]);
+        preparerPolices([setlist, songsMap]);
         const blob = await pdf(
           <SetlistOverviewPDF setlist={setlist} songsMap={songsMap} language={i18n.language} />
         ).toBlob();
@@ -1053,10 +1054,16 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
           flashFeedback(t("setlists.detail.pdfChantsManquants", { count: manquants.length, chants: manquants.map((slug) => songsMap[slug]?.title ?? slug).join(", ") }), 8000);
           return;
         }
-        const { SetlistFullPDF } = await import("@/components/pdf/SetlistFullPDF");
+        const [{ SetlistFullPDF }, { preparerPolices }] = await Promise.all([import("@/components/pdf/SetlistFullPDF"), import("@/lib/pdf/polices")]);
         // Le rendu PDF n'exécute pas d'effets : les manifestes 简谱 doivent
         // être résolus avant l'appel.
         const [sheets, sheetChords, cadrage] = await Promise.all([loadJianpuManifest(), loadJianpuChords(), loadJianpuCadrage()]);
+        // Un de ces fichiers n'a pas pu être lu : un scan s'imprimerait avec ses accords d'origine, ou ses paroles à la
+        // place, sans rien dire. Mieux vaut l'échec annoncé ; un nouvel essai redemande le fichier.
+        const chinois = setlist.items.some((it) => allContents[it.songSlug]?.ast.metadata.language === "zh");
+        if (chinois && sheetEnabled(jianpuPrefVu) && [sheets, sheetChords, cadrage].some((m) => !Object.keys(m).length)) {
+          throw new Error("Manifestes 简谱 illisibles");
+        }
         // Ré-encodage PNG des seules pages réellement imprimées, coupées sous
         // l'en-tête gravé.
         // « Ma version » : exactement les items de la vue affichée (stageItems).
@@ -1073,11 +1080,13 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
             if (url) sheetImages[file] = url;
           }),
         );
+        preparerPolices([setlist, mesItems, allContents]);
         const blob = await pdf(
           <SetlistFullPDF
             setlist={{ ...setlist, items: mesItems }}
             contents={allContents}
             showChords={showChords}
+            showPinyin={showPinyin}
             jianpuSheets={sheets}
             jianpuChords={sheetChords}
             jianpuCadrage={cadrage}

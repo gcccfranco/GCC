@@ -67,10 +67,12 @@ export async function exporterModele(format: "pdf" | "xlsx", p: {
   const pages = pagesExport({ portee: p.portee, annee: p.annee, key: p.key, rang: p.rang, lignes })
   const nom = nomFichierExport(p.portee, p.key, p.periodeCourte, p.annee, format)
   if (format === "pdf") {
-    const [{ pdf }, { PlanningModelePDF }] = await Promise.all([
+    const [{ pdf }, { PlanningModelePDF }, { preparerPolices }] = await Promise.all([
       import("@react-pdf/renderer"),
       import("@/components/pdf/PlanningModelePDF"),
+      import("@/lib/pdf/polices"),
     ])
+    preparerPolices(pages)
     telecharger(await pdf(<PlanningModelePDF pages={pages} logo={logo} titre={nom.replace(/\.pdf$/, "")} />).toBlob(), nom)
   } else {
     // P8 : une feuille par onglet du Sheet (xlsx.ts), écrite par write-excel-file (question 1).

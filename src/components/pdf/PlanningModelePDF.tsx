@@ -1,4 +1,5 @@
 import { Document, Font, Image, Page, Text, View } from "@react-pdf/renderer";
+import "@/lib/pdf/polices"; // HanSansModele
 import type { ColonneModele, LigneExport, PageExport } from "@/lib/planning/modeles";
 
 // PDF d'un planning au modèle de son onglet du Google Sheet (lot U2, P7,
@@ -29,7 +30,6 @@ Font.register({
   ],
 });
 Font.register({ family: "MaShanZheng", fonts: [{ src: "/fonts/MaShanZheng-eglise.ttf", fontWeight: 400 }] });
-Font.register({ family: "HanSansModele", fonts: [{ src: "/fonts/SourceHanSansCN-Light.ttf", fontWeight: 400 }] });
 
 const A4 = { portrait: [595.28, 841.89], paysage: [841.89, 595.28] } as const;
 const MARGE_X = 36;

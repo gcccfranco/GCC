@@ -85,8 +85,9 @@ let chordsPromise: Promise<JianpuChordsManifest> | null = null;
 
 export function loadJianpuChords(): Promise<JianpuChordsManifest> {
   chordsPromise ??= fetch("/jianpu/chords.json")
-    .then((r) => (r.ok ? (r.json() as Promise<JianpuChordsManifest>) : {}))
-    .catch(() => ({}));
+    .then((r) => { if (!r.ok) throw new Error(`chords.json : ${r.status}`); return r.json() as Promise<JianpuChordsManifest>; })
+    // Un échec ne se garde pas : la prochaine lecture redemande le fichier.
+    .catch(() => { chordsPromise = null; return {}; });
   return chordsPromise;
 }
 
@@ -120,9 +121,9 @@ let cadrageCharge: JianpuCadrage | null = null;
 
 export function loadJianpuCadrage(): Promise<JianpuCadrage> {
   cadragePromise ??= fetch("/jianpu/cadrage.json")
-    .then((r) => (r.ok ? (r.json() as Promise<JianpuCadrage>) : {}))
-    .catch(() => ({}))
-    .then((c) => (cadrageCharge = c));
+    .then((r) => { if (!r.ok) throw new Error(`cadrage.json : ${r.status}`); return r.json() as Promise<JianpuCadrage>; })
+    .then((c) => (cadrageCharge = c))
+    .catch(() => { cadragePromise = null; return {}; });
   return cadragePromise;
 }
 

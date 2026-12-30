@@ -48,16 +48,20 @@ function Choices({ forSetlist, onClose, onDownload, onListe, versionChoice }: Om
   // Présélectionnée à chaque ouverture, jamais mémorisée.
   const [version, setVersion] = useState<PdfVersion>("mine");
   const [busy, setBusy] = useState(false);
+  const [echec, setEchec] = useState(false);
   const styles: (PdfStyle | "liste")[] = forSetlist ? ["classic", "colors", "compact"] : ["classic", "colors"];
   if (onListe) styles.push("liste");
 
   async function download() {
     setBusy(true);
+    setEchec(false);
     // La liste n'est pas une mise en page de partition : elle n'est pas retenue.
     if (style !== "liste") setPdfStylePref(style);
     try {
       await (style === "liste" ? onListe?.() : onDownload(style, versionChoice ? version : "presidence"));
       onClose();
+    } catch {
+      setEchec(true);
     } finally {
       setBusy(false);
     }
@@ -83,6 +87,7 @@ function Choices({ forSetlist, onClose, onDownload, onListe, versionChoice }: Om
             onChange={setVersion}
           />
         )}
+        {echec && <p role="alert" className="text-sm text-destructive">{t("setlists.detail.pdfEchec")}</p>}
         <Button type="button" className="w-full" disabled={busy} onClick={download}>
           {busy ? t("pdf.choice.preparing") : t("pdf.choice.download")}
         </Button>

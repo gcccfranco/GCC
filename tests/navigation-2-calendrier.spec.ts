@@ -36,6 +36,14 @@ test.describe("le fichier et le lien, sans navigateur", () => {
     expect(journee).not.toContain("VTIMEZONE");
   });
 
+  test("une fin après minuit tombe le lendemain, dans le fichier et dans le lien (audit du 30/12, n° 267)", () => {
+    const veillee = { ...KERMESSE, date: "2026-12-31", heure: "20:00", heureFin: "01:00" };
+    expect(icsEvenement(veillee, STAMP)).toContain("DTEND;TZID=Europe/Paris:20270101T010000");
+    expect(new URL(lienGoogle(veillee)).searchParams.get("dates")).toBe("20261231T200000/20270101T010000");
+    // Une date de fin écrite n'est pas repoussée.
+    expect(icsEvenement({ ...veillee, dateFin: "2027-01-01" }, STAMP)).toContain("DTEND;TZID=Europe/Paris:20270101T010000");
+  });
+
   test("le lien Google porte les mêmes champs", () => {
     const url = new URL(lienGoogle(KERMESSE));
     expect(url.origin + url.pathname).toBe("https://calendar.google.com/calendar/render");

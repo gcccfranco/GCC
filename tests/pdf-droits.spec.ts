@@ -64,12 +64,25 @@ const pdfSetlistAttendu = async (page: Page, present: boolean) => {
   if (present) await expect.poll(() => entreesPdfSetlist(page), { timeout: 15_000 }).toBeGreaterThan(0);
   else expect(await entreesPdfSetlist(page)).toBe(0);
 };
-const pdfChant = (page: Page) => page.getByTestId("barre-outils").getByRole("button", { name: "PDF", exact: true });
+/** Les entrées PDF d'un chant : un bouton de la barre (écran large) et l'entrée du ⋯ (RU-3), compte cumulé. */
+async function entreesPdfChant(page: Page) {
+  const barre = page.getByTestId("barre-outils");
+  const plus = barre.getByRole("button", { name: "Plus d'actions" });
+  let n = await barre.getByRole("button", { name: "PDF", exact: true }).count();
+  if (await plus.count()) {
+    await plus.click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    n += await page.getByRole("menuitem", { name: "PDF" }).count();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  }
+  return n;
+}
 const pdfChantAttendu = async (page: Page, present: boolean) => {
   await expect(page.getByTestId("barre-outils")).toBeVisible();
   if (!present) await page.waitForTimeout(1500);
-  if (present) await expect(pdfChant(page)).toHaveCount(1);
-  else await expect(pdfChant(page)).toHaveCount(0);
+  if (present) await expect.poll(() => entreesPdfChant(page), { timeout: 15_000 }).toBeGreaterThan(0);
+  else expect(await entreesPdfChant(page)).toBe(0);
 };
 const chemin = (slug: string) => `/songs/${encodeURIComponent(slug)}`;
 

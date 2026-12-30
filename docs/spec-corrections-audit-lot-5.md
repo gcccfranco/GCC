@@ -13,11 +13,25 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
 - **Planning** : quand un onglet du Google Sheet ne répond pas, la page qui le montre le dit (Groupes, EDD, Campus, les deux
   accueils), même sans copie en mémoire ; un onglet demandé trois fois à la fois ne part qu'une fois.
 
+- **PDF** (contenu seulement, mise en page gelée) : tout texte chinois sort dans une police chinoise, même sur un chant
+  français ; le PDF liste compte comme l'écran (une transition sans numéro, une fusion avec ses titres et ses tonalités) ;
+  la note d'un chant s'imprime ; le pinyin éteint ne s'imprime pas ; sur un scan 简谱, modulations, notes, nuances et
+  transitions s'écrivent au-dessus ; un échec se dit et « Télécharger » refait vraiment l'essai ; 1 Mo de polices
+  chinoises au lieu de 22. Un nouveau texte chinois : relancer `scripts/build-fonts.py`.
+- **Calendrier** : « 20:00 – 01:00 » finit le lendemain.
+
 ## Décisions déléguées (30/12)
 
 - **54** : le délai ne joue ni sur la page où l'on est déjà (un filtre ne doit pas recharger la page), ni sans copie.
 - **56** : un chant déjà gardé est relu au plus une fois en dix minutes ; les images des scans restent prises une fois.
 - **194** : l'ordre d'éviction n'est tenu qu'à partir de 80 % du plafond, une fois par démarrage du service worker.
+
+- **143** : les avertissements du scan suivent la langue de l'interface, pas celle du chant.
+- **189** : un caractère rare (nom, note) hors des polices réduites fait revenir à la police entière, pour ce PDF.
+- **265** : une ligne par passage qui a une consigne, au-dessus du scan, qui rétrécit d'autant.
+- **364** : si la liste des scans ne se lit pas, l'export échoue et le dit, plutôt que d'imprimer un scan aux accords faux.
+- **`pdf-droits`** (8 tests rouges avant ce lot) : le test cherchait l'ancien bouton « PDF » de la barre ; l'entrée est dans
+  le ⋯ depuis RU-3. Test corrigé, code inchangé ; les cas « n'a pas le PDF » regardent de nouveau le bon endroit.
 
 ## Écartés, avec la raison
 
@@ -25,9 +39,13 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
 
 - 54 : app installée, une setlist déjà ouverte, réseau qui ne répond pas : elle s'ouvre en 3 s environ.
 - 55 : Outils › « Copier mes setlists pour le hors-ligne », puis mode avion.
+- 189, 362 : télécharger un PDF chinois depuis l'app installée (feuille de partage d'iOS), puis en mode avion.
+- 267 : ouvrir le fichier `.ics` d'une veillée qui finit après minuit.
 
 ## Avancement
 
 - **30/12/2026, hors-ligne (54, 55, 56, 142, 194)** : fait, cache v7. Essai réel sur build de production, réseau rendu
   muet par un proxy : avant, rien après 8 s ; maintenant, la copie en 3 s. `service-worker` et `app-musiciens-outils`.
 - **30/12/2026, planning périmé (82, 191)** : fait. `audit-lot-5-planning` (nouvelle), `planning-sheet`, `navigation-2-accueil`.
+- **30/12/2026, PDF (143, 189, 261 à 267, 362 à 365)** : fait. `audit-lot-5-pdf` (nouvelle), `planning-export-modele`,
+  `pdf-droits`, `export-pdf`, `pdf-ma-version`, `navigation-2-calendrier` ; vrai rendu regardé.

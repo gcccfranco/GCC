@@ -37,9 +37,11 @@ function uneHeureApres(h: string): string {
 
 /** Début et fin au format iCalendar : `20261213T103000` (heure de Paris), ou `20261213` (journée entière). */
 export function bornes(e: EvenementCalendrier): { debut: string; fin: string; journee: boolean } {
-  const jourFin = e.dateFin || e.date
+  let jourFin = e.dateFin || e.date
   if (!e.heure) return { debut: compact(e.date), fin: compact(lendemain(jourFin)), journee: true }
   const heureFin = e.heureFin || (jourFin === e.date ? uneHeureApres(e.heure) : e.heure)
+  // « 20:00 – 01:00 » le même jour : la fin est le lendemain. Une fin avant le début est refusée ou rognée par l'agenda.
+  if (jourFin === e.date && e.heureFin && e.heureFin <= e.heure) jourFin = lendemain(jourFin)
   return { debut: `${compact(e.date)}T${heureCompacte(e.heure)}`, fin: `${compact(jourFin)}T${heureCompacte(heureFin)}`, journee: false }
 }
 

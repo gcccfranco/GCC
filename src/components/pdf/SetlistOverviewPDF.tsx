@@ -1,45 +1,13 @@
 import {
-  Document, Page, Text, View, StyleSheet, Font,
+  Document, Page, Text, View, StyleSheet,
 } from "@react-pdf/renderer";
 import type { FSSetlist } from "@/types/setList";
 import type { SongIndexEntry } from "@/types/song";
 import { formatDate } from "@/lib/utils/formatDate";
 import { enAttente } from "@/lib/setlist/propositions";
+import { policeDe } from "@/lib/pdf/polices";
 import frTranslations from "@/locales/fr.json";
 import zhTranslations from "@/locales/zh-CN.json";
-
-Font.register({
-  family: "SpaceGrotesk",
-  fonts: [
-    { src: "/fonts/SpaceGrotesk-Light.ttf", fontWeight: 300 },
-    { src: "/fonts/SpaceGrotesk-Bold.ttf",  fontWeight: 700 },
-  ],
-});
-Font.register({
-  family: "Inter",
-  fonts: [
-    { src: "/fonts/Inter-Regular.ttf", fontWeight: 400 },
-    // Les notes d'un chant sont en italique : sans cette face, le PDF liste d'une
-    // setlist annotée échouait (« Could not resolve font for Inter, … italic »). Pas
-    // d'Inter italique dans public/fonts : la droite en tient lieu.
-    { src: "/fonts/Inter-Regular.ttf", fontWeight: 400, fontStyle: "italic" },
-  ],
-});
-Font.register({
-  family: "LiberationSans",
-  fonts: [
-    { src: "/fonts/LiberationSans-Regular.ttf", fontWeight: 400 },
-    { src: "/fonts/LiberationSans-Bold.ttf",    fontWeight: 700 },
-  ],
-});
-Font.register({
-  family: "SourceHanSansCN",
-  fonts: [{ src: "/fonts/SourceHanSansCN-Light.ttf", fontWeight: 300 }],
-});
-Font.register({
-  family: "KaiTi",
-  fonts: [{ src: "/fonts/KaiTi.ttf", fontWeight: 400 }],
-});
 
 const ORANGE = "#EA580C";
 const BLUE   = "#2563EB";
@@ -111,19 +79,37 @@ export function SetlistOverviewPDF({
           {songsLabel}
         </Text>
         {sorted.map((item, idx) => {
-          const song = songsMap[item.songSlug];
-          const isSongZh = song?.language === "zh";
-          const displayKey = item.keyOverride ?? song?.originalKey ?? "?";
-          const titleFont = isSongZh ? "KaiTi" : "SpaceGrotesk";
-          const artistFont = isSongZh ? "SourceHanSansCN" : "SpaceGrotesk";
+          // Même compte qu'à l'écran (ListView) : une transition n'a ni numéro ni tonalité.
+          if (item.type === "transition") {
+            return item.transitionText ? (
+              <View key={`transition-${idx}`} style={s.row}>
+                <Text style={{ width: 22 }} />
+                <Text style={{ flex: 1, fontSize: 9, color: GRAY, fontFamily: policeDe(item.transitionText), fontWeight: 300 }}>
+                  {"→ "}{item.transitionText}
+                </Text>
+              </View>
+            ) : null;
+          }
+          const num = sorted.slice(0, idx + 1).filter((x) => x.type !== "transition").length;
+          // Une fusion : les titres joints, la tonalité de chaque chant ; une proposition n'a pas encore de tonalité.
+          const chants = item.type === "proposition" ? [] : item.type === "fusion" ? (item.fusionSongs ?? []) : [item];
+          const titres = item.type === "proposition"
+            ? [`${item.proposition?.titre ?? ""} — ${enAttente(language)}`]
+            : chants.map((c) => songsMap[c.songSlug]?.title ?? c.songSlug);
+          const song = item.type === "fusion" || item.type === "proposition" ? undefined : songsMap[item.songSlug];
+          const displayKey = chants.map((c) => c.keyOverride ?? songsMap[c.songSlug]?.originalKey ?? "?").join(" / ");
           return (
             <View key={`${item.songSlug}-${idx}`} style={s.row}>
               <Text style={{ width: 22, fontSize: 9, color: GRAY, fontFamily: "SpaceGrotesk", fontWeight: 300 }}>
-                {item.position}.
+                {num}.
               </Text>
               <View style={s.songInfo}>
-                <Text style={{ fontSize: 11, fontWeight: 700, color: BLACK, fontFamily: titleFont }}>
-                  {item.type === "proposition" ? `${item.proposition?.titre ?? ""} — ${enAttente(language)}` : (song?.title ?? item.songSlug)}
+                <Text style={{ fontSize: 11, fontWeight: 700, color: BLACK }}>
+                  {titres.map((titre, i) => (
+                    <Text key={i} style={{ fontFamily: policeDe(titre) === "SpaceGrotesk" ? "SpaceGrotesk" : "KaiTi" }}>
+                      {i > 0 ? " / " : ""}{titre}
+                    </Text>
+                  ))}
                 </Text>
                 {song?.titlePinyin ? (
                   <Text style={{ fontSize: 8, color: GRAY, fontFamily: "SourceHanSansCN", fontWeight: 300, marginTop: 1 }}>
@@ -131,12 +117,13 @@ export function SetlistOverviewPDF({
                   </Text>
                 ) : null}
                 {song?.artist ? (
-                  <Text style={{ fontSize: 8, color: GRAY, fontFamily: artistFont, fontWeight: 300 }}>
+                  <Text style={{ fontSize: 8, color: GRAY, fontFamily: policeDe(song.artist), fontWeight: 300 }}>
                     {song.artist}
                   </Text>
                 ) : null}
                 {item.notes ? (
-                  <Text style={{ fontSize: 8, color: GRAY, fontFamily: "Inter", fontStyle: "italic", marginTop: 1 }}>
+                  <Text style={{ fontSize: 8, color: GRAY, marginTop: 1,
+                                 ...(policeDe(item.notes) === "SourceHanSansCN" ? { fontFamily: "SourceHanSansCN", fontWeight: 300 } : { fontFamily: "Inter", fontStyle: "italic" }) }}>
                     {item.notes}
                   </Text>
                 ) : null}

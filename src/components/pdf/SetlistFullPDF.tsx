@@ -8,6 +8,8 @@ import { cleJouee, type JianpuCadrage, type JianpuChordsManifest, type JianpuMan
 import { sheetEnabled, type JianpuPref } from "@/lib/jianpu/preference";
 import { transposerVers } from "@/lib/transposeAST";
 import { semitonesTo } from "@/lib/transpose";
+import { nuanceLabel } from "@/lib/setlist/nuances";
+import { sectionName } from "@/components/pdf/song/lignes";
 import type { FSSetlist } from "@/types/setList";
 import type { ChordProAST } from "@/types/chordPro";
 import { itemAst } from "@/lib/chordpro/itemContent";
@@ -29,6 +31,7 @@ export function SetlistFullPDF({
   sectionStyle = "classic",
   layout = "played",
   language = "fr",
+  showPinyin = true,
 }: {
   setlist: FSSetlist;
   contents: Record<string, SongContent>;
@@ -50,6 +53,8 @@ export function SetlistFullPDF({
   layout?: "played" | "unique";
   /** Langue de l'interface : le texte d'une proposition en attente. */
   language?: string;
+  /** Pinyin affiché sur l'appareil : éteint, il ne s'imprime pas. */
+  showPinyin?: boolean;
 }) {
   const sorted = [...setlist.items].sort((a, b) => a.position - b.position);
   const footer = `${setlist.title} - ${setlist.leader}`;
@@ -97,6 +102,8 @@ export function SetlistFullPDF({
                 sectionStyle={sectionStyle}
                 withStrip={compact}
                 trailingTransition={transitions?.attached.get(idx)}
+                showPinyin={showPinyin}
+                songNote={item.notes}
               />
             ];
           }
@@ -107,7 +114,7 @@ export function SetlistFullPDF({
               key={`fusion-${idx}-${fs.slug}-${fsIdx}`}
               ast={fs.ast}
               showChords={showChords}
-              showPinyin={fs.ast.metadata.language === "zh"}
+              showPinyin={showPinyin && fs.ast.metadata.language === "zh"}
               useJianpu={false}
               // Sa structure à lui : la liste est filtrée, son rang n'y est plus le même.
               structureOverride={fs.structureOverride}
@@ -117,6 +124,7 @@ export function SetlistFullPDF({
               footerCenter={footer}
               sectionStyle={sectionStyle}
               layout={layout}
+              songNote={fsIdx === 0 ? item.notes : undefined}
               trailingTransition={fsIdx === fusionSongsData.length - 1 ? transitions?.attached.get(idx) : undefined}
             />
           ));
@@ -135,13 +143,18 @@ export function SetlistFullPDF({
         if (sheet && sheetSrcs?.every(Boolean)) {
           const playedKey =
             item.keyOverride && item.keyOverride !== baseAst.metadata.key ? item.keyOverride : null;
-          // Compact : le bandeau au-dessus du scan, comme la vue partitions.
-          const steps = compact
-            ? resolveSectionOccurrences(
-                ordreJoue(ast.sections, item.structureOverride),
-                item,
-              )
-            : [];
+          // Compact : le bandeau au-dessus du scan, comme la vue partitions. Hors compact, une ligne par passage dont le
+          // scan ne dit rien (le texte du bandeau de l'écran pour une modulation).
+          const steps = resolveSectionOccurrences(ordreJoue(ast.sections, item.structureOverride), item);
+          const consignes = compact ? [] : steps.flatMap((st) => {
+            const nom = sectionName(st.section, language);
+            const zh = language === "zh-CN";
+            const dit = [
+              st.targetKey && st.targetKey !== ast.metadata.key && (zh ? `升到 ${st.targetKey}` : `on monte en ${st.targetKey}`),
+              ...(st.nuance?.tags ?? []).map(nuanceLabel), st.nuance?.note, st.note, st.transition && `→ ${st.transition}`,
+            ].filter(Boolean);
+            return dit.length ? [`${nom}${zh ? "：" : " : "}${dit.join(" · ")}`] : [];
+          });
           // K4 (O11) : les pages suivantes n'ont pas de calque ; quand celui de la
           // première transpose, elles le disent en tête.
           const calque = jianpuChords?.[item.songSlug];
@@ -164,6 +177,9 @@ export function SetlistFullPDF({
               originalKey={baseAst.metadata.key}
               headerHeight={pageIdx === 0 ? 56 : 0}
               footerCenter={footer}
+              songNote={pageIdx === 0 ? item.notes : undefined}
+              consignes={pageIdx === 0 ? consignes : []}
+              language={language}
               strip={compact && pageIdx === 0
                 ? <CompactStrip steps={steps} songKey={ast.metadata.key} uiLang="fr" details />
                 : undefined}
@@ -178,7 +194,8 @@ export function SetlistFullPDF({
             key={`${item.songSlug}-${idx}`}
             ast={ast}
             showChords={showChords}
-            showPinyin={item.showPinyin}
+            showPinyin={showPinyin && item.showPinyin}
+            songNote={item.notes}
             useJianpu={false}
             structureOverride={item.structureOverride}
             sectionNotes={item.sectionNotes ?? {}}

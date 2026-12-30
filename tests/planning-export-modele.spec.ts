@@ -493,3 +493,40 @@ test("P8 · .xlsx « Tous les plannings 2027 » (admin) : une feuille par onglet
   expect(textes, "l'admin voit le brouillon de Bonté").toContain("Brouillon B.");
   expect(entreesXlsx(fichier).filter((e) => e.startsWith("xl/media/"))).toHaveLength(18);
 });
+
+test("365 (audit du 30/12) · feuille fermée puis rouverte pendant l'export : elle reste ouverte ; fermée avant un échec, elle revient le dire", async ({ page }) => {
+  let mode: "lent" | "coupe" = "lent";
+  let laisser = () => {};
+  const attente = new Promise<void>((r) => { laisser = r; });
+  await page.route(/\/fonts\/.*\.ttf/, async (route) => {
+    if (mode === "coupe") return route.abort();
+    await attente;
+    return route.continue();
+  });
+  await ouvrir(page, ECRIVAIN);
+  const fenetre = page.getByRole("dialog", { name: "Exporter" });
+  const pdf = fenetre.getByRole("button", { name: "PDF", exact: true });
+  await boutonExporter(page).click();
+  const polices = page.waitForRequest(/\/fonts\/.*\.ttf/);
+  await pdf.click();
+  await polices;
+  await page.keyboard.press("Escape");
+  await expect(fenetre).toBeHidden();
+  await boutonExporter(page).click();
+  await expect(pdf, "l'export en cours se voit encore").toBeDisabled();
+  const fichier = page.waitForEvent("download", { timeout: 60_000 });
+  laisser();
+  await fichier;
+  await expect(pdf).toBeEnabled();
+  await expect(fenetre).toBeVisible();
+
+  // Un document neuf : les polices ne sont plus en mémoire.
+  mode = "coupe";
+  await page.reload();
+  await boutonExporter(page).click();
+  const essai = page.waitForRequest(/\/fonts\/.*\.ttf/);
+  await pdf.click();
+  await page.keyboard.press("Escape");
+  await essai;
+  await expect(fenetre.getByRole("alert")).toBeVisible({ timeout: 20_000 });
+});

@@ -1,7 +1,7 @@
 "use client"
 
 import { compter } from "@/lib/usage"
-import { useState, useSyncExternalStore } from "react"
+import { useRef, useState, useSyncExternalStore } from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { Check, FileText, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -48,19 +48,42 @@ export function ExportModele({
 }) {
   const { t } = useTranslation()
   const [ouvert, setOuvert] = useState(false)
+  // Tenus ici, pas dans la feuille : fermée puis rouverte pendant la préparation, elle montre encore l'export en cours.
+  const [enCours, setEnCours] = useState(false)
+  const [echec, setEchec] = useState(false)
+  const ouverture = useRef(0)
+  const ouvrir = () => { ouverture.current++; setOuvert(true) }
+
+  async function lancer(exporterFichier: () => Promise<void>) {
+    const depuis = ouverture.current
+    setEnCours(true)
+    setEchec(false)
+    try {
+      await exporterFichier()
+      compter("cmd.planning.export")
+      // Rouverte entre-temps pour un autre choix : elle reste.
+      if (ouverture.current === depuis) setOuvert(false)
+    } catch {
+      setEchec(true)
+      // Fermée avant l'échec : elle revient le dire.
+      setOuvert(true)
+    } finally {
+      setEnCours(false)
+    }
+  }
   const ordinateur = useOrdinateur()
   useStandaloneScrollLock(ouvert && !ordinateur)
   const titre = t("planning.export.titre")
 
   const contenu = ouvert && (
-    <Choix definition={definition} periode={periode} exporter={exporter} onFini={() => setOuvert(false)} />
+    <Choix definition={definition} periode={periode} exporter={exporter} enCours={enCours} echec={echec} onLancer={lancer} />
   )
 
   return (
     <>
       <button
         type="button"
-        onClick={() => setOuvert(true)}
+        onClick={() => { setEchec(false); ouvrir() }}
         // Agencement v18 (B6) : un outil de l'en-tête, en contour, « Exporter » ; le nom complet
         // reste celui que lisent les lecteurs d'écran.
         aria-label={t("planning.export.bouton")}
@@ -108,18 +131,20 @@ function Choix({
   definition,
   periode,
   exporter,
-  onFini,
+  enCours,
+  echec,
+  onLancer,
 }: {
   definition: DefinitionGrille
   periode: string
   exporter: ExportPlanning
-  onFini: () => void
+  enCours: boolean
+  echec: boolean
+  onLancer: (exporterFichier: () => Promise<void>) => Promise<void>
 }) {
   const { t } = useTranslation()
   const portees = porteesExport(definition.key, exporter.tout)
   const [portee, setPortee] = useState<Portee>(portees[0])
-  const [enCours, setEnCours] = useState(false)
-  const [echec, setEchec] = useState(false)
   // Ce que le nom du fichier dit de la page affichée : « T1 », ou « P5 » pour l'EDD.
   const periodeCourte = `${modeleDe(definition.key)?.decoupage === "periodeEdd" ? "P" : "T"}${exporter.rang}`
 
@@ -129,22 +154,12 @@ function Choix({
     tout: t("planning.export.tout", { annee: exporter.annee }),
   }
 
-  async function lancer(format: "pdf" | "xlsx") {
-    setEnCours(true)
-    setEchec(false)
-    try {
-      const { exporterModele } = await import("@/lib/planning/exporter")
-      await exporterModele(format, {
-        portee, key: definition.key, annee: exporter.annee, rang: exporter.rang, periodeCourte,
-      })
-      compter("cmd.planning.export")
-      onFini()
-    } catch {
-      setEchec(true)
-    } finally {
-      setEnCours(false)
-    }
-  }
+  const lancer = (format: "pdf" | "xlsx") => onLancer(async () => {
+    const { exporterModele } = await import("@/lib/planning/exporter")
+    await exporterModele(format, {
+      portee, key: definition.key, annee: exporter.annee, rang: exporter.rang, periodeCourte,
+    })
+  })
 
   return (
     <div className="space-y-4">

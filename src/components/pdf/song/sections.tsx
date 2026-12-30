@@ -8,6 +8,7 @@ import { nuancePdfColors, sectionPdfPalette } from "@/lib/pdf/colors";
 import { sectionColorKind } from "@/lib/sectionPalette";
 import { compactPlan, stripGroups } from "@/lib/pdf/compact";
 import type { SectionOccurrence } from "@/lib/setlist/sectionSteps";
+import { policeDe } from "@/lib/pdf/polices";
 import { StructureStripPDF, estimateStripHeight } from "@/components/pdf/StructureStripPDF";
 import { type Theme, type PdfSectionStyle, INK, C, type BoxStyle, SECTION_BOX, sectionName, FrLine, ZhLine, JianpuLine } from "@/components/pdf/song/lignes";
 
@@ -52,8 +53,8 @@ export function SectionBlock({ section, isZh, useJianpu, showChords, showPinyin,
   sourceLabelFont?: string;
   sectionStyle?: PdfSectionStyle;
 }) {
-  const labelFont = isZh && uiLang === "zh-CN" ? "SourceHanSansCN" : "SpaceGrotesk";
   const label = sectionName(section, uiLang).toUpperCase();
+  const labelFont = policeDe(label);
   const boxType: BoxStyle = SECTION_BOX[section.type] ?? "none";
   const colors = sectionStyle === "colors";
   const labelColor = colors ? sectionPdfPalette(sectionColorKind(section)).color : theme.accent;
@@ -140,12 +141,12 @@ export function SectionBlock({ section, isZh, useJianpu, showChords, showPinyin,
             );
           })}
           {nuance?.note ? (
-            <Text style={{ fontSize: 8, color: "#57534e", fontFamily: labelFont, fontWeight: 400 }}>
+            <Text style={{ fontSize: 8, color: "#57534e", fontFamily: policeDe(nuance.note), fontWeight: 400 }}>
               {nuance.note}
             </Text>
           ) : null}
           {note ? (
-            <Text style={{ fontSize: 8.5, color: C.subtitle, fontFamily: labelFont, fontWeight: 300 }}>
+            <Text style={{ fontSize: 8.5, color: C.subtitle, fontFamily: policeDe(note), fontWeight: 300 }}>
               {note}
             </Text>
           ) : null}
@@ -179,13 +180,11 @@ export function SectionBlock({ section, isZh, useJianpu, showChords, showPinyin,
 
 // ─── ORDRE line ───────────────────────────────────────────────────────────────
 
-export function OrdreLine({ sections, theme, uiLang, isZh }: {
+export function OrdreLine({ sections, theme, uiLang }: {
   sections: ChordProSection[];
   theme: Theme;
   uiLang: string;
-  isZh: boolean;
 }) {
-  const labelFont = isZh && uiLang === "zh-CN" ? "SourceHanSansCN" : "SpaceGrotesk";
   const names = sections.map(s => sectionName(s, uiLang));
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline",
@@ -195,7 +194,7 @@ export function OrdreLine({ sections, theme, uiLang, isZh }: {
         ORDRE
       </Text>
       {names.map((name, i) => (
-        <Text key={i} style={{ fontSize: 8.5, color: C.subtitle, fontFamily: labelFont, fontWeight: 300 }}>
+        <Text key={i} style={{ fontSize: 8.5, color: C.subtitle, fontFamily: policeDe(name), fontWeight: 300 }}>
           {i > 0 ? " · " : ""}{name}
         </Text>
       ))}

@@ -7,6 +7,7 @@ import { transposeSection } from "@/lib/transposeAST";
 import type { JianpuChords as JianpuRetouches, SectionNuance } from "@/types/setList";
 import { cleJouee, type JianpuChordLabel, type JianpuChords, type JianpuPage } from "@/lib/jianpu/images";
 import { type PdfSectionStyle, BLUE_THEME, RED_THEME, C, footerLabelFont } from "@/components/pdf/song/lignes";
+import { policeDe } from "@/lib/pdf/polices";
 import { TransitionPDFBlock, SectionBlock, OrdreLine, CompactStrip, CompactBody } from "@/components/pdf/song/sections";
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -31,6 +32,14 @@ export interface SongPDFProps {
   layout?: "played" | "unique";
   /** Transition de la setlist jouée après ce chant (compact) : en bas de page. */
   trailingTransition?: string;
+  /** Note posée sur le chant dans la setlist : sous le titre, comme à l'écran. */
+  songNote?: string;
+}
+
+/** La note d'un chant, sous son titre. */
+function NoteDuChant({ note }: { note?: string }) {
+  if (!note) return null;
+  return <Text style={{ fontSize: 9.5, color: C.lyric, fontFamily: policeDe(note), fontWeight: 300, marginTop: 3 }}>{note}</Text>;
 }
 
 export function SongPDFPage({
@@ -48,6 +57,7 @@ export function SongPDFPage({
   sectionStyle = "classic",
   layout = "played",
   trailingTransition,
+  songNote,
 }: SongPDFProps) {
   const isZh = ast.metadata.language === "zh";
   const uiLang = language;
@@ -86,6 +96,7 @@ export function SongPDFPage({
                 {artist}
               </Text>
             )}
+            <NoteDuChant note={songNote} />
           </View>
           {/* Right: key badge + tempo */}
           <View style={{ alignItems: "flex-end", gap: 5, paddingTop: 2 }}>
@@ -125,7 +136,7 @@ export function SongPDFPage({
         />
       ) : (<>
       {/* ── ORDRE line ── */}
-      <OrdreLine sections={sections} theme={theme} uiLang={uiLang} isZh={isZh} />
+      <OrdreLine sections={sections} theme={theme} uiLang={uiLang} />
 
       {/* ── Sections ── */}
       {(() => {
@@ -206,6 +217,8 @@ export function FusionPDFPage({
   sectionStyle = "classic",
   withStrip = false,
   trailingTransition,
+  showPinyin = true,
+  songNote,
 }: {
   songs: FusionPDFSong[];
   mixedStructure: Array<{ songSlug: string; sectionId: string; note?: string; transition?: string; nuance?: SectionNuance; keyChange?: string }>;
@@ -216,6 +229,8 @@ export function FusionPDFPage({
    *  l'ordre joué, comme à l'écran). */
   withStrip?: boolean;
   trailingTransition?: string;
+  showPinyin?: boolean;
+  songNote?: string;
 }) {
   const songMap = Object.fromEntries(songs.map((s) => [s.slug, s]));
 
@@ -267,6 +282,7 @@ export function FusionPDFPage({
             </Text>
           ))}
         </View>
+        <NoteDuChant note={songNote} />
         <View style={{ height: 0.5, backgroundColor: C.rule, marginTop: 10, marginBottom: 0 }} />
       </View>
 
@@ -286,7 +302,7 @@ export function FusionPDFPage({
             isZh={isZh}
             useJianpu={false}
             showChords={showChords}
-            showPinyin={isZh}
+            showPinyin={isZh && showPinyin}
             note={note}
             nuance={nuance}
             keyChange={keyChange}
@@ -418,6 +434,9 @@ export function JianpuPDFPage({
   pageIndex = 0,
   top = 0,
   accordsOrigine,
+  songNote,
+  consignes = [],
+  language = "fr",
   retouches,
 }: {
   src: string;
@@ -450,8 +469,19 @@ export function JianpuPDFPage({
   stripHeight?: number;
   /** Transition jouée après ce chant (compact, dernière page du scan). */
   trailingTransition?: string;
+  songNote?: string;
+  /** Hors compact : ce que le scan ne peut pas montrer (modulations, notes, nuances, transitions), une ligne par
+   *  passage joué, au-dessus de la première page. */
+  consignes?: string[];
+  /** Langue de l'interface : les avertissements sur la transposition. */
+  language?: string;
 }) {
-  const availH = SHEET_BOX_H - headerHeight - stripHeight - (trailingTransition ? 30 : 0) - (accordsOrigine ? 24 : 0);
+  const zh = language === "zh-CN";
+  // Environ 90 caractères latins (45 chinois) par ligne à ce corps : une consigne longue passe à la ligne.
+  const lignesDe = (t: string) => Math.ceil([...t].reduce((n, c) => n + (c > "\u2e80" ? 2 : 1), 0) / 90);
+  const hauteurNotes = (songNote ? 3 + 12 * lignesDe(songNote) : 0)
+    + (consignes.length ? 8 + consignes.reduce((n, c) => n + 12 * lignesDe(c), 0) : 0);
+  const availH = SHEET_BOX_H - headerHeight - stripHeight - hauteurNotes - (trailingTransition ? 30 : 0) - (accordsOrigine ? 24 : 0);
   const k = Math.min(SHEET_BOX_W / page.w, availH / (page.h - top));
   const imgW = page.w * k;
   const imgH = (page.h - top) * k;
@@ -488,6 +518,7 @@ export function JianpuPDFPage({
                   {titlePinyin}
                 </Text>
               )}
+              <NoteDuChant note={songNote} />
             </View>
             {playedKey && (
               <View style={{ borderWidth: 1.5, borderColor: RED_THEME.accent, borderRadius: 20,
@@ -503,9 +534,16 @@ export function JianpuPDFPage({
         </View>
       )}
 
+      {consignes.length > 0 && (
+        <View style={{ marginTop: 6 }}>
+          {consignes.map((c, i) => (
+            <Text key={i} style={{ fontSize: 9, color: RED_THEME.accent, fontFamily: policeDe(c), fontWeight: 300, lineHeight: 1.25 }}>{c}</Text>
+          ))}
+        </View>
+      )}
       {accordsOrigine && (
-        <Text style={{ fontSize: 8, color: C.subtitle, fontFamily: "LiberationSans", marginBottom: 8 }}>
-          {`Page ${pageIndex + 1} : les accords imprimés sont ceux d'origine (${accordsOrigine}) et ne suivent pas la transposition ; les chiffres, eux, restent justes.`}
+        <Text style={{ fontSize: 8, color: C.subtitle, fontFamily: zh ? "SourceHanSansCN" : "LiberationSans", marginBottom: 8 }}>
+          {zh ? `第 ${pageIndex + 1} 页：印刷的和弦为原调（${accordsOrigine}），未随移调改变；简谱数字仍然正确。` : `Page ${pageIndex + 1} : les accords imprimés sont ceux d'origine (${accordsOrigine}) et ne suivent pas la transposition ; les chiffres, eux, restent justes.`}
         </Text>
       )}
       <View style={{ alignItems: "center", marginTop: headerHeight > 0 && !strip ? 10 : 0 }}>
@@ -590,13 +628,13 @@ export function JianpuPDFPage({
         </View>
 
         {partial && (
-          <Text style={{ fontSize: 8, color: C.subtitle, fontFamily: "LiberationSans", marginTop: 6 }}>
-            {`Jouer en ${playedKey} — seuls les accords en bleu ont été transposés ; les autres sont ceux d'origine (${chords?.printedKey}).`}
+          <Text style={{ fontSize: 8, color: C.subtitle, fontFamily: zh ? "SourceHanSansCN" : "LiberationSans", marginTop: 6 }}>
+            {zh ? `以 ${playedKey} 调演奏：只有蓝色和弦已移调，其余仍为原调（${chords?.printedKey}）。` : `Jouer en ${playedKey} — seuls les accords en bleu ont été transposés ; les autres sont ceux d'origine (${chords?.printedKey}).`}
           </Text>
         )}
         {playedKey && !chords && pageIndex === 0 && (
-          <Text style={{ fontSize: 8, color: C.subtitle, fontFamily: "LiberationSans", marginTop: 6 }}>
-            {`Jouer en ${playedKey} — les chiffres restent justes, mais les accords imprimés sur ce scan sont ceux d'origine.`}
+          <Text style={{ fontSize: 8, color: C.subtitle, fontFamily: zh ? "SourceHanSansCN" : "LiberationSans", marginTop: 6 }}>
+            {zh ? `以 ${playedKey} 调演奏：简谱数字仍然正确，但谱上印刷的和弦为原调。` : `Jouer en ${playedKey} — les chiffres restent justes, mais les accords imprimés sur ce scan sont ceux d'origine.`}
           </Text>
         )}
       </View>

@@ -361,10 +361,12 @@ export function SongDetailClient(props: SongDetailClientProps) {
       try {
         // Chargés à la demande : @react-pdf/renderer est lourd et ne doit pas
         // peser sur le bundle de la fiche chant (cf. SetlistDetailClient).
-        const [{ pdf }, { SongPDF }] = await Promise.all([
+        const [{ pdf }, { SongPDF }, { preparerPolices }] = await Promise.all([
           import("@react-pdf/renderer"),
           import("@/components/pdf/SongPDF"),
+          import("@/lib/pdf/polices"),
         ]);
+        preparerPolices([displayedAST, sectionsNote, sectionsNuance]);
         const blob = await pdf(
           <SongPDF
             ast={displayedAST}
