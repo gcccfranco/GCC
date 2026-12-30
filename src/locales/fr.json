@@ -63,6 +63,7 @@
     "cancel": "Annuler",
     "report": "Signaler un problème",
     "pull": {
+      "tirer": "Tire pour actualiser",
       "release": "Relâcher pour actualiser",
       "refreshing": "Actualisation…"
     },
@@ -173,6 +174,7 @@
     "submit": "Se connecter",
     "submitLoading": "Connexion…",
     "errorInvalid": "Identifiants incorrects. Vérifie l'email et le mot de passe.",
+    "errorPassword": "Saisis ton mot de passe.",
     "errorTooMany": "Trop d'essais : la connexion est bloquée un moment. Attends quelques minutes, ou réinitialise ton mot de passe.",
     "errorDisabled": "Ce compte est désactivé. Parles-en à un responsable.",
     "signupQuestion": "Pas encore de compte ?",

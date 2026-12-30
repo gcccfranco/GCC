@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { CLE_LISTE_SETLISTS } from "@/lib/navigation";
 
 export type Tab = "upcoming" | "archived" | "mine";
@@ -16,12 +16,14 @@ const VOLET_LISTE = '[data-volet="liste"]';
  *   `lastListPath`) ramène exactement où on s'était arrêté ;
  * - le filtre « Mes services » est mémorisé sur l'appareil : coché par
  *   défaut, mais un décochage reste acquis d'une visite à l'autre ;
+ * - `lastListPath` (sessionStorage) : l'adresse de la dernière liste montrée, filtres compris, écrite par cette liste et par
+ *   celle des chants ; le bouton retour d'une fiche la rejoue ;
  * - la position de scroll est restaurée via sessionStorage : celle de la fenêtre, et en
  *   grand celle du volet de la liste, qui défile seul (lot U4 bis, relecture) ;
  * - en grand, l'aperçu de la setlist choisie aussi (`?apercu=<id>`, lot U4 bis, B2, Q4) :
  *   l'adresse est remplacée, sans entrée d'historique.
  */
-export function useSetlistsNavState() {
+export function useSetlistsNavState(chargee: boolean) {
   const [categoryFilter, setCategoryFilter] = useState("Toutes");
   const [tab, setTab] = useState<Tab>("upcoming");
   const [query, setQuery] = useState("");
@@ -44,12 +46,6 @@ export function useSetlistsNavState() {
     } catch { /* stockage indisponible */ }
     setIsInitialized(true);
 
-    const savedScroll = sessionStorage.getItem("setlistsScrollPos");
-    if (savedScroll) {
-      setTimeout(() => {
-        window.scrollTo({ top: parseInt(savedScroll, 10), behavior: "instant" as ScrollBehavior });
-      }, 80);
-    }
     // Le volet de la liste (deux volets) : la liste arrive après la lecture des setlists, on
     // attend qu'elle soit assez longue (une seconde au plus), puis on y remet la position.
     const savedVolet = parseInt(sessionStorage.getItem(CLE_SCROLL_VOLET) ?? "", 10);
@@ -67,6 +63,17 @@ export function useSetlistsNavState() {
     }
     return () => clearTimeout(minuterie);
   }, []);
+
+  // La fenêtre, comme la liste des chants (`SongListClient`) : une fois la liste là, dans l'image qui suit son premier
+  // rendu, derrière Next.js qui remet la page en haut ; une seule fois. Un délai fixe laissait voir le saut (audit, n° 176).
+  const prete = isInitialized && chargee;
+  useLayoutEffect(() => {
+    if (!prete) return;
+    const savedScroll = parseInt(sessionStorage.getItem("setlistsScrollPos") ?? "", 10);
+    if (!(savedScroll > 0)) return;
+    const image = requestAnimationFrame(() => window.scrollTo({ top: savedScroll, behavior: "instant" as ScrollBehavior }));
+    return () => cancelAnimationFrame(image);
+  }, [prete]);
 
   const setOnlyMine = (updater: (v: boolean) => boolean) => {
     setOnlyMineState((v) => {
@@ -97,7 +104,10 @@ export function useSetlistsNavState() {
 
   // Sauvegarde du scroll au défilement : la fenêtre, et le volet de la liste en grand (son
   // défilement ne remonte pas : écouté en capture).
-  useEffect(() => {
+  // `useLayoutEffect` : retiré avant que Next.js ne fasse défiler la page suivante, qui écraserait la position ; rien ne
+  // s'enregistre tant que la liste n'est pas là (la page courte remonterait en haut).
+  useLayoutEffect(() => {
+    if (!prete) return;
     const handleScroll = (e: Event) => {
       if (e.target instanceof Element) {
         if (e.target.matches(VOLET_LISTE)) sessionStorage.setItem(CLE_SCROLL_VOLET, String(e.target.scrollTop));
@@ -107,7 +117,7 @@ export function useSetlistsNavState() {
     };
     document.addEventListener("scroll", handleScroll, true);
     return () => document.removeEventListener("scroll", handleScroll, true);
-  }, []);
+  }, [prete]);
 
   return { categoryFilter, setCategoryFilter, tab, setTab, query, setQuery, onlyMine, setOnlyMine, apercu, setApercu };
 }

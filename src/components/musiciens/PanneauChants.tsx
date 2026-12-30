@@ -1,5 +1,6 @@
 "use client";
 
+import { Pilule } from "@/components/ui/pilule";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -114,15 +115,15 @@ export function PanneauChants({ epingle, slugCourant, montrer = 0, onFermer, onJ
     const courant = s.slug === slugCourant;
     return (
       <li key={s.slug} data-chant={s.slug} className={`flex items-center gap-1 rounded-[10px] ${courant ? "bg-[#3a3a3c]" : ""}`}>
-        <button type="button" onClick={() => jouer(s.slug)} aria-current={courant || undefined} className="min-w-0 flex-1 rounded-[10px] px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-[#2c2c2e]">
-          <span className={`block truncate text-[15px] leading-tight ${courant ? "font-bold" : "font-medium"}`}>{s.title}</span>
-          <span className="block truncate text-[13px] leading-tight text-[#98989f]">{s.artist}</span>
-          <span className="mt-0.5 flex gap-2 text-[12px] leading-tight text-[#98989f]">
-            {cleJouee(s) && <b className="font-bold text-[#f2f2f7]">{cleJouee(s)}</b>}
+        <button type="button" onClick={() => jouer(s.slug)} aria-current={courant || undefined} className="min-w-0 flex-1 rounded-[10px] px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-nuit-groupe">
+          <span className={`block truncate text-base leading-tight ${courant ? "font-bold" : "font-medium"}`}>{s.title}</span>
+          <span className="block truncate text-sm leading-tight text-nuit-doux">{s.artist}</span>
+          <span className="mt-0.5 flex gap-2 text-xs leading-tight text-nuit-doux">
+            {cleJouee(s) && <b className="font-bold text-nuit-texte">{cleJouee(s)}</b>}
             {s.tempo ? <span>♩ {s.tempo}</span> : null}
           </span>
         </button>
-        <button type="button" data-chant-info onClick={() => ouvrirFiche(s)} aria-label={t("appMusiciens.chants.infos", { titre: s.title })} title={t("appMusiciens.chants.infos", { titre: s.title })} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[#98989f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+        <button type="button" data-chant-info onClick={() => ouvrirFiche(s)} aria-label={t("appMusiciens.chants.infos", { titre: s.title })} title={t("appMusiciens.chants.infos", { titre: s.title })} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-nuit-doux focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
           <Icone nom="info" taille={22} trait={1.5} />
         </button>
       </li>
@@ -132,20 +133,20 @@ export function PanneauChants({ epingle, slugCourant, montrer = 0, onFermer, onJ
   const titreFiltre = groupe !== null ? groupes.find((g) => g.cle === groupe)?.label ?? "" : t(`appMusiciens.chants.filtres.${filtre}`);
   let corps: React.ReactNode;
   if (fiche) corps = <FicheChant chant={fiche} nomTheme={nomTheme} onRetour={() => setFiche(null)} onJouer={() => jouer(fiche.slug)} />;
-  else if (!songs) corps = <p className="px-4 py-3 text-sm text-[#98989f]">{t(erreur ? "appMusiciens.chants.erreur" : "common.loading")}</p>;
+  else if (!songs) corps = <p className="px-4 py-3 text-sm text-nuit-doux">{t(erreur ? "appMusiciens.chants.erreur" : "common.loading")}</p>;
   else if (filtre === "tous") corps = <ListeGroupee chants={entiere ? ordonnes : ordonnes.slice(debut, debut + RANGEES_ENTREE)} ligne={ligne} />;
   else if (filtre === "recents") {
     const recents = lireRecents().flatMap((slug) => songs.filter((s) => s.slug === slug));
-    corps = recents.length ? <ul className="px-2 pb-4">{recents.map(ligne)}</ul> : <p className="px-4 py-3 text-sm text-[#98989f]">{t("appMusiciens.chants.aucunRecent")}</p>;
+    corps = recents.length ? <ul className="px-2 pb-4">{recents.map(ligne)}</ul> : <p className="px-4 py-3 text-sm text-nuit-doux">{t("appMusiciens.chants.aucunRecent")}</p>;
   } else if (groupe !== null) corps = <ul className="px-2 pb-4">{(groupes.find((g) => g.cle === groupe)?.chants ?? []).map(ligne)}</ul>;
   else corps = (
     <ul className="px-2 pb-4">
       {groupes.map((g) => (
         <li key={g.cle}>
-          <button type="button" data-groupe={g.cle} onClick={() => { defilementGroupes.current = liste.current?.scrollTop ?? 0; setGroupe(g.cle); liste.current?.scrollTo({ top: 0 }); }} className="flex min-h-12 w-full items-center gap-2 rounded-[10px] px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-[#2c2c2e]">
-            <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{g.label}</span>
-            <span className="text-[13px] text-[#98989f]">{g.chants.length}</span>
-            <Icone nom="chevronDroite" taille={18} className="text-[#98989f]" />
+          <button type="button" data-groupe={g.cle} onClick={() => { defilementGroupes.current = liste.current?.scrollTop ?? 0; setGroupe(g.cle); liste.current?.scrollTo({ top: 0 }); }} className="flex min-h-12 w-full items-center gap-2 rounded-[10px] px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-nuit-groupe">
+            <span className="min-w-0 flex-1 truncate text-base font-medium">{g.label}</span>
+            <span className="text-sm text-nuit-doux">{g.chants.length}</span>
+            <Icone nom="chevronDroite" taille={18} className="text-nuit-doux" />
           </button>
         </li>
       ))}
@@ -161,7 +162,7 @@ export function PanneauChants({ epingle, slugCourant, montrer = 0, onFermer, onJ
       titre={
         <>
           {(groupe !== null || fiche) && (
-            <button type="button" onClick={() => (fiche ? setFiche(null) : setGroupe(null))} aria-label={t("appMusiciens.retour")} title={t("appMusiciens.retour")} className="-ml-1 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#2c2c2e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+            <button type="button" onClick={() => (fiche ? setFiche(null) : setGroupe(null))} aria-label={t("appMusiciens.retour")} title={t("appMusiciens.retour")} className="-ml-1 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-nuit-groupe focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
               <Icone nom="retour" />
             </button>
           )}
@@ -169,23 +170,8 @@ export function PanneauChants({ epingle, slugCourant, montrer = 0, onFermer, onJ
         </>
       }
     >
-      <div role="radiogroup" aria-label={t("appMusiciens.chants.filtre")} className="mx-3 mb-2 flex shrink-0 rounded-full bg-[#2c2c2e] p-0.5">
-        {FILTRES.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            role="radio"
-            aria-checked={filtre === f.id}
-            data-filtre={f.id}
-            onClick={() => choisirFiltre(f.id)}
-            aria-label={t(`appMusiciens.chants.filtres.${f.id}`)}
-            title={t(`appMusiciens.chants.filtres.${f.id}`)}
-            className={`grid h-[30px] flex-1 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${filtre === f.id ? "bg-white text-[#1c1c1e]" : "text-[#f2f2f7]"}`}
-          >
-            <Icone nom={f.icone} />
-          </button>
-        ))}
-      </div>
+      <Pilule nuit remplit haut="h-[30px]" className="mx-3 mb-2 shrink-0" label={t("appMusiciens.chants.filtre")} choisie={filtre} onChoix={choisirFiltre}
+        valeurs={FILTRES.map((f) => ({ id: f.id, nom: <Icone nom={f.icone} />, titre: t(`appMusiciens.chants.filtres.${f.id}`), donnees: { "data-filtre": f.id } }))} />
       <div className="relative min-h-0 flex-1">
         <div ref={liste} data-liste-chants className="h-full overflow-y-auto overscroll-contain [overflow-anchor:none]">{corps}</div>
         {filtre === "tous" && songs && !fiche && <IndexChants chants={ordonnes} conteneur={liste} />}
@@ -210,7 +196,7 @@ function ListeGroupee({ chants, ligne }: { chants: SongIndexEntry[]; ligne: (s: 
     <div className="pb-4 pl-2 pr-7">
       {grouper(chants).map((g) => (
         <section key={g.l} data-groupe-lettre={g.l}>
-          <h3 className="sticky top-0 z-[1] bg-[#1c1c1e] px-3 pb-1 pt-2 text-[13px] font-bold text-[#98989f]">{g.l}</h3>
+          <h3 className="sticky top-0 z-[1] bg-nuit px-3 pb-1 pt-2 text-sm font-bold text-nuit-doux">{g.l}</h3>
           <ul>{g.chants.map(ligne)}</ul>
         </section>
       ))}
@@ -251,7 +237,7 @@ function IndexChants({ chants, conteneur }: { chants: SongIndexEntry[]; conteneu
       aria-label={t("appMusiciens.chants.index")}
       onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); suivre(e); }}
       onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) suivre(e); }}
-      className="absolute bottom-0 right-0.5 top-0 flex w-6 touch-none select-none flex-col items-center justify-center text-[11px] font-semibold text-[#98989f]"
+      className="absolute bottom-0 right-0.5 top-0 flex w-6 touch-none select-none flex-col items-center justify-center text-[11px] font-semibold text-nuit-doux"
     >
       {index.map((l) => (
         <button key={l} type="button" data-index-lettre={l} onClick={() => aller(l)} className="min-h-0 shrink leading-[1.25] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/70">{l}</button>
@@ -274,20 +260,20 @@ function FicheChant({ chant, nomTheme, onRetour, onJouer }: { chant: SongIndexEn
   ];
   return (
     <div data-fiche-chant className="px-4 pb-6">
-      {chant.titlePinyin && <p className="mb-2 text-[13px] text-[#98989f]">{chant.titlePinyin}</p>}
-      <dl className="divide-y divide-white/10 rounded-xl bg-[#2c2c2e]">
+      {chant.titlePinyin && <p className="mb-2 text-sm text-nuit-doux">{chant.titlePinyin}</p>}
+      <dl className="divide-y divide-white/10 rounded-xl bg-nuit-groupe">
         {champs.map(([k, v]) => (
           <div key={k} className="flex gap-3 px-3 py-2.5 text-[14px]">
-            <dt className="w-28 shrink-0 text-[#98989f]">{k}</dt>
+            <dt className="w-28 shrink-0 text-nuit-doux">{k}</dt>
             <dd className="min-w-0 flex-1">{v}</dd>
           </div>
         ))}
       </dl>
       <div className="mt-4 flex gap-2">
-        <button type="button" onClick={onJouer} className="flex h-10 flex-1 items-center justify-center gap-2 rounded-full bg-white text-[15px] font-semibold text-[#1c1c1e]">
+        <button type="button" onClick={onJouer} className="flex h-10 flex-1 items-center justify-center gap-2 rounded-full bg-white text-base font-semibold text-nuit">
           <Icone nom="jouer" taille={16} />{t("appMusiciens.chants.jouer")}
         </button>
-        <Link href={`/songs/${chant.slug}/`} className="flex h-10 items-center justify-center rounded-full bg-[#2c2c2e] px-4 text-[15px] font-semibold">{t("appMusiciens.chants.pageChant")}</Link>
+        <Link href={`/songs/${chant.slug}/`} className="flex h-10 items-center justify-center rounded-full bg-nuit-groupe px-4 text-base font-semibold">{t("appMusiciens.chants.pageChant")}</Link>
       </div>
       <button type="button" onClick={onRetour} className="sr-only">{t("appMusiciens.retour")}</button>
     </div>

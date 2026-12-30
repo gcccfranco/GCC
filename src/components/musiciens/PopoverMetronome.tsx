@@ -25,7 +25,7 @@ export function PopoverMetronome({ onglet, setOnglet, cle, couleur, metronome, o
   const { t } = useTranslation();
   return (
     <PopoverIlot id="metronome" ancre="metronome" largeur={340} label={t(`appMusiciens.ilots.${onglet}`)} onFermer={onFermer}>
-      <div role="tablist" aria-label={t("appMusiciens.ilots.metronome")} className="m-1.5 flex rounded-full bg-[#2c2c2e] p-0.5">
+      <div role="tablist" aria-label={t("appMusiciens.ilots.metronome")} className="m-1.5 flex rounded-full bg-nuit-groupe p-0.5">
         {(["metronome", "diapason"] as const).map((o) => (
           <button
             key={o}
@@ -34,7 +34,7 @@ export function PopoverMetronome({ onglet, setOnglet, cle, couleur, metronome, o
             aria-selected={onglet === o}
             data-onglet-metronome={o}
             onClick={() => setOnglet(o)}
-            className={`h-[30px] flex-1 rounded-full text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${onglet === o ? "bg-white text-[#1c1c1e]" : "text-[#f2f2f7]"}`}
+            className={`h-[30px] flex-1 rounded-full text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${onglet === o ? "bg-white text-nuit" : "text-nuit-texte"}`}
           >
             {t(`appMusiciens.ilots.${o}`)}
           </button>
@@ -65,14 +65,14 @@ function Diapason({ cle }: { cle?: string }) {
   const arreter = () => { couper.current?.(); couper.current = null; setJoue(false); };
   return (
     <div data-diapason className="px-3 pb-3 pt-2 text-center">
-      <p className="text-[13px] text-[#98989f]">{tonique < 0 ? t("appMusiciens.diapason.sansTonalite") : note === tonique ? t("appMusiciens.diapason.tonique", { cle }) : t("appMusiciens.diapason.autreNote")}</p>
+      <p className="text-sm text-nuit-doux">{tonique < 0 ? t("appMusiciens.diapason.sansTonalite") : note === tonique ? t("appMusiciens.diapason.tonique", { cle }) : t("appMusiciens.diapason.autreNote")}</p>
       <p data-note-diapason className="my-1 text-[56px] font-bold leading-none tabular-nums">{NOTES[note]}</p>
       <button
         type="button"
         data-jouer-diapason
         aria-pressed={joue}
         onClick={() => (joue ? arreter() : jouer(note))}
-        className="mx-auto mb-3 mt-2 flex h-11 items-center gap-2 rounded-full bg-white px-5 text-[15px] font-semibold text-[#1c1c1e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+        className="mx-auto mb-3 mt-2 flex h-11 items-center gap-2 rounded-full bg-white px-5 text-base font-semibold text-nuit focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
       >
         <Icone nom={joue ? "fermer" : "jouer"} taille={16} />{t(joue ? "appMusiciens.diapason.arreter" : "appMusiciens.diapason.jouer")}
       </button>
@@ -85,7 +85,7 @@ function Diapason({ cle }: { cle?: string }) {
             aria-checked={i === note}
             data-note={n}
             onClick={() => jouer(i)}
-            className={`h-10 rounded-[9px] text-[15px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${i === note ? "bg-white text-[#1c1c1e]" : "bg-[#2c2c2e]"}`}
+            className={`h-10 rounded-[9px] text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${i === note ? "bg-white text-nuit" : "bg-nuit-groupe"}`}
           >
             {n}{i === tonique ? <span className="sr-only"> {t("appMusiciens.diapason.toniqueCourte")}</span> : null}
           </button>

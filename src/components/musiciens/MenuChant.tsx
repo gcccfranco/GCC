@@ -33,7 +33,7 @@ export function MenuChant({ cle, tonalite, onMaVersion, marquee, onMarquer, ajou
     <PopoverIlot id="menu-chant" ancre="menuChant" largeur={vue === "tonalite" ? 320 : 250} label={t("appMusiciens.ilots.menuChant")} onFermer={onFermer}>
       {vue === "tonalite" ? (
         <div data-sous-vue="tonalite" className="dark p-2.5 text-foreground">
-          <button type="button" onClick={() => setVue("menu")} className="mb-2 flex h-9 items-center gap-1 rounded-full pr-3 text-[15px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+          <button type="button" onClick={() => setVue("menu")} className="mb-2 flex h-9 items-center gap-1 rounded-full pr-3 text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
             <Icone nom="retour" taille={18} />{t("appMusiciens.ilots.menuChant")}
           </button>
           {tonalite}

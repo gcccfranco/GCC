@@ -406,7 +406,7 @@ export function Entrainements({ programme, creneaux, user, profile, onChanged, s
                     conflit={conflict}
                     badges={
                       <>
-                        {conflict && <span className="inline-block text-xs px-2 py-0.5 rounded-full font-semibold bg-red-100 text-red-800">⚠ {t("planning.programme.conflict")}</span>}
+                        {conflict && <span className="inline-block text-xs px-2 py-0.5 rounded-full font-semibold bg-red-500/10 text-red-700 dark:text-red-400">⚠ {t("planning.programme.conflict")}</span>}
                         {coordination && l.horsGrille && <BadgeHorsGrille />}
                       </>
                     }

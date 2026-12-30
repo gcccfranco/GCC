@@ -244,6 +244,11 @@
     --border: 240 2% 89.5%;          /* filet, #e4e4e5 = rgba(60,60,67,.14) sur blanc */
     --input: 240 2% 89.5%;
     --ring: 240 3.4% 11.4%;          /* focus encre */
+    /* La palette sombre, une seule fois : le thème sombre et les panneaux toujours sombres de GCC Louange (`bg-nuit`…). */
+    --nuit: 240 3.4% 11.4%;          /* #1c1c1e — panneau */
+    --nuit-groupe: 240 2.2% 17.6%;   /* #2c2c2e — groupe posé dessus */
+    --nuit-texte: 240 23.8% 95.9%;   /* #f2f2f7 */
+    --nuit-doux: 240 3.5% 61%;       /* #98989f */
     --radius: 0.75rem;               /* 12 : groupes et champs ; 8 : petits contrôles ; pilules : rounded-full */
     /* Les listes n'ont pas d'ombre : ce sont des filets. */
     /* Ce qui se touche (recherche, pilule d'outils, boutons, barre du bas). */
@@ -312,29 +317,29 @@
        voit pas : ce qui se touche s'élève par une surface plus claire et un
        liseré. L'encre s'inverse sur les boutons pleins. */
     --background: 0 0% 0%;           /* #000000 */
-    --foreground: 240 23.8% 95.9%;   /* #f2f2f7 */
-    --card: 240 3.4% 11.4%;          /* #1c1c1e — groupe */
-    --card-foreground: 240 23.8% 95.9%;
-    --popover: 240 3.4% 11.4%;
-    --popover-foreground: 240 23.8% 95.9%;
-    --primary: 240 23.8% 95.9%;      /* #f2f2f7 encre inversée */
-    --primary-foreground: 240 3.4% 11.4%; /* #1c1c1e */
+    --foreground: var(--nuit-texte);   /* #f2f2f7 */
+    --card: var(--nuit);          /* #1c1c1e — groupe */
+    --card-foreground: var(--nuit-texte);
+    --popover: var(--nuit);
+    --popover-foreground: var(--nuit-texte);
+    --primary: var(--nuit-texte);      /* #f2f2f7 encre inversée */
+    --primary-foreground: var(--nuit); /* #1c1c1e */
     --brand: 3.8 100% 69%;           /* #ff6b61 rouge du logo, éclairci */
-    --secondary: 240 2.2% 17.6%;     /* #2c2c2e */
-    --secondary-foreground: 240 23.8% 95.9%;
-    --muted: 240 2.2% 17.6%;
-    --muted-foreground: 240 3.5% 61%; /* #98989f */
-    --accent: 240 2.2% 17.6%;
-    --accent-foreground: 240 23.8% 95.9%;
+    --secondary: var(--nuit-groupe);     /* #2c2c2e */
+    --secondary-foreground: var(--nuit-texte);
+    --muted: var(--nuit-groupe);
+    --muted-foreground: var(--nuit-doux); /* #98989f */
+    --accent: var(--nuit-groupe);
+    --accent-foreground: var(--nuit-texte);
     --destructive: 0 84% 68%;        /* #f26969 : 5,7 sur #1c1c1e, 4,65 sur #2c2c2e */
-    --destructive-foreground: 240 3.4% 11.4%; /* #1c1c1e : encre sur le rouge clair, 5,7 (le blanc ne donne que 3,0) */
+    --destructive-foreground: var(--nuit); /* #1c1c1e : encre sur le rouge clair, 5,7 (le blanc ne donne que 3,0) */
     --border: 240 1.8% 22%;          /* #373739 — filet des groupes ; le mode louange s'en sert aussi */
     --input: 240 1.8% 22%;
-    --ring: 240 23.8% 95.9%;         /* focus blanc cassé */
-    --raised: 240 3.4% 11.4%;        /* #1c1c1e */
+    --ring: var(--nuit-texte);         /* focus blanc cassé */
+    --raised: var(--nuit);        /* #1c1c1e */
     --shadow-raised: 0 0 0 1px rgba(255, 255, 255, 0.1);
     --fond-groupe: 0 0% 0%;
-    --secondary-fond: 240 2.2% 17.6%;
+    --secondary-fond: var(--nuit-groupe);
     --pose: 240 1.7% 23.1%;      /* #3a3a3c : plus clair que la piste #2c2c2e, jamais noir sur gris */
     --shadow-flottant: 0 0 0 1px rgba(255, 255, 255, 0.1);
     --svc-tint: 26%;

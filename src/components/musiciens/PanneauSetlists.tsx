@@ -1,5 +1,6 @@
 "use client";
 
+import { Pilule } from "@/components/ui/pilule";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
@@ -203,7 +204,7 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, slugJ
     setDossier(null);
   };
   const alerteEchec = echecEcriture && (
-    <p role="alert" data-echec-ecriture className="px-4 py-2 text-[13px] text-[#f26969]">
+    <p role="alert" data-echec-ecriture className="px-4 py-2 text-sm text-[#f26969]">
       {echecEcriture.id !== null && echecEcriture.id !== ouverte?.id ? `${echecEcriture.titre} : ` : ""}{t("appMusiciens.setlists.echecEcriture")}
     </p>
   );
@@ -212,44 +213,44 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, slugJ
   const joueIci = ouverte && ouverte.id === setlistCourante ? itemJoue(ouverte.items, joue, slugJoue)?.item : undefined;
   const auRacine = !ouverte && dossier === null;
   const titre = ouverte ? titreAffiche(ouverte, langue) : dossier ? t(`appMusiciens.setlists.dossiers.${dossier}`) : t("appMusiciens.ilots.setlists");
-  const bouton = "grid h-9 w-9 place-items-center rounded-full bg-[#2c2c2e] text-[#f2f2f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70";
+  const bouton = "grid h-9 w-9 place-items-center rounded-full bg-nuit-groupe text-nuit-texte focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70";
 
   const ligne = (s: FSSetlist) => (
     <li key={s.id}>
-      <button type="button" data-setlist={s.id} onClick={() => { changerDEcran(); setOuverte(s); setIdDemande(s.id); }} className={`flex min-h-12 w-full flex-col justify-center rounded-[10px] px-3 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-[#2c2c2e] ${s.id === setlistCourante ? "bg-[#3a3a3c] font-bold" : ""}`}>
-        <span className="truncate text-[15px] font-medium">{titreAffiche(s, langue)}</span>
-        <span className="truncate text-[13px] text-[#98989f]">{[s.date ? formatDate(s.date, i18n.language) : "", t("appMusiciens.setlists.nombreChants", { count: s.items.filter(estChant).length })].filter(Boolean).join(" · ")}</span>
+      <button type="button" data-setlist={s.id} onClick={() => { changerDEcran(); setOuverte(s); setIdDemande(s.id); }} className={`flex min-h-12 w-full flex-col justify-center rounded-[10px] px-3 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-nuit-groupe ${s.id === setlistCourante ? "bg-[#3a3a3c] font-bold" : ""}`}>
+        <span className="truncate text-base font-medium">{titreAffiche(s, langue)}</span>
+        <span className="truncate text-sm text-nuit-doux">{[s.date ? formatDate(s.date, i18n.language) : "", t("appMusiciens.setlists.nombreChants", { count: s.items.filter(estChant).length })].filter(Boolean).join(" · ")}</span>
       </button>
     </li>
   );
   let corps: React.ReactNode;
-  if (idDemande && !ouverte) corps = <p className="px-4 py-3 text-sm text-[#98989f]">{t("common.loading")}</p>;
+  if (idDemande && !ouverte) corps = <p className="px-4 py-3 text-sm text-nuit-doux">{t("common.loading")}</p>;
   else if (ouverte) {
     corps = (
       <div data-setlist-ouverte={ouverte.id} className="px-2 pb-6">
-        <p className="px-3 pb-2 text-[13px] text-[#98989f]">{ouverte.date ? formatDate(ouverte.date, i18n.language) : ""}</p>
+        <p className="px-3 pb-2 text-sm text-nuit-doux">{ouverte.date ? formatDate(ouverte.date, i18n.language) : ""}</p>
         {mode === "renommer" && (
           <form className="mx-2 mb-3 flex gap-2" onSubmit={(e) => {
             e.preventDefault();
             const v = new FormData(e.currentTarget).get("titre")?.toString().trim();
             if (v) void ecrire(ouverte, { title: v }).then((ok) => ok && setMode("lire"));
           }}>
-            <input name="titre" defaultValue={ouverte.title} autoFocus aria-label={t("appMusiciens.setlists.renommer")} className="min-w-0 flex-1 rounded-lg bg-[#2c2c2e] px-3 py-2 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-white/70" />
-            <button type="submit" className="rounded-full bg-white px-4 text-[14px] font-semibold text-[#1c1c1e]">{t("appMusiciens.ok")}</button>
+            <input name="titre" defaultValue={ouverte.title} autoFocus aria-label={t("appMusiciens.setlists.renommer")} className="min-w-0 flex-1 rounded-lg bg-nuit-groupe px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-white/70" />
+            <button type="submit" className="rounded-full bg-white px-4 text-[14px] font-semibold text-nuit">{t("appMusiciens.ok")}</button>
           </form>
         )}
         {aAjouter && (
-          <button type="button" data-ajouter-ici disabled={dejaDedans || !peutModifier || enCours > 0} onClick={() => void ajouterSlug(aAjouter.slug, aAjouter.cle)} className="mx-2 mb-3 flex min-h-11 w-[calc(100%-1rem)] items-center gap-2 rounded-[10px] bg-white px-3 text-left text-[14px] font-semibold text-[#1c1c1e] disabled:bg-[#2c2c2e] disabled:text-[#98989f]">
+          <button type="button" data-ajouter-ici disabled={dejaDedans || !peutModifier || enCours > 0} onClick={() => void ajouterSlug(aAjouter.slug, aAjouter.cle)} className="mx-2 mb-3 flex min-h-11 w-[calc(100%-1rem)] items-center gap-2 rounded-[10px] bg-white px-3 text-left text-[14px] font-semibold text-nuit disabled:bg-nuit-groupe disabled:text-nuit-doux">
             <Icone nom={dejaDedans ? "coche" : "plus"} taille={18} />
             <span className="min-w-0 flex-1 truncate">{t(dejaDedans ? "appMusiciens.menuChant.dejaIci" : "appMusiciens.menuChant.ajouterIci", { titre: aAjouter.titre })}</span>
           </button>
         )}
-        {chants.length === 0 && <p className="px-3 py-2 text-sm text-[#98989f]">{t("appMusiciens.setlists.vide")}</p>}
+        {chants.length === 0 && <p className="px-3 py-2 text-sm text-nuit-doux">{t("appMusiciens.setlists.vide")}</p>}
         <ol>
           {chants.map((it, i) => (
             <li key={`${it.songSlug}-${it.position}`} data-chant-setlist={it.songSlug} aria-current={it === joueIci ? "true" : undefined} className="flex items-center gap-1 rounded-[10px] aria-[current=true]:bg-[#3a3a3c] aria-[current=true]:font-bold">
-              <button type="button" disabled={mode === "ordre"} onClick={() => onAllerChant(ouverte.id, rangLecteur(ouverte.items, it), it)} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-[10px] px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-[#2c2c2e]">
-                <span className="w-5 shrink-0 text-right text-[13px] tabular-nums text-[#98989f]">{i + 1}</span>
+              <button type="button" disabled={mode === "ordre"} onClick={() => onAllerChant(ouverte.id, rangLecteur(ouverte.items, it), it)} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-[10px] px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-nuit-groupe">
+                <span className="w-5 shrink-0 text-right text-sm tabular-nums text-nuit-doux">{i + 1}</span>
                 <TitreChant slug={it.songSlug!} cle={it.keyOverride} />
               </button>
               {mode === "ordre" && (
@@ -263,9 +264,9 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, slugJ
         </ol>
         {peutModifier && (
           <div className="mt-3 flex flex-wrap gap-2 px-2">
-            <button type="button" data-action="ajouter" onClick={() => setAjout(true)} className="flex h-9 items-center gap-1.5 rounded-full bg-[#2c2c2e] px-3 text-[14px] font-semibold"><Icone nom="plus" taille={16} />{t("appMusiciens.setlists.ajouterChant")}</button>
-            <button type="button" data-action="ordre" aria-pressed={mode === "ordre"} onClick={() => setMode(mode === "ordre" ? "lire" : "ordre")} className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold ${mode === "ordre" ? "bg-white text-[#1c1c1e]" : "bg-[#2c2c2e]"}`}><Icone nom="poignee" taille={16} />{t(mode === "ordre" ? "appMusiciens.setlists.ordreFini" : "appMusiciens.setlists.reordonner")}</button>
-            <button type="button" data-action="renommer" onClick={() => setMode(mode === "renommer" ? "lire" : "renommer")} className="flex h-9 items-center rounded-full bg-[#2c2c2e] px-3 text-[14px] font-semibold">{t("appMusiciens.setlists.renommer")}</button>
+            <button type="button" data-action="ajouter" onClick={() => setAjout(true)} className="flex h-9 items-center gap-1.5 rounded-full bg-nuit-groupe px-3 text-[14px] font-semibold"><Icone nom="plus" taille={16} />{t("appMusiciens.setlists.ajouterChant")}</button>
+            <button type="button" data-action="ordre" aria-pressed={mode === "ordre"} onClick={() => setMode(mode === "ordre" ? "lire" : "ordre")} className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold ${mode === "ordre" ? "bg-white text-nuit" : "bg-nuit-groupe"}`}><Icone nom="poignee" taille={16} />{t(mode === "ordre" ? "appMusiciens.setlists.ordreFini" : "appMusiciens.setlists.reordonner")}</button>
+            <button type="button" data-action="renommer" onClick={() => setMode(mode === "renommer" ? "lire" : "renommer")} className="flex h-9 items-center rounded-full bg-nuit-groupe px-3 text-[14px] font-semibold">{t("appMusiciens.setlists.renommer")}</button>
           </div>
         )}
         {echecIci && !ajout && alerteEchec}
@@ -273,20 +274,20 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, slugJ
     );
   } else if (echec) corps = (
     <>
-      <p className="px-4 py-3 text-sm text-[#98989f]">{t("appMusiciens.erreur")}{copies.length > 0 && ` ${t("appMusiciens.setlists.surAppareil")}`}</p>
+      <p className="px-4 py-3 text-sm text-nuit-doux">{t("appMusiciens.erreur")}{copies.length > 0 && ` ${t("appMusiciens.setlists.surAppareil")}`}</p>
       {copies.length > 0 && <ul data-copies className="px-2 pb-6">{copies.map(ligne)}</ul>}
     </>
   );
-  else if (!listes) corps = <p className="px-4 py-3 text-sm text-[#98989f]">{t("common.loading")}</p>;
+  else if (!listes) corps = <p className="px-4 py-3 text-sm text-nuit-doux">{t("common.loading")}</p>;
   else if (dossier === null) corps = (
     <ul className="px-2 pt-1">
       {DOSSIERS.map((d) => (
         <li key={d}>
-          <button type="button" data-dossier={d} onClick={() => setDossier(d)} className="flex min-h-12 w-full items-center gap-3 rounded-[10px] px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-[#2c2c2e]">
-            <Icone nom="dossier" taille={24} trait={1.5} className="text-[#98989f]" />
-            <span className="min-w-0 flex-1 text-[15px] font-medium">{t(`appMusiciens.setlists.dossiers.${d}`)}</span>
-            <span className="text-[13px] text-[#98989f]">{t("appMusiciens.setlists.nombre", { count: listes[d].length })}</span>
-            <Icone nom="chevronDroite" taille={18} className="text-[#98989f]" />
+          <button type="button" data-dossier={d} onClick={() => setDossier(d)} className="flex min-h-12 w-full items-center gap-3 rounded-[10px] px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-nuit-groupe">
+            <Icone nom="dossier" taille={24} trait={1.5} className="text-nuit-doux" />
+            <span className="min-w-0 flex-1 text-base font-medium">{t(`appMusiciens.setlists.dossiers.${d}`)}</span>
+            <span className="text-sm text-nuit-doux">{t("appMusiciens.setlists.nombre", { count: listes[d].length })}</span>
+            <Icone nom="chevronDroite" taille={18} className="text-nuit-doux" />
           </button>
         </li>
       ))}
@@ -296,15 +297,15 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, slugJ
     <ul className="px-2 pb-6">
       {listes[dossier].map(ligne)}
     </ul>
-  ) : <p className="px-4 py-3 text-sm text-[#98989f]">{t("appMusiciens.setlists.aucune")}</p>;
+  ) : <p className="px-4 py-3 text-sm text-nuit-doux">{t("appMusiciens.setlists.aucune")}</p>;
   const noteDossier = !ouverte && dossier === "passees" && listes && listes.passees.length >= PASSEES_MAX
-    ? <p data-note-passees className="px-5 pb-6 text-[13px] text-[#98989f]">{t("appMusiciens.setlists.passeesMax", { count: PASSEES_MAX })}</p>
+    ? <p data-note-passees className="px-5 pb-6 text-sm text-nuit-doux">{t("appMusiciens.setlists.passeesMax", { count: PASSEES_MAX })}</p>
     : null;
   const formulaireCreation = creation && (
     <form data-creer-setlist className="mx-4 mb-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); void creer(new FormData(e.currentTarget).get("titre")?.toString().trim() ?? ""); }}>
-      <input name="titre" autoFocus required aria-label={t("appMusiciens.setlists.nomNouvelle")} placeholder={t("appMusiciens.setlists.nomNouvelle")} className="min-w-0 flex-1 basis-40 rounded-lg bg-[#2c2c2e] px-3 py-2 text-[15px] outline-none placeholder:text-[#98989f] focus-visible:ring-2 focus-visible:ring-white/70" />
-      <button type="submit" disabled={enCours > 0} className="min-h-11 rounded-full bg-white px-4 text-[14px] font-semibold text-[#1c1c1e] disabled:opacity-50">{t("appMusiciens.ok")}</button>
-      <button type="button" onClick={() => { changerDEcran(); setCreation(false); }} className="min-h-11 rounded-full bg-[#2c2c2e] px-4 text-[14px] font-semibold">{t("appMusiciens.annuler")}</button>
+      <input name="titre" autoFocus required aria-label={t("appMusiciens.setlists.nomNouvelle")} placeholder={t("appMusiciens.setlists.nomNouvelle")} className="min-w-0 flex-1 basis-40 rounded-lg bg-nuit-groupe px-3 py-2 text-base outline-none placeholder:text-nuit-doux focus-visible:ring-2 focus-visible:ring-white/70" />
+      <button type="submit" disabled={enCours > 0} className="min-h-11 rounded-full bg-white px-4 text-[14px] font-semibold text-nuit disabled:opacity-50">{t("appMusiciens.ok")}</button>
+      <button type="button" onClick={() => { changerDEcran(); setCreation(false); }} className="min-h-11 rounded-full bg-nuit-groupe px-4 text-[14px] font-semibold">{t("appMusiciens.annuler")}</button>
     </form>
   );
 
@@ -328,12 +329,12 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, slugJ
       ) : undefined}
     >
       {venuDeGcc && (
-        <Link href="/moi" data-retour-gcc className="mx-2 -mt-1 flex min-h-11 items-center gap-1 self-start rounded-[10px] px-2 text-[15px] font-semibold text-[#f2f2f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+        <Link href="/moi" data-retour-gcc className="mx-2 -mt-1 flex min-h-11 items-center gap-1 self-start rounded-[10px] px-2 text-base font-semibold text-nuit-texte focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
           <Icone nom="retour" taille={18} />GCC
         </Link>
       )}
       {plein && dossier === "aVenir" && !ouverte && (
-        <button type="button" data-dossier-racine onClick={() => setDossier(null)} className="mx-4 mb-1 self-start text-[13px] font-semibold text-[#98989f] underline-offset-2 hover:underline">{t("appMusiciens.setlists.tousDossiers")}</button>
+        <button type="button" data-dossier-racine onClick={() => setDossier(null)} className="mx-4 mb-1 self-start text-sm font-semibold text-nuit-doux underline-offset-2 hover:underline">{t("appMusiciens.setlists.tousDossiers")}</button>
       )}
       {formulaireCreation}
       {!echecIci && alerteEchec}
@@ -349,8 +350,8 @@ function TitreChant({ slug, cle }: { slug: string; cle?: string | null }) {
   const s = songs?.find((x) => x.slug === slug);
   return (
     <span className="min-w-0 flex-1">
-      <span className="block truncate text-[15px] font-medium">{s?.title ?? slug}</span>
-      <span className="block truncate text-[12px] text-[#98989f]">{[cle || s?.originalKey, s?.artist].filter(Boolean).join(" · ")}</span>
+      <span className="block truncate text-base font-medium">{s?.title ?? slug}</span>
+      <span className="block truncate text-xs text-nuit-doux">{[cle || s?.originalKey, s?.artist].filter(Boolean).join(" · ")}</span>
     </span>
   );
 }
@@ -370,19 +371,19 @@ function FeuilleAjout({ setlist, chants, onAjouter, onFermer, alerte }: { setlis
   const trouves = (songs ?? []).filter((s) => !q || norm(`${s.title} ${s.titlePinyin ?? ""} ${s.artist}`).includes(q)).slice(0, 80);
   const listeSetlist = (
     <ol data-volet="setlist" className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-      {chants.map((c, i) => <li key={`${c.songSlug}-${c.position}`} className="flex gap-3 px-2 py-2 text-[14px]"><span className="w-5 text-right tabular-nums text-[#98989f]">{i + 1}</span><TitreChant slug={c.songSlug!} cle={c.keyOverride} /></li>)}
+      {chants.map((c, i) => <li key={`${c.songSlug}-${c.position}`} className="flex gap-3 px-2 py-2 text-[14px]"><span className="w-5 text-right tabular-nums text-nuit-doux">{i + 1}</span><TitreChant slug={c.songSlug!} cle={c.keyOverride} /></li>)}
     </ol>
   );
   const listeChants = (
     <div data-volet="chants" className="flex min-h-0 flex-1 flex-col">
-      <input type="search" value={requete} onChange={(e) => setRequete(e.target.value)} placeholder={t("appMusiciens.setlists.chercher")} aria-label={t("appMusiciens.setlists.chercher")} className="mx-3 mb-2 rounded-lg bg-[#2c2c2e] px-3 py-2 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-white/70" />
+      <input type="search" value={requete} onChange={(e) => setRequete(e.target.value)} placeholder={t("appMusiciens.setlists.chercher")} aria-label={t("appMusiciens.setlists.chercher")} className="mx-3 mb-2 rounded-lg bg-nuit-groupe px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-white/70" />
       <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {trouves.map((s) => (
           <li key={s.slug} data-ajout-chant={s.slug} className="flex items-center gap-2 px-2 py-1.5">
-            <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-medium">{s.title}</span><span className="block truncate text-[12px] text-[#98989f]">{s.artist}</span></span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-medium">{s.title}</span><span className="block truncate text-xs text-nuit-doux">{s.artist}</span></span>
             {dans.has(s.slug)
-              ? <span className="text-[12px] text-[#98989f]">{t("appMusiciens.setlists.dejaDedans")}</span>
-              : <button type="button" onClick={() => void onAjouter(s)} aria-label={t("appMusiciens.setlists.ajouterCe", { titre: s.title })} className="grid h-9 w-9 place-items-center rounded-full bg-[#2c2c2e]"><Icone nom="plus" taille={18} /></button>}
+              ? <span className="text-xs text-nuit-doux">{t("appMusiciens.setlists.dejaDedans")}</span>
+              : <button type="button" onClick={() => void onAjouter(s)} aria-label={t("appMusiciens.setlists.ajouterCe", { titre: s.title })} className="grid h-9 w-9 place-items-center rounded-full bg-nuit-groupe"><Icone nom="plus" taille={18} /></button>}
           </li>
         ))}
       </ul>
@@ -390,17 +391,14 @@ function FeuilleAjout({ setlist, chants, onAjouter, onFermer, alerte }: { setlis
   );
   return (
     <div className="fixed inset-0 z-[10002] flex items-center justify-center bg-black/45 p-3" onClick={(e) => { if (e.target === e.currentTarget) onFermer(); }}>
-      <div ref={racine} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("appMusiciens.setlists.ajouterChant")} data-feuille-ajout className="outline-none flex h-[min(640px,90vh)] w-[min(760px,100%)] flex-col overflow-hidden rounded-2xl bg-[#1c1c1e] text-[#f2f2f7] shadow-[0_20px_60px_rgba(0,0,0,0.5)]">
+      <div ref={racine} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("appMusiciens.setlists.ajouterChant")} data-feuille-ajout className="outline-none flex h-[min(640px,90vh)] w-[min(760px,100%)] flex-col overflow-hidden rounded-2xl bg-nuit text-nuit-texte shadow-[0_20px_60px_rgba(0,0,0,0.5)]">
         <div className="flex min-h-[52px] items-center justify-between gap-2 px-4">
           <h3 className="truncate text-[16px] font-bold">{titreAffiche(setlist, langueCourte(i18n.language))}</h3>
-          <button type="button" onClick={onFermer} className="flex h-8 items-center gap-1 rounded-full bg-white px-3 text-[13px] font-bold text-[#1c1c1e]"><Icone nom="coche" taille={16} trait={2.4} />{t("appMusiciens.ok")}</button>
+          <button type="button" onClick={onFermer} className="flex h-8 items-center gap-1 rounded-full bg-white px-3 text-sm font-bold text-nuit"><Icone nom="coche" taille={16} trait={2.4} />{t("appMusiciens.ok")}</button>
         </div>
         {alerte}
-        <div role="radiogroup" className="mx-3 mb-2 flex rounded-full bg-[#2c2c2e] p-0.5 md:hidden">
-          {(["setlist", "chants"] as const).map((v) => (
-            <button key={v} type="button" role="radio" aria-checked={volet === v} onClick={() => setVolet(v)} className={`h-[30px] flex-1 rounded-full text-[13px] font-semibold ${volet === v ? "bg-white text-[#1c1c1e]" : ""}`}>{t(`appMusiciens.setlists.volets.${v}`)}</button>
-          ))}
-        </div>
+        <Pilule nuit remplit haut="h-[30px]" className="mx-3 mb-2 md:hidden" label={t("appMusiciens.setlists.ajouterChant")} choisie={volet} onChoix={setVolet}
+          valeurs={(["setlist", "chants"] as const).map((v) => ({ id: v, nom: t(`appMusiciens.setlists.volets.${v}`) }))} />
         <div className="flex min-h-0 flex-1">
           <div className={`min-h-0 flex-1 flex-col border-white/10 md:flex md:border-r ${volet === "setlist" ? "flex" : "hidden"}`}>{listeSetlist}</div>
           <div className={`min-h-0 flex-1 flex-col md:flex ${volet === "chants" ? "flex" : "hidden"}`}>{listeChants}</div>

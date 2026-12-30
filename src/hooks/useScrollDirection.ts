@@ -1,6 +1,8 @@
 import { useEffect, useState, useRef } from "react";
 
 const HIDE_THRESHOLD = 40;
+/** Vers le haut : un petit retour du doigt ne ramène pas les barres (audit, lot 5, n° 175). */
+const SHOW_THRESHOLD = 10;
 
 export function useScrollDirection() {
   const [visible, setVisible] = useState(true);
@@ -8,8 +10,11 @@ export function useScrollDirection() {
   const accumulated = useRef(0);
 
   useEffect(() => {
+    lastY.current = window.scrollY;
     const onScroll = () => {
-      const currentY = window.scrollY;
+      // Le rebond d'iOS au bas de la page dépasse la fin puis y revient : ce n'est pas un défilement vers le haut.
+      const fin = document.documentElement.scrollHeight - window.innerHeight;
+      const currentY = Math.min(window.scrollY, Math.max(0, fin));
       const delta = currentY - lastY.current;
       lastY.current = currentY;
 
@@ -32,13 +37,13 @@ export function useScrollDirection() {
         setVisible(true);
         accumulated.current = 0;
       } else if (delta > 0) {
-        accumulated.current += delta;
+        accumulated.current = Math.max(0, accumulated.current) + delta;
         if (accumulated.current >= HIDE_THRESHOLD) {
           setVisible(false);
         }
-      } else {
-        accumulated.current = 0;
-        setVisible(true);
+      } else if (delta < 0) {
+        accumulated.current = Math.min(0, accumulated.current) + delta;
+        if (accumulated.current <= -SHOW_THRESHOLD) setVisible(true);
       }
     };
 

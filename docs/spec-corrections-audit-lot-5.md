@@ -28,6 +28,11 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
 - **Vitesse** : le planning (une vingtaine d'onglets) ne se lit pour l'accès Harmonie que si ni le rôle ni l'organigramme ne
   suffisent, et sa réponse sert six heures ; le calendrier ne demande les évènements passés que si on les montre ; le texte
   d'un chant (`/api/song/[slug]`) est calculé au build.
+- **Apparence** : un seul dessin d'interrupteur (`ui/switch`, `DessinInterrupteur` dans une ligne déjà cliquable) et une
+  seule pilule de réglage (`ui/pilule`, flèches du clavier) ; seules leurs couleurs changent selon le lieu. Les panneaux
+  sombres de GCC Louange prennent les couleurs `nuit`, écrites une fois dans `globals.css`. Pas de texte sous 11 px.
+- **Gestes** : tirer pour actualiser répond dès 8 px et se remplit jusqu'à 70 ; les barres reviennent après 10 px vers le
+  haut ; la liste des setlists retrouve sa place dès qu'elle est là ; la connexion dit ce qui manque sous le champ.
 
 ## Décisions déléguées (30/12)
 
@@ -51,6 +56,11 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
   d'ouvrir ; « Ici », dans la fiche d'un accord, refermait les idées d'harmonie.
 - **90** : un onglet qui échoue n'est pas retenu ; la porte de GCC Louange relit un « pas musicien » retenu, pour qu'une
   personne tout juste inscrite au planning n'attende pas six heures.
+- **110** : le vert des interrupteurs de GCC Louange est partout `#30d158` ; en mode louange, la couleur des icônes reste.
+- **111** : la bascule 简谱 garde sa couleur ; `JianpuSheet` n'est pas touché.
+- **113** : les annotations du guide prennent le rouge du logo, comme le disait leur commentaire.
+- **171** : tailles et coins écrits en pixels remplacés par ceux de l'échelle dans GCC Louange ; les champs restent à 16 px
+  (en dessous, l'iPhone zoome) ; partitions, 简谱 et PDF ne sont pas touchés.
 
 ## Écartés, avec la raison
 
@@ -60,6 +70,12 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
 - **192** (le mode louange chargé avec la page d'une setlist) : mesuré sur un build, téléphone simulé (processeur ralenti
   quatre fois) : ce morceau prend 1 ms sur les 230 ms de calcul de la page. Reste 137 Ko compressés, une seule fois.
   Le charger à part le sortirait de la copie hors ligne : le mode louange pourrait manquer un dimanche sans réseau.
+- **114** (restes morts) : confié à une autre session, seulement vérifié. `langAccent.ts` est retiré ; restent les couleurs
+  `chord`, `section`, `jianpu` de `tailwind.config.ts`. Leur seul usage est dans `JianpuLine.tsx`, zone gelée ; aucun chant
+  actuel ne le montre.
+- **424** (l'app grisée au retour sur l'iPad) : cause non établie sans iPad ; corriger à l'aveugle risquait de déplacer le
+  défaut.
+- **177** (chercher dans les paroles) : question posée à Timothée, rien n'est codé.
 
 ## À revoir sur l'iPhone et l'iPad
 
@@ -69,6 +85,10 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
 - 267 : ouvrir le fichier `.ics` d'une veillée qui finit après minuit.
 - 12, 13, 99, 101 : VoiceOver sur une feuille, « Ordre de mes sections », la visite, les panneaux de GCC Louange ; le
   clavier de l'iPhone ne s'ouvre pas tout seul.
+- 172, 423 : une fenêtre et une feuille ouvertes sur l'iPad : le voile couvre aussi la bande de l'heure.
+- 174, 175 : tirer pour actualiser ; faire défiler un chant jusqu'en bas : le rebond ne ramène pas les barres.
+- 176 : ouvrir une setlist en bas de liste, revenir : la liste est au même endroit, sans saut.
+- 424 : laisser l'app un moment en arrière-plan sur l'iPad, revenir : si l'écran est gris, noter la page ouverte.
 
 ## Avancement
 
@@ -82,3 +102,5 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
 - **30/12/2026, langue (57 à 59, 144)** : fait. `audit-lot-5-langue` (nouvelle), `coherence`, `usage-lecture`.
 - **30/12/2026, vitesse (90, 188, 193)** : fait. `audit-lot-5-vitesse` (nouvelle), `app-musiciens-porte`, `harmonie-porte1`,
   `harmonie-porte2`, `navigation-2-calendrier`.
+- **30/12/2026, apparence (109 à 113, 171 à 176, 179, 423)** : fait. `audit-lot-5-apparence` (nouvelle) ; captures avant et
+  après de dix écrans, téléphone et tablette, Navigation 2.0.

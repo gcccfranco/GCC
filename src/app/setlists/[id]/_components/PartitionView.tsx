@@ -520,7 +520,7 @@ function NormalSongItem({
             <Link href={titleHref} className="hover:underline underline-offset-4 decoration-2">{ast.metadata.title}</Link>
           </h1>
           {sousLigne.length > 0 && (
-            <p className="truncate text-[12.5px] leading-tight text-muted-foreground">
+            <p className="truncate text-xs leading-tight text-muted-foreground">
               {ast.metadata.titlePinyin}
               {ast.metadata.titlePinyin && item.notes && " · "}
               {item.notes && <span className="italic">{item.notes}</span>}

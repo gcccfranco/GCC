@@ -4,6 +4,7 @@
 // positions. Un seul composant pour la feuille du bas, la bulle de l'ordinateur et la carte de la page /accords.
 // Les décisions sont dans docs/spec-dictionnaire-accords.md (Q5, Q10, Q11, Q17, Q18).
 
+import { Pilule } from "@/components/ui/pilule";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -53,22 +54,8 @@ export function ChoixInstrument({
 }) {
   const { t } = useTranslation();
   return (
-    <div role="radiogroup" aria-label={t("accords.instrument")} className="inline-flex rounded-full bg-secondary p-1">
-      {(["guitare", "piano"] as const).map((i) => (
-        <button
-          key={i}
-          type="button"
-          role="radio"
-          aria-checked={instrument === i}
-          onClick={() => onChange(i)}
-          className={`rounded-full px-5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-            compact ? "h-8" : "h-11"
-          } ${instrument === i ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
-        >
-          {t(`accords.${i}`)}
-        </button>
-      ))}
-    </div>
+    <Pilule label={t("accords.instrument")} choisie={instrument} onChoix={onChange} haut={compact ? "h-8 px-5" : "h-11 px-5"}
+      valeurs={(["guitare", "piano"] as const).map((i) => ({ id: i, nom: t(`accords.${i}`) }))} />
   );
 }
 

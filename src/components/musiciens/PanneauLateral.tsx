@@ -7,7 +7,7 @@ import { usePlacePastilles } from "./pastilles";
 import { useMaPhase } from "./Presence";
 
 /** Surface sombre des panneaux, popovers et Outils (D7) : même sur une page claire. */
-export const SOMBRE = "bg-[#1c1c1e] text-[#f2f2f7] [color-scheme:dark]";
+export const SOMBRE = "bg-nuit text-nuit-texte [color-scheme:dark]";
 
 // Rendu dans le lecteur : ses touchers ne doivent ni tourner la page ni basculer les barres.
 const arreter = (e: React.PointerEvent) => e.stopPropagation();
@@ -90,10 +90,10 @@ export function PanneauLateral({
       >
         {/* iPad, app en fenêtre : le titre d'un panneau de gauche commence après les pastilles d'iPadOS (C11, pastilles.ts). */}
         <div className="flex min-h-[52px] shrink-0 items-center justify-between gap-2 pl-4 pr-3" style={pastilles && (cote === "gauche" || plein) ? { paddingLeft: pastilles } : undefined}>
-          <h2 id={`${id}-titre`} className="flex min-w-0 items-center gap-2 truncate text-[17px] font-bold tracking-[-0.01em]">{titre}</h2>
+          <h2 id={`${id}-titre`} className="flex min-w-0 items-center gap-2 truncate text-lg font-bold tracking-[-0.01em]">{titre}</h2>
           <div className="flex shrink-0 items-center gap-1">
             {actions}
-            {onFermer && !plein && <button type="button" onClick={onFermer} aria-label={labelFermer} title={labelFermer} className="relative grid h-9 w-9 place-items-center rounded-full bg-[#2c2c2e] text-[#f2f2f7] before:absolute before:-inset-1 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+            {onFermer && !plein && <button type="button" onClick={onFermer} aria-label={labelFermer} title={labelFermer} className="relative grid h-9 w-9 place-items-center rounded-full bg-nuit-groupe text-nuit-texte before:absolute before:-inset-1 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
               <Icone nom="fermer" taille={18} />
             </button>}
           </div>

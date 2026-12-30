@@ -5,6 +5,7 @@
 // panneau de l'organisateur, et la phrase qui dit pourquoi on ne peut pas
 // s'inscrire (fiche, panneau, carte de la liste).
 
+import { Pilule } from "@/components/ui/pilule"
 import { useTranslation } from "react-i18next"
 import type { RefusInscription } from "@/lib/evenements/agenda"
 import { fdFullL } from "@/lib/planning/utils"
@@ -19,14 +20,8 @@ export function ChoixInscriptions({ label, mode, disabled, onChange }: {
 }) {
   const { t } = useTranslation()
   return (
-    <div role="radiogroup" aria-label={label} className="grid grid-cols-3 gap-1 rounded-full bg-secondary p-1">
-      {MODES_INSCRIPTIONS.map((m) => (
-        <button key={m} type="button" role="radio" aria-checked={mode === m} disabled={disabled} onClick={() => onChange(m)}
-          className={`rounded-full py-1.5 text-sm transition-colors ${mode === m ? "bg-card font-semibold text-foreground shadow-sm" : "text-muted-foreground"}`}>
-          {t(`evenements.form.mode.${m}`)}
-        </button>
-      ))}
-    </div>
+    <Pilule label={label} choisie={mode} onChoix={onChange} desactive={disabled} remplit
+      valeurs={MODES_INSCRIPTIONS.map((m) => ({ id: m, nom: t(`evenements.form.mode.${m}`) }))} />
   )
 }
 

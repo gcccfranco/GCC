@@ -49,6 +49,8 @@ export function FormulaireConnexion({ app = false }: { app?: boolean }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  /** Ce qui manque, sous son champ, dans la langue de l'app (les bulles du navigateur suivent celle du téléphone). */
+  const [manque, setManque] = useState<{ email?: string; password?: string }>({});
   const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -56,6 +58,15 @@ export function FormulaireConnexion({ app = false }: { app?: boolean }) {
     e.preventDefault();
     setError("");
     setInfo("");
+    const vide = {
+      email: !email.trim() ? t("signup.errorEmail") : !/^\S+@\S+$/.test(email.trim()) ? t("signup.errorEmailInvalid") : undefined,
+      password: !password ? t("login.errorPassword") : undefined,
+    };
+    setManque(vide);
+    if (vide.email || vide.password) {
+      document.getElementById(vide.email ? "login-email" : "login-password")?.focus();
+      return;
+    }
     setLoading(true);
     envoi.current = true;
     try {
@@ -102,19 +113,22 @@ export function FormulaireConnexion({ app = false }: { app?: boolean }) {
       {/* Navigation 2.0 : plus de visiteur, plus de retour vers les chants publics (§ 2.5). */}
       {!NAVIGATION_2 && !app && <Retour href="/setlists">{t("common.header.songs")}</Retour>}
       <h1 className="mb-5 text-2xl font-bold text-foreground">{t("login.heading")}</h1>
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div className="space-y-1.5">
           <Label htmlFor="login-email">{t("login.emailLabel")}</Label>
           <Input
             id="login-email"
             type="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => { setEmail(e.target.value); setManque((m) => ({ ...m, email: undefined })); }}
             required
+            aria-invalid={!!manque.email}
+            aria-describedby={manque.email ? "login-email-manque" : undefined}
             autoComplete="email"
             className="h-11"
             placeholder={t("login.emailPlaceholder")}
           />
+          {manque.email && <p id="login-email-manque" role="alert" className="text-sm text-destructive">{manque.email}</p>}
         </div>
 
         <div className="space-y-1.5">
@@ -123,12 +137,15 @@ export function FormulaireConnexion({ app = false }: { app?: boolean }) {
             id="login-password"
             type="password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(e) => { setPassword(e.target.value); setManque((m) => ({ ...m, password: undefined })); }}
             required
+            aria-invalid={!!manque.password}
+            aria-describedby={manque.password ? "login-password-manque" : undefined}
             autoComplete="current-password"
             className="h-11"
             placeholder={t("login.passwordPlaceholder")}
           />
+          {manque.password && <p id="login-password-manque" role="alert" className="text-sm text-destructive">{manque.password}</p>}
           <div className="flex justify-end">
             <button
               type="button"

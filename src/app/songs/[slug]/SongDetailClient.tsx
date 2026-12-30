@@ -1,10 +1,11 @@
 "use client";
 
+import { Pilule } from "@/components/ui/pilule";
 import { NAVIGATION_2, origineDuChant } from "@/lib/navigation2";
 import { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Retour } from "@/components/layout/EnTetePage";
-import { TOUCHER_44, TOUCHER_RANGEE } from "@/lib/toucher44";
+import { TOUCHER_44 } from "@/lib/toucher44";
 import { ActionsChant } from "./_components/ActionsChant";
 import { MenuChant } from "./_components/MenuChant";
 import { useRecents } from "./_hooks/useRecents";
@@ -568,29 +569,9 @@ export function SongDetailClient(props: SongDetailClientProps) {
               statistiques={<StatistiquesDuChant slug={song.slug} />}
               bascule={
                 jianpuScore ? (
-                  <span role="radiogroup" aria-label={t("songs.detail.basculeJianpu")} className="inline-flex h-8 rounded-full bg-secondary p-0.5 print:hidden">
-                    {[
-                      { on: true, libelle: "简谱" },
-                      { on: false, libelle: t("songs.detail.paroles") },
-                    ].map(({ on, libelle }) => (
-                      <button
-                        key={libelle}
-                        type="button"
-                        role="radio"
-                        aria-checked={showScore === on}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          choisirScore(on);
-                        }}
-                        className={`${TOUCHER_RANGEE} h-7 rounded-full px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                          showScore === on ? "text-background" : "text-muted-foreground hover:text-foreground"
-                        }`}
-                        style={showScore === on ? { backgroundColor: "hsl(var(--jianpu-encre))" } : undefined}
-                      >
-                        {libelle}
-                      </button>
-                    ))}
-                  </span>
+                  <Pilule label={t("songs.detail.basculeJianpu")} haut="h-7 text-xs" className="h-8 print:hidden" plein="hsl(var(--jianpu-encre))"
+                    choisie={showScore ? "jianpu" : "paroles"} onChoix={(v) => choisirScore(v === "jianpu")}
+                    valeurs={[{ id: "jianpu", nom: "简谱" }, { id: "paroles", nom: t("songs.detail.paroles") }]} />
                 ) : undefined
               }
               corps={

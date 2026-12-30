@@ -331,13 +331,13 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
               {invitesIllisibles && <p role="alert" className="text-sm text-destructive">{t("evenements.invitesIllisibles")}</p>}
               <ul className="text-foreground" aria-label={t("evenements.mesInvites")}>
                 {(mesInvites ?? []).map((i) => (
-                  <li key={i.id} className="flex min-h-11 items-center justify-between gap-2 text-[15px]">
+                  <li key={i.id} className="flex min-h-11 items-center justify-between gap-2 text-base">
                     <span className="min-w-0 break-words">{i.nom}</span>
                     {!commence && <Button size="sm" variant="ghost" className={TOUCHER_44} aria-label={t("evenements.retirerNom", { nom: i.nom })} disabled={busy} onClick={() => retirerInvite(i.id, i.nom)}>{t("evenements.retirer")}</Button>}
                   </li>
                 ))}
                 {sansNom > 0 && (
-                  <li className="flex min-h-11 items-center justify-between gap-2 text-[15px]">
+                  <li className="flex min-h-11 items-center justify-between gap-2 text-base">
                     <span className="text-muted-foreground">{t("evenements.invitesSansNom", { count: sansNom })}</span>
                     {!commence && <Button size="sm" variant="ghost" className={TOUCHER_44} aria-label={t("evenements.retirerSansNom")} disabled={busy} onClick={() => retirerInvite(SANS_NOM, null)}>{t("evenements.retirer")}</Button>}
                   </li>
@@ -376,7 +376,7 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
           <form onSubmit={participe} className="space-y-3 rounded-xl bg-secondary/60 p-4">
             {user ? (
               <div className={max > 0 ? "accolade texte-service" : undefined} style={styleAccolade(e.pour)}>
-                <p className="flex min-h-11 items-center text-[17px] font-semibold text-foreground">{t("evenements.jeViens")}</p>
+                <p className="flex min-h-11 items-center text-lg font-semibold text-foreground">{t("evenements.jeViens")}</p>
                 <div className="space-y-2 text-foreground">
                   {lignes.map((l, k) => (
                     <LigneNom key={k} occupe={busy} valeur={l} autoFocus={k === lignes.length - 1}

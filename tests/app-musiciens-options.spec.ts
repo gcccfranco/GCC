@@ -48,7 +48,7 @@ test.describe("app Musiciens : Options d'affichage", () => {
     await expect(reglage).toHaveAttribute("aria-checked", "true");
     // Le libellé tient sur deux lignes dans sa rangée, l'interrupteur garde sa largeur.
     const b = await reglage.evaluate((el) => { const r = el.parentElement!, l = r.querySelector("span")!; return { large: (el as HTMLElement).offsetWidth, deborde: l.getBoundingClientRect().height - r.getBoundingClientRect().height }; });
-    expect(b.large).toBe(38);
+    expect(b.large).toBe(44);
     expect(b.deborde).toBeLessThanOrEqual(0);
     await reglage.click();
     await expect(reglage).toHaveAttribute("aria-checked", "false");

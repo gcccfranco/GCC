@@ -38,7 +38,7 @@ export function LigneJour({ ligne, droite, badges, conflit, sous }: {
     <li data-ligne={ligne.type} className={`flex flex-col justify-center rounded-xl px-3 py-2.5 ${forme}`} style={style}>
       <div className="flex items-center gap-x-3">
         <span className="min-w-[52px] flex-none leading-tight">
-          <b className={`tabular-nums ${ligne.type === "occupe" ? "font-semibold text-muted-foreground" : ""}`} style={conflit ? { color: "#b91c1c" } : undefined}>{ligne.debut}</b>
+          <b className={`tabular-nums ${conflit ? "text-red-700 dark:text-red-400" : ligne.type === "occupe" ? "font-semibold text-muted-foreground" : ""}`}>{ligne.debut}</b>
           <span className="block text-xs text-muted-foreground tabular-nums">→ {ligne.fin === "24:00" ? "23:59" : ligne.fin}</span>
         </span>
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">

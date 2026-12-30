@@ -190,6 +190,9 @@ async function barresOpaquesEtInvisibles(page: Page, combien: number, nom: strin
   await page.mouse.move(zone.x + zone.width / 2, 400);
   await page.mouse.wheel(0, 600);
   await expect.poll(transformations, "les barres se rangent quand on descend").not.toEqual(enPlace);
+  // La descente animée se termine d'abord : mêlée à sa fin, la remontée ferait moins des 10 px attendus (`useScrollDirection`).
+  let y = -1;
+  await expect.poll(async () => { const avant = y; y = await page.evaluate(() => window.scrollY); return y === avant; }, { intervals: [100] }).toBe(true);
   await page.mouse.wheel(0, -40);
   await expect.poll(transformations, "elles reviennent quand on remonte").toEqual(enPlace);
   await auRepos(page);

@@ -63,6 +63,7 @@
     "cancel": "取消",
     "report": "报告问题",
     "pull": {
+      "tirer": "下拉刷新",
       "release": "松开以刷新",
       "refreshing": "正在刷新…"
     },
@@ -173,6 +174,7 @@
     "submit": "登录",
     "submitLoading": "登录中…",
     "errorInvalid": "登录凭证错误。请检查电子邮箱和密码。",
+    "errorPassword": "请输入密码。",
     "errorTooMany": "尝试次数过多，登录已暂时锁定。请过几分钟再试，或重置密码。",
     "errorDisabled": "该账号已停用。请联系负责人。",
     "signupQuestion": "还没有账号？",

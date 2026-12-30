@@ -90,7 +90,7 @@ export default function SetlistsPage() {
   // Onglet, recherche, catégorie : dans l'URL (retour navigateur fidèle).
   // « Mes services » : mémorisé sur l'appareil (coché par défaut).
   const { categoryFilter: categorieDemandee, setCategoryFilter, tab, setTab, query, setQuery, onlyMine, setOnlyMine, apercu, setApercu } =
-    useSetlistsNavState();
+    useSetlistsNavState(!loading && !loadingMine);
   // Un lien « ?cat=Noël » ouvert là où les fêtes sont coupées : « Toutes ».
   const categoryFilter = !BACK_OFFICE && (FETE_CATEGORIES as readonly string[]).includes(categorieDemandee) ? "Toutes" : categorieDemandee;
   const disposition = useDisposition();

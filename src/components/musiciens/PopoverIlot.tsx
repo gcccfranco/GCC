@@ -118,10 +118,10 @@ export function EntreeMenu({ libelle, valeur, onClick, desactive, ...data }: { l
       {...data}
       disabled={desactive}
       onClick={onClick}
-      className="flex min-h-11 w-full items-center gap-3 rounded-[9px] px-3 text-left text-[15px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 enabled:active:bg-[#3a3a3c] disabled:text-[#98989f]"
+      className="flex min-h-11 w-full items-center gap-3 rounded-[9px] px-3 text-left text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 enabled:active:bg-[#3a3a3c] disabled:text-nuit-doux"
     >
       <span className="min-w-0 flex-1 truncate">{libelle}</span>
-      {valeur != null && <span className="shrink-0 text-[14px] text-[#98989f]">{valeur}</span>}
+      {valeur != null && <span className="shrink-0 text-[14px] text-nuit-doux">{valeur}</span>}
     </button>
   );
 }

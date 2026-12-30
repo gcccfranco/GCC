@@ -124,7 +124,7 @@ export function Ilots({
         {/* Toucher le nom du chant ouvre son menu, comme le chevron (D2, 17/12/2026) ; au clavier et au lecteur d'écran,
             c'est le chevron, seul bouton nommé. */}
         <div data-ilot-nom onClick={() => onBouton("menuChant")} className="flex h-full min-w-0 flex-1 cursor-pointer flex-col justify-center px-0.5 text-center leading-[1.15]">
-          <p data-ilot-titre className="truncate text-[15px] font-semibold tracking-[-0.01em]">{ligne1}</p>
+          <p data-ilot-titre className="truncate text-base font-semibold tracking-[-0.01em]">{ligne1}</p>
           {ligne2 && <p data-ilot-ligne2 className="flex items-center justify-center gap-1 truncate text-xs text-muted-foreground">{ligne2}</p>}
         </div>
         {rond("menuChant", "chevron", t("appMusiciens.ilots.menuChant"), "menu", "fin")}

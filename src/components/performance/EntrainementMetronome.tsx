@@ -1,5 +1,6 @@
 "use client";
 
+import { DessinInterrupteur, INTERRUPTEUR_LOUANGE } from "@/components/ui/switch";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown } from "lucide-react";
@@ -69,9 +70,7 @@ function Ligne({ id, gabarit, cases, changerCase, valeurs, changerValeurs, resta
         onClick={() => changerCase(id, !coche)}
         className="grid h-11 w-11 shrink-0 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span aria-hidden="true" className={`flex h-6 w-10 items-center rounded-full p-0.5 ${coche ? "justify-end bg-[color:var(--couleur-icones)]" : "justify-start bg-muted-foreground/40"}`}>
-          <span className="h-5 w-5 rounded-full bg-background shadow-sm" />
-        </span>
+        <DessinInterrupteur allume={coche} className={INTERRUPTEUR_LOUANGE} />
       </button>
       <div className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm">
         {gabarit.split(/(\{[a-z]+\})/).map((morceau, i, tout) => {

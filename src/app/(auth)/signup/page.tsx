@@ -93,6 +93,7 @@ export default function SignupPage() {
   function validateStep(s: number): string | null {
     if (s === 0) {
       if (!email.trim()) return t("signup.errorEmail");
+      if (!/^\S+@\S+$/.test(email.trim())) return t("signup.errorEmailInvalid");
       if (password.length < 6) return t("signup.errorPasswordLength");
       if (password !== password2) return t("signup.errorPasswordMatch");
     }

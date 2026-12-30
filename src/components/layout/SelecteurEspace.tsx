@@ -145,7 +145,7 @@ export function SelecteurEspace({ pleineLargeur = false, compact = false, onChoi
         }`}
       >
         <Icone className="h-[18px] w-[18px]" aria-hidden />
-        <span aria-hidden className="-mx-2 line-clamp-2 block w-[calc(100%+16px)] text-center text-[10px] font-semibold leading-[11px] tracking-[-0.01em]">{libelle}</span>
+        <span aria-hidden className="-mx-2 line-clamp-2 block w-[calc(100%+16px)] text-center text-[11px] font-semibold leading-[11px] tracking-[-0.01em]">{libelle}</span>
       </Link>
     );
     // Le filet de 1 px sépare les espaces des pages (dimanche-20) ; comme le groupe, le CSS ne le montre que réduit.

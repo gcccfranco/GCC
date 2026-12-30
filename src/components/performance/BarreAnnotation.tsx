@@ -1,5 +1,6 @@
 "use client";
 
+import { DessinInterrupteur, INTERRUPTEUR_LOUANGE } from "@/components/ui/switch";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as PointerReact, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Eraser, GripVertical, Highlighter, Pencil, ChevronLeft, ChevronRight, MoreHorizontal, Redo2, Shapes, SquarePen, Trash2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
@@ -228,7 +229,7 @@ export function BarreAnnotation(p: {
   // Un mot, pas une icône : une icône seule se lisait comme une seconde sortie. Colonne de 52 px et téléphone (rangée de
   // 396 px avec le bouton des signes) : petit mot, sur deux lignes au besoin, coupé n'importe où plutôt que de déborder.
   const etat = (
-    <span data-etat-traits={p.etat} className={colonne || tel ? `${tel && !colonne ? "w-12" : ""} px-0.5 text-center text-[10px] leading-tight text-muted-foreground [overflow-wrap:anywhere]` : "whitespace-nowrap px-1 text-xs text-muted-foreground"}>{texteEtat}</span>
+    <span data-etat-traits={p.etat} className={colonne || tel ? `${tel && !colonne ? "w-12" : ""} px-0.5 text-center text-[11px] leading-tight text-muted-foreground [overflow-wrap:anywhere]` : "whitespace-nowrap px-1 text-xs text-muted-foreground"}>{texteEtat}</span>
   );
 
   const rangs = tel ? INDICES_TELEPHONE : p.prereglages.map((_, i) => i);
@@ -337,9 +338,7 @@ export function BarreAnnotation(p: {
           </button>
           <button type="button" role="switch" aria-checked={p.doigtLibre} onClick={() => p.onDoigtLibre(!p.doigtLibre)} className="flex h-11 w-full items-center justify-between gap-3 rounded-lg px-2 text-sm text-foreground hover:bg-muted">
             {t("performance.tools.fingerFree")}
-            <span aria-hidden="true" className={`flex h-5 w-9 items-center rounded-full p-0.5 ${p.doigtLibre ? "justify-end bg-[color:var(--couleur-icones)]" : "justify-start bg-muted-foreground/40"}`}>
-              <span className="h-4 w-4 rounded-full bg-background" />
-            </span>
+            <DessinInterrupteur allume={p.doigtLibre} className={INTERRUPTEUR_LOUANGE} />
           </button>
           {(p.disposition !== "large" || colonne) && !p.retouche?.outil && (
             <Rubrique titre={t("performance.tools.loupe")}>{loupe(false)}</Rubrique>

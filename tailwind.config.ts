@@ -59,6 +59,13 @@ const config: Config = {
         "fond-groupe": "hsl(var(--fond-groupe))",
         "secondary-fond": "hsl(var(--secondary-fond))",
         pose: "hsl(var(--pose))",
+        // Panneaux toujours sombres de GCC Louange, quel que soit le thème.
+        nuit: {
+          DEFAULT: "hsl(var(--nuit) / <alpha-value>)",
+          groupe: "hsl(var(--nuit-groupe) / <alpha-value>)",
+          texte: "hsl(var(--nuit-texte) / <alpha-value>)",
+          doux: "hsl(var(--nuit-doux) / <alpha-value>)",
+        },
         card: {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",

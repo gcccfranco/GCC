@@ -7,9 +7,8 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui
 import { TOUCHER_44 } from "@/lib/toucher44";
 import type { Annotation, GuideFigure as Figure } from "@/lib/guide/figures";
 
-// Couleur des annotations (cercles/flèches) — orange de marque, ressort sur les
-// captures en clair comme en sombre. Doublé d'un halo blanc pour le contraste.
-const INK = "#EA580C";
+// Couleur des annotations (cercles, flèches) : le rouge du logo, clair comme sombre, doublé d'un halo blanc.
+const INK = "hsl(var(--brand))";
 
 /** Une flèche = trait principal + deux segments de pointe (coord. 0–100). */
 function Arrow({ a }: { a: Extract<Annotation, { kind: "arrow" }> }) {

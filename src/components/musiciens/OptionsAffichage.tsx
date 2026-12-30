@@ -1,5 +1,7 @@
 "use client";
 
+import { Pilule } from "@/components/ui/pilule";
+import { INTERRUPTEUR_NUIT, Switch } from "@/components/ui/switch";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useFocusModal } from "./focusModal";
@@ -81,40 +83,38 @@ export function OptionsAffichage(props: {
       role={role === "button" ? undefined : role}
       aria-checked={role === "button" ? undefined : on}
       onClick={onClick}
-      className={`flex h-[61px] ${large ? "w-[119px]" : "w-[76px]"} flex-col items-center justify-center gap-1 rounded-[14px] px-1 text-center text-[11px] font-medium leading-[1.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] ${on ? "bg-white text-[#1c1c1e] shadow-[0_0_0_1px_rgba(60,60,67,0.22)]" : "bg-[#2c2c2e] text-[#f2f2f7]"}`}
+      className={`flex h-[61px] ${large ? "w-[119px]" : "w-[76px]"} flex-col items-center justify-center gap-1 rounded-[14px] px-1 text-center text-[11px] font-medium leading-[1.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] ${on ? "bg-white text-nuit shadow-[0_0_0_1px_rgba(60,60,67,0.22)]" : "bg-nuit-groupe text-nuit-texte"}`}
     >
       <Icone nom={icone} taille={22} trait={1.6} />
       <span>{label}</span>
     </button>
   );
   const ligne = (id: string, label: string, i: Interrupteur) => (
-    <div key={id} className="flex h-[38px] items-center justify-between gap-2 text-[13px] leading-tight">
+    <div key={id} className="flex h-[38px] items-center justify-between gap-2 text-sm leading-tight">
       <span>{label}</span>
-      <button type="button" role="switch" data-option={id} aria-checked={i.on} aria-label={label} onClick={() => i.set(!i.on)} className={`relative h-[22px] w-[38px] shrink-0 rounded-full before:absolute before:-inset-x-[3px] before:-inset-y-2 before:content-[''] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] ${i.on ? "bg-[#30d158]" : "bg-[#48484a]"}`}>
-        <span className={`absolute top-[2px] h-[18px] w-[18px] rounded-full bg-white shadow transition-[left] ${i.on ? "left-[18px]" : "left-[2px]"}`} />
-      </button>
+      <Switch data-option={id} checked={i.on} aria-label={label} onCheckedChange={i.set} className={`relative before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-[''] ${INTERRUPTEUR_NUIT}`} />
     </div>
   );
   const renvoi = (id: "jeJoue" | "notation" | "lecture", label: string, valeur?: string) => (
     <div key={id}>
-      <button type="button" data-option={id} onClick={() => setSous(id)} className="flex min-h-11 w-full items-center gap-2 text-left text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0a84ff]">
+      <button type="button" data-option={id} onClick={() => setSous(id)} className="flex min-h-11 w-full items-center gap-2 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0a84ff]">
         <span className="min-w-0 flex-1">{label}</span>
-        {valeur && <span className="shrink-0 text-[#98989f]">{valeur}</span>}
-        <Icone nom="chevronDroite" taille={16} className="shrink-0 text-[#98989f]" />
+        {valeur && <span className="shrink-0 text-nuit-doux">{valeur}</span>}
+        <Icone nom="chevronDroite" taille={16} className="shrink-0 text-nuit-doux" />
       </button>
     </div>
   );
   const notationLue = useNotationAccords(props.uid);
-  const titre = (k: string) => <h3 className={`mx-0.5 mt-1.5 text-[12px] font-semibold ${sombre ? "text-[#f2f2f7]" : "text-[#1c1c1e]"}`}>{t(k)}</h3>;
+  const titre = (k: string) => <h3 className={`mx-0.5 mt-1.5 text-xs font-semibold ${sombre ? "text-nuit-texte" : "text-nuit"}`}>{t(k)}</h3>;
 
   let contenu: ReactNode;
   if (sous) {
     contenu = (
       <div data-options-sous={sous} className="dark flex flex-col gap-2" style={{ "--couleur-icones": props.couleurIcones } as React.CSSProperties}>
-        <button type="button" onClick={() => setSous(null)} className="flex h-9 items-center gap-1 self-start rounded-full bg-[#2c2c2e] pl-2 pr-3 text-[13px] font-semibold text-[#f2f2f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff]">
+        <button type="button" onClick={() => setSous(null)} className="flex h-9 items-center gap-1 self-start rounded-full bg-nuit-groupe pl-2 pr-3 text-sm font-semibold text-nuit-texte focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff]">
           <Icone nom="retour" taille={18} />{t("appMusiciens.retour")}
         </button>
-        <div className="rounded-[14px] bg-[#1c1c1e] p-3 text-[#f2f2f7]">
+        <div className="rounded-[14px] bg-nuit p-3 text-nuit-texte">
           {sous === "accords" ? props.couleurAccords
             : sous === "boutons" ? props.couleurBoutons
             : sous === "jeJoue" ? props.jeJoue.choix
@@ -135,13 +135,8 @@ export function OptionsAffichage(props: {
         </div>
         {/* Thème : les trois choix visibles (F2 n° 11 ; un seul bouton en changeait à chaque toucher sans les montrer). */}
         {titre("appMusiciens.options.theme")}
-        <div role="radiogroup" aria-label={t("appMusiciens.options.theme")} className="flex rounded-full bg-[#2c2c2e] p-0.5">
-          {(["clair", "sombre", "sepia"] as const).map((th) => (
-            <button key={th} type="button" role="radio" aria-checked={props.theme === th} data-option={`theme-${th}`} onClick={() => props.choisirTheme(th)} className={`h-[30px] flex-1 rounded-full text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] ${props.theme === th ? "bg-white text-[#1c1c1e]" : "text-[#f2f2f7]"}`}>
-              {t(`appMusiciens.options.themes.${th}`)}
-            </button>
-          ))}
-        </div>
+        <Pilule nuit remplit haut="h-[30px]" label={t("appMusiciens.options.theme")} choisie={props.theme} onChoix={props.choisirTheme}
+          valeurs={(["clair", "sombre", "sepia"] as const).map((th) => ({ id: th, nom: t(`appMusiciens.options.themes.${th}`), donnees: { "data-option": `theme-${th}` } }))} />
         {titre("appMusiciens.options.vue")}
         <div role="radiogroup" className="flex gap-2">
           {tuile("played", "ordre", t("margeAffichage.ordreJoue"), props.ordre === "played", () => props.choisirOrdre("played"), false, "radio")}
@@ -149,16 +144,11 @@ export function OptionsAffichage(props: {
           {tuile("structure", "structure", t("margeAffichage.ordreStructure"), props.ordre === "structure", () => props.choisirOrdre("structure"), false, "radio")}
         </div>
         {props.jianpu && (
-          <div role="radiogroup" aria-label={t("appMusiciens.options.partition")} className="flex rounded-full bg-[#2c2c2e] p-0.5">
-            {([false, true] as const).map((v) => (
-              <button key={String(v)} type="button" role="radio" aria-checked={props.jianpu!.on === v} data-option={v ? "jianpu" : "texte"} onClick={() => props.jianpu!.set(v)} className={`h-[30px] flex-1 rounded-full text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] ${props.jianpu!.on === v ? "bg-white text-[#1c1c1e]" : "text-[#f2f2f7]"}`}>
-                {v ? "简谱" : t("appMusiciens.options.texte")}
-              </button>
-            ))}
-          </div>
+          <Pilule nuit remplit haut="h-[30px]" label={t("appMusiciens.options.partition")} choisie={props.jianpu.on ? "jianpu" : "texte"} onChoix={(v) => props.jianpu!.set(v === "jianpu")}
+            valeurs={(["texte", "jianpu"] as const).map((v) => ({ id: v, nom: v === "jianpu" ? "简谱" : t("appMusiciens.options.texte"), donnees: { "data-option": v } }))} />
         )}
         {titre("appMusiciens.options.contenu")}
-        <div className="rounded-[14px] bg-[#2c2c2e] px-3 text-[#f2f2f7] [&>div+div]:border-t [&>div+div]:border-white/10">
+        <div className="rounded-[14px] bg-nuit-groupe px-3 text-nuit-texte [&>div+div]:border-t [&>div+div]:border-white/10">
           {props.accords && ligne("accords", t("performance.chords"), props.accords)}
           {props.accordsToucher && ligne("accordsToucher", t("performance.accordsToucher"), props.accordsToucher)}
           {ligne("paroles", t("performance.lyrics"), props.paroles)}
@@ -173,12 +163,12 @@ export function OptionsAffichage(props: {
           {tuile("couleurBoutons", "theme", t("appMusiciens.options.couleurBoutons"), false, () => setSous("boutons"), false, "button")}
           {tuile("style", "pages", t("appMusiciens.options.style"), false, () => setSous("style"), false, "button")}
         </div>
-        <div className="mt-1 flex h-11 items-center justify-between rounded-[14px] bg-[#2c2c2e] px-2 text-[#f2f2f7]">
-          <button type="button" data-option="moins" onClick={props.taille.moins} disabled={props.taille.min} aria-label={t("performance.textSmaller")} className="h-9 w-12 touch-manipulation rounded-full text-[13px] font-bold disabled:opacity-35">A−</button>
+        <div className="mt-1 flex h-11 items-center justify-between rounded-[14px] bg-nuit-groupe px-2 text-nuit-texte">
+          <button type="button" data-option="moins" onClick={props.taille.moins} disabled={props.taille.min} aria-label={t("performance.textSmaller")} className="h-9 w-12 touch-manipulation rounded-full text-sm font-bold disabled:opacity-35">A−</button>
           <b data-taille className="text-[14px] tabular-nums">{Math.round(props.taille.valeur * 100)} %</b>
-          <button type="button" data-option="plus" onClick={props.taille.plus} disabled={props.taille.max} aria-label={t("performance.textLarger")} className="h-9 w-12 touch-manipulation rounded-full text-[15px] font-bold disabled:opacity-35">A+</button>
+          <button type="button" data-option="plus" onClick={props.taille.plus} disabled={props.taille.max} aria-label={t("performance.textLarger")} className="h-9 w-12 touch-manipulation rounded-full text-base font-bold disabled:opacity-35">A+</button>
         </div>
-        <p className={`text-center text-[12px] ${sombre ? "text-[#f2f2f7]" : "text-[#1c1c1e]"}`}>{t("margeAffichage.retenuCompte")}</p>
+        <p className={`text-center text-xs ${sombre ? "text-nuit-texte" : "text-nuit"}`}>{t("margeAffichage.retenuCompte")}</p>
       </>
     );
   }
@@ -200,7 +190,7 @@ export function OptionsAffichage(props: {
       onPointerDown={(e) => e.stopPropagation()}
       onPointerUp={(e) => e.stopPropagation()}
     >
-      <div ref={colonne} data-options-colonne className={`${sort ? "" : "popover-entre"} m-auto py-6 flex ${sous ? "w-[min(300px,calc(100vw-32px))]" : "w-[246px]"} flex-col gap-2 text-[11px] text-[#f2f2f7]`}>
+      <div ref={colonne} data-options-colonne className={`${sort ? "" : "popover-entre"} m-auto py-6 flex ${sous ? "w-[min(300px,calc(100vw-32px))]" : "w-[246px]"} flex-col gap-2 text-[11px] text-nuit-texte`}>
         {contenu}
       </div>
     </div>
