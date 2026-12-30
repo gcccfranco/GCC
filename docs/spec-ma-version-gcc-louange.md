@@ -315,9 +315,8 @@ Go de Timothée pour BC-6 seule, avec la décision du 18/12 (« Décidé le 18/1
   et `onPasserAuCulte` (plus personne ne les passe) avec leurs libellés (`conflit`… restent affichés par l'app) ;
   `onEssayer` de `HarmonieDuChant` et `harmonie.essayer*` ; le mode popover (`children`) de `PartagerMaPartition` ;
   `brouillon` et `apres` d'`EditLineSheet` (reprise après « Annuler » de la question, BC-5) ; le groupe « Version » de
-  la fenêtre « Quel PDF ? » (`aMaVersion` vaut toujours faux) ; `passerAuCulte`, `rangDansLaCourante` (`fusion.ts`) et
-  `avecMesCopies` (`memePassage.ts`), encore couverts par leurs tests de fonctions pures ; `resoudreConflit`
-  (`lecture.ts`), sans appelant. Le libellé `harmonie.reporterJianpu` (rappel après « Essayer » sur un scan) est retiré.
+  la fenêtre « Quel PDF ? » (`aMaVersion` vaut toujours faux) ; `passerAuCulte`, `rangDansLaCourante` (`fusion.ts`), encore couverts par leurs tests de fonctions pures ; `resoudreConflit`
+  (`lecture.ts`), sans appelant. (`memePassage.ts` est retiré depuis le 30/12.) Le libellé `harmonie.reporterJianpu` (rappel après « Essayer » sur un scan) est retiré.
 - **Le Crayon ne reste pas ouvert quand le droit tombe** (relecture) : déconnexion, droits retirés ou copie hors ligne
   pendant qu'il est ouvert, la barre, l'aide et les lignes touchables partent avec le bouton (`crayonOuvert`).
 - **`/guide`** : la section « Ma version d'un chant » décrit GCC Louange (Crayon › Modifier accords et paroles, Ordre de

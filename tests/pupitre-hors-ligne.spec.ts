@@ -168,8 +168,8 @@ test.describe("Gardé hors-ligne d'office", () => {
     expect(await copies(page)).toEqual([]);
     expect(await messages(page)).toEqual([]);
     await expect(pret(page)).toHaveCount(0);
-    // (L'annonceur de route de Next est un « alert » vide : seul un message compte.)
-    await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(0);
+    // (L'annonceur de route de Next est aussi un « alert », vide ou au titre de la page : ce n'est pas un message.)
+    await expect(page.locator("[role=alert]:not(#__next-route-announcer__)").filter({ hasText: /\S/ })).toHaveCount(0);
     expect(erreurs).toEqual([]);
   });
 

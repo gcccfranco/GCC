@@ -73,3 +73,11 @@ nouvelle lecture au chargement suivant leur création (quelques minutes).
 - **30/12/2026, point 7** : Next 16.2.6 → 16.4.6, firebase 12.13 → 13.5.1, firebase-admin 13.10 → 14.7.0, puis
   `npm audit fix` : **38 alertes avant (3 critiques), 0 après**. Sous Node 24 : build de production, lint, tsc et
   `npm run test:regles` (23 sur 23) passent.
+- **30/12/2026, passe de fin** : les specs touchées et leurs voisines sur les cinq dispositions (765 tests passés, code des
+  autres sessions compris), puis un tour large sur téléphone (317 passés). Next 16.4 met le titre de la page dans son annonceur
+  de route : `pupitre-hors-ligne` ne le prend plus pour un message. Restent rouges, déjà avant ce lot : `pdf-droits` (huit cas
+  « a le PDF » d'un chant, sur téléphone) et « dimanche-4 » (hauteur des notes, sur téléphone et tablette couchée, police du
+  cloud). Suite complète et simulateur : pas lancés.
+- **Règles, dans quel ordre** : le fichier du commit `fcac3350` (celui du site en ligne, plus les ajouts des lots BA et app
+  Musiciens et ceux d'ici) peut se publier tout de suite. Celui de la tête de branche contient aussi
+  `spec-corrections-audit-lot-3.md` : il ne se publie qu'après la mise en ligne, dans l'ordre que dit cette spec.
