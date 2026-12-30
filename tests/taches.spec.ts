@@ -560,7 +560,7 @@ test("le formulaire propose « Chaque année », sans semaine du mois", async ({
   await form.getByRole("button", { name: creer }).click();
   await expect(form).toHaveCount(0);
   // Créer ouvre la fiche de la tâche ; la page de l'équipe la liste (piste A, BO7).
-  await expect(page).toHaveURL(/\/back-office\/taches\/da\/[^/]+\/?$/);
+  await expect(page).toHaveURL(new RegExp(`/back-office/taches/da/[^/]+/\\?date=${jour(2)}$`));
   await page.goto("/back-office/equipes/da");
   await expect(laListe(page).getByText("Fond PPT de Noël")).toBeVisible();
   const cree = db.writes.find((w) => w.method === "POST" && w.path.startsWith("equipes/da/taches/"));
