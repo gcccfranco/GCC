@@ -505,9 +505,10 @@ test("dimanche-4 : « Notes pour l'équipe » est une zone de texte sous son lib
   await expect(champ).toHaveJSProperty("tagName", "TEXTAREA");
   await expect(page.locator("label", { hasText: "Notes pour l'équipe" }).locator("span").first()).toHaveText("Notes pour l'équipe");
   await champ.fill(note);
-  const m = await champ.evaluate((el: HTMLTextAreaElement) => ({ coupe: el.scrollHeight > el.clientHeight + 1, hauteur: el.getBoundingClientRect().height }));
-  expect(m.coupe, "trois lignes au plus, sans défilement pour ces deux phrases").toBe(false);
-  expect(m.hauteur).toBeLessThanOrEqual(90);
+  // La zone suit son texte (`field-sizing`), une fois la police chargée : on lit son état final, pas l'instant de la saisie.
+  await expect.poll(() => champ.evaluate((el: HTMLTextAreaElement) => el.scrollHeight > el.clientHeight + 1),
+    { message: "trois lignes au plus, sans défilement pour ces deux phrases" }).toBe(false);
+  expect(await champ.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(90);
   await expect.poll(() => db.doc(SETLIST_DOC)?.notes, { timeout: 10_000 }).toBe(note);
 });
 

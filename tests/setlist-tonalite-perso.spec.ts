@@ -258,9 +258,13 @@ for (const largeur of [390, 412]) {
       // La barre de la vue Partitions, puis celle de la Liste : une seule ligne, rien ne déborde.
       for (const vue of ["partitions", "liste"] as const) {
         if (vue === "liste") await page.getByRole("button", { name: /^(Liste|曲目列表)$/ }).first().click();
-        const rangee = (await barre(page).locator(".rangee-outils").boundingBox())!;
-        const boites = await barre(page).locator(".rangee-outils a, .rangee-outils button").evaluateAll((els) =>
-          els.filter((e) => e.getClientRects().length > 0).map((e) => { const r = e.getBoundingClientRect(); return { centre: r.top + r.height / 2, haut: r.top, bas: r.bottom, droite: r.right }; }));
+        // La rangée et ses boutons se mesurent au même instant : la barre glisse encore quand la vue vient de changer.
+        const { rangee, boites } = await barre(page).locator(".rangee-outils").evaluate((el) => {
+          const { y, height } = el.getBoundingClientRect();
+          const boites = [...el.querySelectorAll("a, button")].filter((e) => e.getClientRects().length > 0)
+            .map((e) => { const r = e.getBoundingClientRect(); return { centre: r.top + r.height / 2, haut: r.top, bas: r.bottom, droite: r.right }; });
+          return { rangee: { y, height }, boites };
+        });
         expect(boites.length).toBeGreaterThanOrEqual(4);
         for (const b of boites) {
           expect(Math.abs(b.centre - boites[0].centre), "même ligne").toBeLessThanOrEqual(2);

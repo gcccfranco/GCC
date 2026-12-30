@@ -107,13 +107,18 @@ test.describe("barre de la setlist sur téléphone (G15)", () => {
     items: [{ songSlug: "abba-pere", position: 1, keyOverride: null, showChords: true, showPinyin: true, useJianpu: false, structureOverride: null, sectionNotes: {}, notes: "" }],
   };
 
-  test("libellés courts sous les icônes, une seule rangée ; droits repliés derrière « i »", async ({ page }, info) => {
+  test("icônes seules et nommées, une seule rangée ; droits repliés derrière « i »", async ({ page }, info) => {
     test.skip(info.project.name !== "telephone", "propre au téléphone");
     await page.route(/docs\.google\.com\/spreadsheets/, (route) => route.fulfill({ status: 200, contentType: "text/csv", body: "" }));
     await signInAs(page, MUSICIENNE, { "setlists/setlist-a6": setlist }, "/setlists/setlist-a6");
     const barre = page.getByTestId("barre-outils");
     await expect(barre.getByRole("button", { name: "Accords" })).toBeVisible();
-    for (const libelle of ["Affichage", "Accords"]) await expect(barre.locator("span[aria-hidden=true]", { hasText: libelle }).first()).toBeVisible();
+    // Ronds à icône seule sous 768 px, nommés pour les lecteurs d'écran (B6, comme setlist-tonalite-perso.spec.ts).
+    for (const libelle of ["Affichage", "Accords"]) {
+      const bouton = barre.getByRole("button", { name: libelle, exact: true });
+      await expect(bouton).toBeVisible();
+      expect((await bouton.innerText()).trim()).toBe("");
+    }
     // Mode Louange : rond à icône seule au téléphone (T2 de docs/spec-exemples-usage.md), nommé pour les lecteurs d'écran.
     await expect(barre.getByRole("button", { name: "Mode Louange" })).toBeVisible();
     // Une seule rangée : les contrôles se suivent de gauche à droite, sans retour à la ligne.
