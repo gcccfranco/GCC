@@ -35,7 +35,7 @@
 //     navigation complète que la copie sert. Une page n'est gardée que si tous ses fichiers le sont. Les chants
 //     gardés sont relus à la demande suivante. Le précache rend compte à qui le lui demande.
 
-const CACHE = "gcc-louange-v7";
+const CACHE = "gcc-louange-v8";
 
 /** Nombre maximal d'entrées gardées pour /_next/static et pour /jianpu/ (les plus anciennes partent d'abord). */
 const PLAFOND_STATIC = 300;
@@ -67,7 +67,8 @@ const PRECACHE = ["/songs/", "/songs-index.json", "/logo.png", HORS_LIGNE];
 self.addEventListener("install", (event) => {
   if (!LOCAL) {
     event.waitUntil(
-      caches.open(CACHE).then((c) => Promise.all(PRECACHE.map((u) => c.add(u).catch(() => {}))))
+      // Avec ses fichiers : la liste des chants gardée seule affichait « Une erreur est survenue » sans réseau (n° 414).
+      caches.open(CACHE).then((c) => Promise.all(PRECACHE.map((u) => garderUneFois(c, u))))
     );
   }
   self.skipWaiting();

@@ -38,6 +38,13 @@
 </main>
 <script>
   document.getElementById("reessayer").addEventListener("click", function (e) { e.preventDefault(); location.reload(); });
+  // Dans GCC Louange (/musiciens), l'autre sortie est l'app elle-même, pas la liste des chants du site (n° 414).
+  if (/^\/musiciens(\/|$)/.test(location.pathname) || /^musiciens\./.test(location.hostname)) {
+    var sortie = document.getElementById("chants");
+    sortie.href = "/musiciens/?liste=1";
+    sortie.firstChild.textContent = "Les setlists";
+    sortie.lastChild.textContent = "歌单";
+  }
   // La langue de l'interface (clé posée par le site, même origine), à défaut celle du navigateur : le chinois d'abord si elle commence par zh.
   var langue = "";
   try { langue = localStorage.getItem("i18nextLng") || ""; } catch (e) {}

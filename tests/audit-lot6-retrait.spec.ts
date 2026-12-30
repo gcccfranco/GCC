@@ -16,14 +16,14 @@ const SETLIST = {
 };
 const feuille = (page: Page) => page.locator("[data-feuille-app-installee]");
 
-async function toucherJouer(page: Page, avant?: (page: Page) => Promise<void>) {
+async function toucherJouer(page: Page, avant?: (page: Page) => Promise<unknown>) {
   await page.clock.setFixedTime(new Date("2026-10-01T10:00:00"));
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "standalone", { value: true, configurable: true });
     localStorage.setItem("perf-capos", '{"hosanna":2}');
   });
-  const db = await signInAs(page, MOI, { "setlists/sl-1": SETLIST }, "/setlists");
-  const jouer = page.locator("[data-pupitre-jouer]").filter({ visible: true }).first();
+  const db = await signInAs(page, MOI, { "setlists/sl-1": SETLIST }, "/setlists/sl-1");
+  const jouer = page.getByRole("link", { name: "Jouer dans l'app Musiciens" }).filter({ visible: true }).first();
   await expect(jouer).toBeVisible({ timeout: 30_000 });
   await avant?.(page);
   await jouer.click();

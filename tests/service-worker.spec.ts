@@ -106,9 +106,9 @@ test("sw.js : il se parse, et le test d'hôte local reconnaît les adresses priv
   }
 });
 
-test("sw.js : le cache est v7 ; la page hors ligne et le logo sont précachés", async ({ request }) => {
+test("sw.js : le cache est v8 ; la page hors ligne et le logo sont précachés", async ({ request }) => {
   const texte = await (await request.get("/sw.js")).text();
-  expect(texte).toContain('const CACHE = "gcc-louange-v7"');
+  expect(texte).toContain('const CACHE = "gcc-louange-v8"');
   expect(texte).toMatch(/PRECACHE = \[[^\]]*"\/hors-ligne\.html"|HORS_LIGNE\]/);
   expect(texte).toMatch(/PRECACHE = \[[^\]]*"\/logo\.png"/);
 });
@@ -193,6 +193,11 @@ function monterSw(reseau: (url: string) => Rep | null | Promise<Rep | null>, pag
       });
       return reponse;
     },
+    async installer() {
+      const attentes: Promise<unknown>[] = [];
+      gestionnaires.install({ waitUntil: (p: Promise<unknown>) => { attentes.push(p); } });
+      await attendre(attentes);
+    },
     async precache(urls: string[]) {
       const attentes: Promise<unknown>[] = [];
       const comptes: { faits: number; echecs: number; total: number }[] = [];
@@ -220,6 +225,14 @@ test("sw.js, precache : la page d'une setlist, la liste et les scans sont gardé
     "/setlists/",
     "/jianpu/index.json", "/jianpu/chords.json", "/jianpu/cadrage.json", scan,
   ]);
+});
+
+// Audit du 30/12, lot 6, n° 414 : la liste des chants, gardée à l'installation sans ses fichiers, disait « Une erreur est
+// survenue » hors ligne.
+test("sw.js, installation : la liste des chants est gardée avec ses fichiers", async () => {
+  const sw = monterSw((chemin) => (chemin === "/songs/" ? rep(chemin, "text/html", '<script src="/_next/static/chunks/chants.js"></script>') : rep(chemin)));
+  await sw.installer();
+  for (const c of ["/songs/", "/_next/static/chunks/chants.js", "/songs-index.json", "/logo.png", "/hors-ligne.html"]) expect(sw.chemins(), c).toContain(c);
 });
 
 // Relecture du 12/12 : Outils › Hors-ligne de l'app Musiciens demandait ses pages (`/musiciens/…`), que le service
