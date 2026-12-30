@@ -24,7 +24,7 @@ Suite du lot ST (`spec-jianpu-entete-statistiques.md`) ; ses décisions D4, D5, 
 | P4 | Groupe : les **chants** (chiffres de la rangée) pour **tout connecté** ; les **présidences** du groupe pour les **admins** seulement. |
 | P5 (Q1) | « Mes présidences » = **carte résumée**, détail en **feuille** (téléphone, tablette portrait) ou **panneau ancré** (≥ tablette paysage), comme les statistiques d'un chant (ST4). |
 | P6 (Q2) | Une présidence est à moi si `normalizeName(leader)` = `normalizeName(planningName)`, sinon = `normalizeName(prénom + " " + nom)`. La carte dit sous quel nom les présidences sont comptées. |
-| P7 (Q3) | Admins, groupe choisi : « N membres n'ont pas présidé sur la période », membres = profils dont `serviceRoles[service]` est non vide. Sans groupe choisi : pas de liste des « jamais ». |
+| P7 (Q3) | Admins, groupe choisi : « N membres n'ont pas présidé sur la période », membres d'après l'organigramme (lieu de Louange ou de la Régie, groupe, EDD entière pour une classe ; 30/12/2026). Sans groupe choisi : pas de liste des « jamais ». |
 | P8 (Q4) | Chants jamais choisis : **le nombre** seul, avec un lien vers la vue « Jamais joués » (filtrée sur la présidence pour un admin ; sans filtre pour la personne, le filtre présidence restant aux admins). |
 | P9 (Q5) | Résumé de groupe : **une rangée en tête** de la page Statistiques (piste A), pas d'onglet « Groupes ». |
 

@@ -122,6 +122,7 @@
       "upcomingHelp": "与「歌单」页相同：你有角色的服事和小组的歌单。"
     },
     "detail": {
+      "vueParoles": "仅用于歌词视图",
       "paroles": "歌词",
       "basculeJianpu": "简谱 · 歌词",
       "backToAll": "诗歌",
@@ -2788,6 +2789,7 @@
       "ajoutePar": "{{source}} · {{nom}} 于{{date}}添加",
       "ouvrir": "打开",
       "retirer": "移除会议记录链接",
+      "change": "会议记录刚被别人改过，现在显示的是最新内容。你的修改没有保存。",
       "confirmRetirer": "确定移除会议记录链接吗？",
       "erreur": "保存失败，请重试。"
     },
@@ -4850,6 +4852,7 @@
       "fois": "次数",
       "derniere": "最近",
       "groupes": "团契",
+      "nonLus": "成员未能读取：请检查网络。",
       "nonPresides_one": "{{count}} 位团契成员在此期间未主领",
       "nonPresides_other": "{{count}} 位团契成员在此期间未主领"
     },

@@ -114,7 +114,8 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
   const cle = `${uid}|${today}`;
   let p = equipeLue.get(cle);
   if (!p) {
-    p = Promise.all([getSetlistsPartagees(uid), getMySetlists(uid), prochainesLues(uid, today)]).then((l) =>
+    // Chaque lecture échoue pour elle seule : les autres peuvent suffire à dire oui.
+    p = Promise.all([getSetlistsPartagees(uid), getMySetlists(uid), prochainesLues(uid, today)].map((l) => l.catch(() => [] as FSSetlist[]))).then((l) =>
       l.flat().some((s: FSSetlist) => !!s.date && s.date >= today && (s.ownerId === uid || !!s.editeurs?.includes(uid))));
     equipeLue.set(cle, p);
     const lue = p;
@@ -124,7 +125,14 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
   return p.catch(() => false);
 }
 
-  export function SongDetailClient({ song }: SongDetailClientProps) {
+/** La page se remonte quand on passe d'une setlist au chant seul (ou à une autre setlist) : version, structure et tonalité
+ *  repartent de leur adresse. */
+export function SongDetailClient(props: SongDetailClientProps) {
+  const q = useSearchParams();
+  return <PageDuChant key={`${props.song.slug}|${q.get("setlist") ?? ""}|${q.get("item") ?? ""}`} {...props} />;
+}
+
+  function PageDuChant({ song }: SongDetailClientProps) {
     const { t, i18n } = useTranslation();
     const searchParams = useSearchParams();
     useAllerAuPassage();
@@ -166,6 +174,8 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
     // Le choix du responsable ne vaut que dans la setlist, même ouverte d'ici (O3).
     const r = useReglagesAffichage(authEnCours ? undefined : compte?.uid ?? null);
     const showScore = r.jianpu;
+    // Scan affiché : c'est une image, Accords et Pinyin n'y changent rien (comme en mode louange).
+    const scanVu = isZh && showScore && !!jianpuScore;
     const choisirScore = (on: boolean) => {
       r.setJianpu(on);
       if (on) compter("cmd.chant.jianpu");
@@ -447,7 +457,8 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
                 <Button
                   variant="secondary"
                   aria-label={t("songs.detail.chords")}
-                  title={t("songs.detail.chords")}
+                  title={scanVu ? t("songs.detail.vueParoles") : t("songs.detail.chords")}
+                  disabled={scanVu}
                   aria-pressed={r.accords}
                   onClick={() => r.setAccords(!r.accords)}
                   className={`${TOUCHER_44} ${BOUTON_LECTURE} ${r.accords ? "!bg-foreground !text-background hover:!bg-foreground/90" : ""}`}
@@ -459,7 +470,8 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
                   <Button
                     variant="secondary"
                     aria-label={t("songs.detail.pinyin")}
-                    title={t("songs.detail.pinyin")}
+                    title={scanVu ? t("songs.detail.vueParoles") : t("songs.detail.pinyin")}
+                    disabled={scanVu}
                     aria-pressed={r.pinyin}
                     onClick={() => r.setPinyin(!r.pinyin)}
                     className={`${TOUCHER_44} ${BOUTON_LECTURE} ${r.pinyin ? "!bg-foreground !text-background hover:!bg-foreground/90" : ""}`}
@@ -514,6 +526,7 @@ function equipeAVenirLue(uid: string): Promise<boolean> {
           zh={isZh}
           sansRole
           aJianpu={!!jianpuScore}
+          avecPinyin={isZh && !scanVu}
           uid={authEnCours ? undefined : compte?.uid ?? null}
           retourFocus={boutonAffichageRef}
         >

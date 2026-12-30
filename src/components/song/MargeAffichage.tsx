@@ -173,6 +173,8 @@ export function MargeAffichage({ ouvert, onFermer, zh, aJianpu, jianpuVu, uid, m
       window.removeEventListener("pointercancel", lache);
       if (!engage) return;
       aGlisse.current = true;
+      // Le clic qui suit ce relâchement est ignoré, pas ceux d'après (Entrée ou Espace sur la poignée).
+      setTimeout(() => { aGlisse.current = false; }, 0);
       const h = el.getBoundingClientRect().height;
       // Remettre la hauteur de l'état : la vider laisserait la feuille sans hauteur quand l'état ne change pas
       // (tirée alors qu'elle est déjà haute), et elle déborderait par le haut de l'écran.

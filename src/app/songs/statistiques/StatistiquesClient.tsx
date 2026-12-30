@@ -20,6 +20,11 @@ import { ALL_CATEGORIES, getSetlists } from "@/lib/firebase/setlists";
 import type { FSSetlist } from "@/types/setList";
 import { listProfiles } from "@/lib/firebase/users";
 import { normalizeName } from "@/lib/planning/names";
+import { BACK_OFFICE } from "@/lib/backOffice";
+import { groupeDe } from "@/lib/groupes/organigramme";
+import { groupeDeLaCategorie } from "@/lib/groupes/table";
+import { rolesDeService } from "@/lib/acces/rolesDeService";
+import { EDD_CLASSES } from "@/lib/planning/utils";
 import type { UserProfile } from "@/types/user";
 import {
   SEUIL_A_REDECOUVRIR, bornesDeLaPeriode, choixDesFiltres, debutDeLHistorique, jourCourt as jourCourtDe, jourEnLettres, libellePart, libelleTendance, nomDePresidence,
@@ -182,11 +187,16 @@ function StatistiquesContenu() {
   // Lot SP, SP4/P7 : les profils ne sont lus que pour un admin qui a choisi un service, une fois par visite.
   const profilsLus = useRef<Promise<UserProfile[]> | null>(null);
   const [profils, setProfils] = useState<UserProfile[] | null>(null);
+  const [profilsNonLus, setProfilsNonLus] = useState(false);
   useEffect(() => {
     if (loading || !peutFiltrerPresidence || !etat.service) return;
-    profilsLus.current ??= listProfiles();
+    const lus = (profilsLus.current ??= listProfiles());
     let vivant = true;
-    profilsLus.current.then((p) => { if (vivant) setProfils(p); }).catch(() => {});
+    lus.then((p) => { if (vivant) { setProfils(p); setProfilsNonLus(false); } }, () => {
+      // Ratée : rien de gardé, le prochain service choisi relit.
+      if (profilsLus.current === lus) profilsLus.current = null;
+      if (vivant) setProfilsNonLus(true);
+    });
     return () => { vivant = false; };
   }, [loading, peutFiltrerPresidence, etat.service]);
 
@@ -310,7 +320,7 @@ function StatistiquesContenu() {
         {lignesPresidence && lignesPresidence.length > 0 && (
           <CartePresidences key={[etat.periode, etat.du, etat.au, etat.service].join("|")}
             lignes={lignesPresidence} service={etat.service} aujourdhui={aujourdhui} nomService={nomService}
-            choisir={choisirPresidence} profils={profils} />
+            choisir={choisirPresidence} profils={profils} nonLus={profilsNonLus} />
         )}
         {nombre === 0 ? (
           <EtatVide
@@ -781,15 +791,24 @@ function BlocPresidence({ nom, stats, aujourdhui, nomService }: {
   );
 }
 
+/** P7 : membre du service d'après l'organigramme — le lieu, le groupe, ou l'EDD entière pour une de ses classes (elle ne
+ *  range pas ses membres par classe). */
+function estDuService(p: UserProfile, service: string): boolean {
+  const groupe = groupeDeLaCategorie(service);
+  if (groupe) return groupeDe(p) === groupe.id;
+  if (BACK_OFFICE && (EDD_CLASSES as readonly string[]).includes(service)) return (p.dansEquipes ?? []).includes("edd");
+  return (rolesDeService(p)[service] ?? []).length > 0;
+}
+
 const LIGNES_PRESIDENCES = 10;
 /** Colonnes Qui · Fois · Dernière (· Groupes dès `sm`), communes à l'en-tête et aux lignes. */
 const RANGEE = "grid grid-cols-[minmax(0,1fr)_3rem_4.5rem] gap-x-3 sm:grid-cols-[minmax(0,1fr)_3rem_4.5rem_minmax(0,1.2fr)]";
 
 /** SP3 : « Présidences » (admins), aucune présidence choisie ; avec un service choisi, « Présidences à … »
  *  et, dessous, les membres du groupe qui n'ont pas présidé (P7). */
-function CartePresidences({ lignes, service, aujourdhui, nomService, choisir, profils }: {
+function CartePresidences({ lignes, service, aujourdhui, nomService, choisir, profils, nonLus }: {
   lignes: LignePresidence[]; service: string | null; aujourdhui: string; nomService: (s: string) => string;
-  choisir: (nom: string) => void; profils: UserProfile[] | null;
+  choisir: (nom: string) => void; profils: UserProfile[] | null; nonLus: boolean;
 }) {
   const { t } = useTranslation();
   const jourCourt = useJourCourt();
@@ -800,7 +819,7 @@ function CartePresidences({ lignes, service, aujourdhui, nomService, choisir, pr
     if (!service || !profils) return [];
     const ontPreside = new Set(lignes.map((l) => normalizeName(l.nom)));
     return profils
-      .filter((p) => (p.serviceRoles?.[service] ?? []).length > 0)
+      .filter((p) => estDuService(p, service))
       .filter((p) => !ontPreside.has(normalizeName(nomDePresidence(p))))
       .map((p) => `${p.firstName} ${p.lastName}`.trim())
       .filter(Boolean)
@@ -848,6 +867,7 @@ function CartePresidences({ lignes, service, aujourdhui, nomService, choisir, pr
           {t("stats.toutAfficher")}
         </Button>
       )}
+      {service && nonLus && <p role="alert" className="mt-2 border-t border-border/60 pt-2 text-sm text-destructive">{t("stats.presidencesAdmin.nonLus")}</p>}
       {absents.length > 0 && (
         <div data-testid="presidences-absents" className="mt-2 border-t border-border/60 pt-1">
           <button type="button" aria-expanded={noms} onClick={() => setNoms((o) => !o)}

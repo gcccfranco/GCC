@@ -10,6 +10,7 @@ import { useSongsIndex } from "@/hooks/useSongsIndex";
 import { getSetlistsDepuis, getSetlistsFrom } from "@/lib/firebase/setlists";
 import type { FSSetlist } from "@/types/setList";
 import { useProfile } from "@/lib/firebase/users";
+import { datesServies, loadPlanningData } from "@/lib/planning/names";
 import { todayIso } from "@/lib/scene/dimanches";
 import { songHref } from "@/lib/setlist/songHref";
 import { upcomingSetlists } from "@/lib/setlist/upcoming";
@@ -42,7 +43,7 @@ let lecture: { cle: string; quand: number; promesse: Promise<FSSetlist[]> } | nu
 export function prochainesLues(uid: string, today: string): Promise<FSSetlist[]> {
   const cle = `${uid}|${today}`;
   if (!lecture || lecture.cle !== cle || Date.now() - lecture.quand > GARDEE_MS) {
-    const promesse = getSetlistsFrom(today, 30);
+    const promesse = getSetlistsFrom(today, 30, { strict: true });
     lecture = { cle, quand: Date.now(), promesse };
     // Échouée (hors ligne) : rien de gardé, la prochaine visite relira.
     promesse.catch(() => {
@@ -108,8 +109,12 @@ export function ChoisisUnChant() {
     if (!deuxVolets || loading || !user) return;
     let vivant = true;
     const today = todayIso();
-    prochainesLues(user.uid, today)
-      .then((toutes) => { if (vivant) setLues(upcomingSetlists(toutes, user, profile, today)); })
+    // Les dates où l'on sert ouvrent leur setlist, comme dans l'onglet Setlists : la carte vide attend le planning.
+    Promise.all([prochainesLues(user.uid, today), profile?.planningName ? loadPlanningData().catch(() => null) : null])
+      .then(([toutes, planning]) => {
+        const dates = planning && profile?.planningName ? datesServies(planning, profile.planningName) : undefined;
+        if (vivant) setLues(upcomingSetlists(toutes, user, profile, today, dates));
+      })
       .catch(() => { /* hors ligne : ni cartes, ni « Pas de setlist » */ });
     passeesLues(user.uid, today)
       .then((toutes) => { if (vivant) setPassees(toutes); })

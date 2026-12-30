@@ -122,6 +122,7 @@
       "upcomingHelp": "Les mêmes que dans l'onglet Setlists : celles des services et des groupes où tu as un rôle."
     },
     "detail": {
+      "vueParoles": "Dans la vue Paroles seulement",
       "paroles": "Paroles",
       "basculeJianpu": "简谱 · Paroles",
       "backToAll": "Retour",
@@ -2827,6 +2828,7 @@
       "ajoutePar": "{{source}} · ajouté par {{nom}} le {{date}}",
       "ouvrir": "Ouvrir",
       "retirer": "Retirer le lien du compte rendu",
+      "change": "Le compte rendu vient d'être changé par quelqu'un d'autre : voici ce qu'il y a maintenant. Rien n'a été enregistré.",
       "confirmRetirer": "Retirer le lien du compte rendu ?",
       "erreur": "Échec de l'enregistrement. Réessaie."
     },
@@ -4908,6 +4910,7 @@
       "fois": "Fois",
       "derniere": "Dernière",
       "groupes": "Groupes",
+      "nonLus": "Membres non lus : vérifie ta connexion.",
       "nonPresides_one": "{{count}} membre du groupe n'a pas présidé sur la période",
       "nonPresides_other": "{{count}} membres du groupe n'ont pas présidé sur la période"
     },

@@ -336,7 +336,7 @@ function TitreChant({ slug, cle }: { slug: string; cle?: string | null }) {
   return (
     <span className="min-w-0 flex-1">
       <span className="block truncate text-[15px] font-medium">{s?.title ?? slug}</span>
-      <span className="block truncate text-[12px] text-[#98989f]">{[cle || s?.recommendedKey || s?.originalKey, s?.artist].filter(Boolean).join(" · ")}</span>
+      <span className="block truncate text-[12px] text-[#98989f]">{[cle || s?.originalKey, s?.artist].filter(Boolean).join(" · ")}</span>
     </span>
   );
 }
