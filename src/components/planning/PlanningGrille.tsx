@@ -11,7 +11,9 @@ import { PREMIERE_ANNEE_APP, type ColonneGrille, type DefinitionGrille, type Lig
 import { colonneDe, doitSemer, motifDuRefus, sansCompteDe, styleCase, type MotifDuRefus } from "@/lib/planning/grilleAffichage"
 import { enFile } from "@/lib/planning/file"
 import { repetitionReconnue } from "@/lib/planning/sheets"
-import { ecrireCases, retirerDate } from "@/lib/firebase/planningGrille"
+import { DimancheChange, ecrireCases, retirerDate } from "@/lib/firebase/planningGrille"
+import { relireDimanches, type DimancheLu } from "@/lib/planning/grille"
+import { annoncerRefusTardif } from "@/lib/planning/refusTardif"
 import { noterChangements } from "@/lib/firebase/planningHistorique"
 import { historyAuthor } from "@/lib/firebase/setlistHistory"
 import { useProfile } from "@/lib/firebase/users"
@@ -98,11 +100,9 @@ interface PlanningGrilleProps {
   /** Lot U2 (Q10) : planning à dates choisies (Interfranco, Intergroupe,
    *  Campus). En modification, une date de l'année de l'app se retire, après
    *  confirmation (canRetirerDate) ; la page relit alors ses lignes. */
-  retrait?: { libelle: string; onRetire: () => void }
+  retrait?: { libelle: string; onRetire: (date: string) => void }
   /** Des cases écrites pour de bon : la page met à jour ses lignes, gardées quand la grille est démontée (Groupes, EDD). */
   onEcrit?: (date: string, valeurs: Readonly<Record<string, string>>) => void
-  /** Un refus arrivé après le démontage de la grille : la page le dit. */
-  onRefusTardif?: (motif: MotifDuRefus) => void
   /** Lot 3 (PG10) : toutes les lignes du planning, toutes années, d'où se tire « le dimanche
    *  précédent » ; absent : les seules lignes affichées. */
   lignesDuPlanning?: readonly string[][]
@@ -126,6 +126,9 @@ const useSurvol = () => useSyncExternalStore(suivreSurvol, () => window.matchMed
 
 /** Ce que le dernier geste a fait (PG6) : sa phrase, ses notes, et les cases à remettre (Annuler). */
 type DernierGeste = { texte: string; notes: string[]; cases: CaseGeste[]; sansCompte?: string[] }
+
+/** Une écriture partie sans réponse, et que la relecture n'a pas pu départager. */
+class SortInconnu extends Error {}
 
 /** Un collage qui remplace des noms, en attente de « Coller » (PG29) : rien n'est encore écrit. */
 type Collage = { cases: CaseGeste[]; remplace: number; notes: string[] }
@@ -153,7 +156,6 @@ export function PlanningGrille({
   vide,
   retrait,
   onEcrit,
-  onRefusTardif,
   lignesDuPlanning,
   prevenir: prevenirDemande,
   casesEcrites,
@@ -180,7 +182,7 @@ export function PlanningGrille({
   const [choix, setChoix] = useState<{ l: LigneGrille; c: ColonneGrille; ancre: DOMRect } | null>(null)
   const [refus, setRefus] = useState<"" | MotifDuRefus>("")
   const [enregistre, setEnregistre] = useState(false)
-  const { histoOuvert, setHistoOuvert, entrees, rechargerHistorique } = useHistoriqueGrille(definition)
+  const { histoOuvert, setHistoOuvert, entrees, histoIllisible, rechargerHistorique } = useHistoriqueGrille(definition)
   // Dimanches semés pendant la séance : leur document n'existait pas encore.
   const semes = useRef(new Set<string>())
   // Ce que le serveur a confirmé pendant la séance, par case : ce qui se remet à l'écran après un refus.
@@ -215,6 +217,9 @@ export function PlanningGrille({
     setGrilleVue({ cle: definition.key, periode })
     setGeste(null); setCollage(null); setAvis([])
   }
+  // La même, lue par un geste qui finit : `grilleVue` y serait celle de son départ.
+  const grilleMontree = useRef("")
+  useInsertionEffect(() => { grilleMontree.current = `${definition.key}|${periode}` }, [definition.key, periode])
 
   /** La présidence d'un dimanche d'Interfranco ou d'Intergroupe : le nom du service. */
   const imposee = (date: string, c: ColonneGrille) =>
@@ -423,7 +428,7 @@ export function PlanningGrille({
   const actifClavier = clavier && mode === "edition"
   const datesAffichees = affichees.map((l) => l.row[0])
   const clesAffichees = colonnes.map((c) => c.cle)
-  const { sel, plage, choisir: choisirCase, etendre, effacer } = useSelectionGrille(datesAffichees, clesAffichees, actifClavier, poignees)
+  const { sel, plage, choisir: choisirCase, etendre, effacer, surFocus, auDoigt } = useSelectionGrille(datesAffichees, clesAffichees, actifClavier, poignees)
   const datesPlage = plage ? datesAffichees.slice(plage.r0, plage.r1 + 1) : []
   const clesPlage = plage ? clesAffichees.slice(plage.c0, plage.c1 + 1) : []
   useEffect(() => { effacer() }, [definition.key, periode, effacer])
@@ -538,7 +543,7 @@ export function PlanningGrille({
   function direRefus(e: unknown) {
     const motif = motifDuRefus(e)
     if (monte.current) setRefus(motif)
-    else onRefusTardif?.(motif)
+    else annoncerRefusTardif({ motif, planning: definition.label })
   }
 
   /** Enregistre la case : la valeur s'affiche tout de suite, le serveur tranche. Une à la fois, dans l'ordre. */
@@ -555,8 +560,7 @@ export function PlanningGrille({
     // La valeur remplacée se lit au moment d'écrire : une écriture d'avant, dans la file, a pu échouer.
     let from = avant
     try {
-      await enFile(definition.key, () => { from = auServeur(date, c.cle); return ecrireCases({
-        definition,
+      await enFile(definition.key, () => { from = auServeur(date, c.cle); return ecrireDimanche({
         date,
         valeurs: { [c.cle]: apres },
         auteur: auteur?.name ?? "",
@@ -582,23 +586,38 @@ export function PlanningGrille({
 
   /**
    * Applique un geste (PG4 à PG8) : les valeurs s'affichent, puis UN écrit par dimanche, dans l'ordre
-   * des dates, et UN passage d'historique. Au premier refus, le geste s'arrête et les dimanches pas
-   * encore écrits reprennent leur valeur. `texte` = la phrase de la bannière Annuler (null : Annuler
-   * lui-même, pas de bannière). Rend les cases écrites.
+   * des dates, et UN passage d'historique. Les dimanches visés se relisent d'abord : une case changée entre-temps par
+   * quelqu'un d'autre est laissée. Au premier refus, le geste s'arrête et les dimanches pas encore écrits reprennent
+   * leur valeur. `phrase` = le texte de la bannière Annuler, d'après les cases écrites (null : Annuler lui-même, pas de
+   * bannière). Rend les cases écrites.
    */
-  async function appliquer(cases: CaseGeste[], texte: string | null, notes: string[] = [], sansCompte: string[] = []): Promise<CaseGeste[]> {
+  async function appliquer(cases: CaseGeste[], phrase: ((ecrites: CaseGeste[]) => string) | null, notes: string[] = [], sansCompte: string[] = []): Promise<CaseGeste[]> {
     if (!cases.length || enCoursRef.current) return []
     enCoursRef.current = true
     setEnCours(true)
     try {
-      return await ecrireGeste(cases, texte, notes, sansCompte)
+      return await ecrireGeste(cases, phrase, notes, sansCompte)
     } finally {
       enCoursRef.current = false
       setEnCours(false)
     }
   }
 
-  async function ecrireGeste(cases: CaseGeste[], texte: string | null, notes: string[], sansCompte: string[]): Promise<CaseGeste[]> {
+  /** Écrit un dimanche. Sans réponse du serveur, on ne sait pas s'il est écrit : on le relit. S'il l'est, tout va bien ;
+   *  s'il ne l'est pas, l'échec se dit ; illisible, `SortInconnu`. */
+  async function ecrireDimanche(e: Omit<Parameters<typeof ecrireCases>[0], "definition">) {
+    try {
+      await ecrireCases({ definition, ...e })
+    } catch (erreur) {
+      if (erreur instanceof DimancheChange || (erreur as { statut?: number } | null)?.statut !== undefined) throw erreur
+      let lu: DimancheLu | undefined
+      try { lu = (await relireDimanches(definition.key, e.date, e.date)).get(e.date) } catch { throw new SortInconnu() }
+      if (!lu || Object.entries(e.valeurs).some(([cle, v]) => (lu.valeurs[cle] ?? "") !== v)) throw erreur
+    }
+  }
+
+  async function ecrireGeste(cases: CaseGeste[], phrase: ((ecrites: CaseGeste[]) => string) | null, notes: string[], sansCompte: string[]): Promise<CaseGeste[]> {
+    const depart = grilleMontree.current
     setRefus("")
     setEnregistre(false)
     setGeste(null)
@@ -611,32 +630,75 @@ export function PlanningGrille({
     })
     const auteur = historyAuthor(profile)
     const ecrites: CaseGeste[] = []
-    for (const groupe of parDimanche(cases)) {
-      const duDimanche = cases.filter((c) => c.date === groupe.date)
-      const l = lignes.find((x) => x.row[0] === groupe.date)
+    // Changées par quelqu'un d'autre depuis l'ouverture de la page : laissées, et montrées telles qu'elles sont.
+    const laissees: CaseGeste[] = []
+    // Parties sans réponse : « Annuler » les remet aussi.
+    const incertaines: CaseGeste[] = []
+    const dimanches = parDimanche(cases)
+    let lus: Map<string, DimancheLu> | null = null
+    const relireDepuis = (date: string) => relireDimanches(definition.key, date, dimanches[dimanches.length - 1].date)
+    for (const { date } of dimanches) {
+      const l = lignes.find((x) => x.row[0] === date)
+      let duDimanche: CaseGeste[] = []
       try {
-        await enFile(definition.key, () => ecrireCases({
-          definition,
-          date: groupe.date,
-          valeurs: groupe.champs,
-          auteur: auteur?.name ?? "",
-          semer: l && doitSemer(groupe.date, datesDansLApp, semes.current) ? ligneASemer(l) : undefined,
-        }))
-        noterEcrites(groupe.date, groupe.champs)
+        await enFile(definition.key, async () => {
+          for (let essai = 1; ; essai++) {
+            // « Annuler » remet les valeurs d'avant sans condition : le dernier qui écrit gagne (PG6).
+            if (phrase) lus ??= await relireDepuis(date)
+            const lu = lus?.get(date)
+            const change = (c: CaseGeste) => lu?.valeurs[c.cle] !== undefined && lu.valeurs[c.cle].trim() !== c.avant.trim()
+            duDimanche = cases.filter((c) => c.date === date && !change(c))
+            const autres = cases.filter((c) => c.date === date && change(c))
+            if (duDimanche.length) {
+              try {
+                await ecrireDimanche({
+                  date,
+                  valeurs: Object.fromEntries(duDimanche.map((c) => [c.cle, c.apres])),
+                  auteur: auteur?.name ?? "",
+                  semer: l && !lu && doitSemer(date, datesDansLApp, semes.current) ? ligneASemer(l) : undefined,
+                  siInchangeDepuis: lu?.maj,
+                })
+              } catch (e) {
+                if (!(e instanceof DimancheChange) || essai === 3) throw e
+                lus = null
+                continue
+              }
+            }
+            if (autres.length) {
+              laissees.push(...autres)
+              const valeurs = Object.fromEntries(autres.map((c) => [c.cle, lu!.valeurs[c.cle]]))
+              noterEcrites(date, valeurs)
+              setModifs((m) => ({ ...m, ...Object.fromEntries(autres.map((c) => [`${date}|${c.cle}`, valeurs[c.cle]])) }))
+            }
+            return
+          }
+        })
+        if (duDimanche.length) noterEcrites(date, Object.fromEntries(duDimanche.map((c) => [c.cle, c.apres])))
         ecrites.push(...duDimanche)
       } catch (e) {
-        remettre(cases.filter((c) => !ecrites.includes(c)))
+        if (e instanceof SortInconnu) incertaines.push(...duDimanche)
+        remettre(cases.filter((c) => !ecrites.includes(c) && !laissees.includes(c)))
         direRefus(e)
         break
       }
     }
+    const restees = [
+      ...(laissees.length ? [t("planning.gestes.changeesEntreTemps", { count: laissees.length })] : []),
+      ...(incertaines.length ? [t("planning.gestes.aVerifier", { date: fdShort(incertaines[0].date, i18n.language) })] : []),
+    ]
     if (ecrites.length) {
       setEnregistre(true)
       if (auteur) {
         await noterChangements(definition.key, auteur, ecrites.map((c) => ({ kind: "case", date: c.date, colonne: c.cle, from: c.avant, to: c.apres })))
         if (histoOuvert) await rechargerHistorique()
       }
-      if (texte) setGeste({ texte, notes, cases: ecrites, sansCompte })
+    }
+    // Un autre planning ou une autre période s'affiche : sa grille n'a pas à porter ce geste.
+    if (phrase && grilleMontree.current === depart) {
+      const aAnnuler = [...ecrites, ...incertaines]
+      if (ecrites.length) setGeste({ texte: phrase(ecrites), notes: [...restees, ...notes], cases: aAnnuler, sansCompte })
+      else if (aAnnuler.length) setGeste({ texte: restees.join(" "), notes: [], cases: aAnnuler })
+      else if (restees.length) setAvis(restees)
     }
     return ecrites
   }
@@ -664,10 +726,11 @@ export function PlanningGrille({
       : []),
   ]
 
+  const phraseColle = (ecrites: CaseGeste[]) =>
+    t("planning.gestes.colle", { count: ecrites.length, remplace: ecrites.filter((c) => c.avant.trim()).length })
   function collerCases(cases: CaseGeste[], p: { horsGrille: number; verrouillees: number; tropLongues?: number }) {
     const { noms, cles } = sansCompteDe(cases, connus)
-    const remplace = cases.filter((c) => c.avant.trim()).length
-    void appliquer(cases, t("planning.gestes.colle", { count: cases.length, remplace }), notesCollage(p, noms), cles)
+    void appliquer(cases, phraseColle, notesCollage(p, noms), cles)
   }
 
   /** ⌘V (PG26 à PG29) : sans nom remplacé, le collage s'écrit ; sinon l'aperçu attend « Coller ». */
@@ -692,8 +755,7 @@ export function PlanningGrille({
     const cases = videsSeulement ? c.cases.filter((x) => !x.avant.trim()) : c.cases
     // Les notes de l'aperçu (cases verrouillées, hors de la grille) sont refaites avec les noms sans compte.
     const { noms, cles } = sansCompteDe(cases, connus)
-    const remplace = cases.filter((x) => x.avant.trim()).length
-    void appliquer(cases, t("planning.gestes.colle", { count: cases.length, remplace }), [...c.notes, ...notesCollage({ horsGrille: 0, verrouillees: 0 }, noms)], cles)
+    void appliquer(cases, phraseColle, [...c.notes, ...notesCollage({ horsGrille: 0, verrouillees: 0 }, noms)], cles)
   }
 
   /** ⌫ (PG31) : vide les cases de la plage, sauf les verrouillées ; la même bannière Annuler. */
@@ -707,7 +769,7 @@ export function PlanningGrille({
     }
     const notes = verrouillees ? [t("planning.gestes.verrouillees", { count: verrouillees })] : []
     if (!cases.length) { setAvis(notes); return }
-    void appliquer(cases, t("planning.gestes.videes", { count: cases.length }), notes)
+    void appliquer(cases, (ecrites) => t("planning.gestes.videes", { count: ecrites.length }), notes)
   }
 
   // Écrites avant les effets, jamais pendant le rendu : le clavier (useSelectionGrille) les lit à chaque touche.
@@ -787,7 +849,7 @@ export function PlanningGrille({
       await noterChangements(definition.key, auteur, [{ kind: "dimanche", date, retire: true }])
       if (histoOuvert) await rechargerHistorique()
     }
-    retrait.onRetire()
+    retrait.onRetire(date)
   }
 
   const boutonRetirer = (date: string, avecTexte: boolean) => (
@@ -998,14 +1060,14 @@ export function PlanningGrille({
               setChoix(null)
               void appliquer(
                 remplissage.cases,
-                t("planning.gestes.rempli", { nom: remplissage.nom, count: remplissage.cases.length, fin: fdShort(remplissage.fin, i18n.language) }),
+                (ecrites) => t("planning.gestes.rempli", { nom: remplissage.nom, count: ecrites.length, fin: fdShort(remplissage.fin, i18n.language) }),
                 remplissage.verrouillees ? [t("planning.gestes.verrouillees", { count: remplissage.verrouillees })] : [],
               )
             },
           } : undefined}
           absenceDe={absenceDe && choix ? (nom) => absenceDe(nom, choix.l.row[0]) : undefined}
           reliees={groupe ? (recherche) => propositionsReliees(definition, choix?.c.cle ?? "", groupe, comptes, lignes.map(ligneAffichee), recherche) : undefined}
-          proposer={(recherche) => propositions(definition, choix?.c.cle ?? "", comptes, lignes.map((l) => l.row), recherche)}
+          proposer={(recherche) => propositions(definition, choix?.c.cle ?? "", comptes, lignes.map(ligneAffichee), recherche)}
           onEcrire={(nom) => {
             if (!choix) return
             compter("cmd.planning.choisirNom")
@@ -1104,6 +1166,7 @@ export function PlanningGrille({
                         data-changement={aChange(date, c.cle)}
                         onMouseDownCapture={(e) => { if (actifClavier && e.shiftKey) e.preventDefault() }}
                         onClickCapture={(e) => surCase(e, date, c.cle)}
+                        onFocusCapture={() => surFocus({ date, cle: c.cle })}
                         onClick={ouvrirLaCase}
                         className={`relative ${ZONE_CASE} px-2.5 py-2 text-foreground ${j === colonnes.length - 1 ? "pr-3" : ""} ${aChange(date, c.cle) ? "bg-amber-100/70 dark:bg-amber-500/15" : ""} ${dansSansCompte(date, c.cle) ? "[&_button]:underline [&_button]:decoration-dotted [&_button]:underline-offset-4" : ""}`}
                         style={styleCase(plage, couleur, dansGeste(date, c.cle), rangDate(date), j)}
@@ -1137,6 +1200,9 @@ export function PlanningGrille({
           dimanches={datesPlage.length}
           colonnes={clesPlage.length}
           style={posBarre}
+          auDoigt={auDoigt}
+          onCopier={() => void navigator.clipboard?.writeText(texteCopie()).catch(() => {})}
+          onVider={viderPlage}
           onFermer={effacer}
         />
       )}
@@ -1205,6 +1271,8 @@ export function PlanningGrille({
         definition={definition}
         ouvert={histoOuvert}
         entrees={entrees}
+        illisible={histoIllisible}
+        onReessayer={() => void rechargerHistorique()}
         onBascule={() => { const ouvre = !histoOuvert; setHistoOuvert(ouvre); if (ouvre) { compter("cmd.planning.grille.historique"); void rechargerHistorique() } }}
       />
     </div>

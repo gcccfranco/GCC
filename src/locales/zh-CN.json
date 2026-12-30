@@ -1542,6 +1542,9 @@
       "horsGrille_other": "超出表格的 {{count}} 格已忽略。",
       "verrouillees_other": "{{count}} 个锁定的格子保持不变。",
       "videes_other": "已清空 {{count}} 格。",
+      "changeesEntreTemps_other": "{{count}} 格刚被别人修改，保持不变。",
+      "aVerifier": "{{date}} 主日：服务器没有回应，请核对。“撤销”也会恢复这一天原来的内容。",
+      "pasToutEnregistre": "有些内容没有保存。",
       "annuler": "撤销",
       "clavier": "键盘：点击选一格 · Shift + 点击：选到这一格 · 方向键：移动 · 回车：打开“选择” · Esc：取消选择"
     },
@@ -1643,6 +1646,7 @@
       "horsLigne": "无法修改：网络不可用。",
       "recharger": "重新加载",
       "historique": "修改记录",
+      "historiqueVide": "暂无修改记录。",
       "remplace": "{{auteur}} 把 {{date}} 的{{colonne}}从 {{avant}} 改为 {{apres}}",
       "ajoute": "{{auteur}} 把 {{apres}} 安排在 {{date}} 的{{colonne}}",
       "efface": "{{auteur}} 清空了 {{date}} 的{{colonne}}",
@@ -1667,6 +1671,7 @@
       "vientDeSInscrire": "{{nom}} 刚刚报名了。",
       "illisible": "暂时无法读取报名。",
       "echec": "保存失败，请重试。",
+      "ligneRetiree": "这一行刚被别人移除。",
       "tonNom": "你的名字",
       "retirerNom": "移除{{nom}}",
       "ajouterNoms": "添加早餐人员",
@@ -1901,7 +1906,9 @@
       "confirmerRetraitTexte": "该日所填内容将被清除。",
       "choisirDate": "要添加的主日",
       "dateSeance": "聚会日期",
-      "moment": "时段"
+      "moment": "时段",
+      "dateNonPubliee": "{{date}} 的服事表尚未发布。",
+      "dateIllisible": "无法读取 {{date}} 的服事表，请重新加载页面。"
     },
     "publier": "发布 {{tri}}",
     "masquer": "隐藏 {{tri}}",

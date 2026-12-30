@@ -26,7 +26,7 @@ import { compter } from "@/lib/usage"
 import { PassesReplies } from "./PassesReplies"
 import { Tile } from "@/components/ui/tile"
 import { canGererPetitDej } from "@/lib/access"
-import { RefusDesRegles, inscrire, renommerLigne, retirerLigne } from "@/lib/firebase/petitDej"
+import { LigneRetiree, RefusDesRegles, inscrire, renommerLigne, retirerLigne } from "@/lib/firebase/petitDej"
 import { historyAuthor } from "@/lib/firebase/setlistHistory"
 import { useProfile } from "@/lib/firebase/users"
 import { lirePetitDej } from "@/lib/petitdej/lignes"
@@ -98,7 +98,7 @@ export function usePetitDej(onLignes?: (lignes: LignePetitDej[]) => void) {
       ok = false
       // Hors ligne, refus des règles (403), ou tout autre échec : trois messages.
       const horsLigne = typeof navigator !== "undefined" && navigator.onLine === false
-      const cle = horsLigne ? "planning.grille.horsLigne" : e instanceof RefusDesRegles ? "planning.grille.droitRetire" : "planning.petitDej.echec"
+      const cle = horsLigne ? "planning.grille.horsLigne" : e instanceof LigneRetiree ? "planning.petitDej.ligneRetiree" : e instanceof RefusDesRegles ? "planning.grille.droitRetire" : "planning.petitDej.echec"
       setAnnonce({ dimanche, texte: t(cle) })
     } finally {
       await lire()

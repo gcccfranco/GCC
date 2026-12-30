@@ -448,7 +448,8 @@ export function vueTrimestrielle(p: {
   const vis = triVisibilitiesAnnee(annee, p.anneeCourante, p.publies(annee), p.triCourant, p.voitBrouillon)
   const visibles = vis.filter((v) => v.visible).map((v) => v.tri)
   const nonPublies = vis.filter((v) => v.unpublished).map((v) => v.tri)
-  const tri = visibles.includes(p.tri) ? p.tri : annee === p.anneeCourante ? p.triCourant : (visibles[0] ?? "")
+  // Une année qu'on ne voit pas ne donne pas son trimestre à l'année en cours (« janvier 2027 » n'ouvre pas janvier 2026).
+  const tri = annee === p.annee && visibles.includes(p.tri) ? p.tri : annee === p.anneeCourante ? p.triCourant : (visibles[0] ?? "")
   const lignes = lignesPubliees(
     lignesDeLAnnee(p.definition, annee, p.rows), p.publies(p.anneeCourante), p.triCourant, p.anneeCourante,
     p.voitBrouillon, { [annee]: p.publies(annee) },

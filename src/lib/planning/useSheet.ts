@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { echecsSheet } from "./sheets";
 import { useLectures } from "./useLectures";
 
@@ -23,6 +23,8 @@ type SheetStatus = "loading" | "fresh" | "stale";
  */
 export function useSheet<T>(fetcher: () => Promise<T[]>, fallback: T[], grille?: string): {
   rows: T[];
+  /** Met à jour les lignes affichées, après une écriture. */
+  setRows: Dispatch<SetStateAction<T[]>>;
   status: SheetStatus;
   lue: boolean;
   illisible: boolean;
@@ -57,5 +59,5 @@ export function useSheet<T>(fetcher: () => Promise<T[]>, fallback: T[], grille?:
   }, [essai]);
 
   const cles = grille ? [grille] : [];
-  return { rows, status: illisible(...cles) ? "stale" : status, lue: lue(...cles), illisible: illisible(...cles), relire };
+  return { rows, setRows, status: illisible(...cles) ? "stale" : status, lue: lue(...cles), illisible: illisible(...cles), relire };
 }

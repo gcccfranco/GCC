@@ -1570,6 +1570,10 @@
       "verrouillees_other": "{{count}} cases verrouillées laissées telles quelles.",
       "videes_one": "{{count}} case vidée.",
       "videes_other": "{{count}} cases vidées.",
+      "changeesEntreTemps_one": "{{count}} case changée entre-temps par quelqu'un d'autre, laissée telle quelle.",
+      "changeesEntreTemps_other": "{{count}} cases changées entre-temps par quelqu'un d'autre, laissées telles quelles.",
+      "aVerifier": "Dimanche {{date}} : le serveur n'a pas répondu, à vérifier. « Annuler » le remet aussi comme avant.",
+      "pasToutEnregistre": "Tout n'a pas été enregistré.",
       "annuler": "Annuler",
       "clavier": "Au clavier · Clic : une case · Maj + clic : jusqu'à cette case · flèches : se déplacer · Entrée : ouvrir « Choisir » · Échap : tout désélectionner"
     },
@@ -1672,6 +1676,7 @@
       "horsLigne": "Modification impossible : pas de réseau.",
       "recharger": "Recharger",
       "historique": "Historique des modifications",
+      "historiqueVide": "Aucune modification pour l'instant.",
       "remplace": "{{auteur}} a remplacé {{avant}} par {{apres}} au {{colonne}} du {{date}}",
       "ajoute": "{{auteur}} a mis {{apres}} au {{colonne}} du {{date}}",
       "efface": "{{auteur}} a effacé le {{colonne}} du {{date}}",
@@ -1698,6 +1703,7 @@
       "vientDeSInscrire": "{{nom}} vient de s'inscrire.",
       "illisible": "Inscriptions illisibles pour l'instant.",
       "echec": "Enregistrement impossible, réessaie.",
+      "ligneRetiree": "Cette ligne vient d'être retirée par quelqu'un d'autre.",
       "tonNom": "Ton nom",
       "retirerNom": "Retirer {{nom}}",
       "ajouterNoms": "Ajouter au petit déj",
@@ -1935,7 +1941,9 @@
       "confirmerRetraitTexte": "Ses cases s'effacent.",
       "choisirDate": "Dimanche à ajouter",
       "dateSeance": "Date de la séance",
-      "moment": "Moment"
+      "moment": "Moment",
+      "dateNonPubliee": "Le planning du {{date}} n'est pas encore publié.",
+      "dateIllisible": "Le planning du {{date}} n'a pas pu être lu. Recharge la page."
     },
     "publier": "Publier le {{tri}}",
     "masquer": "Masquer le {{tri}}",

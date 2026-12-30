@@ -2,12 +2,14 @@
 
 // Navigation 2.0 : retient, à chaque page, le segment de Louange et le planning vus, que rouvrent l'onglet et `/planning`.
 import { useEffect, useLayoutEffect } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { chantDeLAdresse, retenirAdresseNav2, retenirOrigineChant } from "@/lib/navigation2";
 
 export function RetenirNav2() {
   const pathname = usePathname() || "";
-  useEffect(() => { retenirAdresseNav2(pathname, window.location.search); }, [pathname]);
+  // La requête suit aussi : un groupe choisi dans la page (`?groupe=`) ne change pas le chemin.
+  const requete = useSearchParams()?.toString() ?? "";
+  useEffect(() => { retenirAdresseNav2(pathname, requete); }, [pathname, requete]);
   // BUG-04 : un lien vers un chant retient la page d'où on l'ouvre (capture, avant la navigation du client).
   useEffect(() => {
     const surClic = (e: MouseEvent) => {

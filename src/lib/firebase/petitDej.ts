@@ -12,6 +12,9 @@ import type { LignePetitDej } from "@/types/petitDej";
 /** Un refus des règles (HTTP 403) : la carte le distingue d'un autre échec. */
 export class RefusDesRegles extends Error {}
 
+/** La ligne à réécrire n'existe plus : quelqu'un vient de la retirer. */
+export class LigneRetiree extends Error {}
+
 async function verifier(res: Response): Promise<void> {
   if (res.status === 403) throw new RefusDesRegles("Écriture refusée par les règles Firestore");
   await checkRest(res);
@@ -55,11 +58,16 @@ export function ajouterLigne(dimanche: string, nom: string, auteurUid: string): 
 export async function renommerLigne(id: string, nom: string): Promise<void> {
   const data = { nom: nom.trim(), modifieLe: new Date().toISOString() };
   const mask = Object.keys(data).map((k) => `updateMask.fieldPaths=${k}`).join("&");
-  const res = await fetch(`${FS_BASE}/petitDej/${id}?${mask}`, {
+  const res = await fetch(`${FS_BASE}/petitDej/${id}?${mask}&currentDocument.exists=true`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", ...(await authHeader()) },
     body: JSON.stringify({ fields: toFsFields(data) }),
   });
+  // Une ligne disparue se refuse aussi par les règles (403) : on la cherche avant de parler de droits.
+  if ([400, 403, 404].includes(res.status)) {
+    oublierPetitDej();
+    if (!(await lirePetitDej()).some((l) => l.id === id)) throw new LigneRetiree();
+  }
   await verifier(res);
   oublierPetitDej();
 }

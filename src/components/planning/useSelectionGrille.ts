@@ -76,6 +76,15 @@ export function useSelectionGrille(
   }
 
   // Les évènements du clavier lisent l'état par une référence : un seul jeu d'écouteurs.
+  // Le focus vient de la touche Tab : la case atteinte devient la case choisie. Un focus rendu par un menu qui se ferme, non.
+  const parTab = useRef(false)
+  // Le dernier geste était un doigt : la barre montre des boutons, pas des raccourcis de clavier.
+  const [auDoigt, setAuDoigt] = useState(false)
+  const surFocus = (c: CaseChoisie) => {
+    if (!parTab.current || !actif || !sel || (sel.ancre.date === c.date && sel.ancre.cle === c.cle)) return
+    choisir(c)
+  }
+
   const etat = useRef({ actif, plage, ancre: sel?.ancre ?? null, deplacer, effacer })
   useInsertionEffect(() => { etat.current = { actif, plage, ancre: sel?.ancre ?? null, deplacer, effacer } })
 
@@ -83,6 +92,8 @@ export function useSelectionGrille(
     const pret = () => etat.current.actif && !!etat.current.plage
     // En capture : on voit l'Échap avant le menu qui le ferme, et on sait s'il était ouvert.
     const touche = (e: KeyboardEvent) => {
+      parTab.current = e.key === "Tab"
+      setAuDoigt(false)
       if (!pret()) return
       const p = poignees.current
       const { ancre, deplacer: aller, effacer: fermer } = etat.current
@@ -107,6 +118,8 @@ export function useSelectionGrille(
       else if (e.key === "Enter" && ancre) {
         if (surBouton) return
         e.preventDefault()
+        // Entrée tenue : le menu ne s'ouvre qu'une fois, et rien ne s'y choisit tout seul.
+        if (e.repeat) return
         p.ouvrir(ancre)
       } else if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); p.vider() }
     }
@@ -125,10 +138,13 @@ export function useSelectionGrille(
       e.preventDefault()
       poignees.current.coller(texte)
     }
+    const pointeur = (e: PointerEvent) => { parTab.current = false; setAuDoigt(e.pointerType === "touch") }
+    document.addEventListener("pointerdown", pointeur, true)
     document.addEventListener("keydown", touche, true)
     document.addEventListener("copy", copie)
     document.addEventListener("paste", colle)
     return () => {
+      document.removeEventListener("pointerdown", pointeur, true)
       document.removeEventListener("keydown", touche, true)
       document.removeEventListener("copy", copie)
       document.removeEventListener("paste", colle)
@@ -137,5 +153,5 @@ export function useSelectionGrille(
 
   useEffect(() => () => { if (main?.grille === grille) main = null }, [grille])
 
-  return { sel, plage, choisir, etendre, effacer }
+  return { sel, plage, choisir, etendre, effacer, surFocus, auDoigt }
 }

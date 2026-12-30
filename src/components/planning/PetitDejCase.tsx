@@ -11,9 +11,9 @@ import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Plus, X } from "lucide-react"
 import { useConfirmer } from "@/components/layout/Confirmer"
-import { RefusDesRegles, ajouterLigne, renommerLigne, retirerLigne } from "@/lib/firebase/petitDej"
+import { LigneRetiree, RefusDesRegles, ajouterLigne, renommerLigne, retirerLigne } from "@/lib/firebase/petitDej"
 import { useProfile } from "@/lib/firebase/users"
-import { lirePetitDej } from "@/lib/petitdej/lignes"
+import { lirePetitDej, oublierPetitDej } from "@/lib/petitdej/lignes"
 import { PLANNING_COLORS } from "@/lib/serviceColors"
 import { compter } from "@/lib/usage"
 import { enComposition } from "@/lib/enComposition"
@@ -68,7 +68,7 @@ export function usePetitDejGrille(actif: boolean, onLignes: (lignes: LignePetitD
       await action()
     } catch (e) {
       const horsLigne = typeof navigator !== "undefined" && navigator.onLine === false
-      const cle = horsLigne ? "planning.grille.horsLigne" : e instanceof RefusDesRegles ? "planning.grille.droitRetire" : "planning.petitDej.echec"
+      const cle = horsLigne ? "planning.grille.horsLigne" : e instanceof LigneRetiree ? "planning.petitDej.ligneRetiree" : e instanceof RefusDesRegles ? "planning.grille.droitRetire" : "planning.petitDej.echec"
       setAnnonce({ dimanche, texte: t(cle) })
     } finally {
       // `enCours` ne retombe qu'après la relecture : un ajout immédiat se dédoublonne contre la liste à jour.
@@ -84,10 +84,14 @@ export function usePetitDejGrille(actif: boolean, onLignes: (lignes: LignePetitD
    *  pas pu l'être, pour les reproposer. */
   async function ajouter(dimanche: string, texte: string): Promise<string[]> {
     if (!user || !Array.isArray(lignes)) return []
-    const noms = nomsAAjouter(texte, lignes.filter((l) => l.dimanche === dimanche).map((l) => l.nom))
-    if (!noms.length) return []
-    const restants = [...noms]
+    const nouveaux = (l: LignePetitDej[]) => nomsAAjouter(texte, l.filter((x) => x.dimanche === dimanche).map((x) => x.nom))
+    const restants = nouveaux(lignes)
+    if (!restants.length) return []
     await ecrire(dimanche, async () => {
+      // Quelqu'un a pu s'inscrire depuis l'ouverture de la page : on relit avant de dédoublonner.
+      oublierPetitDej()
+      const noms = nouveaux(await lirePetitDej())
+      restants.splice(0, restants.length, ...noms)
       for (const nom of noms) { await ajouterLigne(dimanche, nom, user.uid); restants.shift() }
       compter("cmd.planning.petitDej")
     })

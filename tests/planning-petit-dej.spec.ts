@@ -873,9 +873,8 @@ test("Moi › Réglages › Notifications : la bascule « Petit déj » est acti
   await bascule.click();
   await expect(bascule).not.toBeChecked();
   await expect.poll(() => db.doc(`notifPrefs/${CHARLIE.uid}`)?.petitDej).toBe(false);
-  expect(db.doc(`notifPrefs/${CHARLIE.uid}`), "les autres préférences restent").toMatchObject({
-    reminders: true, setlists: true, evenements: true, taches: true,
-  });
+  const autres = db.writes.filter((w) => w.path === `notifPrefs/${CHARLIE.uid}` && "petitDej" in w.data);
+  expect(autres.map((w) => Object.keys(w.data)), "seule la préférence touchée s'écrit : les autres restent").toEqual([["petitDej"]]);
 });
 
 test("Moi › Réglages › Notifications en 中文 : la liste « Recevoir » est traduite ; une préférence éteinte le reste", async ({ page }) => {

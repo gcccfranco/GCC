@@ -7,6 +7,7 @@ import { OngletsRail } from "@/components/layout/Onglets"
 import { BarreDeGrille, FiltreDeNom, compterCasesVides, ongletsDePeriode, useFiltreNom, useTrimestreEnLettres, useDateDemandee } from "@/components/planning/BarreDeGrille"
 import { PlanningGrille } from "@/components/planning/PlanningGrille"
 import { StaleBanner } from "@/components/planning/StaleBanner"
+import { DateNonPubliee } from "@/components/planning/DateNonPubliee"
 import { getCurrentTri, getAnnee, getTri } from "@/lib/planning/utils"
 import { PAIX_FALLBACK, FIDELITE_FALLBACK, FIDELITE_MUSIC_FALLBACK, BONTE_FALLBACK } from "@/lib/planning/data"
 import { fetchPaix, fetchFidelite, fetchBonte, fetchInterfranco, fetchIntergroupe, echecsSheet } from "@/lib/planning/sheets"
@@ -15,8 +16,6 @@ import { AnneeSelecteur } from "@/components/planning/AnneeSelecteur"
 import { BandeauAnnee } from "@/components/planning/BandeauAnnee"
 import { BoutonPublication } from "@/components/planning/BoutonPublication"
 import { idTrimestre, type Publication } from "@/components/planning/PrevenirChangements"
-import { RefusDeGrille } from "@/components/planning/RefusDeGrille"
-import type { MotifDuRefus } from "@/lib/planning/grilleAffichage"
 import { useLectures } from "@/lib/planning/useLectures"
 import { useGrilleApp } from "@/lib/planning/useGrilleApp"
 import { useProfile } from "@/lib/firebase/users"
@@ -120,7 +119,6 @@ function GroupesPage() {
   // La présidence affichée vient aussi d'Interfranco et d'Intergroupe ; les guitares et batteries de Fidélité, du planning des musiciens.
   const sources = [definition.key, "interfranco", "intergroupe", ...(grp === "fidelite" ? ["fideliteMusiciens"] : [])]
   const lue = lues(...sources) && app.lue
-  const [refusTardif, setRefusTardif] = useState<{ motif: MotifDuRefus; planning: string } | null>(null)
   const setRows = grp === "paix" ? setPaix : grp === "bonte" ? setBonte : setFid
   const [publication, setPublication] = useState<Publication | null>(null)
   const canPublish = gestion && droitsDePublication(planning, isAdminUser(user), profile)
@@ -183,7 +181,7 @@ function GroupesPage() {
       </BarreDeGrille>
 
       <StaleBanner show={stale} illisible={illisible(...sources) || app.illisible} onReessayer={() => { charger(); app.relire() }} />
-      {refusTardif && <RefusDeGrille motif={refusTardif.motif} planning={refusTardif.planning} />}
+      {pubByGrp[`${grp}_${annee}`] && <DateNonPubliee date={dateDemandee} voulue={{ annee, tri }} montree={{ annee: effAnnee, tri: effTri }} cle={grp} />}
       <BandeauAnnee
         annee={effAnnee}
         brouillon={brouillon}
@@ -201,7 +199,6 @@ function GroupesPage() {
         lue={lue}
         // Écrites dans ce groupe : ses lignes les gardent quand on passe à un autre et qu'on revient.
         onEcrit={(date, valeurs) => setRows((r) => avecCases(definition, r, date, valeurs))}
-        onRefusTardif={(motif) => setRefusTardif({ motif, planning: planning.label })}
         datesDansLApp={datesDansLApp}
         comptes={comptes}
         absenceDe={absenceDe}

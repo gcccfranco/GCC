@@ -238,6 +238,8 @@ function Menu({
             if (e.key === "ArrowUp") { e.preventDefault(); setActif((i) => Math.max(i - 1, 0)) }
             if (e.key === "Enter") {
               e.preventDefault()
+              // La touche encore tenue de l'ouverture n'est pas un choix.
+              if (e.repeat) return
               if (noms[actif]) onEcrire(noms[actif].nom)
               else ecrireALaMain()
             }

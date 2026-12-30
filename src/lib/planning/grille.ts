@@ -106,6 +106,40 @@ async function lireEnLigne(key: string, def: DefinitionGrille, hit: EnCache | un
   }
 }
 
+/** Un dimanche tel que la base l'a : les champs écrits, et l'instant de sa dernière écriture. */
+export type DimancheLu = { valeurs: Record<string, string>; maj?: string }
+
+/** Les dimanches écrits de `du` à `au`, lus sans le cache : ce qu'un geste compare juste avant d'écrire. Lève si la
+ *  lecture échoue. */
+export async function relireDimanches(key: string, du: string, au: string): Promise<Map<string, DimancheLu>> {
+  const borne = (op: string, date: string) => ({ fieldFilter: { field: { fieldPath: "date" }, op, value: { stringValue: date } } })
+  const res = await fetch(`${FS_DOCS}/plannings/${key}:runQuery`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+    signal: delaiMax(DELAI_MS),
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: "dimanches" }],
+        where: { compositeFilter: { op: "AND", filters: [borne("GREATER_THAN_OR_EQUAL", du), borne("LESS_THAN_OR_EQUAL", au)] } },
+        orderBy: [{ field: { fieldPath: "date" }, direction: "ASCENDING" }],
+      },
+    }),
+  })
+  if (!res.ok) throw new Error(`Grille « ${key} » : réponse ${res.status}`)
+  const lus = new Map<string, DimancheLu>()
+  for (const { document } of (await res.json()) as { document?: Doc & { updateTime?: string } }[]) {
+    const champs = document?.fields
+    const date = champs?.date?.stringValue
+    if (!date) continue
+    lus.set(date, {
+      valeurs: Object.fromEntries(Object.entries(champs ?? {}).map(([k, v]) => [k, v.stringValue ?? ""])),
+      maj: document?.updateTime,
+    })
+  }
+  return lus
+}
+
 /**
  * Les cases présentes dans les documents de la grille, `date|clé`. `fetchGrille` rend "" aussi bien
  * pour une case vidée dans l'app (écrite à "") que pour un champ jamais écrit : seul ce dernier peut

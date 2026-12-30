@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { PlanningGrille } from "@/components/planning/PlanningGrille"
 import { StaleBanner } from "@/components/planning/StaleBanner"
+import { DateNonPubliee } from "@/components/planning/DateNonPubliee"
 import { AnneeSelecteur } from "@/components/planning/AnneeSelecteur"
 import { BandeauAnnee } from "@/components/planning/BandeauAnnee"
 import { BoutonPublication } from "@/components/planning/BoutonPublication"
@@ -11,7 +12,7 @@ import { idTrimestre, type Publication } from "@/components/planning/PrevenirCha
 import { getCurrentTri, isFirstSundayOfMonth, getAnnee, getTri } from "@/lib/planning/utils"
 import { useSheet } from "@/lib/planning/useSheet"
 import { fetchCulte } from "@/lib/planning/sheets"
-import { GRILLE_CULTE, dimanchesDe, vueTrimestrielle } from "@/lib/planning/grilles"
+import { GRILLE_CULTE, avecCases, dimanchesDe, vueTrimestrielle } from "@/lib/planning/grilles"
 import { useGrilleApp } from "@/lib/planning/useGrilleApp"
 import { useProfile } from "@/lib/firebase/users"
 import { canEditPlanning, isAdminUser } from "@/lib/access"
@@ -46,7 +47,7 @@ const CULTE = PUBLISHABLE_PLANNINGS.find(p => p.key === "culte")!
 function CultePage() {
   const { t } = useTranslation()
   const { user, profile } = useProfile()
-  const { rows, status, lue: lignesLues, illisible, relire } = useSheet<string[]>(fetchCulte, [], "culte")
+  const { rows, setRows, status, lue: lignesLues, illisible, relire } = useSheet<string[]>(fetchCulte, [], "culte")
   const [tri, setTri] = useState(getCurrentTri())
   const anneeCourante = new Date().getFullYear()
   const [annee, setAnnee] = useState(anneeCourante)
@@ -127,6 +128,7 @@ function CultePage() {
       </BarreDeGrille>
 
       <StaleBanner show={status === "stale"} illisible={illisible || app.illisible} onReessayer={() => { relire(); app.relire() }} />
+      {published[annee] && <DateNonPubliee date={dateDemandee} voulue={{ annee, tri }} montree={{ annee: effAnnee, tri: effTri }} cle={CULTE.key} />}
       <BandeauAnnee annee={effAnnee} brouillon={brouillon} dimanches={brouillon ? dimanchesDe(effAnnee).length : null} />
 
       <PlanningGrille
@@ -137,6 +139,7 @@ function CultePage() {
         lignes={lignes}
         peutModifier={peutModifier}
         lue={lue}
+        onEcrit={(date, valeurs) => setRows((r) => avecCases(GRILLE_CULTE, r, date, valeurs))}
         datesDansLApp={datesDansLApp}
         comptes={comptes}
         absenceDe={absenceDe}

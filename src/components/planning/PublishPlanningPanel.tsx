@@ -1,12 +1,14 @@
 "use client";
 
 import { compter } from "@/lib/usage";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Send, Check, EyeOff } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { authHeader } from "@/lib/firebase/setlists";
 import { BACK_OFFICE } from "@/lib/backOffice";
 import { ChampSelect } from "@/components/ui/champ-select"
+import { EchecLecture } from "@/components/layout/EchecLecture";
+import { nbEchecs, nomPublication } from "@/lib/planning/lectures";
 import { getCurrentTri } from "@/lib/planning/utils";
 import { audienceLabel } from "@/lib/push/audiences";
 import {
@@ -48,16 +50,30 @@ export function PublishPlanningPanel({
   const [confirmTri, setConfirmTri] = useState("");
   const [feedback, setFeedback] = useState("");
 
+  const [illisible, setIllisible] = useState(false);
+  const [essai, setEssai] = useState(0);
+  // Le planning choisi au retour d'une réponse : celle d'un autre planning ne s'affiche pas.
+  const cleChoisie = useRef(key);
+
   useEffect(() => {
+    cleChoisie.current = key;
     if (!key) return;
+    let vivant = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement : l'état suit la requête lancée ici
     setLoading(true);
+    setIllisible(false);
     setFeedback("");
     setConfirmTri("");
-    getPublishedQuarters(key, year)
-      .then(setPublished)
-      .finally(() => setLoading(false));
-  }, [key, year]);
+    setBusyTri("");
+    const avant = nbEchecs(nomPublication(key, year));
+    getPublishedQuarters(key, year).then((p) => {
+      if (!vivant) return;
+      setPublished(p);
+      setIllisible(nbEchecs(nomPublication(key, year)) > avant);
+      setLoading(false);
+    });
+    return () => { vivant = false; };
+  }, [key, year, essai]);
 
   async function act(tri: string, publish: boolean) {
     setBusyTri(tri);
@@ -73,6 +89,7 @@ export function PublishPlanningPanel({
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         if (publish) compter("cmd.planning.publier");
+        if (cleChoisie.current !== key) return;
         setPublished(data.published ?? []);
         setFeedback(
           publish
@@ -83,13 +100,13 @@ export function PublishPlanningPanel({
                 : t("planning.trimestrePublie", { tri })
             : t("planning.trimestreMasque", { tri })
         );
-      } else {
+      } else if (cleChoisie.current === key) {
         setFeedback(data.error || t("backOffice.boE1.publier.echec"));
       }
     } catch {
-      setFeedback(t("backOffice.boE1.publier.echecConnexion"));
+      if (cleChoisie.current === key) setFeedback(t("backOffice.boE1.publier.echecConnexion"));
     } finally {
-      setBusyTri("");
+      if (cleChoisie.current === key) setBusyTri("");
     }
   }
 
@@ -133,6 +150,8 @@ export function PublishPlanningPanel({
       <div className="space-y-2">
         {loading ? (
           <p className="text-sm text-muted-foreground text-center py-4">{t("backOffice.boE1.publier.chargement")}</p>
+        ) : illisible ? (
+          <EchecLecture reessayer={() => setEssai((n) => n + 1)} />
         ) : (
           TRI_ORDER.map((tri) => {
             const isPublished = published.includes(tri);

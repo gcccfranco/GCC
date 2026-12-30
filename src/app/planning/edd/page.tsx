@@ -12,8 +12,6 @@ import { EDD_FALLBACK } from "@/lib/planning/data"
 import { fetchEDD, periodeEdd } from "@/lib/planning/sheets"
 import { CLES_EDD, GRILLES_EDD, anneeRemplie, avecCases, anneesDuPlanning, dimanchesDe, lignesDeLAnnee, lignesSimples } from "@/lib/planning/grilles"
 import { StaleBanner } from "@/components/planning/StaleBanner"
-import { RefusDeGrille } from "@/components/planning/RefusDeGrille"
-import type { MotifDuRefus } from "@/lib/planning/grilleAffichage"
 import { useLectures } from "@/lib/planning/useLectures"
 import { nbEchecs } from "@/lib/planning/lectures"
 import { useGrilleApp } from "@/lib/planning/useGrilleApp"
@@ -55,7 +53,6 @@ function EddPage() {
   const app = useGrilleApp(definition.key, peutModifier)
   const { datesDansLApp, comptes, absenceDe } = app
   const lue = lues(definition.key) && app.lue
-  const [refusTardif, setRefusTardif] = useState<{ motif: MotifDuRefus; planning: string } | null>(null)
   // Lot U2 : `fetchEDD` range par période sans regarder l'année ; la page
   // reprend toutes les lignes de la classe et garde l'année choisie.
   const anneeCourante = new Date().getFullYear()
@@ -103,7 +100,6 @@ function EddPage() {
       </BarreDeGrille>
 
       <StaleBanner show={stale} illisible={illisible(definition.key) || app.illisible} onReessayer={() => { charger(); app.relire() }} />
-      {refusTardif && <RefusDeGrille motif={refusTardif.motif} planning={refusTardif.planning} />}
       <BandeauAnnee annee={effAnnee} brouillon={false} dimanches={suivante ? dimanchesDe(effAnnee).length : null} />
 
       <PlanningGrille
@@ -116,7 +112,6 @@ function EddPage() {
         peutModifier={peutModifier}
         lue={lue}
         onEcrit={garder}
-        onRefusTardif={(motif) => setRefusTardif({ motif, planning: definition.label })}
         datesDansLApp={datesDansLApp}
         comptes={comptes}
         absenceDe={absenceDe}

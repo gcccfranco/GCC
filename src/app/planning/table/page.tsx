@@ -9,6 +9,7 @@ import { CasePetitDej, usePetitDejGrille } from "@/components/planning/PetitDejC
 import { PetitDejCarte, TonPetitDej, usePetitDej } from "@/components/planning/PetitDejCarte"
 import { Tile } from "@/components/ui/tile"
 import { StaleBanner } from "@/components/planning/StaleBanner"
+import { DateNonPubliee } from "@/components/planning/DateNonPubliee"
 import { currentSundayStr, filterByTri, getCurrentTri, getTri, getAnnee } from "@/lib/planning/utils"
 import { useDisposition } from "@/hooks/useDisposition"
 import { AnneeSelecteur } from "@/components/planning/AnneeSelecteur"
@@ -16,7 +17,7 @@ import { BandeauAnnee } from "@/components/planning/BandeauAnnee"
 import { useSheet } from "@/lib/planning/useSheet"
 import { DEJEUNER_FALLBACK } from "@/lib/planning/data"
 import { fetchTable } from "@/lib/planning/sheets"
-import { GRILLE_TABLE, anneeRemplie, anneesDuPlanning, dimanchesDe, lignesDeLAnnee, lignesSimples } from "@/lib/planning/grilles"
+import { GRILLE_TABLE, anneeRemplie, avecCases, anneesDuPlanning, dimanchesDe, lignesDeLAnnee, lignesSimples } from "@/lib/planning/grilles"
 import { useGrilleApp } from "@/lib/planning/useGrilleApp"
 import { useProfile } from "@/lib/firebase/users"
 import { canEditPlanning, canGererPetitDej, isAdminUser } from "@/lib/access"
@@ -46,7 +47,7 @@ const REPLI = DEJEUNER_FALLBACK.map((r) => [r[0], r[1], ""])
 function TablePage() {
   const { t } = useTranslation()
   const { user, profile } = useProfile()
-  const { rows: lues, status, lue: lignesLues, illisible, relire } = useSheet<string[]>(fetchTable, REPLI, GRILLE_TABLE.key)
+  const { rows: lues, setRows: setLues, status, lue: lignesLues, illisible, relire } = useSheet<string[]>(fetchTable, REPLI, GRILLE_TABLE.key)
   // Les inscriptions lues par la carte, après chacune de ses écritures : la case
   // Petit déj de la grille les suit sans attendre un rechargement.
   const [inscriptions, setInscriptions] = useState<LignePetitDej[] | null>(null)
@@ -63,7 +64,8 @@ function TablePage() {
   // La case Petit déj de la grille (Back-Office) : lignes à part, `petitDej/{id}`.
   const peutGererPetitDej = gestion && canGererPetitDej(user, profile)
   const petitDej = usePetitDejGrille(peutGererPetitDej, setInscriptions)
-  // Lot U2 : l'année suivante s'ouvre à qui remplit, et à tous dès une case remplie.
+  // Lot U2 : l'année suivante s'ouvre à qui remplit, à tous dès une case remplie, et dès que le prochain dimanche y est :
+  // on s'inscrit à son petit déj même si rien n'est encore rempli.
   const anneeCourante = new Date().getFullYear()
   const [annee, setAnnee] = useState(anneeCourante)
   // C9 : « Voir dans le planning » demande une date (`?date=`) : la page s'ouvre sur son trimestre.
@@ -74,10 +76,12 @@ function TablePage() {
     setAnnee(getAnnee(dateDemandee))
     setTri(getTri(dateDemandee))
   }
-  const annees = anneesDuPlanning(anneeCourante, peutModifier || anneeRemplie(rows, anneeCourante + 1))
+  const annees = anneesDuPlanning(anneeCourante, peutModifier || anneeRemplie(rows, anneeCourante + 1) || getAnnee(currentSundayStr()) > anneeCourante)
   const effAnnee = annees.includes(annee) ? annee : anneeCourante
+  // Une année qu'on ne voit pas ne donne pas son trimestre à l'année en cours.
+  const effTri = effAnnee === annee ? tri : getCurrentTri()
   const suivante = effAnnee > anneeCourante && peutModifier
-  const lignes = lignesSimples(filterByTri(lignesDeLAnnee(GRILLE_TABLE, effAnnee, rows), tri))
+  const lignes = lignesSimples(filterByTri(lignesDeLAnnee(GRILLE_TABLE, effAnnee, rows), effTri))
 
   return (
     <div className="max-w-full space-y-4 mx-auto">
@@ -85,7 +89,7 @@ function TablePage() {
       <BarreDeGrille
         titre={t("planning.pages.table")}
         couleur={GRILLE_TABLE.couleur}
-        detail={trimestre(tri, effAnnee)}
+        detail={trimestre(effTri, effAnnee)}
         sousTitreBO={[t("planning.pages.table"), lue && t("planning.barre.casesVidesTrimestre", { count: compterCasesVides(GRILLE_TABLE, lignes) })].filter(Boolean).join(" · ")}
         chargement={status === "loading"}
       >
@@ -94,23 +98,25 @@ function TablePage() {
           annee={effAnnee}
           onChange={(a) => { setAnnee(a); setTri(a === anneeCourante ? getCurrentTri() : "T1") }}
         />
-        <OngletsRail etiquette={t("planning.barre.trimestre")} onglets={ongletsDePeriode(["T1", "T2", "T3", "T4"])} actif={tri} choisir={setTri} />
+        <OngletsRail etiquette={t("planning.barre.trimestre")} onglets={ongletsDePeriode(["T1", "T2", "T3", "T4"])} actif={effTri} choisir={setTri} />
         {gestion && <FiltreDeNom filtre={filtre} couleur={GRILLE_TABLE.couleur} />}
       </BarreDeGrille>
 
       <StaleBanner show={status === "stale"} illisible={illisible || app.illisible} onReessayer={() => { relire(); app.relire() }} />
+      {status !== "loading" && <DateNonPubliee date={dateDemandee} voulue={{ annee, tri }} montree={{ annee: effAnnee, tri: effTri }} cle={GRILLE_TABLE.key} />}
       <BandeauAnnee annee={effAnnee} brouillon={false} dimanches={suivante ? dimanchesDe(effAnnee).length : null} />
 
-      {!gestion && <PetitDejEtTable rows={rows} annee={effAnnee} tri={tri} onLignes={setInscriptions} />}
+      {!gestion && <PetitDejEtTable rows={rows} annee={effAnnee} tri={effTri} onLignes={setInscriptions} />}
 
       {gestion && <PlanningGrille
         definition={GRILLE_TABLE}
         lignesDuPlanning={rows}
-        periode={`${tri} ${effAnnee}`}
+        periode={`${effTri} ${effAnnee}`}
         filtre={filtre}
         lignes={lignes}
         peutModifier={peutModifier}
         lue={lue}
+        onEcrit={(date, valeurs) => setLues((r) => avecCases(GRILLE_TABLE, r, date, valeurs))}
         datesDansLApp={datesDansLApp}
         comptes={comptes}
         absenceDe={absenceDe}
@@ -119,7 +125,7 @@ function TablePage() {
           ouverte: (date, c) => c.cle === "petitDej" && date >= currentSundayStr() && Array.isArray(petitDej.lignes),
           rendre: (date) => <CasePetitDej etat={petitDej} dimanche={date} />,
         } : undefined}
-        exporter={peutModifier ? { annee: effAnnee, rang: Number(tri.slice(1)), tout: isAdminUser(user) } : undefined}
+        exporter={peutModifier ? { annee: effAnnee, rang: Number(effTri.slice(1)), tout: isAdminUser(user) } : undefined}
       />}
     </div>
   )

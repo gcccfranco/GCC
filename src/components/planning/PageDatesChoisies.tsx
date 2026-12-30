@@ -10,7 +10,7 @@ import { oublierGrille } from "@/lib/planning/grille"
 import { nbEchecs, nomGrille } from "@/lib/planning/lectures"
 import { useLectures } from "@/lib/planning/useLectures"
 import { BarreDeGrille, FiltreDeNom, compterCasesVides, useFiltreNom } from "@/components/planning/BarreDeGrille"
-import { PREMIERE_ANNEE_APP, anneesDuPlanning, dimanchesDe, lignesDeLAnnee, lignesSimples, type DefinitionGrille } from "@/lib/planning/grilles"
+import { PREMIERE_ANNEE_APP, anneesDuPlanning, avecCases, dimanchesDe, lignesDeLAnnee, lignesSimples, type DefinitionGrille } from "@/lib/planning/grilles"
 import { useGrilleApp } from "@/lib/planning/useGrilleApp"
 import { poserDate } from "@/lib/firebase/planningGrille"
 import { noterChangement } from "@/lib/firebase/planningHistorique"
@@ -47,7 +47,13 @@ export function PageDatesChoisies({ definition, autre: definitionAutre, lire, li
   const { suivre, lue: lues, illisible } = useLectures()
   const lue = lues(definition.key) && app.lue
 
-  const recharger = useCallback(() => suivre([definition.key], () => lire().then(setRows)), [suivre, definition, lire])
+  // Une relecture ratée ne vide pas l'écran : les lignes déjà lues restent, le bandeau dit qu'elles sont à relire.
+  const recharger = useCallback(() => suivre([definition.key], async () => {
+    const avant = nbEchecs(nomGrille(definition.key))
+    const r = await lire()
+    const rate = nbEchecs(nomGrille(definition.key)) > avant
+    setRows((vues) => (rate && vues.length ? vues : r))
+  }), [suivre, definition, lire])
   const chargerAutre = useCallback(() => suivre([definitionAutre.key], () => lireAutre().then(setAutre)), [suivre, definitionAutre, lireAutre])
   useEffect(() => {
     void recharger().finally(() => setLoading(false))
@@ -78,6 +84,7 @@ export function PageDatesChoisies({ definition, autre: definitionAutre, lire, li
     const auteur = historyAuthor(profile)
     await poserDate(definition, date, auteur?.name ?? "")
     if (auteur) await noterChangement(definition.key, auteur, { kind: "dimanche", date, retire: false })
+    setRows((r) => avecCases(definition, r, date, {}))
     await recharger()
   }
 
@@ -112,12 +119,13 @@ export function PageDatesChoisies({ definition, autre: definitionAutre, lire, li
         lignes={lignesSimples(lignes)}
         peutModifier={peutModifier}
         lue={lue}
+        onEcrit={(date, valeurs) => setRows((r) => avecCases(definition, r, date, valeurs))}
         datesDansLApp={datesDansLApp}
         comptes={comptes}
         absenceDe={absenceDe}
         exporter={peutModifier ? { annee: effAnnee, rang: 1, tout: isAdminUser(user) } : undefined}
         vide={dansLApp ? t("planning.annee.aucun", { annee: effAnnee }) : undefined}
-        retrait={{ libelle: t("planning.annee.retirer"), onRetire: () => void recharger() }}
+        retrait={{ libelle: t("planning.annee.retirer"), onRetire: (date) => { setRows((r) => r.filter((x) => x[0] !== date)); void recharger() } }}
       />
     </div>
   )

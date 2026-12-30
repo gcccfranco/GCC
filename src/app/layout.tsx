@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { ThemeProvider } from "next-themes";
 import { PlacePastilles } from "@/components/layout/PlacePastilles";
@@ -12,6 +13,7 @@ import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { BarreLaterale } from "@/components/layout/BarreLaterale";
 import { Accueil } from "@/components/onboarding/Accueil";
 import { PageTransition } from "@/components/layout/PageTransition";
+import { RefusTardif } from "@/components/planning/RefusTardif";
 import { UsageCompteur } from "@/components/UsageCompteur";
 import { LyricsCopyListener } from "@/components/song/LyricsCopyListener";
 import { NotificationsProvider } from "@/components/layout/NotificationsPartagees";
@@ -98,7 +100,7 @@ export default function RootLayout({
                 <PageTransition>{NAVIGATION_2 ? <PorteConnexion>{children}</PorteConnexion> : children}</PageTransition>
               </main>
               <MobileTabBar />
-              {NAVIGATION_2 && <RetenirNav2 />}
+              {NAVIGATION_2 && <Suspense><RetenirNav2 /></Suspense>}
               <ViewportLecture />
               <RotationEnHaut />
               <MargeBasRetenue />
@@ -106,6 +108,7 @@ export default function RootLayout({
             </NotificationsProvider>
             <UsageCompteur />
             <EnvoiReglagesCompte />
+            <RefusTardif />
             <LyricsCopyListener />
             <Accueil />
             </ConfirmerProvider>

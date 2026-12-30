@@ -23,13 +23,22 @@ function ecrire(cle: string, valeur: string) {
   try { localStorage.setItem(cle, valeur); } catch { /* stockage indisponible */ }
 }
 
+/** Les paramètres d'une adresse à rouvrir plus tard : sans la date ni la case qu'un lien demandait pour cette fois. */
+export function parametresARetenir(search: string): string {
+  const p = new URLSearchParams(search);
+  p.delete("date");
+  p.delete("case");
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
 /** Retient le segment de Louange et le planning de l'adresse vue (appelé à chaque changement de page). */
 export function retenirAdresseNav2(pathname: string, search = "") {
   const p = pathname.replace(/\/$/, "");
   if (p === "/songs" || p.startsWith("/songs/")) ecrire(CLE_LOUANGE, "/songs");
   else if (p === "/setlists" || p.startsWith("/setlists/")) ecrire(CLE_LOUANGE, "/setlists");
   const planning = /^\/planning\/([a-z]+)$/.exec(p)?.[1];
-  if (planning && (PLANNINGS as readonly string[]).includes(planning)) ecrire(CLE_PLANNING, `/planning/${planning}${search}`);
+  if (planning && (PLANNINGS as readonly string[]).includes(planning)) ecrire(CLE_PLANNING, `/planning/${planning}${parametresARetenir(search)}`);
 }
 
 /** L'onglet Louange rouvre le dernier segment vu (Setlists au départ, le premier). */
@@ -40,7 +49,8 @@ export function adresseLouange(): string {
 /** `/planning` et l'onglet Planning ouvrent le dernier planning vu (Culte au départ, § 3.1). */
 export function adressePlanning(): string {
   const a = lire(CLE_PLANNING);
-  return a && /^\/planning\/[a-z]+(\?|$)/.test(a) ? a : "/planning/culte";
+  // Une adresse retenue avant cette règle porte peut-être encore sa date.
+  return a && /^\/planning\/[a-z]+(\?|$)/.test(a) ? a.split("?")[0] + parametresARetenir(a.split("?")[1] ?? "") : "/planning/culte";
 }
 
 /** L'adresse d'un onglet de la barre : Louange et Planning rouvrent la dernière adresse vue ; les autres, la leur. */

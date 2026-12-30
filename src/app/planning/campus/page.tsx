@@ -12,8 +12,9 @@ import { AnneeSelecteur } from "@/components/planning/AnneeSelecteur"
 import { OngletsRail } from "@/components/layout/Onglets"
 import { BarreDeGrille, FiltreDeNom, compterCasesVides, useFiltreNom } from "@/components/planning/BarreDeGrille"
 import { AjouterDate } from "@/components/planning/AjouterDate"
-import { GRILLE_CAMPUS_MATIN, GRILLE_CAMPUS_SOIR, PREMIERE_ANNEE_APP, anneesDuPlanning, lignesDeLAnnee, lignesSimples } from "@/lib/planning/grilles"
+import { GRILLE_CAMPUS_MATIN, GRILLE_CAMPUS_SOIR, PREMIERE_ANNEE_APP, anneesDuPlanning, avecCases, lignesDeLAnnee, lignesSimples } from "@/lib/planning/grilles"
 import { StaleBanner } from "@/components/planning/StaleBanner"
+import { nbEchecs, nomGrille } from "@/lib/planning/lectures"
 import { useLectures } from "@/lib/planning/useLectures"
 import { nbEchecs } from "@/lib/planning/lectures"
 import { useGrilleApp } from "@/lib/planning/useGrilleApp"
@@ -68,7 +69,17 @@ function CampusPage() {
 
   const { suivre, lue: lues, illisible } = useLectures()
   const chargerGrilles = useCallback(
-    () => suivre([GRILLE_CAMPUS_MATIN.key, GRILLE_CAMPUS_SOIR.key], () => fetchCampusGrilles().then(setGrilles)),
+    // Une relecture ratée ne vide pas l'écran : les lignes déjà lues de cette grille restent.
+    () => suivre([GRILLE_CAMPUS_MATIN.key, GRILLE_CAMPUS_SOIR.key], async () => {
+      const echecs = () => [GRILLE_CAMPUS_MATIN, GRILLE_CAMPUS_SOIR].map((g) => nbEchecs(nomGrille(g.key)))
+      const avant = echecs()
+      const r = await fetchCampusGrilles()
+      const apres = echecs()
+      setGrilles((vues) => ({
+        matin: apres[0] > avant[0] && vues.matin.length ? vues.matin : r.matin,
+        soir: apres[1] > avant[1] && vues.soir.length ? vues.soir : r.soir,
+      }))
+    }),
     [suivre],
   )
   useEffect(() => {
@@ -97,8 +108,10 @@ function CampusPage() {
   const annee = t("planning.grille.periodeAnnee", { annee: effAnnee })
   const exporter = { annee: effAnnee, rang: 1, tout: isAdminUser(user) }
   const vide = dansLApp ? t("planning.annee.aucun", { annee: effAnnee }) : undefined
-  const relire = () => void chargerGrilles()
-  const retrait = { libelle: t("planning.annee.retirerSeance"), onRetire: relire }
+  const retrait = (moment: "matin" | "soir") => ({
+    libelle: t("planning.annee.retirerSeance"),
+    onRetire: (date: string) => { setGrilles((g) => ({ ...g, [moment]: g[moment].filter((r) => r[0] !== date) })); void chargerGrilles() },
+  })
   const lignesMatin = lignesSimples(lignesDeLAnnee(GRILLE_CAMPUS_MATIN, effAnnee, grilles.matin))
   const lignesSoir = lignesSimples(lignesDeLAnnee(GRILLE_CAMPUS_SOIR, effAnnee, grilles.soir))
   const matinLu = lues(GRILLE_CAMPUS_MATIN.key) && matinApp.lue
@@ -116,6 +129,7 @@ function CampusPage() {
       const auteur = historyAuthor(profile)
       await poserDate(definition, date, auteur?.name ?? "")
       if (auteur) await noterChangement(definition.key, auteur, { kind: "dimanche", date, retire: false })
+      setGrilles((g) => (moment === "soir" ? { ...g, soir: avecCases(definition, g.soir, date, {}) } : { ...g, matin: avecCases(definition, g.matin, date, {}) }))
     }
     await chargerGrilles()
   }
@@ -163,12 +177,13 @@ function CampusPage() {
             lignes={lignesMatin}
             peutModifier={peutMatin}
             lue={matinLu}
+            onEcrit={(date, valeurs) => setGrilles((g) => ({ ...g, matin: avecCases(GRILLE_CAMPUS_MATIN, g.matin, date, valeurs) }))}
             datesDansLApp={matinApp.datesDansLApp}
             comptes={matinApp.comptes}
             absenceDe={matinApp.absenceDe}
             exporter={peutMatin ? exporter : undefined}
             vide={vide}
-            retrait={retrait}
+            retrait={retrait("matin")}
           />
           <PlanningGrille
             definition={GRILLE_CAMPUS_SOIR}
@@ -179,13 +194,14 @@ function CampusPage() {
             lignes={lignesSoir}
             peutModifier={peutSoir}
             lue={soirLu}
+            onEcrit={(date, valeurs) => setGrilles((g) => ({ ...g, soir: avecCases(GRILLE_CAMPUS_SOIR, g.soir, date, valeurs) }))}
             datesDansLApp={soirApp.datesDansLApp}
             comptes={soirApp.comptes}
             absenceDe={soirApp.absenceDe}
             // Un seul « Exporter » dans l'en-tête (v18, B6) : la page exportée mêle matin et soir.
             exporter={peutSoir && !peutMatin ? exporter : undefined}
             vide={vide}
-            retrait={retrait}
+            retrait={retrait("soir")}
           />
         </div>
       )}

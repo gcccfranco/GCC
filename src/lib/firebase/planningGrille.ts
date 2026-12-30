@@ -36,9 +36,18 @@ type EcritureCase = {
 type EcritureCases = Omit<EcritureCase, "colonne" | "valeur"> & {
   /** Clé de colonne → valeur : tout un dimanche s'écrit en un seul PATCH (lot 3, PG4). */
   valeurs: Record<string, string>;
+  /** Le dimanche tel que l'appelant vient de le lire (`relireDimanches`) : écrit seulement s'il n'a pas changé depuis,
+   *  sinon `DimancheChange`. */
+  siInchangeDepuis?: string;
 };
 
-export async function ecrireCases({ definition, date, valeurs, auteur, semer }: EcritureCases): Promise<void> {
+/** Le dimanche a été écrit par quelqu'un d'autre depuis sa lecture : rien n'est écrit. */
+export class DimancheChange extends Error {}
+
+/** Firestore refuse une écriture dont la précondition ne tient plus : 400 (`updateTime`), 404 ou 409 (`exists`). */
+const PRECONDITION = [400, 404, 409, 412];
+
+export async function ecrireCases({ definition, date, valeurs, auteur, semer, siInchangeDepuis }: EcritureCases): Promise<void> {
   const champs: Record<string, unknown> = {
     date,
     modifieLe: new Date().toISOString(),
@@ -52,13 +61,21 @@ export async function ecrireCases({ definition, date, valeurs, auteur, semer }: 
     }
   }
   const mask = Object.keys(champs).map((k) => `updateMask.fieldPaths=${k}`).join("&");
-  const res = await fetch(`${FS_BASE}/plannings/${definition.key}/dimanches/${date}?${mask}`, {
+  // Une ligne recopiée du Sheet ne se pose que sur un dimanche encore absent de la base.
+  const condition = semer ? "&currentDocument.exists=false"
+    : siInchangeDepuis ? `&currentDocument.updateTime=${encodeURIComponent(siInchangeDepuis)}` : "";
+  const res = await fetch(`${FS_BASE}/plannings/${definition.key}/dimanches/${date}?${mask}${condition}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", ...(await authHeader()) },
     body: JSON.stringify({ fields: toFsFields(champs) }),
     signal: delaiMax(DELAI_ECRITURE_MS),
   });
   viderGardesTableau(); // lot LF, docs/spec-lectures-firestore.md
+  if (condition && PRECONDITION.includes(res.status)) {
+    // Le dimanche vient d'entrer dans la base : on n'y touche que la case demandée.
+    if (semer) return ecrireCases({ definition, date, valeurs, auteur });
+    throw new DimancheChange();
+  }
   await checkRest(res);
   oublierGrille(definition.key);
 }

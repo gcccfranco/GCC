@@ -12,7 +12,7 @@ interface Entree {
   datesDuPlanning: string[]
   lireCase: (date: string, cle: string) => string
   verrou: (date: string, cle: string) => boolean
-  appliquer: (cases: CaseGeste[], texte: string | null, notes?: string[], sansCompte?: string[]) => Promise<CaseGeste[]>
+  appliquer: (cases: CaseGeste[], phrase: ((ecrites: CaseGeste[]) => string) | null, notes?: string[], sansCompte?: string[]) => Promise<CaseGeste[]>
   t: TFunction
   /** La langue de l'interface : les dates en dépendent. */
   langue: string
@@ -65,7 +65,7 @@ export function useCopiePrecedent({ definition, mode, datesDuPlanning, lireCase,
     compter("cmd.planning.grille.copie")
     void appliquer(
       cases,
-      t("planning.gestes.copie", { cible: fdShort(cible, langue), source: fdShort(source, langue), count: cases.length }),
+      (ecrites) => t("planning.gestes.copie", { cible: fdShort(cible, langue), source: fdShort(source, langue), count: ecrites.length }),
       verrouillees ? [t("planning.gestes.verrouillees", { count: verrouillees })] : [],
     )
   }

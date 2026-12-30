@@ -6,9 +6,9 @@
 // (après le label sur tablette en portrait, à sa place sur téléphone, question 5). Deux liens,
 // l'espace courant marqué ; chacun rouvre la dernière page vue dans son espace pendant la
 // session, sinon À faire (`/back-office`), ou `/planning` côté App (cible du logo).
-import { Fragment, useEffect, useSyncExternalStore } from "react";
+import { Fragment, Suspense, useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { RETRAIT_LOUANGE } from "@/lib/musiciens/retrait"; // T9 : l'espace Musiciens quitte le site principal
 import { useTranslation } from "react-i18next";
 import { Drum, House, ShieldCheck } from "lucide-react";
@@ -19,7 +19,7 @@ import { entreesBackOffice } from "@/lib/access";
 import { poserFormeRetenue, useFormeRetenue } from "@/lib/marqueConnecte";
 import type { Entree } from "@/types/backOffice";
 import { BACK_OFFICE } from "@/lib/backOffice";
-import { NAVIGATION_2 } from "@/lib/navigation2";
+import { NAVIGATION_2, parametresARetenir } from "@/lib/navigation2";
 import { TOUCHER_SEGMENT } from "@/lib/toucher44";
 import { entreesMusiciens, espaceAffiche, type Espace, type EntreeMusiciens } from "@/lib/navigation";
 
@@ -95,6 +95,19 @@ export function useRetenirForme() {
 }
 
 
+/** Retient la page courante pour son espace, requête comprise (`?groupe=` change sans changer le chemin) — pas la page de
+ *  connexion, qu'on quitte aussitôt (sinon « App » et « Revenir à l'app » y ramèneraient après s'être connecté). */
+function RetenirPage({ espace }: { espace: Espace }) {
+  const pathname = usePathname() || "";
+  const requete = useSearchParams()?.toString() ?? "";
+  useEffect(() => {
+    if (!pathname.startsWith("/login")) retenir(espace, (pathname.replace(/\/$/, "") || "/") 
+      // Un planning se rouvre sur la période en cours, pas sur la date qu'un lien demandait.
+      + (pathname.includes("/planning") ? parametresARetenir(requete) : requete && `?${requete}`));
+  }, [pathname, requete, espace]);
+  return null;
+}
+
 export function SelecteurEspace({ pleineLargeur = false, compact = false, onChoix }: { pleineLargeur?: boolean; compact?: boolean; onChoix?: () => void }) {
   const { t } = useTranslation();
   const pathname = usePathname() || "";
@@ -112,13 +125,8 @@ export function SelecteurEspace({ pleineLargeur = false, compact = false, onChoi
     app: t("backOffice.selecteur.app"), musiciens: t("backOffice.selecteur.musiciens"), "back-office": t("backOffice.selecteur.backOffice"),
   };
 
-  // Retenir la page courante pour son espace — pas la page de connexion, qu'on quitte aussitôt
-  // (sinon « App » et « Revenir à l'app » y ramèneraient après s'être connecté).
-  useEffect(() => {
-    if (affiche && !pathname.startsWith("/login")) retenir(espace, (pathname.replace(/\/$/, "") || "/") + window.location.search);
-  }, [affiche, pathname, espace]);
-
   if (!affiche) return null;
+  const retenue = <Suspense><RetenirPage espace={espace} /></Suspense>;
 
   const icones: Record<Espace, typeof House> = { app: House, musiciens: Drum, "back-office": ShieldCheck };
 
@@ -143,6 +151,7 @@ export function SelecteurEspace({ pleineLargeur = false, compact = false, onChoi
     // Le filet de 1 px sépare les espaces des pages (dimanche-20) ; comme le groupe, le CSS ne le montre que réduit.
     return (
       <>
+        {retenue}
         <div
           role="group"
           aria-label={t("backOffice.selecteur.aria")}
@@ -191,6 +200,8 @@ export function SelecteurEspace({ pleineLargeur = false, compact = false, onChoi
   };
 
   return (
+    <>
+    {retenue}
     <div
       role="group"
       aria-label={t("backOffice.selecteur.aria")}
@@ -198,5 +209,6 @@ export function SelecteurEspace({ pleineLargeur = false, compact = false, onChoi
     >
       {segments.map((e) => <Fragment key={e}>{lien(e, libelles[e])}</Fragment>)}
     </div>
+    </>
   );
 }
