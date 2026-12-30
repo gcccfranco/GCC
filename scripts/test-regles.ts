@@ -167,9 +167,12 @@ test("setlists : trente personnes au plus dans l'équipe", async () => {
   assert.equal(await ecrire("anna", "/setlists/s1", privee(31)), 403);
   await ecrire("owner", "/setlists/s2", privee(31));
   assert.equal(await ecrire("anna", "/setlists/s2", privee(31, "y")), 200, "une équipe plus grande d'avant ne bloque pas le reste");
+  await ecrire("owner", "/setlists/s3", privee(34));
+  assert.equal(await ecrire("anna", "/setlists/s3", privee(35)), 403);
+  assert.equal(await ecrire("anna", "/setlists/s3", privee(33)), 200, "elle se réduit d'une personne");
 });
 
-test("tâches Louange : l'organigramme ou un groupe, plus les anciens rôles", async () => {
+test("tâches Louange : l'organigramme ou un groupe ; les anciens rôles ne comptent plus", async () => {
   await ecrire("owner", "/equipes/louange/taches/t1", { equipe: texte("louange") });
   await profil("anna", { serviceRoles: carte({ Campus: liste("musicien") }) });
   await profil("bruno", { dansEquipes: liste("louange") });

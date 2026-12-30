@@ -12,7 +12,9 @@ const REGIE: FakeProfile = {
   uid: "uid-regie",
   email: "regie@example.com",
   planningName: "Test R.",
-  serviceRoles: { "Culte Francophone": ["regie"] },
+  serviceRoles: {},
+  dansEquipes: ["regie"],
+  lieuxRegie: ["Culte Francophone"],
 };
 const CANVA = "https://www.canva.com/design/DAG123/view";
 const API = "**/api/setlist/presentation";

@@ -34,7 +34,9 @@ commit 05072eec, relus un par un dans le code avant correction. Les numéros son
 3. Setlists : un profil est demandé à la création, 30 personnes au plus dans l'équipe (10).
 4. Anciennes annonces et anciens créneaux de scène : écriture aux admins seuls (134).
 
-Ordre : mettre l'app en ligne, vérifier que chacun est placé dans l'organigramme (Régie comprise, lieu par lieu), puis publier.
+Ordre : mettre l'app en ligne ; toucher « Recalculer depuis l'organigramme », qui inscrit aussi le groupe sur les profils où il
+n'était que déduit des anciens rôles (les règles ne lisent que le champ `groupe`) ; vérifier que chacun est placé dans
+l'organigramme (Régie comprise, lieu par lieu) ; puis publier.
 L'app de ce lot marche avec les règles d'avant comme avec celles-ci.
 
 ## Reste ouvert

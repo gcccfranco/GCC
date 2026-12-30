@@ -52,7 +52,7 @@ rules_version = '2';
 //   (programmes/{id}/creneaux) : plus rien ne les écrit, admins seuls.
 // - Réservations de salles (reservations/{id}, chantier AR, lot 3) : lues par les connectés ; tout connecté
 //   réserve à son nom ; auteur + coordination les modifient ou les retirent. Lot 5 : un créneau de fête en est une
-//   (`fete`), soumise à reservable() comme les anciens créneaux, qui restent tels quels (plus rien ne les écrit).
+//   (`fete`), soumise à reservable() ; les anciens créneaux sont aux admins seuls (plus rien ne les écrit).
 // - Organigramme (equipes/{id}, lot 16) : lu par les connectés ; écrit par les
 //   admins, les membres d'Orga, le référent de l'équipe et, pour Louange, un référent de sous-équipe ; supprimé
 //   par les admins seuls. Le rattachement qui en
@@ -582,8 +582,9 @@ service cloud.firestore {
               && request.resource.data.get('isPrivate', false) == resource.data.get('isPrivate', false))
           || peutCreerSetlistDans(request.resource.data.get('category', ''))
         )
-        // L'équipe : seuls le propriétaire et les admins la changent, et jamais au-delà de la borne.
-        && (request.resource.data.get('editeurs', []) == resource.data.get('editeurs', []) || equipeBornee())
+        // L'équipe : seuls le propriétaire et les admins la changent, et jamais au-delà de la borne (une équipe déjà plus grande se réduit).
+        && (request.resource.data.get('editeurs', []) == resource.data.get('editeurs', []) || equipeBornee()
+          || request.resource.data.get('editeurs', []).size() < resource.data.get('editeurs', []).size())
         && (
           resource.data.get('ownerId', '') == request.auth.uid
           || isAdmin()

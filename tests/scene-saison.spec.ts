@@ -174,22 +174,15 @@ test("réserver pour : la coordination toujours, même un brouillon ; un membre 
   expect(canReserverPour(MEMBRE, null, { ouvert: false, quiAutorises: [] }, ["Gp Amour"])).toBe(false);
 });
 
-test("règles Firestore : les créneaux passent par reservable(), miroir de canReserverPour", () => {
+test("règles Firestore : une réservation de la Scène passe par reservable(), miroir de canReserverPour", () => {
   const rules = readFileSync(path.join(process.cwd(), "firestore.rules"), "utf8");
   const fonction = rules.slice(rules.indexOf("function reservable("), rules.indexOf("match /creneaux/{cid}"));
   expect(fonction).toContain("p.get('ouvert', true) == true");
   expect(fonction).toContain("p.get('quiAutorises', []).size() == 0 || qui.hasOnly(p.quiAutorises)");
-  const bloc = rules.slice(rules.indexOf("match /creneaux/{cid}"));
-  const create = bloc.slice(bloc.indexOf("allow create"), bloc.indexOf("allow update"));
-  const update = bloc.slice(bloc.indexOf("allow update"), bloc.indexOf("allow delete"));
-  // Jusqu'à l'accolade qui ferme le bloc (celle de « {cid} » viendrait avant : tranche vide).
-  const del = bloc.slice(bloc.indexOf("allow delete"), bloc.indexOf("}", bloc.indexOf("allow delete")));
-  expect(create).toContain("request.resource.data.auteurUid == request.auth.uid");
-  // lot RS : un gestionnaire de planning réserve aussi (gereUnPlanning), comme canReserverPour
-  expect(create).toContain("isCoordination() || gereUnPlanning() || reservable(id, request.resource.data.qui)");
-  expect(update).toContain("reservable(id, request.resource.data.qui)");
-  expect(del).toContain("resource.data.auteurUid == request.auth.uid");
-  expect(del).not.toContain("reservable");
+  // Les anciens créneaux : plus rien ne les écrit, admins seuls (audit lot 3) ; une réservation de la Scène passe par reservations.
+  const bloc = rules.slice(rules.indexOf("match /creneaux/{cid}"), rules.indexOf("match /creneaux/{cid}") + 260);
+  expect(bloc).toContain("allow write: if isAdmin();");
+  expect(rules).toContain("reservable(request.resource.data.fete, request.resource.data.qui)");
 });
 
 // ─── S3 : l'écran de la coordination ────────────────────────────────────────

@@ -131,8 +131,8 @@ test.describe("AR, T5a, AS14 : les créneaux de fête sont des réservations de 
     expect(valide).not.toContain("r.salle == 'scene' && r.fete");
     expect(valide).toContain("(request.method == 'update' && r.salle == 'scene' && resource.data.salle == 'scene')");
     expect(valide).toContain("(!('fete' in r) || (r.fete is string && r.qui is list && r.get('note', '') is string))");
-    // reservable() sert aussi aux anciens créneaux, qui restent tels quels (AR19).
-    expect(plat(rules)).toContain("reservable(id, request.resource.data.qui)");
+    // Les anciens créneaux : plus rien ne les écrit, admins seuls (audit lot 3).
+    expect(rules.slice(rules.indexOf("match /creneaux/{cid}")).slice(0, 260)).toContain("allow write: if isAdmin();");
   });
 });
 

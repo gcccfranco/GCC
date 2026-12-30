@@ -16,8 +16,7 @@ import { ADMIN_EMAIL } from "./helpers/fakeSession";
 
 // Lot AO, tranche AO-C (docs/spec-acces-organigramme.md, « Règles : ancien ∪ nouveau ») : le serveur et les règles.
 // Sans page. Les règles Firestore ne tournent pas ici (pas d'émulateur) : on lit le texte de firestore.rules, une
-// condition par test, et surtout que chaque ANCIENNE condition y est toujours (le site en ligne, sur `main`, tourne
-// dans l'ancien mode). La recopie, les audiences et le droit serveur se testent sur une base simulée. Prénoms fictifs.
+// condition par test ; l'organigramme et les responsabilités seuls y comptent (audit lot 3). La recopie, les audiences et le droit serveur se testent sur une base simulée. Prénoms fictifs.
 
 const ROOT = path.resolve(__dirname, "..");
 const regles = readFileSync(path.join(ROOT, "firestore.rules"), "utf8");
@@ -279,6 +278,17 @@ test.describe("le serveur : recopie, droit de tenir l'organigramme, audiences (b
     expect(ecrits).toEqual([]);
     expect(await recalculerDepuisOrganigramme(db, ["u-aline|da"])).toEqual({ maj: 1, nouveaux: [] });
     expect(users["u-aline"]).toMatchObject({ referentDe: ["da"] });
+  });
+
+  test("recalculerDepuisOrganigramme : le groupe déduit s'inscrit sur le profil, seul champ que les règles lisent", async () => {
+    const { db, users } = fausseBase({
+      "u-ancien": { serviceRoles: { "Groupe Paix": ["musicien"] } },
+      "u-sans": { groupe: "", serviceRoles: { "Groupe Paix": ["musicien"] } },
+      "u-deux": { serviceRoles: { "Groupe Paix": [], "Groupe Bonté": [] } },
+      "u-pose": { groupe: "bonte", serviceRoles: { "Groupe Paix": [] } },
+    }, {});
+    expect((await recalculerDepuisOrganigramme(db)).maj).toBe(1);
+    expect([users["u-ancien"].groupe, users["u-sans"].groupe, users["u-deux"].groupe, users["u-pose"].groupe]).toEqual(["paix", "", undefined, "bonte"]);
   });
 
   test("exigerDroitEquipes : nouveau mode, quiconque tient quelque chose ; ancien mode, comme avant", async () => {

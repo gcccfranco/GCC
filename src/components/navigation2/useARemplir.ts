@@ -30,6 +30,7 @@ export function useARemplir(): PlanningARemplir[] | null {
   const cle = user ? `${user.uid}|${cles.join(",")}` : "";
   const version = useSyncExternalStore(abonnerTableau, versionTableau, versionTableau);
   const [etat, setEtat] = useState<{ cle: string; valeur: PlanningARemplir[] | null }>({ cle: "", valeur: null });
+  const [essai, setEssai] = useState(0);
 
   useEffect(() => {
     if (!cle || cles.length === 0) return;
@@ -40,11 +41,21 @@ export function useARemplir(): PlanningARemplir[] | null {
       entree.promesse.catch(() => { if (garde === entree) garde = null; });
     }
     let vivant = true;
-    garde.promesse.then((v) => { if (vivant) setEtat({ cle, valeur: v }); }, () => {});
-    return () => { vivant = false; };
+    // En échec : rien à annoncer, et la lecture se refait au retour du réseau ou de l'app au premier plan.
+    const refaire = () => { if (document.visibilityState === "visible") setEssai((n) => n + 1); };
+    garde.promesse.then((v) => { if (vivant) setEtat({ cle, valeur: v }); }, () => {
+      if (!vivant) return;
+      window.addEventListener("online", refaire);
+      document.addEventListener("visibilitychange", refaire);
+    });
+    return () => {
+      vivant = false;
+      window.removeEventListener("online", refaire);
+      document.removeEventListener("visibilitychange", refaire);
+    };
     // `cles` est tiré de `cle`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cle, version]);
+  }, [cle, version, essai]);
 
   if (!user || !profile) return null;
   if (cles.length === 0) return [];

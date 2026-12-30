@@ -41,6 +41,9 @@ export async function authHeader(): Promise<Record<string, string>> {
   return { Authorization: `Bearer ${token}` };
 }
 
+/** Une liste sans réponse passé ce délai est un échec, que l'écran peut dire et refaire. */
+const DELAI_REQUETE_MS = 20_000;
+
 /** Une requête structurée (`:runQuery`) sous `parent` (« » = racine) : les documents rendus, dans l'ordre de la
  *  réponse. `null` = la requête a échoué (réponse en erreur) ; à l'appelant de choisir `[]`, `null` ou de lever. */
 export async function lireRequete(parent: string, structuredQuery: Record<string, unknown>): Promise<RawDoc[] | null> {
@@ -49,6 +52,7 @@ export async function lireRequete(parent: string, structuredQuery: Record<string
     method: "POST",
     headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify({ structuredQuery }),
+    signal: delaiMax(DELAI_REQUETE_MS),
   });
   if (!res.ok) return null;
   const rows = (await res.json()) as Array<{ document?: RawDoc }>;
@@ -190,6 +194,7 @@ async function requeteSetlists(
     method: "POST",
     headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify({ structuredQuery }),
+    signal: delaiMax(DELAI_REQUETE_MS),
   });
   if (!res.ok) return null;
   const rows = await res.json() as Array<{ document?: RawDoc; readTime?: string }>;
@@ -281,6 +286,7 @@ export async function getSetlistsFrom(today: string, max = 30, { strict = false 
         limit: max,
       },
     }),
+    signal: delaiMax(DELAI_REQUETE_MS),
   });
   if (!res.ok) {
     if (strict) await checkRest(res);
@@ -341,6 +347,7 @@ export async function getSetlistsSince(sinceMs: number, max: number): Promise<FS
       method: "POST",
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify({ structuredQuery }),
+    signal: delaiMax(DELAI_REQUETE_MS),
     });
     // Une lecture ratée lève (BUG-03, lot AY) : rendre [] ferait avancer le curseur de la cloche au-delà des setlists
     // non lues, perdues ensuite.

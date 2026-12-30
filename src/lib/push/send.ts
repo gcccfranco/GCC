@@ -75,8 +75,8 @@ async function allSubscriptions(): Promise<SubDoc[]> {
 /** Un envoi abandonné après ce délai : un service qui ne répond pas n'arrête ni le cron ni une route. */
 const ENVOI_DELAI_MS = 8_000;
 
-/** Les services push des navigateurs (Chrome, Edge, Samsung : FCM ; Firefox ; Safari ; Windows). */
-const HOTES_PUSH = [/^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/, /\.push\.services\.mozilla\.com$/, /\.push\.apple\.com$/, /\.notify\.windows\.com$/];
+/** Les services push des navigateurs (Chrome, Edge, Samsung : FCM, dont l'hôte `jmt17` de certaines versions ; Firefox ; Safari ; Windows). */
+const HOTES_PUSH = [/^fcm\.googleapis\.com$/, /^jmt17\.google\.com$/, /^android\.googleapis\.com$/, /\.push\.services\.mozilla\.com$/, /\.push\.apple\.com$/, /\.notify\.windows\.com$/];
 
 /** L'adresse d'un abonnement est-elle celle d'un service push connu, en https ? Le serveur n'appelle que celles-là. */
 export function adressePushConnue(endpoint: string): boolean {

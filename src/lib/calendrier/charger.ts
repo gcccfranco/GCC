@@ -69,9 +69,12 @@ export async function chargerCalendrier(
   const aSuivre = PUBLISHABLE_PLANNINGS
     .filter((p) => canEditPlanning(user, profile, p.key) || droitsDePublication(p, isAdminUser(user), profile))
     .map((p) => p.key);
+  const lecturePlanning = loadPlanningData();
   const [planning, seances, evenements, taches, scene, petitDej, setlists, grilles] = await Promise.all([
-    loadPlanningData().catch(sinon(null, "services")),
-    loadPlanningAvecBrouillons(aSuivre).then(setlistSeances, () => []),
+    // Une grille de l'app illisible : les séances et « mes services » peuvent manquer, c'est dit.
+    lecturePlanning.then((p) => { if (p.incomplet) echecs.push("services"); return p; }, sinon(null, "services")),
+    // Après la première lecture : ses onglets et ses grilles sont alors en mémoire. Son échec est déjà nommé.
+    lecturePlanning.then(() => loadPlanningAvecBrouillons(aSuivre)).then(setlistSeances, () => []),
     listEvenements(false).catch(sinon<Evenement[]>([], "evenements", "reunions")),
     Promise.all(equipes.map((e) => listTachesSeules(e).catch(sinon<Tache[]>([], "taches")))).then((l) => l.flat()),
     lireScene(today).catch(sinon([], "scene")),

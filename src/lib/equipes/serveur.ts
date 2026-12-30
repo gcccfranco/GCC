@@ -38,8 +38,8 @@ export async function lireEquipes(db: FirebaseFirestore.Firestore): Promise<Equi
   });
 }
 
-/** Les champs du profil que la recopie pose (lot U6, R4 ; lot 2, OG19-OG20). `groupe` à part : il
- *  ne s'écrit que lorsqu'une personne sans groupe entre dans un groupe (OG3). */
+/** Les champs du profil que la recopie pose (lot U6, R4 ; lot 2, OG19-OG20). `groupe` à part : il ne s'écrit que
+ *  lorsqu'une personne sans groupe entre dans un groupe (OG3), ou que le champ manque et que `groupeDe` le déduit. */
 const LISTES = [
   "dansEquipes", "referentDe", "remplitParRole", "publieParRole", "notifieParRole",
   // Lot AO : ce que l'organigramme de l'église dit de Louange et de Régie (sous-équipes, lieux, instruments).
@@ -136,7 +136,8 @@ export async function recalculerRattachement(
     for (const k of LISTES) {
       if (((data[k] as string[] | undefined) ?? []).join(",") !== listes[k].join(",")) changes[k] = listes[k];
     }
-    if (groupe.entre && groupe.groupe) changes.groupe = groupe.groupe;
+    // Le groupe déduit s'écrit aussi : les règles Firestore ne lisent que le champ `groupe` (audit lot 3).
+    if (groupe.groupe && (groupe.entre || typeof data.groupe !== "string")) changes.groupe = groupe.groupe;
     if (Object.keys(changes).length === 0) continue;
     await ref.update(changes);
     maj++;
@@ -164,7 +165,8 @@ export async function recalculerDepuisOrganigramme(
     const x = d.data();
     const liste = (k: string) => (Array.isArray(x[k]) ? (x[k] as string[]) : []);
     return [...liste("dansEquipes"), ...liste("referentDe")].some((id) => COMITES.includes(id))
-      || ["remplitParRole", "publieParRole", "notifieParRole", "sousEquipes", "referentSous", "lieuxLouange", "lieuxRegie", "joue"].some((k) => liste(k).length > 0);
+      || ["remplitParRole", "publieParRole", "notifieParRole", "sousEquipes", "referentSous", "lieuxLouange", "lieuxRegie", "joue"].some((k) => liste(k).length > 0)
+      || (typeof x.groupe !== "string" && groupeDe(x) !== null);
   }).map((d) => d.id);
   const uids = [...equipes.flatMap((e) => e.membres.map((m) => m.uid)), ...groupes.flatMap(comptesCites), ...restes];
   const cites = new Set(uids);

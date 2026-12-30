@@ -1,4 +1,5 @@
 import { FS_BASE, authHeader, checkRest, toFsFields } from "./setlists";
+import { delaiMax } from "@/lib/delaiMax";
 import { viderGardesTableau } from "@/lib/tableauDeBord/gardes";
 import { oublierGrille } from "@/lib/planning/grille";
 import type { DefinitionGrille } from "@/lib/planning/grilles";
@@ -9,6 +10,9 @@ import type { DefinitionGrille } from "@/lib/planning/grilles";
 // personnes qui saisissent deux colonnes du même dimanche ne s'effacent pas.
 // Le document se crée s'il n'existe pas. Droits : firestore.rules
 // (plannings/{key}/dimanches) et canEditPlanning (src/lib/access.ts).
+
+/** Les écritures d'un planning se suivent (`enFile`) : sans réponse passé ce délai, celle-ci échoue et le dit, les suivantes partent. */
+const DELAI_ECRITURE_MS = 20_000;
 
 type EcritureCase = {
   definition: DefinitionGrille;
@@ -52,6 +56,7 @@ export async function ecrireCases({ definition, date, valeurs, auteur, semer }: 
     method: "PATCH",
     headers: { "Content-Type": "application/json", ...(await authHeader()) },
     body: JSON.stringify({ fields: toFsFields(champs) }),
+    signal: delaiMax(DELAI_ECRITURE_MS),
   });
   viderGardesTableau(); // lot LF, docs/spec-lectures-firestore.md
   await checkRest(res);
@@ -71,6 +76,7 @@ export async function poserDate(definition: DefinitionGrille, date: string, aute
     method: "PATCH",
     headers: { "Content-Type": "application/json", ...(await authHeader()) },
     body: JSON.stringify({ fields: toFsFields(champs) }),
+    signal: delaiMax(DELAI_ECRITURE_MS),
   });
   viderGardesTableau(); // lot LF, docs/spec-lectures-firestore.md
   await checkRest(res);
@@ -81,6 +87,7 @@ export async function retirerDate(definition: DefinitionGrille, date: string): P
   const res = await fetch(`${FS_BASE}/plannings/${definition.key}/dimanches/${date}`, {
     method: "DELETE",
     headers: await authHeader(),
+    signal: delaiMax(DELAI_ECRITURE_MS),
   });
   viderGardesTableau(); // lot LF, docs/spec-lectures-firestore.md
   await checkRest(res);

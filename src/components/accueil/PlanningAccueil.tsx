@@ -9,6 +9,7 @@ import {
   PAIX_FALLBACK, BONTE_FALLBACK, DEJEUNER_FALLBACK, EDD_FALLBACK, CAMP_LOUANGE_FALLBACK
 } from "@/lib/planning/data"
 import { fetchCulte, fetchDejeuner, fetchPetitDej, fetchPaix, fetchFidelite, fetchBonte, fetchEDD, fetchCampus, fetchIntergroupe, fetchInterfranco, copiesServiesSheet } from "@/lib/planning/sheets"
+import { nbEchecsDeLApp } from "@/lib/planning/lectures"
 import { StaleBanner } from "@/components/planning/StaleBanner"
 import type { EddDataStructure, CampusSeance } from "@/lib/planning/utils"
 import { useProfile } from "@/lib/firebase/users"
@@ -66,13 +67,19 @@ export function PlanningAccueil() {
   // « Ce dimanche » s'appuie sur les fallbacks compilés : si les fetchs
   // échouent, on le signale pour ne pas laisser lire un planning périmé.
   const [stale, setStale] = useState(false)
+  const [publicationIllisible, setPublicationIllisible] = useState(false)
   // Lot U2 (Q4) : trimestres publiés, cette année et la suivante — le brouillon n'entre pas dans « Pour moi ».
   const [publies, setPublies] = useState<Record<number, Record<string, string[]>>>({})
 
   useEffect(() => {
     if (!BACK_OFFICE) return
     const an = new Date().getFullYear()
-    void Promise.all([trimestresPublies(an), trimestresPublies(an + 1)]).then(([courante, suivante]) => setPublies({ [an]: courante, [an + 1]: suivante }))
+    const echecsAvant = nbEchecsDeLApp()
+    void Promise.all([trimestresPublies(an), trimestresPublies(an + 1)]).then(([courante, suivante]) => {
+      setPublies({ [an]: courante, [an + 1]: suivante })
+      // Publication illisible : un trimestre peut manquer, c'est dit.
+      if (nbEchecsDeLApp() > echecsAvant) setPublicationIllisible(true)
+    })
   }, [])
 
   useEffect(() => {
@@ -215,7 +222,7 @@ export function PlanningAccueil() {
 
   return (
     <div className="relative space-y-6">
-      <StaleBanner show={stale} />
+      <StaleBanner show={stale || publicationIllisible} />
 
       {disposition === "grand" && !pourMoiBloc ? (
         ceDimanche
