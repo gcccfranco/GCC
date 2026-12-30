@@ -390,6 +390,8 @@ test.describe("setlist G, téléphone et tablette portrait", () => {
   });
 
   test("toutes les informations : en-tête, lignes, menu ⋯", async ({ page }) => {
+    // « Prévenir l'équipe » ne s'offre plus après le service (audit 181).
+    await page.clock.setFixedTime(new Date("2026-10-01T10:00:00"));
     await ouvrir(page);
     await expect(page.getByRole("heading", { level: 1, name: "Culte du 4 octobre" })).toBeVisible();
     await expect(page.getByText("Présidence T.")).toBeVisible();

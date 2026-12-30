@@ -11,21 +11,20 @@ import { cheminDeLaPage, lireCorpsReport } from "@/lib/push/bornes";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// 5 signalements par 10 min et par adresse (`limiteAtteinte`, en mémoire). Par instance serverless (remis à
+// 5 signalements par 10 min et par compte (`limiteAtteinte`, en mémoire). Par instance serverless (remis à
 // zéro à froid) : suffisant pour stopper le spam naïf sans dépendance externe.
 const hits = new Map<string, number[]>();
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-    if (limiteAtteinte(hits, ip, Date.now())) {
-      return NextResponse.json({ error: "Trop de signalements, réessaie plus tard." }, { status: 429 });
-    }
-
     // 1. Authentification : signalement réservé aux membres connectés.
     const appelant = await authentifier(req, "Connexion requise");
     if (appelant instanceof NextResponse) return appelant;
     const { uid, email } = appelant;
+    // Par compte, pas par adresse : à l'église, tous les téléphones du Wi-Fi ont la même.
+    if (limiteAtteinte(hits, uid, Date.now())) {
+      return NextResponse.json({ error: "Trop de signalements, réessaie plus tard." }, { status: 429 });
+    }
 
     // 2. Validation du contenu (titre / description, limites partagées avec le form).
     const { report, kind, songSlug, songTitle } = lireCorpsReport(await req.json().catch(() => ({})));

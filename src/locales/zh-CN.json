@@ -1457,6 +1457,8 @@
       "ceQueRecoit": "{{nom}} 收到的内容",
       "envoyer_other": "发送给 {{count}} 人",
       "prevenus_other": "已通知 {{count}} 人。",
+      "nonPrevenus": "未能通知 {{noms}}：请你亲自通知。",
+      "sansReponse": "通知已发出，但连接在收到回应前中断。",
       "conflit": "服事表刚被修改，请重新加载。",
       "echec": "发送失败，请重试。",
       "jour": "{{mois}}月{{jour}}日",

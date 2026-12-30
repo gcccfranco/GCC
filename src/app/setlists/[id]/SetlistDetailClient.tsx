@@ -1783,7 +1783,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   // Notif « setlist prête » : pour toute setlist modifiable par l'utilisateur,
   // contenant au moins 4 vrais chants (hors transitions). Toutes catégories.
   const realSongCount = setlist.items.filter((i) => i.type !== "transition").length;
-  const canNotifyTeam = canEdit && !setlist.fete;
+  // Un service passé ne prévient plus personne (la route le refuse aussi).
+  const canNotifyTeam = canEdit && !setlist.fete && setlist.date >= aujourdhuiLocal();
   // Le toggle pinyin n'a de sens que si la setlist contient au moins un chant zh.
   const hasZhSong = setlist.items.some(
     (i) =>

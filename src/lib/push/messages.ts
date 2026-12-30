@@ -7,8 +7,12 @@ import type { NotifLang } from "@/types/user";
 
 type SetlistReady = { title: string; leader: string; songCount: number; category?: string };
 
-export function setlistReadyMessage(s: SetlistReady, lang: NotifLang): { title: string; body: string } {
-  const sujet = s.title || s.category || "";
+/** Titre et responsable d'une setlist, tapés à la main : coupés dans une notification. */
+const coupe = (texte: string, max: number) => (texte.length > max ? `${texte.slice(0, max - 1).trimEnd()}…` : texte);
+
+export function setlistReadyMessage(setlist: SetlistReady, lang: NotifLang): { title: string; body: string } {
+  const s = { ...setlist, leader: coupe(setlist.leader, 60) };
+  const sujet = coupe(setlist.title || setlist.category || "", 80);
   if (lang === "zh-CN") {
     return {
       title: `敬拜歌单已就绪 — ${sujet}`,

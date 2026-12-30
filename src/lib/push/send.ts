@@ -72,6 +72,29 @@ async function allSubscriptions(): Promise<SubDoc[]> {
   return out;
 }
 
+/** Un envoi abandonné après ce délai : un service qui ne répond pas n'arrête ni le cron ni une route. */
+const ENVOI_DELAI_MS = 8_000;
+
+/** Les services push des navigateurs (Chrome, Edge, Samsung : FCM ; Firefox ; Safari ; Windows). */
+const HOTES_PUSH = [/^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/, /\.push\.services\.mozilla\.com$/, /\.push\.apple\.com$/, /\.notify\.windows\.com$/];
+
+/** L'adresse d'un abonnement est-elle celle d'un service push connu, en https ? Le serveur n'appelle que celles-là. */
+export function adressePushConnue(endpoint: string): boolean {
+  try {
+    const { protocol, hostname } = new URL(endpoint);
+    return protocol === "https:" && HOTES_PUSH.some((h) => h.test(hostname));
+  } catch {
+    return false;
+  }
+}
+
+/** Le délai de web-push porte sur l'inactivité de la connexion : celui-ci borne l'envoi entier. */
+function avecDelai<T>(envoi: Promise<T>): Promise<T> {
+  let minuterie: ReturnType<typeof setTimeout>;
+  const delai = new Promise<never>((_, refuser) => { minuterie = setTimeout(() => refuser(new Error("envoi push sans réponse")), ENVOI_DELAI_MS); });
+  return Promise.race([envoi, delai]).finally(() => clearTimeout(minuterie));
+}
+
 /** Envoie `payload` à une liste d'abonnements. Supprime ceux rejetés en
  *  404/410 (désinstallés/expirés). Renvoie le nombre d'envois réussis/échoués. */
 async function dispatch(subs: SubDoc[], payload: PushPayload): Promise<{ sent: number; failed: number }> {
@@ -84,11 +107,17 @@ async function dispatch(subs: SubDoc[], payload: PushPayload): Promise<{ sent: n
   let failed = 0;
   await Promise.all(
     subs.map(async (s) => {
+      if (!adressePushConnue(s.endpoint)) {
+        failed++;
+        console.warn(`[push] abonnement ${s.id} : service push inconnu, non appelé`);
+        return;
+      }
       try {
-        await webpush.sendNotification(
+        await avecDelai(webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          body
-        );
+          body,
+          { timeout: ENVOI_DELAI_MS }
+        ));
         sent++;
       } catch (err) {
         failed++;

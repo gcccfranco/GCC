@@ -3,6 +3,7 @@ import { adminDb } from "@/lib/push/admin";
 import { authentifier } from "@/lib/api/authentifier";
 import { sendPushToUids } from "@/lib/push/send";
 import { recordNotification } from "@/lib/push/notifications";
+import { apresEnvoi } from "@/lib/push/reserver";
 import { loadNotifLangs, loadPlanningNameIndex } from "@/lib/push/recipients";
 import { changementPlanningMessage, changementPlanningParDefaut } from "@/lib/push/messages";
 import { isAdminEmail } from "@/lib/access";
@@ -159,6 +160,7 @@ export async function POST(req: NextRequest) {
   const tag = `planning-${planning.key}-${annee}-${tri}-${Date.now()}`;
 
   let prevenus = 0;
+  const echecs = new Set<string>();
   for (const [u, noms] of parUid) {
     const lang = langs.get(u) ?? "fr";
     const libelles = (lang === "zh-CN" ? zh : fr).planning.roles as Record<string, string>;
@@ -174,11 +176,14 @@ export async function POST(req: NextRequest) {
     const msg = changementPlanningMessage({ titre: titre ?? defaut.title, message: message ?? defaut.body, jours }, lang);
     try {
       await sendPushToUids([u], { ...msg, url: "/mes-services", tag });
-      await recordNotification({ ...msg, url: "/mes-services", kind: "manual", recipients: [u] });
       prevenus++;
-    } catch {
-      // Une personne injoignable ne bloque pas les autres.
+    } catch (e) {
+      // Une personne injoignable ne bloque pas les autres ; l'écran la nomme.
+      console.error("[planning/changements] envoi raté", e);
+      for (const n of noms) echecs.add(n);
+      continue;
     }
+    await apresEnvoi(() => recordNotification({ ...msg, url: "/mes-services", kind: "manual", recipients: [u] }), "planning/changements");
   }
-  return NextResponse.json({ ok: true, prevenus, sansCompte: personnes.filter((p) => !p.compte).map((p) => p.nom) });
+  return NextResponse.json({ ok: true, prevenus, echecs: [...echecs], sansCompte: personnes.filter((p) => !p.compte).map((p) => p.nom) });
 }

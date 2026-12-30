@@ -93,6 +93,23 @@ export async function marquerEnvoye(db: FirebaseFirestore.Firestore, cle: string
   });
 }
 
+/** Compte un envoi de plus sur la clé, dans une transaction : au plus `max` par fenêtre de `fenetreMs`. Faux si la limite
+ *  est atteinte (rien n'est alors compté). */
+export async function prendreQuota(
+  db: FirebaseFirestore.Firestore,
+  cle: string,
+  { max, fenetreMs }: { max: number; fenetreMs: number },
+): Promise<boolean> {
+  const ref = db.collection(COLLECTION).doc(cle);
+  return db.runTransaction(async (tx) => {
+    const maintenant = Date.now();
+    const recents = (((await tx.get(ref)).data()?.envois as number[] | undefined) ?? []).filter((t) => maintenant - t < fenetreMs);
+    if (recents.length >= max) return false;
+    tx.set(ref, { envois: [...recents, maintenant] });
+    return true;
+  });
+}
+
 /** Prend un verrou : comme `reserverEnvoi` avec reprise après `delaiMs`, en y écrivant un jeton aléatoire.
  *  Rend le jeton, ou `null` si le verrou est tenu. */
 export async function prendreVerrou(

@@ -48,9 +48,9 @@ const appeler = async (corps: Corps) => {
     const res = await fetch("/api/planning/changements", {
       method: "POST", headers: { "Content-Type": "application/json", ...(await authHeader()) }, body: JSON.stringify(corps),
     })
-    return { ok: res.ok, status: res.status, data: (await res.json().catch(() => ({}))) as { prevenus?: number } }
+    return { ok: res.ok, status: res.status, data: (await res.json().catch(() => ({}))) as { prevenus?: number; echecs?: string[] } }
   } catch {
-    return { ok: false, status: 0, data: {} as { prevenus?: number } }
+    return { ok: false, status: 0, data: {} as { prevenus?: number; echecs?: string[] } }
   }
 }
 
@@ -103,11 +103,15 @@ export function usePrevenir({ prevenir, definition, rows, speciaux, ecrites, com
       .then((r) => { if (r.ok) void relire() })
   }, [actif, prevenir, etats, etat, relire])
 
-  /** Envoie (ou, sans `noms`, ignore) les changements affichés ; relit l'état après (PG47). */
+  /** Envoie (ou, sans `noms`, ignore) les changements affichés ; relit l'état après (PG47). Sans réponse claire du
+   *  serveur (coupure, délai dépassé), l'état relu dit si la demande est passée : `sansReponse`. */
   async function agir(corps: Corps) {
     const r = await appeler({ ...base, changements, ...corps })
-    if (r.ok || r.status === 409) await relire()
-    return r
+    if (r.ok || r.status === 409) { await relire(); return { ...r, sansReponse: false } }
+    if (r.status !== 0 && r.status < 500) return { ...r, sansReponse: false }
+    const cases = (await relire())?.[prevenir?.tri ?? ""]?.cases
+    const passe = !!cases && changements.every((c) => (cases[cleDeCase(c.date, c.cle)] ?? "") === c.apres)
+    return { ...r, ok: passe, sansReponse: passe }
   }
 
   return {
@@ -148,7 +152,7 @@ export function PrevenirChangements({ prev, prevenir, definition }: { prev: Prev
   if (!prev.actif || !prevenir) return null
   return (
     <>
-      {resultat && (
+      {resultat && !ouvert && (
         <p role="status" data-testid="prevenir-resultat" className="flex items-start gap-3 rounded-lg border border-border bg-secondary px-3 py-2 text-sm text-foreground">
           <span className="min-w-0 flex-1">{resultat}</span>
           <button type="button" onClick={() => setResultat(null)} aria-label={t("common.buttons.close")} className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground">
@@ -164,7 +168,7 @@ export function PrevenirChangements({ prev, prevenir, definition }: { prev: Prev
           <p className="min-w-0 flex-1">
             {t("planning.prevenir.banniere", { count: prev.changements.length, dates: joursEnLettres(dates, t) })}
           </p>
-          <Button type="button" onClick={() => setOuvert(id)} className="rounded-full max-sm:w-full sm:order-2">
+          <Button type="button" onClick={() => { setResultat(null); setOuvert(id) }} className="rounded-full max-sm:w-full sm:order-2">
             <Send className="h-4 w-4" aria-hidden />
             {t("planning.prevenir.bouton")}
           </Button>
@@ -178,22 +182,27 @@ export function PrevenirChangements({ prev, prevenir, definition }: { prev: Prev
           prev={prev}
           prevenir={prevenir}
           definition={definition}
-          onFermer={() => setOuvert(null)}
+          erreur={resultat}
+          // Fermée pendant l'envoi : le résultat s'affichera dans la page.
+          onFermer={() => { setOuvert(null); setResultat(null) }}
           onIgnorer={() => { setOuvert(null); void nePasPrevenir() }}
-          onEnvoye={(n) => { setOuvert(null); setResultat({ id, texte: t("planning.prevenir.prevenus", { count: n }) }) }}
+          onEnvoye={(texte) => { setOuvert(null); setResultat({ id, texte }) }}
+          onEchec={(texte) => setResultat(texte ? { id, texte } : null)}
         />
       )}
     </>
   )
 }
 
-function Feuille({ prev, prevenir, definition, onFermer, onIgnorer, onEnvoye }: {
+function Feuille({ prev, prevenir, definition, erreur, onFermer, onIgnorer, onEnvoye, onEchec }: {
   prev: Prevenir
   prevenir: PrevenirProp
   definition: DefinitionGrille
+  erreur: string
   onFermer: () => void
   onIgnorer: () => void
-  onEnvoye: (n: number) => void
+  onEnvoye: (texte: string) => void
+  onEchec: (texte: string) => void
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language === "zh-CN" ? "zh-CN" : "fr"
@@ -203,7 +212,6 @@ function Feuille({ prev, prevenir, definition, onFermer, onIgnorer, onEnvoye }: 
   const [titre, setTitre] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
-  const [erreur, setErreur] = useState("")
 
   const defaut = changementPlanningParDefaut({ label: prevenir.planning.label, dates }, lang)
   const cochees = personnes.filter((p) => p.compte && !decoches.has(p.nom))
@@ -228,15 +236,22 @@ function Feuille({ prev, prevenir, definition, onFermer, onIgnorer, onEnvoye }: 
 
   async function envoyer() {
     setEnCours(true)
-    setErreur("")
+    onEchec("")
     const r = await prev.envoyer(
       cochees.map((p) => p.nom),
       titre !== null && titre.trim() && titre !== defaut.title ? titre : undefined,
       message !== null && message.trim() && message !== defaut.body ? message : undefined,
     )
     setEnCours(false)
-    if (r.ok) { compter("cmd.planning.prevenir"); onEnvoye(r.data.prevenus ?? cochees.length) }
-    else setErreur(t(r.status === 409 ? "planning.prevenir.conflit" : "planning.prevenir.echec"))
+    if (r.ok) {
+      compter("cmd.planning.prevenir")
+      const echecs = r.data.echecs ?? []
+      onEnvoye(r.sansReponse
+        ? t("planning.prevenir.sansReponse")
+        : [t("planning.prevenir.prevenus", { count: r.data.prevenus ?? cochees.length }),
+          echecs.length > 0 && t("planning.prevenir.nonPrevenus", { noms: echecs.join(t("planning.prevenir.sep")) })].filter(Boolean).join(" "))
+    }
+    else onEchec(t(r.status === 409 ? "planning.prevenir.conflit" : "planning.prevenir.echec"))
   }
 
   return (

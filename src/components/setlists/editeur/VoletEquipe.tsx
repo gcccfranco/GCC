@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listProfiles } from "@/lib/firebase/users";
-import { candidatsDeLEquipe, nomCourt, roleParDefaut, type RolePartage } from "@/lib/setlist/partage";
+import { EQUIPE_MAX, candidatsDeLEquipe, nomCourt, roleParDefaut, type RolePartage } from "@/lib/setlist/partage";
 import { TitreVolet } from "@/components/setlists/editeur/feuille";
 import type { UserProfile } from "@/types/user";
 
@@ -124,7 +124,7 @@ export function VoletEquipe({ equipe }: { equipe: EtatEquipe }) {
         profils !== null && <p className="text-sm text-muted-foreground">{t("setlists.equipe.personne")}</p>
       )}
 
-      {equipe.peutChanger && (
+      {equipe.peutChanger && equipe.editeurs.length < EQUIPE_MAX && (
         <div className="space-y-3">
           <button
             type="button"

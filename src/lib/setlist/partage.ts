@@ -7,6 +7,10 @@ import { normalizeName } from "@/lib/planning/names";
 import { rolesDeService } from "@/lib/acces/rolesDeService";
 import type { RoleEquipe } from "@/lib/setlist/equipeDuService";
 
+/** Personnes choisies par setlist, au plus : une grande équipe de service en compte une vingtaine. Même borne dans
+ *  firestore.rules (setlists/{id}). */
+export const EQUIPE_MAX = 30;
+
 export type RolePartage = "musicien" | "chanteur";
 type Partage = Pick<FSSetlist, "editeurs" | "rolesPartage" | "isPrivate">;
 

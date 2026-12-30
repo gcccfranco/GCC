@@ -49,12 +49,13 @@ export async function POST(req: NextRequest) {
     tag: `manual-${Date.now()}`,
   };
 
-  // Anti-doublon : rejette un envoi identique (même expéditeur + titre + message)
+  // Anti-doublon : rejette un envoi identique (même expéditeur + titre + message + destinataires)
   // répété dans la minute — évite double-clics et boucles. La clé est réservée AVANT
   // l'envoi (create) et rendue si l'envoi échoue ; passé la minute, elle est reprise.
   const db = adminDb();
+  const cible = targetUids?.length ? [...new Set(targetUids)].map(String).sort().join(",") : audience ?? "";
   const dupKey = createHash("sha1")
-    .update(`${uid}:${title}:${body}`)
+    .update(`${uid}:${title}:${body}:${cible}`)
     .digest("hex")
     .slice(0, 24);
   const cle = `audience-${dupKey}`;

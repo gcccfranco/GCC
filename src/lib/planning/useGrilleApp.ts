@@ -101,17 +101,22 @@ export function useGrilleApp(key: string, avecComptes: boolean, avecGroupe = fal
 
 /**
  * Lot 3 (PG36, PG47) : ce qui a été annoncé de chaque trimestre d'une année, par trimestre ; `null`
- * tant que la lecture n'est pas revenue. `relire` après un envoi ou « Ne pas prévenir ».
+ * tant que la lecture n'est pas revenue. `relire` après un envoi ou « Ne pas prévenir » ; rend l'état relu, `null`
+ * si la lecture a échoué (l'état d'avant reste).
  */
 export function useEtatsAnnonces(key: string, annee: number, actif: boolean) {
   const id = `${key}_${annee}`
   const [lu, setLu] = useState<{ id: string; etats: Record<string, EtatAnnonce> } | null>(null)
-  const relire = useCallback(async () => { setLu({ id, etats: await lireAnnonces(key, annee) }) }, [id, key, annee])
+  const relire = useCallback(async () => {
+    const etats = await lireAnnonces(key, annee)
+    if (etats) setLu({ id, etats })
+    return etats
+  }, [id, key, annee])
 
   useEffect(() => {
     if (!actif) return
     let vivant = true
-    lireAnnonces(key, annee).then((etats) => { if (vivant) setLu({ id, etats }) })
+    lireAnnonces(key, annee).then((etats) => { if (vivant && etats) setLu({ id, etats }) })
     return () => { vivant = false }
   }, [actif, id, key, annee])
 

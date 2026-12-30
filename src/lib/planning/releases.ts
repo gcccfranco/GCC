@@ -119,13 +119,14 @@ export async function getPublishedQuarters(key: string, year: number): Promise<s
 
 /**
  * Lot 3 (PG36) : ce qui a été annoncé de chaque trimestre d'une année (champ `annonces` du même
- * document), par trimestre. Absent ou illisible = aucun état.
+ * document), par trimestre. Document absent = aucun état ; illisible = `null` (l'appelant garde ce qu'il sait).
  */
-export async function lireAnnonces(key: string, year: number): Promise<Record<string, EtatAnnonce>> {
+export async function lireAnnonces(key: string, year: number): Promise<Record<string, EtatAnnonce> | null> {
   type Champs = Record<string, { stringValue?: string; mapValue?: { fields?: Champs } }>
   try {
     const res = await fetch(`${FS_DOCS}/planningReleases/${key}_${year}`, { cache: "no-store" })
-    if (!res.ok) return {}
+    if (res.status === 404) return {}
+    if (!res.ok) return null
     const raw = (await res.json()) as { fields?: { annonces?: { mapValue?: { fields?: Champs } } } }
     const out: Record<string, EtatAnnonce> = {}
     for (const [tri, v] of Object.entries(raw.fields?.annonces?.mapValue?.fields ?? {})) {
@@ -136,6 +137,6 @@ export async function lireAnnonces(key: string, year: number): Promise<Record<st
     }
     return out
   } catch {
-    return {}
+    return null
   }
 }

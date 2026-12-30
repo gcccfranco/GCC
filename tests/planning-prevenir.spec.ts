@@ -291,3 +291,43 @@ test("« Ne pas prévenir » refusé (409) : le message le dit dans la page", as
   await repondreDansLeSite(page, "Ne pas prévenir")
   await expect(page.getByTestId("prevenir-resultat")).toContainText("Le planning a changé entre-temps : recharge.")
 })
+
+const ENVOYE = {
+  published: [],
+  annonces: { T4: { cases: {
+    "2026-11-08|presidence": "Ruth K.", "2026-11-15|presidence": "Anaïs P.", "2026-11-22|musiciens": "Pasteur Lin",
+    "2026-11-29|presidence": "Léa M.", "2026-11-29|percussion": "Zoé T.",
+  }, le: "2026-11-15T10:00:00Z", par: "uid-publieur", publieLe: "2026-10-02" } },
+}
+
+test("audit 183 : les personnes que l'envoi n'a pas atteintes sont nommées", async ({ page }) => {
+  const db = await ouvrir(page, PUBLIEUR)
+  await simulerRoute(page, db, { body: { prevenus: 3, echecs: ["Hugo L."], sansCompte: [] }, apres: () => db.set("planningReleases/paix_2026", ENVOYE) })
+  await banniere(page).getByRole("button", { name: "Prévenir des changements" }).click()
+  await feuille(page).getByRole("button", { name: "Envoyer à 4 personnes" }).click()
+  await expect(page.getByTestId("prevenir-resultat")).toContainText("Prévenu : 3 personnes. L'envoi a échoué pour Hugo L. : à prévenir toi-même.")
+})
+
+test("audit 151 : la réponse se perd mais l'envoi est passé : l'écran le dit", async ({ page }) => {
+  const db = await ouvrir(page, PUBLIEUR)
+  await page.route("**/api/planning/changements", async (route) => {
+    db.set("planningReleases/paix_2026", ENVOYE)
+    await route.abort()
+  })
+  await banniere(page).getByRole("button", { name: "Prévenir des changements" }).click()
+  await feuille(page).getByRole("button", { name: "Envoyer à 4 personnes" }).click()
+  await expect(page.getByTestId("prevenir-resultat")).toContainText("L'envoi est parti, mais la connexion a coupé avant la réponse.")
+  await expect(banniere(page)).toHaveCount(0)
+})
+
+test("audit 151 : la feuille fermée pendant l'envoi, l'échec se lit dans la page", async ({ page }) => {
+  await ouvrir(page, PUBLIEUR)
+  let repondre = () => {}
+  const attente = new Promise<void>((r) => { repondre = r })
+  await page.route("**/api/planning/changements", async (route) => { await attente; await route.fulfill({ status: 403, contentType: "application/json", body: "{}" }) })
+  await banniere(page).getByRole("button", { name: "Prévenir des changements" }).click()
+  await feuille(page).getByRole("button", { name: "Envoyer à 4 personnes" }).click()
+  await feuille(page).getByRole("button", { name: "Annuler" }).click()
+  repondre()
+  await expect(page.getByTestId("prevenir-resultat")).toContainText("L'envoi n'a pas abouti. Réessaie.")
+})

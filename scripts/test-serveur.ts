@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { before, beforeEach, test } from "node:test";
 import { getApps, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import webpush from "web-push";
 
@@ -33,9 +34,14 @@ Object.assign(process.env, {
 if (!getApps().length) initializeApp({ projectId: PROJET });
 const db = getFirestore();
 
-const envois: { a: string; body: string }[] = [];
+// Le jeton d'un appelant est ici son uid : aucune vérification auprès de Firebase Auth.
+getAuth().verifyIdToken = (async (uid: string) => ({ uid, email: `${uid}@example.com` })) as unknown as ReturnType<typeof getAuth>["verifyIdToken"];
+getAuth().getUsers = (async () => ({ users: [], notFound: [] })) as unknown as ReturnType<typeof getAuth>["getUsers"];
+
+const envois: { a: string; title: string; body: string }[] = [];
 webpush.sendNotification = (async (sub: { endpoint: string }, corps: string) => {
-  envois.push({ a: sub.endpoint.split("/").pop()!, body: JSON.parse(corps).body });
+  const { title, body } = JSON.parse(corps) as { title: string; body: string };
+  envois.push({ a: sub.endpoint.split("/").pop()!, title, body });
 }) as unknown as typeof webpush.sendNotification;
 
 const vraiFetch = globalThis.fetch;
@@ -80,7 +86,7 @@ beforeEach(async () => {
   await db.doc("users/bruno").set({ planningName: "Bruno Essai" });
   await db.doc(`plannings/culte/dimanches/${J3}`).set({ date: J3, piano: "Anna Essai" });
   for (const uid of ["anna", "bruno"]) {
-    await db.doc(`pushSubscriptions/${uid}__1`).set({ uid, endpoint: `https://push.example/${uid}`, p256dh: "x", auth: "x" });
+    await db.doc(`pushSubscriptions/${uid}__1`).set({ uid, endpoint: `https://fcm.googleapis.com/fcm/send/${uid}`, p256dh: "x", auth: "x" });
   }
 });
 
@@ -145,7 +151,7 @@ test("rappels du matin : un envoi raté n'annule pas la ligne du mercredi ; le c
 });
 
 test("envoi : une fiche d'appareil dont l'id et `uid` ne sont pas du même compte n'est pas servie", async () => {
-  await db.doc("pushSubscriptions/bruno__2").set({ uid: "anna", endpoint: "https://push.example/autre", p256dh: "x", auth: "x" });
+  await db.doc("pushSubscriptions/bruno__2").set({ uid: "anna", endpoint: "https://fcm.googleapis.com/fcm/send/autre", p256dh: "x", auth: "x" });
   const { sendPushToUids } = await import("../src/lib/push/send");
   assert.equal((await sendPushToUids(["anna"], { title: "t", body: "b" })).sent, 1);
   assert.deepEqual(envois.map((e) => e.a), ["anna"]);
@@ -172,4 +178,112 @@ test("publication : deux trimestres publiés au même moment restent tous les de
   assert.deepEqual(await publies(), ["T1", "T2"]);
   assert.deepEqual(await publierTrimestre(db, { ...base, tri: "T1", publier: false }), ["T2"]);
   assert.deepEqual(await publies(), ["T2"]);
+});
+
+// ─── Routes de notification (docs/spec-corrections-audit-lot-3.md) ───
+
+/** Appelle une route POST au nom de `uid`. */
+async function poster(route: string, uid: string, corps: unknown, entetes: Record<string, string> = {}) {
+  const { NextRequest } = await import("next/server");
+  const { POST } = (await import(`../src/app/api/${route}/route`)) as { POST: (r: InstanceType<typeof NextRequest>) => Promise<Response> };
+  const res = await POST(new NextRequest(`http://localhost/api/${route}`, {
+    method: "POST", headers: { authorization: `Bearer ${uid}`, ...entetes }, body: JSON.stringify(corps),
+  }));
+  return { status: res.status, corps: (await res.json()) as Record<string, unknown> };
+}
+const QUATRE = Array.from({ length: 4 }, () => ({ type: "song" }));
+const setlistDAnna = (o: Record<string, unknown> = {}) =>
+  ({ title: "Culte", leader: "Anna", category: "Culte Francophone", date: J3, ownerId: "anna", isPrivate: true, editeurs: ["bruno"], items: QUATRE, ...o });
+
+test("setlist prête : l'équipe choisie est prévenue une fois", async () => {
+  await db.doc("setlists/s1").set(setlistDAnna());
+  assert.equal((await poster("push/notify-setlist", "anna", { setlistId: "s1", auto: true })).status, 200);
+  assert.deepEqual(envois.map((e) => e.a), ["bruno"]);
+  assert.equal((await poster("push/notify-setlist", "anna", { setlistId: "s1", auto: true })).corps.skipped, "already-sent");
+});
+
+test("setlist prête : il faut un profil", async () => {
+  await db.doc("setlists/s1").set(setlistDAnna({ ownerId: "sansprofil" }));
+  assert.equal((await poster("push/notify-setlist", "sansprofil", { setlistId: "s1" })).status, 403);
+  assert.deepEqual(envois, []);
+});
+
+test("setlist prête : une équipe choisie de plus de 30 personnes n'est pas prévenue", async () => {
+  await db.doc("setlists/s1").set(setlistDAnna({ editeurs: ["bruno", ...Array.from({ length: 30 }, (_, i) => `u${i}`)] }));
+  assert.equal((await poster("push/notify-setlist", "anna", { setlistId: "s1" })).status, 400);
+  assert.equal((await poster("push/notify-setlist", "anna", { setlistId: "s1", auto: true })).corps.skipped, "team-too-large");
+  assert.deepEqual(envois, []);
+});
+
+test("setlist prête : titre et responsable coupés", async () => {
+  await db.doc("setlists/s1").set(setlistDAnna({ title: "T".repeat(500), leader: "R".repeat(500) }));
+  await poster("push/notify-setlist", "anna", { setlistId: "s1" });
+  assert.equal(envois.length, 1);
+  assert.ok(envois[0].title.length <= 100, envois[0].title);
+  assert.ok(envois[0].body.length <= 120, envois[0].body);
+});
+
+test("setlist prête : dix envois par heure et par personne au plus", async () => {
+  for (let i = 0; i < 11; i++) await db.doc(`setlists/q${i}`).set(setlistDAnna());
+  const statuts = [];
+  for (let i = 0; i < 11; i++) statuts.push((await poster("push/notify-setlist", "anna", { setlistId: `q${i}` })).status);
+  assert.deepEqual(statuts, [...Array(10).fill(200), 429]);
+  assert.equal(envois.length, 10);
+});
+
+test("setlist prête : une date passée ne prévient personne", async () => {
+  await db.doc("setlists/s1").set(setlistDAnna({ date: "2027-01-12" }));
+  assert.equal((await poster("push/notify-setlist", "anna", { setlistId: "s1", auto: true })).corps.skipped, "past");
+  assert.equal((await poster("push/notify-setlist", "anna", { setlistId: "s1" })).status, 400);
+  await db.doc("setlists/s2").set(setlistDAnna({ date: AUJOURDHUI }));
+  assert.equal((await poster("push/notify-setlist", "anna", { setlistId: "s2" })).status, 200);
+  assert.deepEqual(envois.map((e) => e.a), ["bruno"]);
+});
+
+test("envoi : seules les adresses des services push connus sont appelées, et un envoi muet s'arrête", async () => {
+  const { sendPushToUids, adressePushConnue } = await import("../src/lib/push/send");
+  for (const u of ["https://fcm.googleapis.com/x", "https://updates.push.services.mozilla.com/x", "https://web.push.apple.com/x", "https://db5p.notify.windows.com/x"]) assert.ok(adressePushConnue(u), u);
+  for (const u of ["https://exemple.org/x", "http://fcm.googleapis.com/x", "https://fcm.googleapis.com.exemple.org/x", "pas une adresse"]) assert.ok(!adressePushConnue(u), u);
+  await db.doc("pushSubscriptions/anna__2").set({ uid: "anna", endpoint: "https://exemple.org/anna2", p256dh: "x", auth: "x" });
+  const r = await sendPushToUids(["anna"], { title: "t", body: "b" });
+  assert.deepEqual([r.sent, r.failed], [1, 1]);
+  assert.deepEqual(envois.map((e) => e.a), ["anna"]);
+});
+
+test("notification manuelle : le même texte part à d'autres personnes, pas deux fois aux mêmes", async () => {
+  await db.doc("users/anna").set({ planningName: "Anna Essai", responsabilites: ["orga"] });
+  const envoyer = async (...uids: string[]) => (await poster("push/notify-audience", "anna", { uids, title: "Changement", body: "Voir le planning" })).status;
+  assert.equal(await envoyer("bruno"), 200);
+  assert.equal(await envoyer("bruno"), 429);
+  assert.equal(await envoyer("anna"), 200);
+  assert.equal(await envoyer("anna", "bruno"), 200);
+  assert.equal(await envoyer("bruno", "anna"), 429);
+});
+
+test("signalement : la limite se compte par compte, pas par adresse", async () => {
+  const signaler = async (uid: string) => (await poster("report", uid, { title: "Un accord", description: "Mesure 3", kind: "site" }, { "x-forwarded-for": "10.0.0.1" })).status;
+  for (let i = 0; i < 5; i++) assert.equal(await signaler("anna"), 200);
+  assert.equal(await signaler("anna"), 429);
+  assert.equal(await signaler("bruno"), 200);
+});
+
+test("prévenir des changements : une personne dont l'envoi rate est nommée", async () => {
+  await db.doc("users/anna").set({ planningName: "Anna Essai", responsabilites: ["planning:culte"] });
+  const dimanche = "2027-01-17";
+  await db.doc(`plannings/culte/dimanches/${dimanche}`).set({ date: dimanche, piano: "Bruno Essai" });
+  await db.doc("planningReleases/culte_2027").set({ published: ["T1"], annonces: { T1: { cases: { [`${dimanche}|piano`]: "Anna Essai" } } } });
+  const reparer = casser("pushSubscriptions", 1);
+  let r;
+  try {
+    r = await poster("planning/changements", "anna", {
+      action: "envoyer", key: "culte", annee: 2027, tri: "T1", noms: ["Anna Essai", "Bruno Essai"],
+      changements: [{ date: dimanche, cle: "piano", avant: "Anna Essai", apres: "Bruno Essai" }],
+    });
+  } finally {
+    reparer();
+  }
+  assert.equal(r.status, 200, JSON.stringify(r.corps));
+  assert.equal(r.corps.prevenus, 1);
+  assert.equal((r.corps.echecs as string[]).length, 1);
+  assert.equal(envois.length, 1);
 });

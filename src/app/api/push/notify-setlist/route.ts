@@ -7,11 +7,12 @@ import { setlistReadyMessage } from "@/lib/push/messages";
 import { loadPlanningData, servantsForDate, normalizeName } from "@/lib/planning/names";
 import { FieldValue } from "firebase-admin/firestore";
 import { isAdminEmail, categoryLevel, creatableCategories } from "@/lib/access";
-import { aPrevenir, horodatageEnvoi, peutPrevenirEquipe } from "@/lib/setlist/partage";
+import { EQUIPE_MAX, aPrevenir, horodatageEnvoi, peutPrevenirEquipe } from "@/lib/setlist/partage";
+import { jourDeParis } from "@/lib/evenements/bascule";
 import type { ServiceRole, UserProfile } from "@/types/user";
 import type { ProfilOrganigramme } from "@/lib/acces/organigramme";
 import { BACK_OFFICE } from "@/lib/backOffice";
-import { prendreVerrou, rendreVerrou, reponseEnvoiEnCours } from "@/lib/push/reserver";
+import { prendreQuota, prendreVerrou, rendreVerrou, reponseEnvoiEnCours } from "@/lib/push/reserver";
 import { lireCorpsNotifySetlist } from "@/lib/push/bornes";
 import { errorResponse } from "@/lib/evenements/serveur";
 
@@ -30,6 +31,8 @@ export const maxDuration = 60;
 const MIN_SONGS = 4;
 const RESEND_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 const VERROU_MS = 2 * 60 * 1000;
+/** Envois « Setlist prête » d'une même personne, toutes setlists confondues. */
+const QUOTA = { max: 10, fenetreMs: 60 * 60 * 1000 };
 // Rôles destinataires : exécutants hors présidence (auteur/leader) et hors
 // orateur/traduction (serviceRole null dans servantsForDate).
 const TEAM_ROLES: ServiceRole[] = ["chanteur", "musicien", "regie"];
@@ -87,6 +90,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Cette setlist est privée." }, { status: 400 });
   }
 
+  if (equipeChoisie.length > EQUIPE_MAX) {
+    if (auto) return NextResponse.json({ ok: true, skipped: "team-too-large" });
+    return NextResponse.json({ error: `L'équipe d'une setlist compte ${EQUIPE_MAX} personnes au plus.` }, { status: 400 });
+  }
+
+  // Un service passé n'a plus personne à prévenir.
+  if ((sl.date ?? "").slice(0, 10) < jourDeParis()) {
+    if (auto) return NextResponse.json({ ok: true, skipped: "past" });
+    return NextResponse.json({ error: "La date de cette setlist est passée." }, { status: 400 });
+  }
+
   // 3. Au moins 4 vrais chants (les transitions ne comptent pas)
   const songCount = (sl.items ?? []).filter((i) => i?.type !== "transition").length;
   if (songCount < MIN_SONGS) {
@@ -103,10 +117,11 @@ export async function POST(req: NextRequest) {
   const isAdmin = isAdminEmail(email);
   const isOwner = sl.ownerId === uid;
   let isPerformer = false;
+  const me = (await db.collection("users").doc(uid).get()).data() as
+    | ({ serviceRoles?: Record<string, ServiceRole[]> } & ProfilOrganigramme)
+    | undefined;
+  if (!isAdmin && !me) return NextResponse.json({ error: "Action non autorisée" }, { status: 403 });
   if (!sl.isPrivate && !isAdmin && !isOwner && !equipeChoisie.includes(uid)) {
-    const me = (await db.collection("users").doc(uid).get()).data() as
-      | ({ serviceRoles?: Record<string, ServiceRole[]> } & ProfilOrganigramme)
-      | undefined;
     if (BACK_OFFICE) {
       // Lot AO (A4) : exécutant = la catégorie fait partie de celles où l'organigramme lui laisse CRÉER (lieux de
       // Louange, groupe, classes de l'EDD) ; la régie seule en lecture reste exclue. Plus de `serviceRoles`.
@@ -181,6 +196,12 @@ export async function POST(req: NextRequest) {
       { planning: uids, prevenus, planningDejaPrevenu, auto: !!auto },
     );
     const prefUids = await filterUidsByNotifPref(destinataires, "setlists");
+
+    // Limite par personne, comptée seulement quand quelqu'un est à prévenir.
+    if (prefUids.length && !(await prendreQuota(db, `quota-setlist-${uid}`, QUOTA))) {
+      if (auto) return NextResponse.json({ ok: true, skipped: "quota" });
+      return NextResponse.json({ error: "Trop de notifications envoyées, réessaie dans une heure." }, { status: 429 });
+    }
 
     // 7. Envoi, une fournée par langue (lot 8) : chacun lit le message dans la
     // sienne. Resté en français seul jusqu'au 19/09/2026.

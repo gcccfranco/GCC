@@ -1466,6 +1466,8 @@
       "envoyer_other": "Envoyer à {{count}} personnes",
       "prevenus_one": "Prévenu : {{count}} personne.",
       "prevenus_other": "Prévenu : {{count}} personnes.",
+      "nonPrevenus": "L'envoi a échoué pour {{noms}} : à prévenir toi-même.",
+      "sansReponse": "L'envoi est parti, mais la connexion a coupé avant la réponse.",
       "conflit": "Le planning a changé entre-temps : recharge.",
       "echec": "L'envoi n'a pas abouti. Réessaie.",
       "jour": "le {{jour}}/{{mois}}",
