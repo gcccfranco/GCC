@@ -19,6 +19,7 @@ import { Pilules } from "@/components/layout/Onglets";
 import { FeuilleOuPanneau } from "@/components/stats/FeuilleOuPanneau";
 import type { FSSetlist } from "@/types/setList";
 import type { SongIndexEntry } from "@/types/song";
+import { jourDeParis } from "@/lib/evenements/bascule";
 import { compter } from "@/lib/usage";
 
 type ChoixPeriode = "3" | "12" | "debut";
@@ -33,7 +34,7 @@ export function StatistiquesDuChant({ slug }: { slug: string }) {
   const { user, loading } = useAuth();
   const connecte = !loading && canVoirStatistiques(user);
   // Même « aujourd'hui » que la page Statistiques.
-  const aujourdhui = useMemo(() => new Date().toISOString().split("T")[0], []);
+  const aujourdhui = useMemo(() => jourDeParis(), []);
   const [lecture, setLecture] = useState<Lecture | null>(null);
   const [ouvert, setOuvert] = useState(false);
   const [periode, setPeriode] = useState<ChoixPeriode>("debut");

@@ -5,31 +5,20 @@ import { authentifier } from "@/lib/api/authentifier";
 import { adminUids } from "@/lib/push/recipients";
 import { sendPushToUids } from "@/lib/push/send";
 import { BACK_OFFICE } from "@/lib/backOffice";
+import { limiteAtteinte } from "@/lib/evenements/limiteAdresse";
 import { cheminDeLaPage, lireCorpsReport } from "@/lib/push/bornes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Rate limit en mémoire : 5 signalements / 10 min par IP. Par instance
-// serverless (remis à zéro à froid) — suffisant pour stopper le spam naïf
-// sans dépendance externe.
-const WINDOW_MS = 10 * 60 * 1000;
-const MAX_PER_WINDOW = 5;
+// 5 signalements par 10 min et par adresse (`limiteAtteinte`, en mémoire). Par instance serverless (remis à
+// zéro à froid) : suffisant pour stopper le spam naïf sans dépendance externe.
 const hits = new Map<string, number[]>();
-
-function rateLimited(ip: string): boolean {
-  if (hits.size > 1000) hits.clear();
-  const now = Date.now();
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
-  recent.push(now);
-  hits.set(ip, recent);
-  return recent.length > MAX_PER_WINDOW;
-}
 
 export async function POST(req: NextRequest) {
   try {
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-    if (rateLimited(ip)) {
+    if (limiteAtteinte(hits, ip, Date.now())) {
       return NextResponse.json({ error: "Trop de signalements, réessaie plus tard." }, { status: 429 });
     }
 

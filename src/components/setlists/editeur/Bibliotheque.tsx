@@ -19,6 +19,7 @@ import type { SongIndexEntry, Theme } from "@/types/song";
 import { TitreVolet, useFeuille } from "@/components/setlists/editeur/feuille";
 import { PastilleSection, dessinSection } from "@/components/setlists/editeur/Reglages";
 import { lienPartition } from "@/components/setlists/editeur/Volets";
+import { jourDeParis } from "@/lib/evenements/bascule";
 import { Segment } from "@/components/ui/segment";
 import { BASCULE_ACTIVE } from "@/components/ui/bascule";
 import themesJson from "../../../../content/themes.json";
@@ -203,7 +204,7 @@ export function Bibliotheque({
   const [setlists, setSetlists] = useState<FSSetlist[] | null>(null);
   const [moinsJoues, setMoinsJoues] = useState(false);
   // « Aujourd'hui » comme la page Statistiques.
-  const aujourdhui = useMemo(() => new Date().toISOString().split("T")[0], []);
+  const aujourdhui = useMemo(() => jourDeParis(), []);
 
   // Lecture partagée (5 min) ; hors ligne ou en erreur : liste vide, aucune statistique.
   useEffect(() => {

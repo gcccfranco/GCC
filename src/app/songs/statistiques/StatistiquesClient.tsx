@@ -35,6 +35,7 @@ import { useFonduLateral } from "@/hooks/useFonduLateral";
 import { Button } from "@/components/ui/button";
 import { KeyPill } from "@/components/ui/key-pill";
 import type { SongIndexEntry } from "@/types/song";
+import { jourDeParis } from "@/lib/evenements/bascule";
 import { chargerIndexChants } from "@/hooks/useSongsIndex";
 import { cn } from "@/lib/utils";
 
@@ -142,7 +143,7 @@ function StatistiquesContenu() {
   const { user, loading } = useAuth();
   const peutFiltrerPresidence = canFiltrerPresidence(user);
   // Même « aujourd'hui » que les Archives de l'onglet Setlists (Q3).
-  const aujourdhui = useMemo(() => new Date().toISOString().split("T")[0], []);
+  const aujourdhui = useMemo(() => jourDeParis(), []);
   // L'adresse d'abord (le retour depuis un chant retrouve l'écran), puis on la tient à jour.
   // La page n'est rendue qu'au navigateur (elle attend le compte) : `window` est là.
   const [etat, setEtat] = useState<Etat>(() =>

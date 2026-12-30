@@ -20,6 +20,7 @@ import { Initiales } from "./Initiales";
 import { LignePlaces, Pastille } from "./CarteRole";
 import { Panneau } from "./Panneau";
 import { styleTexteService } from "@/lib/couleurSombre"
+import { jourDeParis } from "@/lib/evenements/bascule"
 
 /** Les trois prochains dimanches écrits dans la grille du groupe, avec la case de la colonne. */
 function useProchains(groupeId: string, colonne: string | null): { date: string; nom: string }[] {
@@ -30,7 +31,7 @@ function useProchains(groupeId: string, colonne: string | null): { date: string;
     const col = def?.colonnes.find((c) => c.cle === colonne);
     if (!planning || !col) return;
     let vivant = true;
-    const aujourdhui = new Date().toISOString().slice(0, 10);
+    const aujourdhui = jourDeParis();
     fetchGrille(planning).then((rows) => {
       if (vivant) setLignes(rows.filter((r) => r[0] >= aujourdhui).slice(0, 3).map((r) => ({ date: r[0], nom: r[col.index] ?? "" })));
     }).catch(() => { /* rien à montrer : la fiche garde son lien vers le planning */ });

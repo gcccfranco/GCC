@@ -54,6 +54,7 @@ import { clesDeMesServices, estDeMesServices, trierSetlists } from "@/lib/setlis
 import { EcranConnexionRequise, EcranProfilIllisible, EcranProfilRequis } from "./_components/EcransAccesListe";
 import { SectionCorbeille } from "./_components/SectionCorbeille";
 import { ConfirmationSuppressionGroupee, ConfirmationSuppressionDefinitive } from "./_components/ConfirmationsSuppression";
+import { jourDeParis } from "@/lib/evenements/bascule";
 import { compter } from "@/lib/usage";
 
 /** Date du jour en heure locale (pas UTC : décalée autour de minuit), comme l'accueil. */
@@ -102,7 +103,7 @@ export default function SetlistsPage() {
       .catch(() => {});
   }, [avecChants]);
 
-  const todayStr = useMemo(() => new Date().toISOString().split("T")[0], []);
+  const todayStr = useMemo(() => jourDeParis(), []);
 
   useEffect(() => {
     loadPlanningData().then(setPlanning);

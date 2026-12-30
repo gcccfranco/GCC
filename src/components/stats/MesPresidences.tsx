@@ -17,6 +17,7 @@ import {
 import { chargerIndexChants } from "@/hooks/useSongsIndex";
 import { Pilules } from "@/components/layout/Onglets";
 import { FeuilleOuPanneau } from "@/components/stats/FeuilleOuPanneau";
+import { jourDeParis } from "@/lib/evenements/bascule";
 import type { FSSetlist } from "@/types/setList";
 import type { UserProfile } from "@/types/user";
 import type { SongIndexEntry } from "@/types/song";
@@ -34,7 +35,7 @@ export function MesPresidences({ profile }: { profile: Pick<UserProfile, "planni
   const nomPresidence = profile ? nomDePresidence(profile) : "";
   const connecte = !loading && !!user && canVoirStatsPersonne(user, user.uid) && nomPresidence !== "";
   // Même « aujourd'hui » que la page Statistiques.
-  const aujourdhui = useMemo(() => new Date().toISOString().split("T")[0], []);
+  const aujourdhui = useMemo(() => jourDeParis(), []);
   const [lecture, setLecture] = useState<Lecture | null>(null);
   const [ouvert, setOuvert] = useState(false);
   const [periode, setPeriode] = useState<ChoixPeriode>("debut");
