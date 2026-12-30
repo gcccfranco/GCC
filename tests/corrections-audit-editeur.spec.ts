@@ -133,11 +133,44 @@ test("n° 8 : quitter par un lien pendant « Publier » garde la setlist", async
   await expect.poll(() => retenue).toBe(true);
   // Un lien de la page : navigation dans l'app, l'éditeur se démonte.
   await page.locator('a[href="/setlists"]:visible, a[href="/setlists/"]:visible').first().click();
-  await expect(page.getByLabel("Titre")).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByLabel("Titre", { exact: true })).toHaveCount(0, { timeout: 20_000 });
   await page.waitForTimeout(500);
   lacher();
   await expect.poll(() => db.doc(chemin)?.isDraft, { timeout: 10_000 }).toBe(false);
   expect(setlistsEcrites(db).filter((w) => w.method === "DELETE")).toEqual([]);
+});
+
+test.describe("n° 9 : « Terminé » quand le changement n'est pas enregistré", () => {
+  const surLEditeur = (page: Page) => new URL(page.url()).pathname.replace(/\/$/, "") === `/${DOC}/edit`;
+
+  test("titre vidé : la page reste, elle dit pourquoi ; le titre remis, « Terminé » enregistre et part", async ({ page }) => {
+    const db = await ouvrir(page, setlist(BASE));
+    await page.getByLabel("Titre").fill("");
+    await page.getByRole("button", { name: "Terminé" }).click();
+    await expect(page.getByText("Pas enregistré : le titre est obligatoire.")).toBeVisible();
+    await page.waitForTimeout(1_500);
+    expect(surLEditeur(page)).toBe(true);
+    await page.getByLabel("Titre").fill("Culte corrigé");
+    await page.getByRole("button", { name: "Terminé" }).click();
+    await page.waitForURL((u) => u.pathname.replace(/\/$/, "") === `/${DOC}`);
+    expect(db.doc(DOC)?.title).toBe("Culte corrigé");
+  });
+
+  test("écriture refusée : la page reste avec la saisie ; réseau rendu, « Terminé » part", async ({ page }) => {
+    const db = await ouvrir(page, setlist(BASE));
+    let panne = true;
+    await page.route(new RegExp(`documents/setlists/${ID}(\\?|$)`), (r) => (panne && r.request().method() === "PATCH" ? r.fulfill({ status: 503, json: { error: { code: 503 } } }) : r.fallback()));
+    await champNotes(page).fill("Thème : la grâce");
+    await page.getByRole("button", { name: "Terminé" }).click();
+    await expect(page.locator("[role=status] .text-destructive").first()).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(1_500);
+    expect(surLEditeur(page)).toBe(true);
+    await expect(champNotes(page)).toHaveValue("Thème : la grâce");
+    panne = false;
+    await page.getByRole("button", { name: "Terminé" }).click();
+    await page.waitForURL((u) => u.pathname.replace(/\/$/, "") === `/${DOC}`);
+    expect(db.doc(DOC)?.notes).toBe("Thème : la grâce");
+  });
 });
 
 test.describe("n° 80 : « Modifier » quand la lecture échoue", () => {

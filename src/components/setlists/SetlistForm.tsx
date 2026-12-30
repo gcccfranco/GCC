@@ -415,20 +415,22 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
   const uid = user?.uid;
 
   // Les enregistrements se suivent : un envoi plus ancien ne peut pas arriver après un plus récent.
-  const saveChainRef = useRef<Promise<void>>(Promise.resolve());
+  const saveChainRef = useRef<Promise<boolean>>(Promise.resolve(true));
 
-  /** Envoie ce qui a changé depuis le dernier enregistrement (modification seulement). */
+  /** Envoie ce qui a changé depuis le dernier enregistrement (modification seulement). Rend faux si un changement n'est
+   *  pas enregistré : champ manquant, choix à faire, écriture refusée. */
   const saveEdit = useCallback(() => {
     saveChainRef.current = saveChainRef.current.then(async () => {
       const { json, valid, payload: next } = latestRef.current;
-      if (!isEdit || !setlistId || abandonRef.current || json === savedJsonRef.current) return;
+      if (!isEdit || !setlistId || abandonRef.current || json === savedJsonRef.current) return true;
       const enregistre = JSON.parse(savedJsonRef.current) as Champs;
       /** La saisie reste à l'écran, et sur l'appareil si la page se ferme. */
       const attendre = () => {
         if (uid) garderSaisie(uid, setlistId, { saisie: next, enregistre, connu: connuRef.current });
       };
-      if (conflitRef.current) { attendre(); return; }
-      if (!valid) return;
+      if (conflitRef.current) { attendre(); return false; }
+      if (!valid) return false;
+      let ecrit = false;
       setAutoSaving(true);
       try {
         const envoi: Champs = { ...champsChanges(next, enregistre), isDraft: false };
@@ -441,7 +443,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
             conflitRef.current = true;
             setConflit(true);
             attendre();
-            return;
+            return false;
           }
           if (formes.length) {
             // Des chants ajoutés à la fin par quelqu'un d'autre : à la suite des miens.
@@ -467,6 +469,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
         if (uid) oublierSaisie(uid, setlistId);
         savedJsonRef.current = ajoutes.length ? JSON.stringify({ ...next, items: envoi.items }) : json;
         savedOnceRef.current = true;
+        ecrit = true;
         setLastSaved(new Date());
         setAutoSaveError(false);
         const author = historyAuthor(profileRef.current);
@@ -487,6 +490,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
       } finally {
         setAutoSaving(false);
       }
+      return ecrit;
     });
     return saveChainRef.current;
   }, [isEdit, setlistId, uid]);
@@ -532,8 +536,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
   }, [isEdit, saveEdit, setlistId, estFete]);
 
   async function finishEdit() {
-    await saveEdit();
-    if (conflitRef.current) return; // le choix d'abord : le bandeau est au-dessus du bouton
+    if (!(await saveEdit())) return; // la barre du bas dit pourquoi ; un choix à faire, le bandeau au-dessus du bouton
     router.push(contexteFete?.depuisFete ? `/evenements/scene/${contexteFete.fete}` : `/setlists/${setlistId}`);
   }
 
