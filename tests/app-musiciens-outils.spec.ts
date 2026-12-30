@@ -44,13 +44,31 @@ test.describe("app Musiciens : Outils", () => {
     await expect(page.locator('[data-popover-ilot="metronome"] [data-onglet-metronome="diapason"]')).toHaveAttribute("aria-selected", "true");
   });
 
-  // D2 (docs/spec-corrections-app-installee.md, famille 12) : « 9 copiées » ne disait pas quoi.
-  test("Hors-ligne dit combien de setlists sont copiées", async ({ page }) => {
-    await ouvrirApp(page, PIANISTE, docs, `/musiciens/setlists/${ID}?chant=1`);
-    await ouvrirOutils(page);
-    await outils(page).locator('[data-outil="horsLigne"]').click();
-    await expect(outils(page).locator('[data-outil="horsLigne"]')).toContainText(/\d+ setlists? copiées?/, { timeout: 30_000 });
-  });
+  // D2 (docs/spec-corrections-app-installee.md, famille 12) : « 9 copiées » ne disait pas quoi. Audit du 30/12/2026,
+  // n° 55 : le succès s'affichait avant tout téléchargement. Le service worker est simulé (il ne garde rien en local).
+  for (const echecs of [0, 1]) {
+    test(`Hors-ligne attend la fin de la copie, puis dit ${echecs ? "qu'elle est incomplète" : "combien de setlists sont copiées"}`, async ({ page }) => {
+      await page.addInitScript(() => {
+        const w = window as unknown as { __ports: MessagePort[] };
+        w.__ports = [];
+        Object.defineProperty(navigator.serviceWorker, "controller", {
+          get: () => ({ postMessage: (_m: unknown, ports?: MessagePort[]) => { if (ports?.[0]) w.__ports.push(ports[0]); } }),
+        });
+      });
+      await ouvrirApp(page, PIANISTE, docs, `/musiciens/setlists/${ID}?chant=1`);
+      await ouvrirOutils(page);
+      const bouton = outils(page).locator('[data-outil="horsLigne"]');
+      await bouton.click();
+      const ports = () => page.evaluate(() => (window as unknown as { __ports: MessagePort[] }).__ports.length);
+      await expect.poll(ports, { timeout: 30_000 }).toBe(1);
+      const repondre = (m: object) => page.evaluate((x) => (window as unknown as { __ports: MessagePort[] }).__ports[0].postMessage(x), m);
+      await repondre({ faits: 1, echecs: 0, total: 2 });
+      await expect(bouton).toContainText("…");
+      await expect(bouton).not.toContainText(/copiée/);
+      await repondre({ faits: 2 - echecs, echecs, total: 2 });
+      await expect(bouton).toContainText(echecs ? "Copie incomplète, réessaie" : "1 setlist copiée");
+    });
+  }
 
   test("accès filtrés : un batteur n'a que les Accords", async ({ page }) => {
     await ouvrirApp(page, BATTEUR, docs, `/musiciens/setlists/${ID}?chant=1`);

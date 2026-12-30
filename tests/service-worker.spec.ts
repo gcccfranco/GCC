@@ -106,9 +106,9 @@ test("sw.js : il se parse, et le test d'hôte local reconnaît les adresses priv
   }
 });
 
-test("sw.js : le cache est v6 ; la page hors ligne et le logo sont précachés", async ({ request }) => {
+test("sw.js : le cache est v7 ; la page hors ligne et le logo sont précachés", async ({ request }) => {
   const texte = await (await request.get("/sw.js")).text();
-  expect(texte).toContain('const CACHE = "gcc-louange-v6"');
+  expect(texte).toContain('const CACHE = "gcc-louange-v7"');
   expect(texte).toMatch(/PRECACHE = \[[^\]]*"\/hors-ligne\.html"|HORS_LIGNE\]/);
   expect(texte).toMatch(/PRECACHE = \[[^\]]*"\/logo\.png"/);
 });
@@ -125,7 +125,7 @@ const rep = (id: string, type = "application/octet-stream", corps = "", status =
   clone() { return this; }, text: async () => corps,
 });
 
-function monterSw(reseau: (url: string) => Rep | null) {
+function monterSw(reseau: (url: string) => Rep | null | Promise<Rep | null>, pageActuelle = "/ailleurs/") {
   /** url (sans l'origine) → réponse, dans l'ordre d'insertion. */
   const magasin = new Map<string, Rep>();
   const normal = (r: string | { url: string }, ignoreSearch = false) => {
@@ -151,15 +151,17 @@ function monterSw(reseau: (url: string) => Rep | null) {
       location: { hostname: "louange.example.org", origin: ORIGINE },
       addEventListener: (t: string, f: (e: unknown) => void) => { gestionnaires[t] = f; },
       skipWaiting: () => {},
+      clients: { get: async () => ({ url: ORIGINE + pageActuelle }) },
     },
     caches: { open: async () => cache, match: cache.match, keys: async () => [], delete: async () => true },
     fetch: async (r: string | { url: string }) => {
-      const res = reseau(normal(r).slice(ORIGINE.length));
+      const res = await reseau(normal(r).slice(ORIGINE.length));
       if (!res) throw new TypeError("réseau coupé");
       return res;
     },
-    URL, setTimeout, clearTimeout,
-    Response: class { status: number; constructor(_corps: unknown, init?: { status?: number }) { this.status = init?.status ?? 200; } },
+    // La course de 3 s dure ici 60 ms.
+    URL, clearTimeout, setTimeout: (f: () => void, ms: number) => setTimeout(f, ms / 50),
+    Response: class { static error() { return rep("erreur", "", "", 599); } status: number; constructor(_corps: unknown, init?: { status?: number }) { this.status = init?.status ?? 200; } },
   });
   const attendre = async (attentes: Promise<unknown>[]) => {
     await Promise.all(attentes);
@@ -169,11 +171,12 @@ function monterSw(reseau: (url: string) => Rep | null) {
     magasin,
     chemins: () => [...magasin.keys()].map((k) => k.slice(ORIGINE.length)),
     cache,
-    async requete(chemin: string, mode: string = "no-cors") {
+    async requete(chemin: string, mode: string = "no-cors", enTetes: Record<string, string> = {}) {
       let reponse: Promise<Rep> | undefined;
       const attentes: Promise<unknown>[] = [];
       gestionnaires.fetch({
-        request: { method: "GET", url: ORIGINE + chemin, mode },
+        clientId: "c1",
+        request: { method: "GET", url: ORIGINE + chemin, mode, headers: new Headers(enTetes) },
         respondWith: (p: Promise<Rep>) => { reponse = p; },
         waitUntil: (p: Promise<unknown>) => { attentes.push(p); },
       });
@@ -181,10 +184,21 @@ function monterSw(reseau: (url: string) => Rep | null) {
       await attendre(attentes);
       return res;
     },
+    /** La réponse seule, sans attendre le travail de fond. */
+    async reponse(chemin: string, mode: string, enTetes: Record<string, string> = {}) {
+      let reponse: Promise<Rep> | undefined;
+      gestionnaires.fetch({
+        clientId: "c1", waitUntil: () => {}, respondWith: (p: Promise<Rep>) => { reponse = p; },
+        request: { method: "GET", url: ORIGINE + chemin, mode, headers: new Headers(enTetes) },
+      });
+      return reponse;
+    },
     async precache(urls: string[]) {
       const attentes: Promise<unknown>[] = [];
-      gestionnaires.message({ data: { type: "precache", urls }, waitUntil: (p: Promise<unknown>) => { attentes.push(p); } });
+      const comptes: { faits: number; echecs: number; total: number }[] = [];
+      gestionnaires.message({ data: { type: "precache", urls }, ports: [{ postMessage: (m: (typeof comptes)[number]) => comptes.push(m) }], waitUntil: (p: Promise<unknown>) => { attentes.push(p); } });
       await attendre(attentes);
+      return { ...comptes.at(-1)! };
     },
   };
 }
@@ -202,7 +216,7 @@ test("sw.js, precache : la page d'une setlist, la liste et les scans sont gardé
     "/setlists/../admin/", "/jianpu/../secret", "/admin/", "/_next/static/x.js",
   ]);
   expect(sw.chemins()).toEqual([
-    "/setlists/s1/", "/_next/static/chunks/page-aaa.js", "/_next/static/css/b.css",
+    "/_next/static/chunks/page-aaa.js", "/_next/static/css/b.css", "/setlists/s1/",
     "/setlists/",
     "/jianpu/index.json", "/jianpu/chords.json", "/jianpu/cadrage.json", scan,
   ]);
@@ -216,7 +230,7 @@ test("sw.js, precache : les pages de l'app Musiciens (accueil et setlist) sont g
     ? rep(`${chemin}@${version}`, "text/html; charset=utf-8", `<script src="/_next/static/chunks/app-${version}.js"></script>`)
     : rep(chemin)));
   await sw.precache(["/musiciens/setlists/s1/", "/musiciens/", "/musiciens/../admin/"]);
-  expect(sw.chemins()).toEqual(["/musiciens/setlists/s1/", "/_next/static/chunks/app-aaa.js", "/musiciens/"]);
+  expect(sw.chemins()).toEqual(["/_next/static/chunks/app-aaa.js", "/musiciens/setlists/s1/", "/musiciens/"]);
   // Nouveau déploiement : la page est relue, ses nouveaux fichiers gardés.
   version = "bbb";
   await sw.precache(["/musiciens/"]);
@@ -302,13 +316,110 @@ test("sw.js, LRU : une entrée relue passe en fin d'ordre et survit au plafond d
   expect(static_.at(-1)).toBe("/_next/static/chunks/neuf.js");
 });
 
-test("sw.js, LRU : un scan relu sans réseau passe en fin d'ordre", async () => {
+test("sw.js, LRU : un scan relu sans réseau, près du plafond, passe en fin d'ordre", async () => {
   const sw = monterSw(() => null);
-  await sw.cache.put("/jianpu/a.webp", rep("a"));
-  await sw.cache.put("/jianpu/b.webp", rep("b"));
-  await sw.cache.put("/jianpu/c.webp", rep("c"));
-  expect((await sw.requete("/jianpu/a.webp"))?.id).toBe("a");
-  expect(sw.chemins()).toEqual(["/jianpu/b.webp", "/jianpu/c.webp", "/jianpu/a.webp"]);
+  for (let i = 0; i < 200; i++) await sw.cache.put(`/jianpu/s${i}.webp`, rep(`s${i}`));
+  expect((await sw.requete("/jianpu/s0.webp"))?.id).toBe("s0");
+  expect(sw.chemins().at(-1)).toBe("/jianpu/s0.webp");
+});
+
+// ─── Audit du 30/12/2026, lot 5 ─────────────────────────────────────────────
+
+test("sw.js, LRU : loin du plafond, un fichier servi n'est pas réécrit ; près du plafond, une seule fois (n° 194)", async () => {
+  const compter = (sw: ReturnType<typeof monterSw>) => {
+    let n = 0;
+    const put = sw.cache.put;
+    sw.cache.put = async (r, v) => { n++; await put(r, v); };
+    return () => n;
+  };
+  const loin = monterSw(() => null);
+  for (let i = 0; i < 40; i++) await loin.cache.put(`/_next/static/chunks/c${i}.js`, rep(`c${i}`));
+  const ecrits = compter(loin);
+  for (let i = 0; i < 40; i++) expect((await loin.requete(`/_next/static/chunks/c${i}.js`))?.id).toBe(`c${i}`);
+  expect(ecrits()).toBe(0);
+  const pres = monterSw(() => null);
+  for (let i = 0; i < 280; i++) await pres.cache.put(`/_next/static/chunks/c${i}.js`, rep(`c${i}`));
+  const remontes = compter(pres);
+  for (let k = 0; k < 3; k++) await pres.requete("/_next/static/chunks/c5.js");
+  expect(remontes()).toBe(1);
+});
+
+test("sw.js, lien touché dans l'app : réseau muet et copie sur l'appareil, il échoue vite et la copie est servie (n° 54)", async () => {
+  const RSC = { RSC: "1" };
+  const muet = () => new Promise<null>(() => {});
+  const sw = monterSw(muet);
+  await sw.cache.put("/setlists/s1/", rep("copie", "text/html"));
+  expect((await sw.requete("/setlists/s1/?_rsc=abc", "cors", RSC))?.id).toBe("erreur");
+  // La navigation complète que Next fait alors : la copie. `waitUntil` attend le réseau, ici muet : on ne lit que la réponse.
+  const debut = Date.now();
+  expect((await Promise.race([sw.reponse("/setlists/s1/", "navigate"), new Promise<undefined>((f) => setTimeout(f, 1000))]))?.id).toBe("copie");
+  expect(Date.now() - debut, "sans refaire la course de 3 s").toBeLessThan(50);
+  // Sans copie : le réseau garde tout son temps. Un préchargement de lien et la page où l'on est aussi.
+  const attend = async (s: ReturnType<typeof monterSw>, chemin: string, enTetes: Record<string, string>) =>
+    Promise.race([s.reponse(chemin, "cors", enTetes).then(() => "répond"), new Promise((f) => setTimeout(() => f("attend"), 200))]);
+  expect(await attend(sw, "/setlists/jamais/?_rsc=a", RSC)).toBe("attend");
+  expect(await attend(sw, "/setlists/s1/?_rsc=a", { ...RSC, "Next-Router-Prefetch": "1" })).toBe("attend");
+  const ici = monterSw(muet, "/setlists/s1/");
+  await ici.cache.put("/setlists/s1/", rep("copie", "text/html"));
+  expect(await attend(ici, "/setlists/s1/?chant=2&_rsc=a", RSC)).toBe("attend");
+});
+
+test("sw.js, lien touché dans l'app : le réseau qui répond passe tel quel (n° 54)", async () => {
+  const sw = monterSw((c) => rep(c, "text/x-component"));
+  await sw.cache.put("/setlists/s1/", rep("copie", "text/html"));
+  expect((await sw.requete("/setlists/s1/?_rsc=abc", "cors", { RSC: "1" }))?.id).toBe("/setlists/s1/?_rsc=abc");
+  expect(sw.chemins()).toEqual(["/setlists/s1/"]);
+});
+
+const pageAvec = (version: string) => rep(`page@${version}`, "text/html; charset=utf-8", `<script src="/_next/static/chunks/${version}.js"></script>`);
+
+test("sw.js, precache : une page sans tous ses fichiers n'est pas gardée ; l'ancienne copie reste (n° 142)", async () => {
+  let version = "v1";
+  let coupe = true;
+  const sw = monterSw((c) => (c.startsWith("/_next/") ? (coupe ? null : rep(c)) : pageAvec(version)));
+  expect(await sw.precache(["/songs/un/", "/setlists/s1/"])).toEqual({ faits: 0, echecs: 2, total: 2 });
+  expect(sw.chemins()).toEqual([]);
+  coupe = false;
+  expect(await sw.precache(["/songs/un/", "/setlists/s1/"])).toEqual({ faits: 2, echecs: 0, total: 2 });
+  // Déploiement puis coupure : la copie qui marchait n'est pas remplacée.
+  version = "v2";
+  coupe = true;
+  expect((await sw.precache(["/setlists/s1/"])).echecs).toBe(1);
+  expect(sw.magasin.get(`${ORIGINE}/setlists/s1/`)?.id).toBe("page@v1");
+});
+
+test("sw.js, precache : une page gardée à qui il manque un fichier est complétée (n° 142)", async () => {
+  const sw = monterSw((c) => (c.startsWith("/_next/") ? rep(c) : null));
+  await sw.cache.put("/songs/un/", pageAvec("v1"));
+  await sw.precache(["/songs/un/"]);
+  expect(sw.chemins()).toContain("/_next/static/chunks/v1.js");
+});
+
+test("sw.js, precache : un chant et les JSON 简谱 déjà gardés sont relus, pas les images ; réseau coupé, la copie reste (n° 56)", async () => {
+  const demandes: string[] = [];
+  let coupe = false;
+  const sw = monterSw((c) => { demandes.push(c); return coupe ? null : rep(`${c}@neuf`); });
+  const urls = ["/api/song/un", "/jianpu/chords.json", "/jianpu/un-p1.webp"];
+  for (const u of urls) await sw.cache.put(u, rep("vieux"));
+  coupe = true;
+  expect(await sw.precache(urls)).toEqual({ faits: 1, echecs: 2, total: 3 });
+  expect(sw.magasin.get(`${ORIGINE}/api/song/un`)?.id).toBe("vieux");
+  coupe = false;
+  expect(await sw.precache(urls)).toEqual({ faits: 3, echecs: 0, total: 3 });
+  expect(sw.magasin.get(`${ORIGINE}/api/song/un`)?.id).toBe("/api/song/un@neuf");
+  expect(sw.magasin.get(`${ORIGINE}/jianpu/un-p1.webp`)?.id).toBe("vieux");
+  // Redemandés aussitôt (toutes les 3 s par la page des setlists) : pas relus.
+  const avant = demandes.length;
+  await sw.precache(urls);
+  expect(demandes.length).toBe(avant);
+});
+
+test("sw.js, precache : ce qui manque passe avant ce qui se relit, et une adresse refusée compte comme un échec", async () => {
+  const demandes: string[] = [];
+  const sw = monterSw((c) => { demandes.push(c); return rep(c); });
+  await sw.cache.put("/api/song/un", rep("vieux"));
+  expect(await sw.precache(["/api/song/un", "/api/song/deux", "/admin/"])).toEqual({ faits: 2, echecs: 1, total: 3 });
+  expect(demandes).toEqual(["/api/song/deux", "/api/song/un"]);
 });
 
 test("Cache Storage : delete puis put remet l'entrée en fin d'ordre des clés (base du LRU)", async ({ page }) => {

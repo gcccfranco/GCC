@@ -9,7 +9,7 @@ import { datesServies, loadPlanningData } from "@/lib/planning/names";
 import { canSeeSetlist } from "@/lib/access";
 import { getSetlistsFrom } from "@/lib/firebase/setlists";
 import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie";
-import { useJianpuManifest } from "@/lib/jianpu/images";
+import { loadJianpuManifest } from "@/lib/jianpu/images";
 import { copierAVenir } from "@/lib/musiciens/horsLigne";
 import { entreesMusiciens, type EntreeMusiciens } from "@/lib/navigation";
 import { aujourdhuiLocal } from "@/lib/setlist/liste";
@@ -43,8 +43,7 @@ export function PanneauOutils({ epingle, onAnnoter, onMaVersion, idees, onMetron
   const setLanguage = useSetLanguage();
   const { user, profile } = useProfile();
   const acces = useAccesHarmonie();
-  const manifest = useJianpuManifest();
-  const [copie, setCopie] = useState<"" | "enCours" | number | "echec">("");
+  const [copie, setCopie] = useState<"" | "enCours" | number | "incomplet" | "echec">("");
   const gcc = useLuAuNavigateur(adresseGcc, "/planning/");
   const iPhone = useLuAuNavigateur(estIPhoneInstalle, false);
 
@@ -57,7 +56,8 @@ export function PanneauOutils({ epingle, onAnnoter, onMaVersion, idees, onMetron
       const [lues, planning] = await Promise.all([getSetlistsFrom(aujourdhui, 30, { strict: true }), loadPlanningData().catch(() => null)]);
       const dates = planning && profile?.planningName ? datesServies(planning, profile.planningName) : undefined;
       const avenir = lues.filter((s) => !s.isDraft && (!s.isPrivate || s.ownerId === user.uid) && canSeeSetlist(user, profile, s, dates));
-      setCopie(await copierAVenir(user.uid, avenir, manifest ?? {}));
+      const { nombre, complet } = await copierAVenir(user.uid, avenir, await loadJianpuManifest());
+      setCopie(complet ? nombre : "incomplet");
     } catch {
       setCopie("echec");
     }
@@ -88,7 +88,7 @@ export function PanneauOutils({ epingle, onAnnoter, onMaVersion, idees, onMetron
     </section>
   );
   const entrees = entreesMusiciens(acces);
-  const etatCopie = copie === "enCours" ? "…" : copie === "echec" ? t("appMusiciens.erreur") : typeof copie === "number" ? t("appMusiciens.outils.copiees", { count: copie }) : undefined;
+  const etatCopie = copie === "enCours" ? "…" : copie === "echec" ? t("appMusiciens.erreur") : copie === "incomplet" ? t("appMusiciens.outils.copieIncomplete") : typeof copie === "number" ? t("appMusiciens.outils.copiees", { count: copie }) : undefined;
 
   return (
     <PanneauLateral id="panneau-outils" cote="droite" largeur={280} epingle={epingle} onFermer={onFermer} labelFermer={t("appMusiciens.fermer")} titre={<>{t("appMusiciens.ilots.outils")}{!zh && <small className="text-[13px] font-normal text-[#98989f]">工具</small>}</>}>

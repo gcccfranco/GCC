@@ -29,9 +29,13 @@
 //     scans 简谱 (message « precache ») ; une page en cache est servie après 3 s si
 //     le réseau ne répond pas, ou s'il répond 5xx ; une adresse sans barre finale
 //     (/planning) se retrouve avec sa barre (/planning/) ; les plafonds suivent un
-//     LRU : une entrée relue passe en fin d'ordre (delete + put, sans réseau).
+//     LRU : une entrée relue passe en fin d'ordre (delete + put, sans réseau), seulement près du plafond.
+//  4. Audit du 30/12/2026 (docs/spec-corrections-audit-lot-5.md) : toucher un lien dans l'app est une requête RSC,
+//     pas une navigation ; si une copie de la page existe, elle a 3 s elle aussi, puis échoue, et Next refait une
+//     navigation complète que la copie sert. Une page n'est gardée que si tous ses fichiers le sont. Les chants
+//     gardés sont relus à la demande suivante. Le précache rend compte à qui le lui demande.
 
-const CACHE = "gcc-louange-v6";
+const CACHE = "gcc-louange-v7";
 
 /** Nombre maximal d'entrées gardées pour /_next/static et pour /jianpu/ (les plus anciennes partent d'abord). */
 const PLAFOND_STATIC = 300;
@@ -81,6 +85,11 @@ self.addEventListener("activate", (event) => {
 
 // ─── Stratégies de cache ────────────────────────────────────────────────────
 
+/** Familles à plafond : vrai quand la famille est à 80 % du plafond ou plus (l'ordre LRU ne sert à rien avant). */
+const presDuPlafond = {};
+/** Entrées déjà remontées depuis le démarrage du service worker : une fois suffit. */
+const remontees = new Set();
+
 /** Garde au plus `max` entrées dont le chemin commence par `prefixe` : les plus anciennes sont retirées. */
 function plafonner(cache, prefixe, max) {
   return cache.keys().then((keys) => {
@@ -89,6 +98,7 @@ function plafonner(cache, prefixe, max) {
       const chemin = new URL(k.url).pathname;
       return chemin.startsWith(prefixe) && !(prefixe === "/jianpu/" && chemin.endsWith(".json"));
     });
+    presDuPlafond[prefixe] = siens.length >= max * 0.8;
     return Promise.all(siens.slice(0, Math.max(0, siens.length - max)).map((k) => cache.delete(k)));
   });
 }
@@ -140,8 +150,48 @@ function pageHorsLigne() {
   );
 }
 
+/** La copie HTML d'une adresse, pour une requête qui n'est pas une navigation : cherchée par son adresse seule
+ *  (les réponses de Next varient selon les en-têtes RSC, une requête RSC ne les retrouverait pas). */
+function copieDeLaPage(url) {
+  return caches.match(url.origin + url.pathname, { ignoreSearch: true });
+}
+
+/** Pages dont la requête RSC vient d'échouer : la navigation complète qui suit prend la copie tout de suite. */
+const enPanne = new Map();
+const PANNE_MS = 10000;
+
+/** Lien touché dans l'app (requête RSC). Sans copie de la page, ou sur la page où l'on est déjà : le réseau, sans
+ *  délai. Avec une copie : 3 s, puis une réponse en erreur, et Next refait une navigation complète. */
+async function lienDansLApp(event, url) {
+  const reseau = fetch(event.request);
+  reseau.catch(() => {});
+  const client = event.clientId ? await self.clients.get(event.clientId).catch(() => undefined) : undefined;
+  const surPlace = client && new URL(client.url).pathname === url.pathname;
+  if (surPlace || !(await copieDeLaPage(url))) return reseau;
+  const echec = () => {
+    enPanne.set(url.pathname, Date.now());
+    return Response.error();
+  };
+  return new Promise((resolve) => {
+    const minuteur = setTimeout(() => resolve(echec()), COURSE_MS);
+    reseau.then(
+      (res) => {
+        clearTimeout(minuteur);
+        resolve(res.status >= 500 ? echec() : res);
+      },
+      () => {
+        clearTimeout(minuteur);
+        resolve(echec());
+      }
+    );
+  });
+}
+
 function networkFirst(event) {
   const request = event.request;
+  const chemin = new URL(request.url).pathname;
+  const attente = Date.now() - (enPanne.get(chemin) || 0) < PANNE_MS ? 0 : COURSE_MS;
+  enPanne.delete(chemin);
   const reseau = fetch(request).then((res) => {
     enCache(event, request, res);
     return res;
@@ -151,9 +201,9 @@ function networkFirst(event) {
   return trouverCopie(request).then((copie) => {
     // Aucune copie : on attend le réseau comme avant, puis la page hors ligne s'il échoue.
     if (!copie) return reseau.catch(pageHorsLigne);
-    // Une copie : le réseau a COURSE_MS pour répondre, une réponse 5xx ne vaut pas mieux qu'elle.
+    // Une copie : le réseau a COURSE_MS pour répondre (rien s'il vient de se taire), une réponse 5xx ne vaut pas mieux qu'elle.
     return new Promise((resolve) => {
-      const minuteur = setTimeout(() => resolve(copie), COURSE_MS);
+      const minuteur = setTimeout(() => resolve(copie), attente);
       reseau.then(
         (res) => {
           clearTimeout(minuteur);
@@ -170,12 +220,20 @@ function networkFirst(event) {
 
 /** LRU : une entrée servie depuis le cache est retirée puis remise (même réponse, sans réseau) : Cache Storage
  *  liste ses clés dans l'ordre d'insertion, elle passe donc en fin d'ordre et `plafonner` retire d'abord les
- *  entrées qu'on n'a pas relues depuis le plus longtemps. */
-function remonter(event, request, copy) {
+ *  entrées qu'on n'a pas relues depuis le plus longtemps. Loin du plafond, rien ne part : rien n'est réécrit (un
+ *  chargement de page réécrivait sinon ses 25 fichiers et plus sur le disque). */
+function remonter(event, request, copy, prefixe, max) {
+  if (remontees.has(request.url)) return;
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((c) => c.delete(request).then(() => c.put(request, copy)))
+      .then(async (c) => {
+        if (presDuPlafond[prefixe] === undefined) await plafonner(c, prefixe, max);
+        if (!presDuPlafond[prefixe] || remontees.has(request.url)) return;
+        remontees.add(request.url);
+        await c.delete(request);
+        await c.put(request, copy);
+      })
       .catch(() => {})
   );
 }
@@ -184,7 +242,7 @@ function cacheFirst(event, prefixe, max) {
   const request = event.request;
   return caches.match(request).then((cached) => {
     if (cached) {
-      remonter(event, request, cached.clone());
+      remonter(event, request, cached.clone(), prefixe, max);
       return cached;
     }
     return fetch(request).then((res) => {
@@ -207,7 +265,7 @@ function staleWhileRevalidate(event, prefixe, max) {
         })
         .catch(() => {
           // Sans réseau, une entrée relue passe en fin d'ordre (LRU) : avec réseau, l'écriture s'en charge.
-          if (copieLRU) remonter(event, request, copieLRU);
+          if (copieLRU) remonter(event, request, copieLRU, prefixe, max);
           return cached;
         });
       event.waitUntil(network.catch(() => {}));
@@ -219,52 +277,107 @@ function staleWhileRevalidate(event, prefixe, max) {
 // ─── Préchargement demandé par la page d'une setlist (D2) ───────────────────
 // Message { type: "precache", urls: ["/songs/<slug>/", "/api/song/<slug>", "/setlists/<id>/", "/jianpu/…",
 // "/musiciens/setlists/<id>/", …] } (app Musiciens, Outils › Hors-ligne : ses pages vivent sous /musiciens/) :
-// chaque chemin absent du cache est téléchargé en arrière-plan, sans bloquer la page. Pour une page HTML, ses
-// fichiers /_next/static sont gardés aussi (sinon la page revient sans son JavaScript). Une page ouverte par un
+// chaque chemin est téléchargé en arrière-plan, sans bloquer la page. Pour une page HTML, ses fichiers
+// /_next/static sont gardés avant elle (sinon la page revient sans son JavaScript). Une page ouverte par un
 // lien n'est jamais une requête `navigate` : c'est la page elle-même qui demande à garder son adresse.
 
 const CHEMINS_PRECACHE = ["/songs/", "/api/song/", "/setlists/", "/jianpu/", "/musiciens/"];
 const MAX_PRECACHE = 200;
 
-async function garder(cache, chemin) {
-  // La page de la setlist et la liste (et celles de l'app Musiciens) sont relues à chaque ouverture (en ligne) :
-  // leur HTML suit le dernier déploiement et cite ses fichiers /_next/static. Le reste (chants, scans) n'est
-  // pris qu'une fois.
-  const page = chemin.startsWith("/setlists/") || chemin.startsWith("/musiciens/");
-  if (!page && (await cache.match(chemin))) return;
-  const res = await fetch(chemin);
-  if (!res || !res.ok) return;
-  await cache.put(chemin, res.clone());
-  const type = res.headers.get("Content-Type") || "";
-  if (!type.includes("text/html")) {
-    if (chemin.startsWith("/jianpu/")) await plafonner(cache, "/jianpu/", PLAFOND_JIANPU);
-    return;
-  }
-  const html = await res.text();
-  const statiques = new Set(html.match(/\/_next\/static\/[^"'\\\s)<>]+\.(?:js|css)/g) || []);
-  for (const f of statiques) {
+/** Un chant relu il y a moins de dix minutes n'est pas redemandé (la page des setlists redemande toutes les 3 s). */
+const RELECTURE_MS = 600000;
+const relus = new Map();
+/** Gardes en cours : une même adresse demandée deux fois n'est téléchargée qu'une. */
+const enCours = new Map();
+
+/** Télécharge les fichiers /_next/static cités par une page et absents du cache. Faux s'il en manque un à la fin. */
+async function garderFichiers(cache, html) {
+  let complet = true;
+  for (const f of new Set(html.match(/\/_next\/static\/[^"'\\\s)<>]+\.(?:js|css)/g) || [])) {
     if (await cache.match(f)) continue;
     const r = await fetch(f).catch(() => null);
     if (r && r.ok) await cache.put(f, r);
+    else complet = false;
   }
   await plafonner(cache, "/_next/static/", PLAFOND_STATIC);
+  return complet;
+}
+
+const estHtml = (res) => (res.headers.get("Content-Type") || "").includes("text/html");
+
+/** La copie en cache est-elle entière ? Une page dont il manque des fichiers est complétée. */
+async function copieEntiere(cache, chemin) {
+  const copie = await cache.match(chemin);
+  if (!copie) return false;
+  return estHtml(copie) ? garderFichiers(cache, await copie.clone().text()) : true;
+}
+
+/** Garde une adresse. Vrai si, à la fin, elle est en cache, entière et à jour. */
+async function garder(cache, chemin) {
+  const enCache = await cache.match(chemin);
+  if (enCache) {
+    // Les images des scans ne changent pas : prises une fois. La page d'une setlist et la liste (et celles de l'app
+    // Musiciens) sont relues à chaque demande : leur HTML suit le dernier déploiement. Un chant (page, contenu) et
+    // les manifestes 简谱 aussi, mais pas deux fois en dix minutes : une correction déployée arrive sur l'appareil.
+    const image = chemin.startsWith("/jianpu/") && !chemin.endsWith(".json");
+    const page = chemin.startsWith("/setlists/") || chemin.startsWith("/musiciens/");
+    if (image || (!page && Date.now() - (relus.get(chemin) || 0) < RELECTURE_MS)) return copieEntiere(cache, chemin);
+  }
+  const res = await fetch(chemin).catch(() => null);
+  if (!res || !res.ok) {
+    // L'ancienne copie reste, complétée si on le peut.
+    if (enCache) await copieEntiere(cache, chemin);
+    return false;
+  }
+  // La page d'abord sans ses fichiers, puis une coupure : elle reviendrait sans son JavaScript. Les fichiers d'abord.
+  if (estHtml(res) && !(await garderFichiers(cache, await res.clone().text()))) {
+    if (enCache) await copieEntiere(cache, chemin);
+    return false;
+  }
+  await cache.put(chemin, res);
+  relus.set(chemin, Date.now());
+  if (chemin.startsWith("/jianpu/")) await plafonner(cache, "/jianpu/", PLAFOND_JIANPU);
+  return true;
+}
+
+function garderUneFois(cache, chemin) {
+  if (!enCours.has(chemin)) {
+    enCours.set(chemin, garder(cache, chemin).catch(() => false).finally(() => enCours.delete(chemin)));
+  }
+  return enCours.get(chemin);
+}
+
+/** Garde ces adresses, celles qui manquent d'abord. Rend compte sur `port`, s'il y en a un, après chacune
+ *  ({ faits, echecs, total }) : `faits + echecs === total` dit que c'est fini. */
+async function precacher(urls, port) {
+  const chemins = urls
+    .filter((u) => typeof u === "string" && CHEMINS_PRECACHE.some((p) => u.startsWith(p)) && !u.includes(".."))
+    .slice(0, MAX_PRECACHE);
+  const total = urls.length;
+  let faits = 0;
+  // Une adresse refusée, ou au-delà du maximum, n'est pas gardée.
+  let echecs = total - chemins.length;
+  const dire = () => port && port.postMessage({ faits, echecs, total });
+  if (LOCAL) {
+    echecs = total;
+    return dire();
+  }
+  const cache = await caches.open(CACHE);
+  const presents = [];
+  const absents = [];
+  for (const c of chemins) ((await cache.match(c)) ? presents : absents).push(c);
+  dire();
+  for (const c of [...absents, ...presents]) {
+    if (await garderUneFois(cache, c)) faits++;
+    else echecs++;
+    dire();
+  }
 }
 
 self.addEventListener("message", (event) => {
-  if (LOCAL) return;
   const data = event.data;
   if (!data || data.type !== "precache" || !Array.isArray(data.urls)) return;
-  const chemins = data.urls
-    .filter((u) => typeof u === "string" && CHEMINS_PRECACHE.some((p) => u.startsWith(p)) && !u.includes(".."))
-    .slice(0, MAX_PRECACHE);
-  event.waitUntil(
-    caches
-      .open(CACHE)
-      .then(async (cache) => {
-        for (const c of chemins) await garder(cache, c).catch(() => {});
-      })
-      .catch(() => {})
-  );
+  event.waitUntil(precacher(data.urls, event.ports && event.ports[0]).catch(() => {}));
 });
 
 self.addEventListener("fetch", (event) => {
@@ -287,6 +400,12 @@ self.addEventListener("fetch", (event) => {
   // Documents HTML : network-first (déploiement toujours frais en ligne).
   if (request.mode === "navigate") {
     event.respondWith(networkFirst(event));
+    return;
+  }
+
+  // Lien touché dans l'app : le réseau, borné si une copie de la page existe. Les préchargements de liens passent.
+  if (request.headers.get("RSC") && !request.headers.get("Next-Router-Prefetch")) {
+    event.respondWith(lienDansLApp(event, url));
     return;
   }
 

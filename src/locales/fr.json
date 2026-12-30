@@ -3403,6 +3403,7 @@
       "horsLigne": "Copier mes setlists pour le hors-ligne",
       "copiees_one": "{{count}} setlist copiée",
       "copiees_other": "{{count}} setlists copiées",
+      "copieIncomplete": "Copie incomplète, réessaie",
       "reglages": "Réglages",
       "ouvrirGcc": "Ouvrir GCC",
       "ouvrirGccSous": "planning, mes services",

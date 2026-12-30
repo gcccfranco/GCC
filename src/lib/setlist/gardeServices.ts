@@ -2,7 +2,7 @@
 //
 // À l'ouverture de l'onglet Setlists, les setlists des services du compte des 14 prochains jours (question 5) sont
 // copiées sur l'appareil (`ecrireCopie`) et leurs pages, chants et scans demandés au service worker, une fois par
-// jour et par setlist (marque en localStorage). Aucun changement de public/sw.js : le message « precache » existe.
+// jour et par setlist (marque en localStorage), ou de nouveau si une adresse manque (cache purgé par une mise à jour).
 // Le site marche sans stockage : toute erreur est avalée.
 
 import type { FSSetlist } from "@/types/setList";
@@ -30,6 +30,33 @@ export function demanderPrecache(urls: string[]): void {
   try {
     navigator.serviceWorker?.controller?.postMessage({ type: "precache", urls });
   } catch { /* pas de service worker */ }
+}
+
+/** Sans nouvelle du service worker pendant ce temps (il en donne après chaque adresse), la garde compte comme ratée. */
+const SILENCE_MS = 45_000;
+
+/** Comme `demanderPrecache`, mais attend la fin : vrai si chaque adresse est sur l'appareil. Sans service worker :
+ *  faux. Ne lève jamais. */
+export function precacheAttendu(urls: string[]): Promise<boolean> {
+  return new Promise((resolve) => {
+    let minuteur: ReturnType<typeof setTimeout> | undefined;
+    const finir = (ok: boolean) => { clearTimeout(minuteur); resolve(ok); };
+    const attendre = () => { clearTimeout(minuteur); minuteur = setTimeout(() => finir(false), SILENCE_MS); };
+    try {
+      const sw = navigator.serviceWorker?.controller;
+      if (!sw) return finir(false);
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = ({ data }: MessageEvent<{ faits: number; echecs: number; total: number }>) => {
+        if (data.faits + data.echecs < data.total) return attendre();
+        port1.close();
+        finir(data.echecs === 0);
+      };
+      attendre();
+      sw.postMessage({ type: "precache", urls }, [port2]);
+    } catch {
+      finir(false);
+    }
+  });
 }
 
 /** Vrai si un service worker contrôle la page et que chaque adresse est dans un cache. Ne lève jamais. */
@@ -64,9 +91,11 @@ export async function garderServices(o: {
     for (const [id, jour] of Object.entries(marque)) if (jour === o.aujourdhui) nouvelle[id] = jour;
     for (const s of o.setlists) {
       const ecart = joursAvant(s.date, o.aujourdhui);
-      if (ecart < 0 || ecart > 14 || nouvelle[s.id] === o.aujourdhui) continue;
+      if (ecart < 0 || ecart > 14) continue;
+      const urls = urlsAGarder(s, o.manifest);
+      if (nouvelle[s.id] === o.aujourdhui && (await precacheFait(urls))) continue;
       await ecrireCopie(s, o.uid);
-      demanderPrecache(urlsAGarder(s, o.manifest));
+      demanderPrecache(urls);
       // Marquée seulement si la demande a pu partir entière : un service worker qui contrôle la page et le manifeste
       // 简谱 lu (sinon les scans manqueraient). Sinon, la prochaine ouverture de l'onglet retente.
       if (navigator.serviceWorker?.controller && Object.keys(o.manifest).length > 0) nouvelle[s.id] = o.aujourdhui;

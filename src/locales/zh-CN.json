@@ -3362,6 +3362,7 @@
       "horsLigne": "保存我的歌单供离线使用",
       "copiees_one": "已保存 {{count}} 个歌单",
       "copiees_other": "已保存 {{count}} 个歌单",
+      "copieIncomplete": "未全部保存，请重试",
       "reglages": "设置",
       "ouvrirGcc": "打开 GCC",
       "ouvrirGccSous": "排班、我的服事",
