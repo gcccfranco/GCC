@@ -27,6 +27,14 @@ commit 05072eec, relus un par un dans le code avant correction. Les numéros son
 - Décision déléguée, 30/12 : « Recalculer depuis l'organigramme » nomme les référents nouveaux et attend la confirmation d'un
   admin, plutôt qu'un champ `referents` à part, qui demanderait de reprendre la base (129).
 
+- Suite du lot (go de Timothée le 30/12/2026, « Oui »), décisions déléguées, 30/12 : avant d'écrire, un geste ne relit que les
+  dimanches qu'il touche ; un refus qui arrive après avoir quitté la grille se dit sur la page où l'on est ; au toucher, la
+  sélection de cases a ses boutons « Copier » et « Vider ».
+- Décision déléguée, 30/12 : un appareil n'est abonné que pour un compte. Se déconnecter le désabonne (2 secondes d'attente au
+  plus) ; un abonnement d'avant cette règle revient au premier compte qui ouvre l'app sur cet appareil (287).
+- Décision déléguée, 30/12 : une notification touchée demande avant de quitter une page où un champ a été modifié (401). Le
+  cache de `sw.js` garde sa version : ce qu'il range n'a pas changé.
+
 ## Règles Firestore : ce qui change, à publier par Timothée
 
 1. `equipes` : l'ancienne case du profil n'écrit plus l'organigramme ; seul un admin supprime une équipe (130, 132).
@@ -39,6 +47,12 @@ n'était que déduit des anciens rôles (les règles ne lisent que le champ `gro
 l'organigramme (Régie comprise, lieu par lieu) ; puis publier.
 L'app de ce lot marche avec les règles d'avant comme avec celles-ci.
 
+## Suite du lot : constats mis de côté
+
+- 298 : déjà corrigé, le jour vient de `jourDeParis()` partout.
+- 373 : déjà couvert par la première partie ; un test le vérifie.
+- 402, 403 : déjà corrigés dans le lot 4 (« Réessayer » dans les réglages ; seule la préférence touchée s'écrit).
+
 ## Reste ouvert
 
 - Un dimanche de 2027 sans aucune case remplie n'a pas d'entrée au calendrier du Back-Office : à trancher par Timothée (67).
@@ -50,3 +64,7 @@ L'app de ce lot marche avec les règles d'avant comme avec celles-ci.
 - 30/12/2026 : planning (63 à 66, 68 à 72, 149, 150, 152 à 158) ; tests `planning-lecture.spec.ts`.
 - 30/12/2026 : accueil, À faire, cloche, calendrier (15 à 18, 67, 104 à 107, 147) ; tests `accueil-lectures.spec.ts`.
 - 30/12/2026 : droits et règles (10, 84, 129, 130, 132 à 135) ; tests `acces-regles.spec.ts` et `npm run test:regles`.
+- 30/12/2026, suite : planning à plusieurs (208, 268 à 272, 366 à 378, 425) ; tests `planning-a-plusieurs.spec.ts`.
+- 30/12/2026, suite : accueil, Mes dates, À faire (207, 209 à 212, 297, 299 à 301, 418) ; tests `accueil-lectures.spec.ts`,
+  `a-faire.spec.ts`, `navigation-2-dimanche.spec.ts`, `navigation-grand-ecran.spec.ts`, `pull-to-refresh.spec.ts`.
+- 30/12/2026, suite : notifications (287, 400, 401) ; tests `notifications-appareil.spec.ts`.
