@@ -74,8 +74,8 @@ test.describe("Accueil", () => {
 
 test("À faire : une source illisible se dit, « Réessayer » la relit", async ({ page }) => {
   let panne = true;
-  await ouvrir(page, "/back-office", (url) => panne && /plannings\/culte:runQuery/.test(url), { ...LEANDRE, ...remplit("culte") });
-  const phrase = page.getByText(/n'ont pas pu être lu|illisible/).first();
+  await ouvrir(page, "/back-office", (url) => panne && /plannings\/culte:runQuery/.test(url), { ...LEANDRE, ...remplit("culte"), remplitParRole: ["culte"] });
+  const phrase = page.getByText("Une partie de la liste n'a pas pu être lue");
   await expect(phrase).toBeVisible();
   panne = false;
   await page.getByRole("button", { name: "Réessayer" }).click();
@@ -84,10 +84,10 @@ test("À faire : une source illisible se dit, « Réessayer » la relit", async 
 
 test("« Ce dimanche » (ancien accueil) : le brouillon d'un trimestre ne se montre pas", async ({ page }) => {
   await page.route(/docs\.google\.com\/spreadsheets/, (r) => r.fulfill({ status: 200, contentType: "text/csv", body: "" }));
-  await page.clock.setFixedTime(new Date("2027-01-15T10:00:00"));
-  const lignes = { "plannings/culte/dimanches/2027-01-17": { date: "2027-01-17", presidence: "Ruth K." } };
-  await signInAs(page, LEANDRE, lignes, "/");
-  await expect(page.getByText(/17 janvier|17 janv/i).first()).toBeVisible();
+  await page.clock.setFixedTime(new Date("2026-12-29T10:00:00"));
+  const lignes = { "plannings/culte/dimanches/2027-01-03": { date: "2027-01-03", presidence: "Ruth K." } };
+  await signInAs(page, LEANDRE, lignes, "/planning");
+  await expect(page.getByText(/3 janvier|3 janv/i).first()).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(page.getByText("Ruth K.")).toHaveCount(0);
 });
@@ -122,8 +122,8 @@ test("après des écritures, les nombres affichés sont prévenus une fois, au c
 test("brouillon : gardé pour qui suit ce planning, retiré pour les autres", () => {
   const rows = [["2027-01-17", "Ruth K."]];
   const data = { culte: rows, dejeuner: [], petitDej: [], paix: rows, fidelite: [], bonte: [], edd: { zhongban: [], daban: [], gaoban: [] }, campus: [], intergroupe: [], interfranco: [] } as unknown as PlanningData;
-  const lu = sansBrouillon(data, 2027, "T1", { 2027: {} }, ["culte"]);
+  const lu = sansBrouillon(data, 2026, "T4", { 2027: {} }, ["culte"]);
   expect(lu.culte).toEqual(rows);
   expect(lu.paix).toEqual([]);
-  expect(sansBrouillon(data, 2027, "T1", { 2027: {} }).culte).toEqual([]);
+  expect(sansBrouillon(data, 2026, "T4", { 2027: {} }).culte).toEqual([]);
 });

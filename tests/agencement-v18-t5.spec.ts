@@ -110,7 +110,7 @@ test.describe("T5 : Équipes › Organigramme", () => {
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(json) });
     });
     await ouvrir(page, "/back-office/equipes");
-    const lancer = async () => { await enTete(page).getByRole("button", { name: "Recalculer depuis l'organigramme" }).click(); await repondreDansLeSite(page, "Recalculer"); };
+    const lancer = async () => { await enTete(page).getByRole("button", { name: "Recalculer depuis l'organigramme" }).click(); await fenetreDuSite(page).getByRole("button", { name: "Recalculer", exact: true }).click(); };
     await lancer();
     await expect(fenetreDuSite(page)).toContainText("Elsa N. (DA), Tom R. (Choristes)");
     await repondreDansLeSite(page, "Annuler");
