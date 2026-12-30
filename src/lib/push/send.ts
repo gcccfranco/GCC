@@ -49,6 +49,8 @@ async function subscriptionsForUids(uids: string[]): Promise<SubDoc[]> {
       .get();
     for (const doc of snap.docs) {
       const d = doc.data();
+      // Même exigence que firestore.rules : la fiche d'un appareil porte l'uid de son compte dans son id et dans `uid`.
+      if (doc.id.split("__")[0] !== d.uid) continue;
       if (d.endpoint && d.p256dh && d.auth) {
         out.push({ id: doc.id, endpoint: d.endpoint, p256dh: d.p256dh, auth: d.auth });
       }

@@ -195,6 +195,28 @@ test("« toutes mes partitions » : les partitions présentes, puis une partitio
   await expect.poll(() => db.doc(CHEMIN_ZH)?.sharedWith).toEqual([]);
 });
 
+test("un partage qui échoue se dit, et la phrase part au partage suivant réussi", async ({ page }) => {
+  const db = await ouvrir(page, AMBRE, { ...DOCS_DE_AMBRE, [CHEMIN_ZH]: DOC_ZH }, chantSeul("一生爱你"));
+  await ouvrirLaFeuille(page);
+  await feuille(page).getByRole("searchbox").fill("Bastien");
+  await case_(page, "Bastien R.").click();
+  await expect(case_(page, "Bastien R.")).toBeChecked();
+  // La lecture de « toutes mes partitions » est refusée.
+  const refus = (url: URL) => url.hostname === "firestore.googleapis.com" && url.pathname.endsWith("documents:runQuery");
+  await page.route(refus, (route) =>
+    route.request().postData()?.includes('"ownerUid"') ? route.fulfill({ status: 403, contentType: "application/json", body: "{}" }) : route.fallback());
+  const toutes = feuille(page).getByRole("checkbox", { name: "Partager toutes mes partitions avec cette personne : Bastien R.", exact: true });
+  await toutes.click();
+  await expect(feuille(page).getByRole("alert")).toHaveText("Le partage n'a pas été enregistré. Réessaie.");
+  await expect(toutes).not.toBeChecked();
+  await capture(page, "partage-echec");
+  await page.unroute(refus);
+  await toutes.click();
+  await expect(toutes).toBeChecked();
+  await expect(feuille(page).getByRole("alert")).toHaveCount(0);
+  await expect.poll(() => db.doc(`partitions/${AMBRE.uid}__choix`)?.partageTout).toEqual([BASTIEN.uid]);
+});
+
 test("chant ZH : B lit la partition de A, avec son texte chinois", async ({ page, browser }) => {
   const db = await ouvrir(page, AMBRE, { ...DOCS_DE_AMBRE, [CHEMIN_ZH]: DOC_ZH }, chantSeul("一生爱你"));
   await ouvrirLaFeuille(page);

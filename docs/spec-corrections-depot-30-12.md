@@ -1,0 +1,31 @@
+# Corrections du dépôt, rapport d'audit du 30/12/2026
+
+Go de Timothée le 30/12/2026 (« fait ça dans une nouvelle session »), pour les points du rapport sauf le n° 9 (rendre le
+dépôt privé : sa décision). Rien vers `main`. Branche `sous-domaines`.
+
+## Ce que le lot change
+
+| N° | Après la correction |
+| --- | --- |
+| 1 | « Partager toutes mes partitions » marche : les règles laissent chacun lister les siennes. Un partage qui échoue le dit dans la feuille. |
+| 2 | Un abonnement aux notifications porte l'uid de son compte, dans son id et dans son champ `uid` (règles et serveur). |
+| 3 | La cloche demande les notifications qui me visent et celles pour tous. |
+| 4 | L'éditeur de setlist n'écrit plus par-dessus un changement fait ailleurs. |
+| 5 | `npm run test:regles` exécute les règles dans l'émulateur Firestore ; GitHub le lance. |
+| 6 | Rappels du matin : une partie qui rate n'emporte plus les autres, et la réponse la nomme. |
+| 7 | Next, Firebase et firebase-admin à jour (tranche A9 de `spec-corrections-audit.md`). |
+| 8 | Publication d'un trimestre : lecture et écriture dans une transaction. |
+| 10 | Sept fichiers qui ne servaient qu'à leurs tests sont retirés. |
+| 11 | « Aujourd'hui » est le jour de Paris. |
+| 12 | Rappels de tâches : seules les fois récentes et « en cours » sont lues. |
+| 13 | Une seule limite par adresse, `limiteAtteinte`. |
+
+## Décisions déléguées
+
+- **30/12, point 1** : le document de choix (`partitions/{uid}__choix`) ne porte ni `sharedWith` ni `ownerUid` ; la règle
+  l'exige, pour qu'il n'entre jamais dans une liste de partitions. L'app ne les y a jamais écrits.
+- **30/12, point 5** : firebase-tools est appelé par `npx` à une version fixe (15.40.0, la dernière qui accepte Java 21
+  et Node 20), sans l'ajouter aux dépendances du site.
+
+## Avancement
+- **30/12/2026, points 1 et 2** : règles modifiées, essayées dans l'émulateur (5 cas) ; phrase d'échec dans la feuille de partage (test ajouté, téléphone et tablette). **Règles à publier par Timothée.**

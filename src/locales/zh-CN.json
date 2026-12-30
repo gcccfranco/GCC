@@ -2787,6 +2787,7 @@
       "personne": "没有匹配的人。",
       "traits": "包含我的笔迹",
       "tout": "与此人分享我的所有乐谱",
+      "echec": "分享未保存，请重试。",
       "garderCopie": "保留一份副本",
       "remplacerTitre": "替换我的乐谱？",
       "remplacerTexte": "你已修改过这首诗歌：副本将替换你的乐谱。"

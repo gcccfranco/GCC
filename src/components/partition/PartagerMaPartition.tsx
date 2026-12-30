@@ -64,9 +64,10 @@ function Contenu({ slug, uid, setlistId, mp }: PartageProps) {
   const mpRef = useRef(mp);
   useInsertionEffect(() => { mpRef.current = mp; });
   const chaine = useRef<Promise<unknown>>(Promise.resolve());
+  const [echec, setEchec] = useState(false);
   // Une case après l'autre : chaque écriture part de la partition à jour.
   const enchainer = (f: (m: typeof mp) => Promise<void>) => {
-    chaine.current = chaine.current.then(() => f(mpRef.current)).catch(() => { /* la case se recoche au prochain tap */ });
+    chaine.current = chaine.current.then(() => f(mpRef.current)).then(() => setEchec(false), () => setEchec(true));
   };
 
   useEffect(() => {
@@ -135,6 +136,7 @@ function Contenu({ slug, uid, setlistId, mp }: PartageProps) {
         <ul>{trouves.map((p) => ligne(p))}</ul>
         {q && trouves.length === 0 && <p className="py-2 text-xs text-muted-foreground">{t("maPartition.partage.personne")}</p>}
       </section>
+      {echec && <p role="alert" className="mt-3 text-sm text-destructive">{t("maPartition.partage.echec")}</p>}
       <label className="mt-3 flex min-h-11 cursor-pointer items-center justify-between gap-3 border-t border-border pt-2">
         <span className="text-sm">{t("maPartition.partage.traits")}</span>
         <Switch checked={mienne.sharedTraits} onCheckedChange={(oui) => enchainer((m) => m.partagerTraits(slug, oui))} aria-label={t("maPartition.partage.traits")} />

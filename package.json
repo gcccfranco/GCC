@@ -15,6 +15,7 @@
     "jianpu:audit": "tsx scripts/jianpu/audit-browser.ts",
     "coupure:audit": "tsx scripts/coupure-zh-audit.ts",
     "test:editsource": "tsx scripts/test-editsource.ts",
+    "test:regles": "npx -y firebase-tools@15.40.0 emulators:exec --only firestore --project demo-gcc \"tsx --test scripts/test-regles.ts\"",
     "doctor": "npx react-doctor@latest"
   },
   "dependencies": {

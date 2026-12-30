@@ -2826,6 +2826,7 @@
       "personne": "Personne ne correspond.",
       "traits": "Inclure mes traits",
       "tout": "Partager toutes mes partitions avec cette personne",
+      "echec": "Le partage n'a pas été enregistré. Réessaie.",
       "garderCopie": "Garder une copie",
       "remplacerTitre": "Remplacer ma partition ?",
       "remplacerTexte": "Tu as déjà retouché ce chant : la copie remplace ta partition."
