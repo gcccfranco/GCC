@@ -484,8 +484,8 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
         if (uid) oublierSaisie(uid, setlistId);
         jourSaisieRef.current = null;
         setJourReprise(null);
-        const ecrit = nbAjoutes && envoi.items ? { ...next, items: envoi.items } : next;
-        savedJsonRef.current = JSON.stringify(ecrit);
+        const etatEcrit = nbAjoutes && envoi.items ? { ...next, items: envoi.items } : next;
+        savedJsonRef.current = JSON.stringify(etatEcrit);
         savedOnceRef.current = true;
         ecrit = true;
         setLastSaved(new Date());
@@ -493,7 +493,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
         const author = historyAuthor(profileRef.current);
         if (author) {
           historyPassRef.current ??= { setlistId, author, baseline: JSON.parse(baselineJsonRef.current) };
-          await recordHistory(historyPassRef.current, ecrit, sectionsOfRef.current);
+          await recordHistory(historyPassRef.current, etatEcrit, sectionsOfRef.current);
         }
       } catch {
         setAutoSaveError(true);
