@@ -22,6 +22,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useTranslation } from "react-i18next"
 import { RequireAuth } from "@/components/auth/RequireAuth"
+import { LectureImpossible } from "@/components/evenements/LectureImpossible"
 import { DeuxVolets } from "@/components/layout/DeuxVolets"
 import { Squelette } from "@/components/layout/Squelette"
 import { Segment } from "@/components/ui/segment"
@@ -31,17 +32,18 @@ import { useAuth } from "@/lib/firebase/auth"
 import { useProfile } from "@/lib/firebase/users"
 import { deleteReservation, type Reservation } from "@/lib/firebase/reservations"
 import { FeuilleAnnuler } from "@/components/salles/FeuilleAnnuler"
-import { canAnnulerReservation, canEditReservation, canReserverSalle, canSeeEvenement } from "@/lib/access"
+import { canAnnulerReservation, canEditReservation, canReserverSalle } from "@/lib/access"
 import { BoutonNouveau } from "@/components/layout/BoutonNouveau"
 import { useConfirmer } from "@/components/layout/Confirmer"
 import { estSurLaListe } from "@/lib/deuxVolets"
 import { addDays } from "@/lib/taches/echeances"
-import { chargerReservations, chargerSalles, jourLu } from "@/lib/salles/charger"
+import { jourLu } from "@/lib/salles/charger"
 import { varianteDu } from "@/lib/salles/emploi"
 import { MotLibre } from "@/components/salles/MotLibre"
 import { styleTexteService } from "@/lib/couleurSombre"
 import { etatA, etatEnMots, nomOccupant, occupationsDe, occupationsDu, type Occupation, type SourcesSalles } from "@/lib/salles/occupations"
 import { COULEUR_SALLE, nomSalle, SALLES, type GroupeSalle, type SalleId } from "@/lib/salles/salles"
+import { useLectureSalles } from "./useLectureSalles"
 import { useReserver } from "./useReserver"
 import { GrilleSalles, type MomentCase } from "./GrilleSalles"
 import { FeuilleReserver, type Ouverture } from "./FeuilleReserver"
@@ -154,7 +156,9 @@ function Salles({ enTete, children }: { enTete: React.ReactNode; children: React
   const [date, setDate] = useState(today)
   // « maintenant » (aujourd'hui seulement) ou « HH:MM » ; un autre jour se lit à 08:00 (AR12).
   const [repere, setRepere] = useState("maintenant")
-  const [lecture, setLecture] = useState<{ sources: SourcesSalles; echec: boolean } | null>(null)
+  // La page restée ouverte après minuit passe au jour nouveau (audit, n° 382).
+  if (date < today) { setDate(today); setRepere("maintenant") }
+  const { lecture, lire, relireReservations, oter } = useLectureSalles(user, profile, today)
   const [ouverture, setOuverture] = useState<Ouverture | null>(null)
   const [aAnnuler, setAAnnuler] = useState<Reservation | null>(null)
   const [suppressionRatee, setSuppressionRatee] = useState<string | null>(null) // le jour où une suppression a échoué
@@ -162,24 +166,8 @@ function Salles({ enTete, children }: { enTete: React.ReactNode; children: React
   // Sur la journée d'une salle, le volet de gauche reste la Liste (la Grille ne tient pas dans un volet).
   const vue: Vue = !surLaListe ? "liste" : retenue ?? (grand ? "grille" : "liste")
 
-  useEffect(() => {
-    if (!user) return
-    // Lot 4 : la réunion d'une équipe dont on n'est pas occupe sa salle sans être nommée.
-    chargerSalles(today, (e) => canSeeEvenement(user, profile, e)).then(setLecture)
-  }, [user, profile, today])
-
-  // Après une écriture, les réservations se relisent (les autres sources ne changent pas). Relecture ratée : l'écran garde
-  // ce qu'il avait et le dit, l'écriture elle-même a réussi.
-  const relireReservations = async () => {
-    try {
-      const reservations = await chargerReservations(today)
-      setLecture((l) => l && { ...l, sources: { ...l.sources, reservations } })
-    } catch {
-      setLecture((l) => l && { ...l, echec: true })
-    }
-  }
   const oterReservation = async (id: string) => {
-    setLecture((l) => l && { ...l, sources: { ...l.sources, reservations: l.sources.reservations?.filter((r) => r.id !== id) } })
+    oter(id)
     await relireReservations()
   }
 
@@ -215,7 +203,7 @@ function Salles({ enTete, children }: { enTete: React.ReactNode; children: React
   })
 
   const { feteDu, nomFete, enregistrer, occupationsDuJour, etatJour, lireJour, oublier } = useReserver({
-    sources: lecture?.sources ?? null, couvre: (d) => Boolean(lecture && !lecture.echec && jourLu(d, today)), apres: relireReservations,
+    sources: lecture?.sources ?? null, couvre: (d) => Boolean(lecture && lecture.rates.length === 0 && jourLu(d, today)), apres: relireReservations,
   })
 
   const choisirJour = (d: string) => {
@@ -225,7 +213,7 @@ function Salles({ enTete, children }: { enTete: React.ReactNode; children: React
 
   const alerte = suppressionRatee === date && <p role="alert" className="mb-3 px-1 text-sm text-destructive">{t("salles.supprimer.echec")}</p>
   const liste = !etat ? <Squelette enTete={false} className="p-0" /> : (
-    <Liste etat={etat} vue={vue} surGris={!grand || vue === "grille"} choisirVue={surLaListe ? retenirVue : null} repere={repere} setRepere={setRepere} choisirJour={choisirJour} reserver={canReserverSalle(user) ? reserver : null} reserverCase={canReserverSalle(user) && date >= today ? reserverCase : null} echec={lecture!.echec} actif={surLaListe ? null : pathname.split("/")[3] ?? null} />
+    <Liste etat={etat} vue={vue} surGris={!grand || vue === "grille"} choisirVue={surLaListe ? retenirVue : null} repere={repere} setRepere={setRepere} choisirJour={choisirJour} reserver={canReserverSalle(user) ? reserver : null} reserverCase={canReserverSalle(user) && date >= today ? reserverCase : null} relire={lecture!.rates.length > 0 ? () => void lire() : null} actif={surLaListe ? null : pathname.split("/")[3] ?? null} />
   )
 
   return (
@@ -260,7 +248,7 @@ function Salles({ enTete, children }: { enTete: React.ReactNode; children: React
 
 const GROUPES: GroupeSalle[] = ["grande", "groupe", "bureaux"]
 
-function Liste({ etat, vue, surGris, choisirVue, repere, setRepere, choisirJour, reserver, reserverCase, echec, actif }: {
+function Liste({ etat, vue, surGris, choisirVue, repere, setRepere, choisirJour, reserver, reserverCase, relire, actif }: {
   etat: EtatSalles
   vue: Vue
   /** La page est grise autour (un volet, ou la Grille) : le sélecteur prend la piste du fond de groupe. */
@@ -274,7 +262,8 @@ function Liste({ etat, vue, surGris, choisirVue, repere, setRepere, choisirJour,
   reserver: (() => void) | null
   /** Une case de la Grille ouvre la feuille (SA11) ; null sans droit ou un jour passé. */
   reserverCase: ((m: MomentCase) => void) | null
-  echec: boolean
+  /** Une source n'a pas pu être lue : le dire, et la relire ; null si tout est lu. */
+  relire: (() => void) | null
   actif: string | null
 }) {
   const { t } = useTranslation()
@@ -342,7 +331,7 @@ function Liste({ etat, vue, surGris, choisirVue, repere, setRepere, choisirJour,
         </select>
       </div>
 
-      {echec && <p role="status" className="px-1 text-xs text-muted-foreground">{t("salles.echec")}</p>}
+      {relire && <LectureImpossible texte={t("salles.echec")} reessayer={relire} />}
 
       {vue === "grille" ? (
         <GrilleSalles occupations={occupations} heure={heure} ouvrir={reserverCase} langue={langue} dateLongue={dateLongue(date, langue)} />

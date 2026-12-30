@@ -198,6 +198,7 @@
       "pourLaRegie": "pour la régie",
       "aucune": "Aucune pour ce passage.",
       "ordre": "L'ordre de passage",
+      "ordreNonLu": "Les setlists des autres passages n'ont pas pu être lues.",
       "iSurN": "{{i}} sur {{n}}",
       "dansLOrdre": "Dans l'ordre de passage",
       "passageVoisin": "Passage {{i}} · {{qui}}"
@@ -1840,6 +1841,7 @@
       "mien": "Le mien",
       "leMien": "le mien",
       "pasDeChant": "Pas de chant",
+      "chantsNonLus": "Les chants des passages n'ont pas pu être lus.",
       "propositionEnAttente": "proposition en attente",
       "setlist": "Setlist",
       "saisir": "Saisir les chants",
@@ -2667,6 +2669,7 @@
       "insFinHeure": "Heure de fin des inscriptions",
       "insFinAide": "Vide : au début de l'évènement",
       "errorInsFin": "La fin des inscriptions est avant leur ouverture.",
+      "errorExpiree": "La date d'expiration est déjà passée : l'info ne se verrait pas.",
       "lienExterne": "Lien d'inscription externe",
       "lienExterneAide": "Google Forms, Sheets… L'app ne compte alors ni places ni inscrits, et n'envoie pas de rappel la veille. Le QR code mène toujours à cette fiche.",
       "lienExterneOccupe_one": "Cet évènement a déjà {{count}} inscrit dans l'app. Retire-le dans le panneau des inscriptions avant de passer à un formulaire externe.",
@@ -2841,7 +2844,9 @@
     },
     "copierTaches_one": "Copier aussi sa tâche, au même délai ?",
     "copierTaches_other": "Copier aussi ses {{count}} tâches, aux mêmes délais ?",
-    "copierTachesOui": "Copier les tâches"
+    "copierTachesOui": "Copier les tâches",
+    "tachesNonLues": "Les tâches de l'évènement d'origine n'ont pas pu être lues.",
+    "creerSansTaches": "Créer sans les tâches"
   },
   "maPartition": {
     "passage": {
@@ -4982,6 +4987,7 @@
       "feteFermee": "Réservations de {{fete}} fermées. Ta réservation sera ordinaire.",
       "note": "Note · facultatif",
       "echec": "La réservation n'a pas pu être enregistrée. Réessayez.",
+      "changee": "Cette réservation a été modifiée ou annulée entre-temps. Ferme la feuille, puis rouvre-la.",
       "jourEnLecture": "Lecture des salles de ce jour…",
       "jourNonLu": "Les salles de ce jour n'ont pas pu être lues.",
       "erreurs": {

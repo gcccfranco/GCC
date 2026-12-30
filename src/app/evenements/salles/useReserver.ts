@@ -4,7 +4,7 @@ import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useAuth } from "@/lib/firebase/auth"
 import { useProfile } from "@/lib/firebase/users"
-import { createReservation, listReservations, updateReservation } from "@/lib/firebase/reservations"
+import { createReservation, getReservation, listReservations, updateReservation, type Reservation } from "@/lib/firebase/reservations"
 import { canReserverPour, canSeeEvenement, isCoordination } from "@/lib/access"
 import { autreQuiCroise, chevauchement } from "@/lib/salles/conflit"
 import { relireJour } from "@/lib/salles/charger"
@@ -76,9 +76,14 @@ export function useReserver({ sources, couvre, apres }: {
   // SA8 : avant d'écrire, le jour se relit (réservations, évènements, fêtes) ; une occupation qui croise désormais le moment (hors la
   // réservation qu'on modifie) refuse l'envoi. SA9 : après l'écriture, une réservation enregistrée au même moment
   // qui croise la sienne est signalée au serveur. Rend « ok », « refus » (feuille relue) ou un message à afficher.
-  const enregistrer = async (saisie: Saisie, id?: string): Promise<"ok" | "refus" | string> => {
+  // `ancienne` : la réservation modifiée, telle que la feuille l'a ouverte ; changée ou annulée depuis, rien ne s'écrit
+  // par-dessus (audit, n° 273).
+  const enregistrer = async (saisie: Saisie, ancienne?: Reservation): Promise<"ok" | "refus" | string> => {
     if (!user) throw new Error("session")
-    const avant = await relire(saisie.date)
+    const id = ancienne?.id
+    const [avant, enBase] = await Promise.all([relire(saisie.date), id ? getReservation(id) : null])
+    const changee = () => { void apres(false).catch(() => {}); return t("salles.feuille.changee") }
+    if (ancienne && enBase?.reservation.updatedAt !== ancienne.updatedAt) return changee()
     if (chevauchement(occupationsDu(saisie.date, avant), saisie.salle, saisie, id)) {
       void apres(false).catch(() => {})
       return "refus"
@@ -87,7 +92,6 @@ export function useReserver({ sources, couvre, apres }: {
     // AS3, AS4 : une réservation de fête suit les règles de la fête ; hors des plages de la saison, c'est « un autre moment ».
     let champs: Saisie = saisie
     if (saisie.fete) {
-      const ancienne = id ? [...(sources?.reservations ?? []), ...avant.reservations!].find((r) => r.id === id) : undefined
       // Q11 : un moment commencé ne se réserve plus ; garder son moment en modifiant reste permis.
       if (commence(saisie.date, saisie.debut, todayIso(), heureLocale()) && !(ancienne && ancienne.date === saisie.date && ancienne.debut === saisie.debut)) return t("planning.saison.dejaCommence")
       const p = avant.scene.find(({ programme }) => programme.id === saisie.fete)?.programme
@@ -101,7 +105,7 @@ export function useReserver({ sources, couvre, apres }: {
       if (!dans) champs = { ...saisie, libre: true }
       else if (ancienne?.libre) champs = { ...saisie, libre: undefined }
     }
-    if (id) await updateReservation(id, champs)
+    if (id) { if (!(await updateReservation(id, champs, enBase!.version))) return changee() }
     else ecrite = await createReservation({ ...champs, auteurUid: user.uid, auteurNom: (saisie.fete ? profile && `${profile.firstName} ${profile.lastName}`.trim() : profile?.firstName?.trim()) || user.email || "" })
     // Écrite : une relecture ou un rechargement manqués ne doivent pas faire croire à un échec (un réessai doublerait).
     try {

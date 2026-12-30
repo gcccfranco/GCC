@@ -85,19 +85,35 @@ export async function createReservation(data: Omit<Reservation, "id" | "createdA
   return ((await res.json()) as RawDoc).name.split("/").pop()!;
 }
 
-/** Modifie les champs donnés ; l'auteur ne change pas (les rules le refusent). */
-export async function updateReservation(id: string, data: Partial<Omit<Reservation, "id" | "auteurUid" | "auteurNom" | "createdAt">>): Promise<void> {
+/** La réservation telle qu'elle est en base, et sa version (`updateTime`), à rendre à `updateReservation` ; `null` si elle
+ *  n'existe plus. Lecture en échec : une erreur. */
+export async function getReservation(id: string): Promise<{ reservation: Reservation; version?: string } | null> {
+  const res = await fetch(`${FS_BASE}/reservations/${id}`, { headers: await authHeader() });
+  if (res.status === 404) return null;
+  await checkRest(res);
+  const raw = (await res.json()) as RawDoc;
+  return { reservation: fromFsReservation(raw), version: raw.updateTime };
+}
+
+/** Modifie les champs donnés ; l'auteur ne change pas (les rules le refusent). `version` : le document a changé depuis
+ *  → `false`, rien n'est écrit. */
+export async function updateReservation(id: string, data: Partial<Omit<Reservation, "id" | "auteurUid" | "auteurNom" | "createdAt">>, version?: string): Promise<boolean> {
   if (data.personnes !== undefined && !personnesEcrivables(data.personnes)) throw new Error("personnes");
   const champs = { ...data, updatedAt: new Date().toISOString() };
   const mask = Object.keys(champs).map((k) => `updateMask.fieldPaths=${k}`).join("&");
-  const res = await fetch(`${FS_BASE}/reservations/${id}?${mask}&currentDocument.exists=true`, {
+  const res = await fetch(`${FS_BASE}/reservations/${id}?${mask}&${version ? `currentDocument.updateTime=${encodeURIComponent(version)}` : "currentDocument.exists=true"}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", ...(await authHeader()) },
     // Un champ `undefined` est dans le masque mais pas dans le corps : Firestore le retire (pas de `null` écrit).
     body: JSON.stringify({ fields: toFsFields(Object.fromEntries(Object.entries(champs).filter(([, v]) => v !== undefined))) }),
   });
   viderGardesTableau();
+  if (version && res.status === 400) {
+    const json = (await res.clone().json().catch(() => ({}))) as { error?: { status?: string } };
+    if (json.error?.status === "FAILED_PRECONDITION") return false;
+  }
   await checkRest(res);
+  return true;
 }
 
 export async function deleteReservation(id: string): Promise<void> {

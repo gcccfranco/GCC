@@ -198,6 +198,7 @@
       "pourLaRegie": "供音控使用",
       "aucune": "本节目没有。",
       "ordre": "上场顺序",
+      "ordreNonLu": "无法读取其他节目的歌单。",
       "iSurN": "第 {{i}} / {{n}} 个",
       "dansLOrdre": "在上场顺序中",
       "passageVoisin": "第 {{i}} 个节目 · {{qui}}"
@@ -1806,6 +1807,7 @@
       "mien": "我的",
       "leMien": "我的",
       "pasDeChant": "没有诗歌",
+      "chantsNonLus": "无法读取各节目的诗歌。",
       "propositionEnAttente": "推荐待审核",
       "setlist": "歌单",
       "saisir": "填写诗歌",
@@ -2633,6 +2635,7 @@
       "insFinHeure": "报名截止时间",
       "insFinAide": "留空：活动开始时截止",
       "errorInsFin": "报名截止时间早于开始时间。",
+      "errorExpiree": "到期日已过：该通知将不会显示。",
       "lienExterne": "外部报名链接",
       "lienExterneAide": "如 Google Forms、Sheets…… 应用不再统计名额和报名人数，也不会在前一天发送提醒。二维码仍然指向本活动页面。",
       "lienExterneOccupe_one": "本活动在应用内已有 {{count}} 人报名。请先在报名面板中移除，再改用外部表单。",
@@ -2802,7 +2805,9 @@
     },
     "copierTaches_one": "是否同时复制它的 {{count}} 个任务（保持相同提前天数）？",
     "copierTaches_other": "是否同时复制它的 {{count}} 个任务（保持相同提前天数）？",
-    "copierTachesOui": "复制任务"
+    "copierTachesOui": "复制任务",
+    "tachesNonLues": "无法读取原活动的任务。",
+    "creerSansTaches": "不复制任务，直接创建"
   },
   "maPartition": {
     "passage": {
@@ -4924,6 +4929,7 @@
       "feteFermee": "{{fete}}预约已关闭。你的预约将是普通预约。",
       "note": "备注 · 选填",
       "echec": "预订未能保存，请重试。",
+      "changee": "该预订刚刚已被修改或取消。请关闭后重新打开。",
       "jourEnLecture": "正在读取当天的场地情况…",
       "jourNonLu": "无法读取当天的场地情况。",
       "erreurs": {

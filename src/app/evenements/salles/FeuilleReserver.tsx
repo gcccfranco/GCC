@@ -47,6 +47,8 @@ export type Ouverture = { date: string; debut: string; fin: string; salle?: Sall
 export type EtatJour = "lu" | "lecture" | "echec"
 
 const PERSONNES = "personnes"
+const enMinutes = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5))
+const enHeure = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`
 const estDeLaListe = (pour: string) => pour === "" || (QUI as readonly string[]).includes(pour) || pour.startsWith("equipe:")
 
 /** SA7 : le moment est-il valable ? La clé du message, sinon null. */
@@ -86,9 +88,9 @@ export function FeuilleReserver({ ouverture, fermer, today, langue, occupationsD
   feteDu?: (date: string) => FeteDeLaFeuille | null
   /** AS7 : le nom d'une fête (« Noël 2026 ») pour la ligne en lecture d'une réservation qui la porte. */
   nomFete?: (id: string) => string | null
-  /** Écrit la réservation (création, ou modification de `id`) ; « refus » si, relue, la salle est prise (SA8) ;
+  /** Écrit la réservation (création, ou modification de `ancienne`) ; « refus » si, relue, la salle est prise (SA8) ;
    *  rejette en cas d'échec ; une autre chaîne est un message à afficher. */
-  enregistrer: (saisie: Saisie, id?: string) => Promise<"ok" | "refus" | string>
+  enregistrer: (saisie: Saisie, ancienne?: Reservation) => Promise<"ok" | "refus" | string>
 }) {
   const { t } = useTranslation()
   const titre = ouverture?.reservation ? t("salles.feuille.modifierTitre") : t("salles.reserver")
@@ -116,7 +118,7 @@ function Formulaire({ ouverture, fermer, today, langue, occupationsDu, etatJour,
   feteDu?: (date: string) => FeteDeLaFeuille | null
   /** AS7 : le nom d'une fête (« Noël 2026 ») pour la ligne en lecture d'une réservation qui la porte. */
   nomFete?: (id: string) => string | null
-  enregistrer: (saisie: Saisie, id?: string) => Promise<"ok" | "refus" | string>
+  enregistrer: (saisie: Saisie, ancienne?: Reservation) => Promise<"ok" | "refus" | string>
 }) {
   const { t } = useTranslation()
   const id = useId()
@@ -126,6 +128,19 @@ function Formulaire({ ouverture, fermer, today, langue, occupationsDu, etatJour,
   const [date, setDate] = useState(depart.date)
   const [debut, setDebut] = useState(depart.debut)
   const [fin, setFin] = useState(depart.fin)
+  // La fin suit le début et garde la durée (n° 422), tant qu'on ne l'a pas choisie soi-même ; choisie, elle ne bouge que
+  // si le début la dépasse.
+  const [duree, setDuree] = useState(() => enMinutes(depart.fin) - enMinutes(depart.debut))
+  const [finChoisie, setFinChoisie] = useState(false)
+  const changerDebut = (d: string) => {
+    setDebut(d)
+    if (d && fin && duree > 0 && (!finChoisie || d >= fin)) setFin(enHeure(Math.min(enMinutes(d) + duree, 23 * 60 + 59)))
+  }
+  const changerFin = (f: string) => {
+    setFin(f)
+    setFinChoisie(true)
+    if (f && debut) setDuree(enMinutes(f) - enMinutes(debut))
+  }
   const [salle, setSalle] = useState<SalleId | null>(r?.salle ?? ouverture.salle ?? null)
   // AS15 : une ancienne valeur libre (ni de la liste ni « Des personnes… ») reste une option choisie, jamais ajoutable.
   const ancienPour = r && !r.personnes?.length && !estDeLaListe(r.pour) ? r.pour : null
@@ -170,6 +185,9 @@ function Formulaire({ ouverture, fermer, today, langue, occupationsDu, etatJour,
   // arrivées après l'ouverture).
   const reponse = question ? choisie : null
   const modeFete = Boolean(r?.fete) || reponse === "oui"
+  // Venue de la page de la fête avant que ses sources soient lues : les champs attendent la question, une saisie faite
+  // avant serait perdue (audit, n° 320).
+  const attendFete = !r && Boolean(ouverture.pourFete) && !fete && jour !== "lu"
   const quiFinal = [...new Set([...quiFete, ...(personnesCoche ? noms : [])])]
   const detailPret = modeFete
     ? quiFinal.length > 0 && (!personnesCoche || personnes.length > 0) && (QUOI as readonly string[]).includes(quoiFete)
@@ -191,7 +209,7 @@ function Formulaire({ ouverture, fermer, today, langue, occupationsDu, etatJour,
         : { salle, date, debut, fin, pour, quoi: quoi.trim().slice(0, 80) }
       if (avec) saisie.personnes = personnes
       else if (r?.personnes) saisie.personnes = undefined
-      const res = await enregistrer(saisie, r?.id)
+      const res = await enregistrer(saisie, r)
       setEnvoi(false)
       if (res === "ok") return fermer()
       if (res !== "refus") setEchec(res)
@@ -210,10 +228,10 @@ function Formulaire({ ouverture, fermer, today, langue, occupationsDu, etatJour,
         </Champ>
         <div className="grid grid-cols-2 gap-3">
           <Champ id={`${id}-de`} label={t("salles.feuille.de")}>
-            <Input data-champ="de" id={`${id}-de`} className="h-11" type="time" step={300} value={debut} onChange={(e) => setDebut(e.target.value)} />
+            <Input data-champ="de" id={`${id}-de`} className="h-11" type="time" step={300} value={debut} onChange={(e) => changerDebut(e.target.value)} />
           </Champ>
           <Champ id={`${id}-a`} label={t("salles.feuille.a")}>
-            <Input data-champ="a" id={`${id}-a`} className="h-11" type="time" step={300} value={fin} onChange={(e) => setFin(e.target.value)} />
+            <Input data-champ="a" id={`${id}-a`} className="h-11" type="time" step={300} value={fin} onChange={(e) => changerFin(e.target.value)} />
           </Champ>
         </div>
         {erreur && erreur !== "incomplet" && <p role="status" className="text-sm text-destructive">{t(`salles.feuille.erreurs.${erreur}`)}</p>}
@@ -283,7 +301,7 @@ function Formulaire({ ouverture, fermer, today, langue, occupationsDu, etatJour,
                     ))}
                   </div>
                 </div>
-              ) : !r?.fete && (
+              ) : !r?.fete && !(fete.ouverte && fete.permis) && (
                 <p data-fete-ligne className="pb-2.5 pl-11 pr-4 text-sm text-muted-foreground">
                   {fete.ouverte ? t("salles.feuille.feteNonPermis", { fete: fete.nom, qui: fete.familles }) : t("salles.feuille.feteFermee", { fete: fete.nom })}
                 </p>
@@ -294,7 +312,7 @@ function Formulaire({ ouverture, fermer, today, langue, occupationsDu, etatJour,
         </div>
       </div>
 
-      {modeFete ? (
+      {attendFete ? null : modeFete ? (
         <>
           {r?.fete && <p data-fete-lecture className="text-sm font-semibold">{t("salles.feuille.pourFeteLecture", { fete: nomFete?.(r.fete) ?? r.fete })}</p>}
           <fieldset data-champ="pour" className="space-y-2">
@@ -347,11 +365,10 @@ function Formulaire({ ouverture, fermer, today, langue, occupationsDu, etatJour,
         </>
       )}
 
-      {echec && <p role="alert" className="text-sm text-destructive">{typeof echec === "string" ? echec : t("salles.feuille.echec")}</p>}
-
       {/* Pied collant : l’action reste à portée sans faire défiler les neuf salles (critique-design T3a) ; collé au bord
-          de la feuille, par-dessus le pb-6 de `FeuilleOuPanneau`. */}
+          de la feuille, par-dessus le pb-6 de `FeuilleOuPanneau`. L'échec s'y lit, au-dessus du bouton (n° 416). */}
       <div className="sticky -bottom-6 -mx-4 -mb-6 border-t border-border/60 bg-background px-4 pb-[max(1.5rem,var(--sab))] pt-3">
+        {echec && <p role="alert" className="mb-2 text-sm text-destructive">{typeof echec === "string" ? echec : t("salles.feuille.echec")}</p>}
         <button
           type="submit"
           disabled={!pret}

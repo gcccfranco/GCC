@@ -1,6 +1,6 @@
 // Lecture des sources de Salles (docs/spec-salles.md, § Modèle, lot 2) : les services du planning (pour la variante du
 // dimanche, AR13) et les éditions affichées des fêtes (jour J ; leurs créneaux de scène sont des réservations depuis le lot 5), comme le
-// Calendrier (`src/lib/calendrier/charger.ts`). Une source en panne n'empêche pas l'autre : `echec` le dit. Firestore
+// Calendrier (`src/lib/calendrier/charger.ts`). Une source en panne n'empêche pas l'autre : `rates` la nomme. Firestore
 // en REST seulement. Lot 4 : les évènements et réunions qui portent une salle (AR15), lus comme le Calendrier ; la
 // vérification d'un formulaire d'évènement (SA12) lit les occupations d'un seul jour (`occupationsPourEvenement`).
 
@@ -46,15 +46,17 @@ async function chargerScene(today: string): Promise<SourcesSalles["scene"]> {
   return editionsAffichees(await listProgrammes(), today).map(({ programme }) => ({ programme: programme! }));
 }
 
-export async function chargerSalles(today: string, voir: (e: Evenement) => boolean = () => true): Promise<{ sources: SourcesSalles; echec: boolean }> {
-  let echec = false;
+/** `rates` : les sources que cette lecture n'a pas pu lire (vides dans `sources`). */
+export async function chargerSalles(today: string, voir: (e: Evenement) => boolean = () => true): Promise<{ sources: SourcesSalles; rates: (keyof SourcesSalles)[] }> {
+  const rates: (keyof SourcesSalles)[] = [];
+  const rate = (source: keyof SourcesSalles) => () => { rates.push(source); return []; };
   const [services, scene, reservations, evenements] = await Promise.all([
-    loadPlanningData().then(servicesDeVariante).catch(() => { echec = true; return []; }),
-    chargerScene(today).catch(() => { echec = true; return []; }),
-    chargerReservations(today).catch(() => { echec = true; return []; }),
-    chargerEvenements(voir).catch(() => { echec = true; return []; }),
+    loadPlanningData().then(servicesDeVariante).catch(rate("services")),
+    chargerScene(today).catch(rate("scene")),
+    chargerReservations(today).catch(rate("reservations")),
+    chargerEvenements(voir).catch(rate("evenements")),
   ]);
-  return { sources: { services, scene, reservations, evenements }, echec };
+  return { sources: { services, scene, reservations, evenements }, rates };
 }
 
 /** Ce qui occupe les salles un jour, relu avant d'écrire (réservations, évènements, fêtes) : une seule de ces lectures
