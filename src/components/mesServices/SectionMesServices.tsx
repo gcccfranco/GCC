@@ -17,6 +17,8 @@ import { DeuxVolets } from "@/components/layout/DeuxVolets";
 import { EnTetePage } from "@/components/layout/EnTetePage";
 import { useDeuxVolets } from "@/hooks/useDeuxVolets";
 import { chargerIndexChants } from "@/hooks/useSongsIndex";
+import { useAujourdhui } from "@/hooks/useAujourdhui";
+import { useRelue } from "@/components/navigation2/accueil/useRelue";
 import { useProfile } from "@/lib/firebase/users";
 import { getSetlists } from "@/lib/firebase/setlists";
 import type { FSSetlist } from "@/types/setList";
@@ -36,13 +38,7 @@ import { EcranProfilIllisible } from "@/app/setlists/_components/EcransAccesList
 import { NAVIGATION_2 } from "@/lib/navigation2";
 import { MesDatesNav2 } from "@/components/navigation2/MesDates";
 
-/** Date du jour en heure LOCALE (pas UTC) — sinon le partage à venir / passés est décalé
- *  d'un jour quelques heures autour de minuit. */
-function aujourdhuiLocal(): string {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
+const AUCUNE: FSSetlist[] = [];
 
 /** La date de l'adresse (`/mes-services/2026-10-18`), ou rien sur la liste. */
 function dateDeLAdresse(chemin: string): string | undefined {
@@ -56,29 +52,46 @@ export function SectionMesServices({ children }: { children: React.ReactNode }) 
   const requete = useSearchParams();
   const deuxVolets = useDeuxVolets();
   const [data, setData] = useState<PlanningData | null>(null);
-  const [setlists, setSetlists] = useState<FSSetlist[]>([]);
+  // Un planning ou des inscriptions illisibles ne sont pas « aucun service » : c'est dit, avec « Réessayer ».
+  const [illisible, setIllisible] = useState({ planning: false, petitDej: false });
+  const [essai, setEssai] = useState(0);
+  const relirePlanning = () => setEssai((n) => n + 1);
+  const planningIllisible = illisible.planning || illisible.petitDej;
+  const setlistsLues = useRelue(user ? user.uid : null, () => getSetlists(true), 10 * 60_000);
+  const setlists = setlistsLues.valeur ?? AUCUNE;
   const [songs, setSongs] = useState<Record<string, SongIndexEntry>>({});
   const [onglet, setOnglet] = useState<Onglet>("upcoming");
   // Petits déj rattachés par le compte (U3, Q9) ; null tant qu'ils ne sont pas lus.
   // Coupé, aucune lecture des inscriptions (Q14).
   const [lignesPetitDej, setLignesPetitDej] = useState<LignePetitDej[] | null>(BACK_OFFICE ? null : []);
-  const aujourdhui = useMemo(() => aujourdhuiLocal(), []);
+  const aujourdhui = useAujourdhui();
 
   useEffect(() => {
-    loadPlanningData().then(setData);
+    let vivant = true;
+    const noter = (quoi: "planning" | "petitDej", rate: boolean) => { if (vivant) setIllisible((i) => ({ ...i, [quoi]: rate })); };
+    loadPlanningData().then((d) => { if (vivant) setData(d); noter("planning", !!d.incomplet); }, () => noter("planning", true));
     // Même lecture que loadPlanningData (cache partagé) ; en échec, aucune ligne.
-    if (BACK_OFFICE) lirePetitDej().then(setLignesPetitDej, () => setLignesPetitDej([]));
+    if (BACK_OFFICE) {
+      lirePetitDej().then(
+        (l) => { if (vivant) setLignesPetitDej(l); noter("petitDej", false); },
+        () => { if (vivant) setLignesPetitDej((l) => l ?? []); noter("petitDej", true); },
+      );
+    }
+    return () => { vivant = false; };
+  }, [essai]);
+
+  useEffect(() => {
+    if (!planningIllisible) return;
+    const enLigne = () => setEssai((n) => n + 1);
+    window.addEventListener("online", enLigne);
+    return () => window.removeEventListener("online", enLigne);
+  }, [planningIllisible]);
+
+  useEffect(() => {
     chargerIndexChants()
       .then((index) => setSongs(Object.fromEntries(index.map((s) => [s.slug, s]))))
       .catch(() => {});
   }, []);
-
-  useEffect(() => {
-    if (!user) return;
-    getSetlists().then(setSetlists);
-    // Vide à la déconnexion / au changement d'utilisateur (pas de setState synchrone).
-    return () => setSetlists([]);
-  }, [user]);
 
   const services = useMemo(() => {
     if (!data || !user || !profile) return [];
@@ -104,8 +117,10 @@ export function SectionMesServices({ children }: { children: React.ReactNode }) 
       songs,
       monNom: profile?.planningName ?? "",
       setlistDe: (s) => setlistDuService(lisibles, s),
+      setlistsLues: setlistsLues.valeur !== null,
+      relireSetlists: setlistsLues.echec ? setlistsLues.relire : undefined,
     };
-  }, [data, user, profile, setlists, services, aujourdhui, songs]);
+  }, [data, user, profile, setlists, services, aujourdhui, songs, setlistsLues.valeur, setlistsLues.echec, setlistsLues.relire]);
 
   // Un compte sans nom de planning qui a des lignes voit la page avec ses petits déj (U3, question 4).
   const aDesPetitsDej = !!user && !!lignesPetitDej && servicesPetitDejDuCompte(lignesPetitDej, user.uid, "").length > 0;
@@ -153,7 +168,9 @@ export function SectionMesServices({ children }: { children: React.ReactNode }) 
         planning={data}
         monNom={profile.planningName ?? ""}
         setlistDe={valeur?.setlistDe}
-        charge={!!data}
+        charge={!!data || planningIllisible}
+        relirePlanning={planningIllisible ? relirePlanning : undefined}
+        relireSetlists={valeur?.relireSetlists}
       />
     );
   }
@@ -167,7 +184,8 @@ export function SectionMesServices({ children }: { children: React.ReactNode }) 
     <ListeMesServices
       services={services}
       affiches={affiches}
-      charge={!!data}
+      charge={!!data || planningIllisible}
+      relire={planningIllisible ? relirePlanning : undefined}
       onglet={onglet}
       setOnglet={setOnglet}
       aujourdhui={aujourdhui}

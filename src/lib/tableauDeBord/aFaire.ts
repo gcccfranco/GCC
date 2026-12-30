@@ -99,10 +99,13 @@ function reunir(parGroupe: Record<GroupeAFaire, LigneAFaire[]>): ResultatAFaire 
   return { groupes, total: groupes.reduce((n, g) => n + g.lignes.length, 0) };
 }
 
-/** L'adresse du planning d'une grille : la page existe par onglet (`paix` → `groupes`), pas par grille. */
-function lienPlanning(grille: string): string {
+/** L'adresse du planning d'une grille, placée sur ce dimanche : la page existe par onglet (`paix` → `groupes`, sur son
+ *  groupe), pas par grille. */
+function lienPlanning(grille: string, date: string): string {
   const onglet = ongletDeLaGrille(grille);
-  return onglet ? `/back-office/planning/${onglet}` : "/back-office/planning";
+  if (!onglet) return "/back-office/planning";
+  const groupe = onglet === "groupes" ? `groupe=${grille.startsWith("fidelite") ? "fidelite" : grille}&` : "";
+  return `/back-office/planning/${onglet}?${groupe}date=${date}`;
 }
 
 export function aFaire({ sources, today, nowIso, uid, mesEquipes }: EntreesAFaire): ResultatAFaire {
@@ -118,7 +121,7 @@ export function aFaire({ sources, today, nowIso, uid, mesEquipes }: EntreesAFair
     for (const planning of distincts(p.vides.map((v) => v.planning))) {
       const vides = p.vides.filter((v) => v.planning === planning);
       g.semaine.push({
-        id: `cases:${planning}:semaine`, sorte: "cases", verbe: "remplir", href: lienPlanning(planning), date: dimanche,
+        id: `cases:${planning}:semaine`, sorte: "cases", verbe: "remplir", href: lienPlanning(planning, dimanche), date: dimanche,
         equipes: distincts(vides.flatMap((v) => equipeDeLaColonne(planning, v.colonne.cle)?.equipe ?? [])), aMoi: false,
         planning, colonnes: vides.map((v) => v.colonne), nombre: vides.length,
         relancer: distincts(vides.flatMap((v) => v.relancer?.prenom ?? [])),
@@ -129,14 +132,14 @@ export function aFaire({ sources, today, nowIso, uid, mesEquipes }: EntreesAFair
       const equipe = equipeDeLaColonne(c.planning, c.colonne.cle)?.equipe;
       g[c.date <= semaineFin ? "semaine" : "plusTard"].push({
         id: `absence:${c.planning}:${c.date}:${c.colonne.cle}:${c.nom}`, sorte: "absence", verbe: "remplacer",
-        href: lienPlanning(c.planning), date: c.date,
+        href: lienPlanning(c.planning, c.date), date: c.date,
         equipes: equipe ? [equipe] : [], aMoi: false,
         planning: c.planning, colonnes: [c.colonne], nom: c.nom,
       });
     }
     for (const pp of p.plusTard.parPlanning) {
       g.plusTard.push({
-        id: `cases:${pp.planning}:plusTard`, sorte: "cases", verbe: "remplir", href: lienPlanning(pp.planning),
+        id: `cases:${pp.planning}:plusTard`, sorte: "cases", verbe: "remplir", href: lienPlanning(pp.planning, pp.du),
         date: p.plusTard.jusquau,
         equipes: distincts(pp.colonnes.flatMap((c) => equipeDeLaColonne(pp.planning, c.cle)?.equipe ?? [])), aMoi: false,
         planning: pp.planning, colonnes: pp.colonnes, nombre: pp.colonnes.reduce((s, c) => s + c.n, 0),

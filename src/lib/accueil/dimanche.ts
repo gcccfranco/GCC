@@ -149,7 +149,8 @@ export type TempsDeGroupe = {
 }
 
 /** Où va la personne de 13:00 à 14:30 (§ 5.4). Le planning l'emporte sur `groupeDe` ; Intergroupe rassemble tout le
- *  monde ; un dimanche Interfranco, Amour et Joie gardent leur groupe, dans la salle de ce jour-là. */
+ *  monde ; un dimanche Interfranco, Amour et Joie gardent leur groupe, dans la salle de ce jour-là, sauf qui sert à
+ *  l'Interfranco. */
 export function tempsDeGroupeDe(date: string, variante: Variante, groupe: GroupeId | null, mesServices: ServiceDuJour[]): TempsDeGroupe {
   const ceJour = mesServices.filter((s) => s.date === date)
   const rolesDe = (categorie: string) => [...new Set(ceJour.filter((s) => serviceCategory(s.service) === categorie).flatMap((s) => s.roles))]
@@ -160,7 +161,7 @@ export function tempsDeGroupeDe(date: string, variante: Variante, groupe: Groupe
   if (variante === "intergroupe") return rassemblement("Intergroupe")
   if (variante === "interfranco") {
     const sien = groupe ? groupeDef(groupe) : undefined
-    if (sien && sien.planning === null && salleDe(sien.categorie)) {
+    if (!rolesDe("Interfranco").length && sien && sien.planning === null && salleDe(sien.categorie)) {
       return { categorie: sien.categorie, salle: salleDe(sien.categorie), mesRoles: [], avecEquipe: false }
     }
     return rassemblement("Interfranco")

@@ -66,40 +66,34 @@ test.describe("Moi (Q9)", () => {
 
   // Agencement v18, A12 : les colonnes de Q9 deviennent le compte et les réglages à gauche, les aperçus
   // à droite (détail dans agencement-v18-moi.spec.ts).
-  test("disposition (v18, A12) : compte et réglages à gauche en grand, côte à côte sur tablette portrait ; une colonne sur téléphone", async ({ page }, info) => {
+  test("disposition (v18, A12) : compte et réglages à gauche en grand, comme sur tablette portrait ; une colonne sur téléphone", async ({ page }, info) => {
     await ouvrir(page, ADMIN, "/moi");
     const c = await boite(compte(page));
     const services = await boite(page.getByRole("region", { name: "Mes services", exact: true }));
     const r = await boite(reglages(page));
     const deconnexion = await boite(page.getByRole("button", { name: "Déconnexion" }));
     const d = disposition(info);
-    if (d === "grand") {
+    // B13 (CI-17) : la tablette prend l'agencement du grand écran.
+    if (d !== "telephone") {
       expect(services.x, "les aperçus à droite du compte").toBeGreaterThan(c.x + c.width - 1);
       expect(Math.abs(r.x - c.x), "les réglages sous le compte").toBeLessThan(2);
       expect(r.y).toBeGreaterThan(c.y + c.height - 1);
       expect(deconnexion.y, "la déconnexion sous les réglages").toBeGreaterThan(r.y + r.height - 1);
-    } else if (d === "tablette") {
-      expect(r.x, "les réglages à droite du compte").toBeGreaterThan(c.x + c.width - 1);
-      expect(Math.abs(r.y - c.y)).toBeLessThan(2);
-      expect(services.y, "les aperçus dessous").toBeGreaterThan(c.y + c.height - 1);
-      // BO-G, 12 : « Déconnexion » sous le compte (plus de grand vide sous « Mon profil »), les réglages à sa droite.
-      expect(deconnexion.y, "la déconnexion sous le compte").toBeGreaterThan(c.y + c.height - 1);
-      expect(deconnexion.x, "dans la colonne du compte").toBeLessThan(r.x);
     } else {
       expect(services.y, "une colonne : les aperçus sous le compte").toBeGreaterThan(c.y + c.height - 1);
       expect(r.y, "puis les réglages").toBeGreaterThan(services.y);
       expect(deconnexion.y, "la déconnexion en dernier").toBeGreaterThan(r.y + r.height - 1);
     }
-    // quotidien-3 : deux piles seulement au-delà de 720 px de conteneur (1 440 px, tablette portrait), une colonne ailleurs.
+    // quotidien-3 : deux piles seulement au-delà de 720 px de conteneur (1 440 px), une colonne ailleurs.
     const pileGauche = await boite(page.getByRole("region", { name: "Mes services", exact: true }));
     const tache = page.getByRole("region", { name: /Mes tâches|Mes équipes|Ce que tu peux faire/ }).first();
     await expect(tache, "pile de droite (back-office ouvert)").toBeVisible();
     {
       const droite = await boite(tache);
-      if (info.project.name === "ordinateur-1440" || d === "tablette") {
+      if (info.project.name === "ordinateur-1440") {
         expect(droite.x, "la pile de droite à droite de celle de gauche").toBeGreaterThan(pileGauche.x + pileGauche.width - 1);
         expect(Math.abs(droite.y - pileGauche.y), "hauts alignés").toBeLessThan(40);
-      } else if (d === "grand") {
+      } else if (d !== "telephone") {
         expect(Math.abs(droite.x - pileGauche.x), "une colonne").toBeLessThan(2);
       }
     }

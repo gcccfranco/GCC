@@ -26,8 +26,8 @@ import { isExpired, isInfo, isPast } from "@/lib/evenements/agenda"
 import { canSeeEvenement, canSeeSetlist, estReunion } from "@/lib/access"
 import { BACK_OFFICE } from "@/lib/backOffice"
 import { useDisposition } from "@/hooks/useDisposition"
+import { useRelue } from "@/components/navigation2/accueil/useRelue"
 import { chargerIndexChants } from "@/hooks/useSongsIndex"
-import type { Evenement } from "@/types/evenement"
 import type { SongIndexEntry } from "@/types/song"
 import { PourMoi } from "@/components/accueil/PourMoi"
 import { CeDimanche } from "@/components/accueil/CeDimanche"
@@ -36,6 +36,9 @@ import { CeDimanche } from "@/components/accueil/CeDimanche"
 // Q1) : « Ce dimanche » à gauche, « Pour moi » à droite. Tablette portrait (dès 768 px) :
 // « Pour moi » en deux cartes côte à côte, puis « Ce dimanche ». Téléphone : une carte, puis
 // « Ce dimanche ». Les données sont celles d'aujourd'hui. La disposition : `useDisposition`.
+
+const AUCUNE: FSSetlist[] = []
+const lireEvenements = () => listEvenements(false)
 
 /** Date du jour en heure locale (pas UTC : décalée autour de minuit). */
 function aujourdhuiLocal(): string {
@@ -124,11 +127,12 @@ export function PlanningAccueil() {
   // datées du prochain service ou après (30 au plus), et rien sans service à venir.
   const uid = user?.uid
   const depuis = mesServices ? mesServices.prochain.map(s => s.setlistDate ?? s.date).sort()[0] : null
-  const [setlists, setSetlists] = useState<FSSetlist[]>([])
-  useEffect(() => {
-    if (!uid || !depuis) return
-    getSetlistsFrom(depuis).then(l => setSetlists(l.filter(s => !s.isPrivate && !s.isDraft))).catch(() => {})
-  }, [uid, depuis])
+  const setlistsLues = useRelue(
+    uid && depuis ? `${uid}|${depuis}` : null,
+    () => getSetlistsFrom(depuis!, 30, { strict: true }).then(l => l.filter(s => !s.isPrivate && !s.isDraft)),
+    10 * 60_000,
+  )
+  const setlists = setlistsLues.valeur ?? AUCUNE
   // Seulement une setlist que la personne peut ouvrir (même règle que sa page) : jamais un lien vers « pas d'accès ».
   const setlist = useMemo(() => {
     if (!user || !mesServices) return null
@@ -147,11 +151,8 @@ export function PlanningAccueil() {
   }, [setlistId])
 
   // Prochains évènements : derrière l'interrupteur jusqu'à U9 (Q14).
-  const [evenements, setEvenements] = useState<Evenement[] | null>(null)
-  useEffect(() => {
-    if (!BACK_OFFICE || !user) return
-    listEvenements(false).then(setEvenements).catch(() => {})
-  }, [user])
+  const evenementsLus = useRelue(BACK_OFFICE && uid ? uid : null, lireEvenements, 10 * 60_000)
+  const evenements = evenementsLus.valeur
   const prochainsEvenements = useMemo(
     () => BACK_OFFICE && evenements
       // Lot G (G1) : une réunion n'est pas un évènement de l'App.
@@ -190,6 +191,7 @@ export function PlanningAccueil() {
 
   const ceDimanche = (
     <CeDimanche
+      date={sun}
       titre={t("planning.thisSunday", { date: fdLongL(sun, i18n.language) })}
       disposition={disposition}
       monNom={profile?.planningName ?? ""}
@@ -207,6 +209,7 @@ export function PlanningAccueil() {
       petitDej={pdRow?.[1] ?? ""}
       inscriptionPetitDej={BACK_OFFICE && petitDejLu && sun >= aujourdhui}
       evenements={prochainsEvenements}
+      relireEvenements={evenementsLus.echec && !evenements ? evenementsLus.relire : undefined}
     />
   )
   const pourMoiBloc = mesServices && (
@@ -214,6 +217,7 @@ export function PlanningAccueil() {
       prochain={mesServices.prochain}
       ensuite={disposition === "telephone" ? [] : mesServices.ensuite}
       setlist={setlist}
+      relireSetlist={setlistsLues.echec ? setlistsLues.relire : undefined}
       songs={songs}
       aujourdhui={aujourdhui}
       disposition={disposition}

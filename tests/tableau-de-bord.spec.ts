@@ -418,7 +418,7 @@ test.describe("Tableau de bord v2 (TB2-a) : règles pures", () => {
     expect(r.conflits.map((c) => [c.date, c.nom])).toEqual([["2026-11-01", "Ysaline V."]]);
     expect(r.plusTard.jusquau).toBe("2026-11-22");
     expect(r.plusTard.nombre).toBe(3);
-    expect(r.plusTard.parPlanning).toEqual([{ planning: "culte", colonnes: [{ cle: "batterie", i18n: i18nCulte("batterie"), n: 2 }, { cle: "ppt", i18n: i18nCulte("ppt"), n: 1 }] }]);
+    expect(r.plusTard.parPlanning).toEqual([{ planning: "culte", du: expect.stringMatching(/^2026-1[01]-\d\d$/), colonnes: [{ cle: "batterie", i18n: i18nCulte("batterie"), n: 2 }, { cle: "ppt", i18n: i18nCulte("ppt"), n: 1 }] }]);
     expect(planningsDuTableau({}, [], "2026-10-25", [], [], []).plusTard).toEqual({ jusquau: "", nombre: 0, parPlanning: [] });
   });
 
@@ -555,7 +555,7 @@ test.describe("À faire (BO-B) : équivalents des écrans du tableau de bord (B4
 
   test("Ce dimanche : le Culte du 4 octobre manque la batterie (ligne « Remplir »), les autres cases sont dans la colonne de droite (grand écran)", async ({ page }) => {
     await ouvrir(page, ADMIN);
-    await expect(verbe(ligne(page, "Culte Franco : Batterie"), "Remplir")).toHaveAttribute("href", /\/back-office\/planning\/culte\/?$/);
+    await expect(verbe(ligne(page, "Culte Franco : Batterie"), "Remplir")).toHaveAttribute("href", /\/back-office\/planning\/culte\/?\?date=\d{4}-\d\d-\d\d$/);
     const colonne = page.getByTestId("colonne-droite");
     if (!(await barreMontree(page))) {
       await expect(colonne).toHaveCount(0);
@@ -704,7 +704,7 @@ test.describe("À faire (BO-B) : équivalents de Tableau de bord v2 (TB2-b)", ()
     const cette = ligne(page, "Dimanche 4 octobre");
     await expect(cette).toContainText("Culte Franco : Batterie");
     await expect(cette).toContainText("à relancer : Corentin");
-    await expect(verbe(cette, "Remplir")).toHaveAttribute("href", /\/back-office\/planning\/culte\/?$/);
+    await expect(verbe(cette, "Remplir")).toHaveAttribute("href", /\/back-office\/planning\/culte\/?\?date=\d{4}-\d\d-\d\d$/);
     // Une seule ligne pour le prochain dimanche : les autres cases sont « plus tard ».
     await expect(page.getByTestId("groupe-semaine").getByTestId("ligne-a-faire").filter({ hasText: "Culte Franco" })).toHaveCount(1);
   });
@@ -721,7 +721,7 @@ test.describe("À faire (BO-B) : équivalents de Tableau de bord v2 (TB2-b)", ()
     await expect(lignes(page).first()).toBeVisible();
     const absences = lignes(page).filter({ hasText: "Pers. B est absent·e" });
     await expect(absences).toHaveCount(2);
-    for (const l of await absences.all()) await expect(verbe(l, "Remplacer")).toHaveAttribute("href", /\/back-office\/planning\/culte\/?$/);
+    for (const l of await absences.all()) await expect(verbe(l, "Remplacer")).toHaveAttribute("href", /\/back-office\/planning\/culte\/?\?date=\d{4}-\d\d-\d\d$/);
     await expect(page.getByText("Motif secret")).toHaveCount(0);
   });
 
@@ -730,7 +730,7 @@ test.describe("À faire (BO-B) : équivalents de Tableau de bord v2 (TB2-b)", ()
     const plus = page.getByTestId("groupe-plusTard").getByTestId("ligne-a-faire");
     await expect(plus).toHaveCount(1);
     await expect(plus).toContainText("Jusqu'au 1er novembre");
-    await expect(verbe(plus, "Remplir")).toHaveAttribute("href", /\/back-office\/planning\/culte\/?$/);
+    await expect(verbe(plus, "Remplir")).toHaveAttribute("href", /\/back-office\/planning\/culte\/?\?date=\d{4}-\d\d-\d\d$/);
   });
 
   test("Plannings : tout est rempli, aucune ligne de cases (« Rien à faire »)", async ({ page }) => {

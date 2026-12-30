@@ -919,6 +919,21 @@ test.describe("navigation sur grand écran (U4) : tablette en paysage", () => {
     await expect(dessus.getByRole("button", { name: "收起侧边栏" })).toBeVisible();
   });
 
+  test("tablette en paysage : revenir en arrière ne rouvre pas la barre par-dessus", async ({ page }) => {
+    await sansSheet(page);
+    await signInAs(page, MEMBRE, {}, "/songs");
+    await page.getByRole("searchbox").waitFor();
+    await deplier(page).tap();
+    await barreArrivee(page);
+    await page.evaluate(() => (window as unknown as { next: { router: { push(h: string): void } } }).next.router.push("/accords"));
+    await expect(page).toHaveURL(/\/accords/);
+    await expect(barreParDessus(page)).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/songs/);
+    await page.waitForTimeout(500);
+    await expect(barreParDessus(page)).toHaveCount(0);
+  });
+
   // Relecture du 05/10/2026 : la barre par-dessus est une modale (Radix) ; un formulaire ouvert
   // hors d'elle, sous son calque, ne recevait ni toucher ni focus.
   test("tablette en paysage : « Signaler un problème » depuis la barre par-dessus la referme, et le formulaire répond", async ({ page }) => {

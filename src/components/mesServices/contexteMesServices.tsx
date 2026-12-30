@@ -15,6 +15,10 @@ export type Valeur = {
   monNom: string;
   /** La setlist liée à un service, si la personne peut l'ouvrir. */
   setlistDe: (s: ServiceGroupe) => FSSetlist | undefined;
+  /** Les setlists ont été lues : sans setlist, « pas encore de setlist » est vrai. */
+  setlistsLues: boolean;
+  /** Leur lecture a échoué : la refaire. */
+  relireSetlists?: () => void;
 };
 
 const Contexte = createContext<Valeur | null>(null);

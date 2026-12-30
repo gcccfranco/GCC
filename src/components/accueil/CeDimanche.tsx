@@ -16,6 +16,8 @@ import { TOUCHER_44 } from "@/lib/toucher44"
 import { porteLeNom } from "@/lib/planning/accueil"
 import { langueSalle, lieuAffiche } from "@/lib/salles/salles"
 import { isFirstSundayOfMonth } from "@/lib/planning/utils"
+import { versDate } from "@/components/planning/BarreDeGrille"
+import { EchecLecture } from "@/components/layout/EchecLecture"
 import { Tile } from "@/components/ui/tile"
 import type { Evenement } from "@/types/evenement"
 import type { Disposition } from "./PourMoi"
@@ -118,6 +120,7 @@ type Groupe = { cle: "paix" | "fidelite" | "bonte"; presidence: string; musicien
 type Inter = { key: "interfranco" | "intergroupe"; choristes: string[]; rest: string[]; pres: string }
 
 export function CeDimanche({
+  date,
   titre,
   disposition,
   monNom,
@@ -129,7 +132,10 @@ export function CeDimanche({
   petitDej,
   inscriptionPetitDej,
   evenements,
+  relireEvenements,
 }: {
+  /** Le dimanche montré : chaque planning s'ouvre sur lui. */
+  date: string
   titre: string
   disposition: Disposition
   monNom: string
@@ -143,6 +149,8 @@ export function CeDimanche({
   inscriptionPetitDej: boolean
   /** Les prochains évènements ; `null` : le bloc n'est pas montré (interrupteur coupé). */
   evenements: Evenement[] | null
+  /** Les évènements n'ont pas pu être lus : c'est dit, « Réessayer » les relit. */
+  relireEvenements?: () => void
 }) {
   const { t, i18n } = useTranslation()
   const colonnes = disposition === "telephone" ? 1 : disposition === "grand" ? "large" : 2
@@ -153,7 +161,7 @@ export function CeDimanche({
     <CarteService
       testId="carte-culte"
       titre={t("planning.tabs.culte")}
-      href="/planning/culte"
+      href={versDate("/planning/culte", date)}
       heure={HEURES.culte}
       badge={culte?.[0] && isFirstSundayOfMonth(culte[0]) ? t("planning.sainteCene") : undefined}
       couleur={PLANNING_COLORS.culte}
@@ -179,7 +187,7 @@ export function CeDimanche({
     <CarteService
       testId="carte-inter"
       titre={t(`planning.tabs.${inter.key}`)}
-      href={`/planning/${inter.key}`}
+      href={versDate(`/planning/${inter.key}`, date)}
       couleur={PLANNING_COLORS[inter.key]}
       colonnes={colonnes === "large" ? 2 : colonnes}
       monNom={monNom}
@@ -198,7 +206,7 @@ export function CeDimanche({
   ) : (
     <article data-testid="carte-groupes" className="carte-groupe relative rounded-2xl px-4 py-3.5">
       <h3 className="mb-1 text-sm font-semibold text-muted-foreground">
-        <VersPlanning href="/planning/groupes" className="flex items-center gap-2">
+        <VersPlanning href={versDate("/planning/groupes", date)} className="flex items-center gap-2">
           {t("planning.tabs.groupes")} · {HEURES.groupes}
           <Chevron />
         </VersPlanning>
@@ -227,7 +235,7 @@ export function CeDimanche({
   const carteEdd = (
     <article data-testid="carte-edd" className="carte-groupe relative rounded-2xl px-4 py-3.5">
       <h3 className="svc-ink mb-1 text-sm font-semibold" style={svc(PLANNING_COLORS.edd)}>
-        <VersPlanning href="/planning/edd" className="flex items-center gap-2">
+        <VersPlanning href={versDate("/planning/edd", date)} className="flex items-center gap-2">
           {t("planning.tabs.edd")} · {HEURES.edd}
           <Chevron />
         </VersPlanning>
@@ -272,7 +280,7 @@ export function CeDimanche({
       )}
       <div className={etages ? `${ligneTable} [@container(min-width:720px)]:border-t [@container(min-width:720px)]:border-border/70` : ligneTable}>
         <Point couleur={PLANNING_COLORS.table} className={pointTable} />
-        <b className={libelleTable}><VersPlanning href="/planning/table">{t("planning.tabs.table")}</VersPlanning></b>
+        <b className={libelleTable}><VersPlanning href={versDate("/planning/table", date)}>{t("planning.tabs.table")}</VersPlanning></b>
         <span className="min-w-0">{vide(table) ? "—" : <Noms valeur={table} monNom={monNom} />}</span>
         {/* L'heure au bout de la ligne ; sur deux étages, elle est dans l'en-tête « Table · 10:00 ». */}
         <span className={`ml-auto shrink-0 text-sm text-muted-foreground tabular-nums ${pointTable}`}>{HEURES.table}</span>
@@ -285,7 +293,7 @@ export function CeDimanche({
             <>
               <span className="font-semibold text-amber-700 dark:text-amber-400">{t("planning.accueil.libre")}</span>
               <Link
-                href="/planning/table"
+                href={versDate("/planning/table", date)}
                 className={`relative z-10 ml-auto inline-flex h-8 items-center rounded-full px-3.5 ${TOUCHER_44} text-sm font-semibold text-white transition-transform duration-150 active:scale-[.97]`}
                 style={{ background: serviceButtonFill(PLANNING_COLORS.table) }}
               >
@@ -324,6 +332,11 @@ export function CeDimanche({
           )
         })}
       </ul>
+    </article>
+  ) : relireEvenements ? (
+    <article className="carte-groupe rounded-2xl px-4 py-3.5">
+      <h3 className="mb-1 text-sm font-semibold text-muted-foreground">{t("planning.accueil.evenements")}</h3>
+      <EchecLecture reessayer={relireEvenements} />
     </article>
   ) : null
 

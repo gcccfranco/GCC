@@ -29,6 +29,7 @@ import { NAVIGATION_2 } from "@/lib/navigation2";
 // Navigation 2.0 (BUG-10) : le nom affiché d'un service vient de `libelles.ts` (« Prépa. Table » traduit en 中文).
 const nomAffiche = NAVIGATION_2 ? libelleDuService : nomDuService;
 import { EtatVide } from "@/components/layout/EtatVide";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 
 export type Onglet = "upcoming" | "past";
 
@@ -55,7 +56,7 @@ function parMois(entries: ServiceGroupe[], lang: string): { label: string; items
 }
 
 export function ListeMesServices({
-  services, affiches, charge, onglet, setOnglet, aujourdhui, actif, setlistDe, seule = false,
+  services, affiches, charge, onglet, setOnglet, aujourdhui, actif, setlistDe, seule = false, relire,
 }: {
   services: ServiceGroupe[];
   affiches: ServiceGroupe[];
@@ -69,6 +70,8 @@ export function ListeMesServices({
   /** Colonne seule en grand (L1, `DeuxVolets colonneSeule`, sans groupe autour) : le bandeau et l'état vide sont chacun
    *  un groupe blanc sur le gris, le rail est posé sur le gris. */
   seule?: boolean;
+  /** Un planning n'a pas pu être lu : la liste est peut-être incomplète, elle le dit et se relit. */
+  relire?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const disposition = useDisposition();
@@ -90,9 +93,11 @@ export function ListeMesServices({
         ]}
       />
 
+      {relire && <EchecLecture reessayer={relire} className={disposition === "tablette" ? undefined : "px-1"} />}
+
       {!charge ? (
         <p className="text-sm text-muted-foreground text-center py-16">{t("mesServices.loading")}</p>
-      ) : affiches.length === 0 ? (
+      ) : affiches.length === 0 ? relire ? null : (
         <EtatVide surGris={disposition !== "grand" || seule} className={seule ? "flex h-24 items-center justify-center py-0" : undefined}>{onglet === "upcoming" ? t("mesServices.emptyUpcoming") : t("mesServices.emptyPast")}</EtatVide>
       ) : (
         <div className="space-y-5">

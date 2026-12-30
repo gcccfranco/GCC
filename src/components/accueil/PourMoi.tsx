@@ -20,6 +20,7 @@ import { serviceButtonFill } from "@/lib/serviceButton"
 import { compter } from "@/lib/usage"
 import { Tile } from "@/components/ui/tile"
 import { KeyPill } from "@/components/ui/key-pill"
+import { SetlistIllisible } from "@/components/navigation2/accueil/SetlistIllisible"
 
 import type { Disposition } from "@/hooks/useDisposition"
 export type { Disposition }
@@ -42,6 +43,7 @@ export function PourMoi({
   prochain,
   ensuite,
   setlist,
+  relireSetlist,
   songs,
   aujourdhui,
   disposition,
@@ -49,6 +51,8 @@ export function PourMoi({
   prochain: ServiceDuJour[]
   ensuite: ServiceDuJour[]
   setlist: FSSetlist | null
+  /** Les setlists n'ont pas pu être lues : c'est dit, « Réessayer » les relit. */
+  relireSetlist?: () => void
   songs: Record<string, SongIndexEntry>
   aujourdhui: string
   disposition: Disposition
@@ -97,6 +101,7 @@ export function PourMoi({
       </div>
     </>
   ) : null
+  const illisible = !setlist && relireSetlist && <SetlistIllisible onRelire={relireSetlist} />
   const presidence = setlist?.leader ? t("planning.accueil.presidence", { nom: setlist.leader }) : null
 
   if (disposition === "telephone") {
@@ -124,6 +129,7 @@ export function PourMoi({
               {chants}
             </>
           )}
+          {illisible}
         </article>
       </section>
     )
@@ -158,6 +164,7 @@ export function PourMoi({
               </ul>
             </>
           )}
+          {illisible}
           <Link href="/mes-services" onClick={() => compter("cmd.accueil.pourMoi")} className="mt-auto inline-flex items-center gap-1 pt-2.5 text-sm font-semibold">
             {t("mesServices.title")}
             <ChevronRight className="h-3.5 w-3.5" aria-hidden />

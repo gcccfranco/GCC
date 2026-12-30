@@ -22,7 +22,10 @@ export function PullToRefresh() {
   useEffect(() => {
     const THRESHOLD = 70;
 
+    // Le système a repris le toucher (appel, geste de bord) : rien n'est lâché, rien ne reste armé.
+    const onCancel = () => { startY.current = null; setState("idle"); };
     const onStart = (e: TouchEvent) => {
+      setState("idle");
       startY.current = window.scrollY <= 0 ? e.touches[0].clientY : null;
       if (startY.current === null) return;
       // Les feuilles (vaul = dialogue Radix) portent role="dialog" : le défilement de la page y est verrouillé à 0.
@@ -60,10 +63,12 @@ export function PullToRefresh() {
     window.addEventListener("touchstart", onStart, { passive: true });
     window.addEventListener("touchmove", onMove, { passive: true });
     window.addEventListener("touchend", onEnd, { passive: true });
+    window.addEventListener("touchcancel", onCancel, { passive: true });
     return () => {
       window.removeEventListener("touchstart", onStart);
       window.removeEventListener("touchmove", onMove);
       window.removeEventListener("touchend", onEnd);
+      window.removeEventListener("touchcancel", onCancel);
     };
   }, []);
 

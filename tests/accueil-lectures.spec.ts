@@ -72,6 +72,76 @@ test.describe("Accueil", () => {
   });
 });
 
+test.describe("Navigation 2.0 : Table et Mes dates", () => {
+  test.use({ baseURL: BASE_URL_NAV2 });
+
+  test("inscriptions au petit déj illisibles : ni « Libre » ni « Je m'inscris », c'est dit et ça se relit", async ({ page }) => {
+    let panne = true;
+    await ouvrir(page, "/accueil", (_, corps) => panne && corps.includes('"collectionId":"petitDej"'));
+    await page.locator('[data-testid="ligne-dimanche"][data-cle="table"]').click();
+    const feuille = page.getByTestId("feuille-ligne");
+    await expect(feuille.getByText("Lecture impossible")).toBeVisible();
+    await expect(feuille.getByRole("link", { name: "Je m'inscris" })).toHaveCount(0);
+    panne = false;
+    await feuille.getByRole("button", { name: "Réessayer" }).click();
+    // Le lien s'ouvre sur le dimanche montré.
+    await expect(feuille.getByRole("link", { name: "Je m'inscris" })).toHaveAttribute("href", /\/planning\/table\/?\?date=2026-12-13/);
+  });
+
+  test("Mes dates : un planning illisible se dit, jamais « aucun service » ; « Réessayer » rend la liste", async ({ page }) => {
+    let panne = true;
+    await ouvrir(page, "/mes-services", (url) => panne && /plannings\/culte:runQuery/.test(url));
+    await expect(page.getByRole("alert").filter({ hasText: "Lecture impossible" })).toBeVisible();
+    await expect(page.getByText("Aucun service à venir")).toHaveCount(0);
+    panne = false;
+    await page.getByRole("button", { name: "Réessayer" }).click();
+    await expect(page.getByText("Culte Franco").first()).toBeVisible();
+    await expect(page.getByText("Lecture impossible")).toHaveCount(0);
+  });
+
+  test("Mes dates : des setlists illisibles se disent dans la feuille d'une date", async ({ page }) => {
+    let panne = true;
+    await ouvrir(page, "/mes-services/2026-12-13", (_, corps) => panne && corps.includes('"collectionId":"setlists"'));
+    const feuille = page.getByTestId("feuille-date");
+    await expect(feuille.getByTestId("setlist-illisible")).toBeVisible();
+    panne = false;
+    await feuille.getByRole("button", { name: "Réessayer" }).click();
+    await expect(feuille.getByRole("link", { name: "Ouvrir la setlist" })).toHaveAttribute("href", /setlists\/s-culte/);
+  });
+
+  test("Mes dates laissée ouverte la nuit : au retour, le service d'hier est passé", async ({ page }) => {
+    await ouvrir(page, "/mes-services", () => false);
+    await expect(page.getByText("1 à venir")).toBeVisible();
+    await page.clock.setFixedTime(new Date("2026-12-14T08:00:00"));
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page.getByText("1 à venir")).toHaveCount(0);
+    await expect(page.getByText("Aucun service à venir")).toBeVisible();
+  });
+});
+
+test("Mes services (ancienne navigation) : setlists illisibles, jamais « pas encore de setlist »", async ({ page }) => {
+  let panne = true;
+  await ouvrir(page, "/mes-services/2026-12-13", (_, corps) => panne && corps.includes('"collectionId":"setlists"'));
+  await expect(page.getByText("Lecture impossible").filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText("Pas encore de setlist")).toHaveCount(0);
+  panne = false;
+  await page.getByRole("button", { name: "Réessayer" }).filter({ visible: true }).first().click();
+  await expect(page.getByText("Culte du 13").filter({ visible: true }).first()).toBeVisible();
+});
+
+test("ancien Accueil : setlist et évènements illisibles se disent et se relisent", async ({ page }) => {
+  let panne = true;
+  await ouvrir(page, "/planning", (_, corps) => panne && /"collectionId":"(setlists|evenements)"/.test(corps));
+  await expect(page.getByTestId("setlist-illisible")).toBeVisible();
+  await expect(page.getByText("Lecture impossible")).toBeVisible();
+  await expect(page.getByTestId("carte-culte").getByRole("link").first()).toHaveAttribute("href", /\/planning\/culte\/?\?date=2026-12-13/);
+  panne = false;
+  await page.getByTestId("setlist-illisible").getByRole("button", { name: "Réessayer" }).click();
+  await page.getByRole("alert").filter({ hasText: "Lecture impossible" }).getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.getByText("Repas de Noël")).toBeVisible();
+  await expect(page.getByTestId("setlist-illisible")).toHaveCount(0);
+});
+
 test("À faire : une source illisible se dit, « Réessayer » la relit", async ({ page }) => {
   let panne = true;
   await ouvrir(page, "/back-office", (url) => panne && /plannings\/culte:runQuery/.test(url), { ...LEANDRE, ...remplit("culte"), remplitParRole: ["culte"] });

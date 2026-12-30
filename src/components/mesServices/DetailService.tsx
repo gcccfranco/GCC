@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { Clock, ListMusic, MapPin } from "lucide-react";
 import { LienJouer } from "@/components/musiciens/JouerDansApp";
 import { Retour } from "@/components/layout/EnTetePage";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { Tile } from "@/components/ui/tile";
 import { KeyPill } from "@/components/ui/key-pill";
 import { CarteEquipe } from "@/components/setlists/CarteEquipe";
@@ -60,7 +61,7 @@ function HeureLieu({ s }: { s: ServiceGroupe }) {
 export function DetailService({ s }: { s: ServiceGroupe }) {
   const { t, i18n } = useTranslation();
   const deuxVolets = useDeuxVolets();
-  const { services, aujourdhui, planning, songs, monNom, setlistDe } = useMesServices();
+  const { services, aujourdhui, planning, songs, monNom, setlistDe, setlistsLues, relireSetlists } = useMesServices();
   const couleur = serviceColor(s.service);
   const jour = new Date(`${s.date}T12:00:00`);
   const mois = new Intl.DateTimeFormat(locale(i18n.language), { month: "short" }).format(jour);
@@ -78,9 +79,11 @@ export function DetailService({ s }: { s: ServiceGroupe }) {
   // La place de la setlist : sa carte, ou, quand le service a une équipe mais pas de setlist, une carte simple (V4, 07/11/2026).
   const carteSetlist = setlist
     ? <CarteSetlist setlist={setlist} songs={songs} couleur={couleur} boutonsEnTete={!deuxVolets} />
-    : equipe.length > 0 && (
+    : (equipe.length > 0 || relireSetlists) && (
       <section className="carte-groupe rounded-2xl px-5 pb-3 pt-4">
-        <p className="text-sm text-muted-foreground">{t("mesServices.pasDeSetlist")}</p>
+        {relireSetlists
+          ? <EchecLecture reessayer={relireSetlists} />
+          : <p className="text-sm text-muted-foreground">{t(setlistsLues ? "mesServices.pasDeSetlist" : "mesServices.loading")}</p>}
       </section>
     );
   // Côte à côte (dès 680 px de volet, `.service-colonnes`), la setlist est toujours dans la colonne large (la première)

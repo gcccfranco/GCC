@@ -16,6 +16,7 @@ import { PastilleRole } from "@/components/mesServices/PastilleRole"
 import { CarteEquipe } from "@/components/setlists/CarteEquipe"
 import { EnTeteFeuille } from "@/components/ui/en-tete-feuille"
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer"
+import { SetlistIllisible } from "@/components/navigation2/accueil/SetlistIllisible"
 import { Tile } from "@/components/ui/tile"
 import { useDisposition } from "@/hooks/useDisposition"
 import { serviceDeLAdresse, cleDuService, type ServiceGroupe } from "@/lib/planning/mesServices"
@@ -40,13 +41,16 @@ export function pageDuPlanning(service: string): string {
   return groupe ? `/planning/groupes?groupe=${groupe}` : "/planning"
 }
 
-export function MesDatesNav2({ services, aujourdhui, planning, monNom, setlistDe, charge }: {
+export function MesDatesNav2({ services, aujourdhui, planning, monNom, setlistDe, charge, relirePlanning, relireSetlists }: {
   services: ServiceGroupe[]
   aujourdhui: string
   planning: PlanningData | null
   monNom: string
   setlistDe?: (s: ServiceGroupe) => FSSetlist | undefined
   charge: boolean
+  /** Un planning, ou les setlists, n'ont pas pu être lus : c'est dit, et se relit. */
+  relirePlanning?: () => void
+  relireSetlists?: () => void
 }) {
   const { t } = useTranslation()
   const router = useRouter()
@@ -81,6 +85,7 @@ export function MesDatesNav2({ services, aujourdhui, planning, monNom, setlistDe
           actif={ouvert ? cleDuService(ouvert) : undefined}
           setlistDe={setlistDe}
           seule={disposition === "grand"}
+          relire={relirePlanning}
         />
       </div>
       <FeuilleDate
@@ -89,6 +94,7 @@ export function MesDatesNav2({ services, aujourdhui, planning, monNom, setlistDe
         planning={planning}
         monNom={monNom}
         setlist={ouvert ? setlistDe?.(ouvert) : undefined}
+        relireSetlists={relireSetlists}
         onFermer={() => router.replace("/mes-services", { scroll: false })}
       />
     </div>
@@ -96,12 +102,13 @@ export function MesDatesNav2({ services, aujourdhui, planning, monNom, setlistDe
 }
 
 /** La feuille d'une date : le service, mes rôles, l'équipe, puis la setlist ou le planning. Centrée en grand. */
-function FeuilleDate({ s, aujourdhui, planning, monNom, setlist, onFermer }: {
+function FeuilleDate({ s, aujourdhui, planning, monNom, setlist, relireSetlists, onFermer }: {
   s: ServiceGroupe | null
   aujourdhui: string
   planning: PlanningData | null
   monNom: string
   setlist?: FSSetlist
+  relireSetlists?: () => void
   onFermer: () => void
 }) {
   const { t, i18n } = useTranslation()
@@ -140,6 +147,7 @@ function FeuilleDate({ s, aujourdhui, planning, monNom, setlist, onFermer }: {
               </div>
             </div>
             {equipe.length > 0 && <CarteEquipe equipe={equipe} monNom={monNom} titre="nav2.equipe" sousTitre={null} />}
+            {!setlist && relireSetlists && <div className="-mt-3"><SetlistIllisible onRelire={relireSetlists} /></div>}
             {setlist ? (
               <Link href={`/setlists/${setlist.id}`} className="inline-flex h-11 items-center justify-center rounded-full bg-foreground px-4 text-sm font-semibold text-background">
                 {t("nav2.ouvrirSetlist")}

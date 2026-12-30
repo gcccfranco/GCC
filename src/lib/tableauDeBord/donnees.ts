@@ -388,7 +388,7 @@ export function absencesEnConflit(
 type CaseVideARelancer = { planning: string; date: string; colonne: { cle: string; i18n: string }; relancer: Referent | null };
 type PlanningsDuTableau = {
   vides: CaseVideARelancer[]; conflits: AbsenceEnConflit[];
-  plusTard: { jusquau: string; nombre: number; parPlanning: { planning: string; colonnes: { cle: string; i18n: string; n: number }[] }[] };
+  plusTard: { jusquau: string; nombre: number; parPlanning: { planning: string; /** Premier dimanche à trou. */ du: string; colonnes: { cle: string; i18n: string; n: number }[] }[] };
 };
 
 /** Les cases vides du prochain dimanche (avec qui relancer), les absences en conflit des 5 dimanches, et le décompte des 4 suivants. */
@@ -404,9 +404,10 @@ export function planningsDuTableau(
   const conflits = defs.flatMap((def) => absencesEnConflit(def, rows[def.key] ?? [], [dimanche, ...suivants], profils, absences));
   const parPlanning = defs.flatMap((def) => {
     const n = new Map<string, number>();
-    for (const c of casesVides(def, rows[def.key] ?? [], suivants)) for (const col of c.colonnes) n.set(col.cle, (n.get(col.cle) ?? 0) + 1);
+    const trous = casesVides(def, rows[def.key] ?? [], suivants);
+    for (const c of trous) for (const col of c.colonnes) n.set(col.cle, (n.get(col.cle) ?? 0) + 1);
     const colonnes = def.colonnes.filter((c) => n.has(c.cle)).map((c) => ({ cle: c.cle, i18n: c.i18n, n: n.get(c.cle)! }));
-    return colonnes.length ? [{ planning: def.key, colonnes }] : [];
+    return colonnes.length ? [{ planning: def.key, du: trous.find((c) => c.colonnes.length)!.date, colonnes }] : [];
   });
   return {
     vides, conflits,

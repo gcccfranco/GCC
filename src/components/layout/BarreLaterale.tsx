@@ -104,6 +104,8 @@ export function BarreLaterale() {
   // la déconnexion la referme.
   const ici = `${user?.uid ?? ""}|${pathname}`;
   const [ouverteSur, setOuverteSur] = useState<string | null>(null);
+  // Quittée, la page oublie sa barre : y revenir (Précédent) ne la rouvre pas.
+  if (ouverteSur !== null && ouverteSur !== ici) setOuverteSur(null);
   const ouverte = ouverteSur === ici;
   const setOuverte = (v: boolean) => setOuverteSur(v ? ici : null);
   const deplierRef = useRef<HTMLButtonElement>(null);

@@ -43,6 +43,9 @@ test.describe("règles, sans navigateur", () => {
     expect(tempsDeGroupeDe("2026-12-13", "ordinaire", "amour", [])).toMatchObject({ categorie: "Groupe Amour", salle: "amour", avecEquipe: false });
     expect(tempsDeGroupeDe("2026-12-13", "intergroupe", "amour", [])).toMatchObject({ categorie: "Intergroupe", salle: "grande" });
     expect(tempsDeGroupeDe("2026-12-13", "interfranco", "joie", [])).toMatchObject({ categorie: "Groupe Joie", salle: "fidelite", avecEquipe: false });
+    // Qui sert à l'Interfranco y est attendu, quel que soit son groupe.
+    const piano = [{ date: "2026-12-13", service: "Interfranco", roles: ["Piano"] }];
+    expect(tempsDeGroupeDe("2026-12-13", "interfranco", "amour", piano)).toMatchObject({ categorie: "Interfranco", salle: "grande", mesRoles: ["Piano"], avecEquipe: true });
     expect(tempsDeGroupeDe("2026-12-13", "interfranco", "paix", [])).toMatchObject({ categorie: "Interfranco", salle: "grande" });
     expect(tempsDeGroupeDe("2026-12-13", "ordinaire", null, [])).toMatchObject({ categorie: null, salle: null });
   });

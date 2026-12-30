@@ -52,12 +52,12 @@ test.describe("À faire (BO-B) : la fonction pure", () => {
     expect(r.groupes.map((g) => g.id)).toEqual(["semaine", "plusTard"]);
     const [semaine] = lignesDe(r, "semaine");
     expect(semaine).toMatchObject({
-      id: "cases:culte:semaine", sorte: "cases", verbe: "remplir", href: "/back-office/planning/culte", date: "2026-10-25",
+      id: "cases:culte:semaine", sorte: "cases", verbe: "remplir", href: "/back-office/planning/culte?date=2026-10-25", date: "2026-10-25",
       equipes: ["louange"], aMoi: false, planning: "culte", relancer: ["Odalys"],
     });
     expect(semaine.colonnes?.map((c) => c.cle)).toEqual(["batterie"]);
     const [plus] = lignesDe(r, "plusTard");
-    expect(plus).toMatchObject({ id: "cases:culte:plusTard", verbe: "remplir", href: "/back-office/planning/culte", date: "2026-11-22" });
+    expect(plus).toMatchObject({ id: "cases:culte:plusTard", verbe: "remplir", href: expect.stringMatching(/^\/back-office\/planning\/culte\?date=2026-11-\d\d$/), date: "2026-11-22" });
     expect(plus.colonnes).toMatchObject([{ cle: "batterie", n: 1 }, { cle: "ppt", n: 1 }]);
     expect([...plus.equipes].sort()).toEqual(["louange"]); // lot RS, RS-D : plus de colonnes Régie, PPT suit Louange
   });
@@ -65,8 +65,8 @@ test.describe("À faire (BO-B) : la fonction pure", () => {
   test("cases vides d'un planning de groupe : le lien mène à l'onglet « groupes », pas à la clé de la grille", () => {
     const paix = (date: string) => [date, "", "Pers. A", "Pers. B", "Pers. C"]; // présidence vide
     const r = aFaire(entrees({ planning: { rows: { paix: [paix("2026-10-25"), paix("2026-11-08")] }, plannings: ["paix"], profils: [] } }));
-    expect(lignesDe(r, "semaine")[0]).toMatchObject({ id: "cases:paix:semaine", planning: "paix", href: "/back-office/planning/groupes" });
-    expect(lignesDe(r, "plusTard")[0]).toMatchObject({ id: "cases:paix:plusTard", planning: "paix", href: "/back-office/planning/groupes" });
+    expect(lignesDe(r, "semaine")[0]).toMatchObject({ id: "cases:paix:semaine", planning: "paix", href: "/back-office/planning/groupes?groupe=paix&date=2026-10-25" });
+    expect(lignesDe(r, "plusTard")[0]).toMatchObject({ id: "cases:paix:plusTard", planning: "paix", href: expect.stringMatching(/\?groupe=paix&date=2026-11-/) });
   });
 
   test("chaque grille a un onglet de planning", () => {
@@ -115,7 +115,7 @@ test.describe("À faire (BO-B) : la fonction pure", () => {
     ];
     const r = aFaire(entrees({ planning: { rows, plannings: ["culte"], profils: [persF], absences } }));
     expect(lignesDe(r, "semaine")).toMatchObject([{
-      id: "absence:culte:2026-10-25:batterie:Pers. F", sorte: "absence", verbe: "remplacer", href: "/back-office/planning/culte",
+      id: "absence:culte:2026-10-25:batterie:Pers. F", sorte: "absence", verbe: "remplacer", href: "/back-office/planning/culte?date=2026-10-25",
       date: "2026-10-25", equipes: ["louange"], aMoi: false, planning: "culte", nom: "Pers. F", colonnes: [{ cle: "batterie" }],
     }]);
     expect(lignesDe(r, "plusTard")).toMatchObject([{ id: "absence:culte:2026-11-08:batterie:Pers. F", sorte: "absence", date: "2026-11-08" }]);
@@ -309,8 +309,8 @@ test.describe("À faire (BO-B) : l'écran", () => {
     // BO16 (c) : « Fait » mène à la tâche.
     await expect(bouton("Affiche de l'atelier", "Fait")).toHaveAttribute("href", /\/back-office\/taches\/evenementiel\/t1\/?$/);
     await expect(bouton("Fond du culte", "Fait")).toHaveAttribute("href", /\/back-office\/taches\/da\/t2\/?$/);
-    await expect(bouton("Culte Franco : Batterie", "Remplir")).toHaveAttribute("href", /\/back-office\/planning\/culte\/?$/);
-    await expect(bouton("Culte Franco : PPT", "Remplir")).toHaveAttribute("href", /\/back-office\/planning\/culte\/?$/);
+    await expect(bouton("Culte Franco : Batterie", "Remplir")).toHaveAttribute("href", /\/back-office\/planning\/culte\/?\?date=\d{4}-\d\d-\d\d$/);
+    await expect(bouton("Culte Franco : PPT", "Remplir")).toHaveAttribute("href", /\/back-office\/planning\/culte\/?\?date=\d{4}-\d\d-\d\d$/);
     await expect(bouton("les inscriptions ferment bientôt", "Voir les inscrits")).toHaveAttribute("href", /\/back-office\/evenements\/e1\/?$/);
     await expect(bouton("Scène : Atelier cuisine", "Attribuer")).toHaveAttribute("href", /\/back-office\/evenements\/scene\/?$/);
     await expect(bouton("Messages à lire", "Lire")).toHaveAttribute("href", /\/back-office\/messages\/?$/);
@@ -647,7 +647,7 @@ test.describe("À faire (BO-B) : l'écran", () => {
     await expect(absence).toContainText("Batterie, Culte Franco, dimanche 1er novembre");
     await expect(page.getByTestId("groupe-plusTard").getByTestId("ligne-a-faire").filter({ hasText: "Pers. F" })).toHaveCount(1);
     const bouton = page.getByRole("link", { name: "Remplacer : Pers. F est absent·e, Batterie, Culte Franco, dimanche 1er novembre" });
-    await expect(bouton).toHaveAttribute("href", /\/back-office\/planning\/culte\/?$/);
+    await expect(bouton).toHaveAttribute("href", /\/back-office\/planning\/culte\/?\?date=\d{4}-\d\d-\d\d$/);
     await expect(page.getByText("Voyage en famille")).toHaveCount(0);
     expect((await bouton.boundingBox())!.height).toBeGreaterThanOrEqual(40);
   });
@@ -675,7 +675,7 @@ test.describe("À faire (BO-B) : l'écran", () => {
     await ouvrir(page, ADMIN, AVEC_ABSENCE);
     const absence = ligne(page, "Pers. F 已请假");
     await expect(absence).toContainText("11月1日主日");
-    await expect(absence.getByRole("link", { name: /^找人顶替：Pers\. F 已请假，/ })).toHaveAttribute("href", /\/back-office\/planning\/culte\/?$/);
+    await expect(absence.getByRole("link", { name: /^找人顶替：Pers\. F 已请假，/ })).toHaveAttribute("href", /\/back-office\/planning\/culte\/?\?date=\d{4}-\d\d-\d\d$/);
     await expect(page.getByText("Voyage en famille")).toHaveCount(0);
   });
 

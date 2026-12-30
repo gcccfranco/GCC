@@ -48,6 +48,23 @@ test.describe("Tirer pour actualiser", () => {
     await expect(message(page)).toBeVisible();
   });
 
+  test("geste repris par le système : la pastille part, le toucher suivant ne recharge pas", async ({ page }) => {
+    await ouvrir(page);
+    await expect(page.getByRole("button", { name: "Réserver une salle" })).toBeVisible();
+    await page.evaluate(() => { (window as unknown as { __marque: number }).__marque = 1; });
+    await glisser(page, "main");
+    await expect(message(page)).toBeVisible();
+    await page.evaluate(() => document.querySelector("main")!.dispatchEvent(new TouchEvent("touchcancel", { touches: [], bubbles: true })));
+    await expect(message(page)).toHaveCount(0);
+    await page.evaluate(() => {
+      const cible = document.querySelector("main")!;
+      cible.dispatchEvent(new TouchEvent("touchstart", { touches: [new Touch({ identifier: 2, target: cible, clientX: 100, clientY: 200 })], bubbles: true }));
+    });
+    await relacher(page, "main");
+    await page.waitForTimeout(1000);
+    expect(await page.evaluate(() => (window as unknown as { __marque?: number }).__marque)).toBe(1);
+  });
+
   test("dans la feuille « Réserver une salle », tirer ne recharge pas la page (téléphone et tablette)", async ({ page }) => {
     await ouvrir(page);
     await page.getByRole("button", { name: "Réserver une salle" }).click();

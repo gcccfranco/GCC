@@ -10,6 +10,7 @@ import Link from "next/link"
 import { useTranslation } from "react-i18next"
 import { Bell, ChevronRight } from "lucide-react"
 import { useProfile } from "@/lib/firebase/users"
+import { EchecLecture } from "@/components/layout/EchecLecture"
 import { useServicesAVenir } from "@/components/moi/Apercus"
 import { useARemplir } from "@/components/navigation2/useARemplir"
 import { adresseBackOffice } from "@/components/navigation2/Profil"
@@ -207,8 +208,10 @@ function CeDimanche({ date, lignes, onOuvrir, titre: titreDonne }: { date: strin
 
 /** La feuille d'une ligne : heures, salle, l'équipe ; la Table garde l'inscription au petit déj ; « Voir dans le
  *  planning ». */
-function FeuilleLigne({ ligne, monNom, petitDejLibre, onFermer }: {
+function FeuilleLigne({ ligne, monNom, petitDejLibre, relirePetitDej, onFermer }: {
   ligne: LigneDimanche | null; monNom: string; petitDejLibre: boolean; onFermer: () => void
+  /** Les inscriptions n'ont pas pu être lues : ni « Libre » ni nom, c'est dit. */
+  relirePetitDej?: () => void
 }) {
   const { t, i18n } = useTranslation()
   const disposition = useDisposition()
@@ -238,12 +241,18 @@ function FeuilleLigne({ ligne, monNom, petitDejLibre, onFermer }: {
                 <b>{t("planning.tabs.petitDej")}</b>
                 <span className="font-semibold text-amber-700 dark:text-amber-400">{t("planning.accueil.libre")}</span>
                 <Link
-                  href="/planning/table"
+                  href={ligne.href}
                   className={`ml-auto inline-flex h-8 items-center rounded-full px-3.5 ${TOUCHER_44} font-semibold text-white`}
                   style={{ background: serviceButtonFill(PLANNING_COLORS.table) }}
                 >
                   {t("planning.accueil.inscrire")}
                 </Link>
+              </div>
+            )}
+            {ligne.cle === "table" && relirePetitDej && (
+              <div className={`${CARTE} px-5 py-2 text-sm`}>
+                <b>{t("planning.tabs.petitDej")}</b>
+                <EchecLecture reessayer={relirePetitDej} />
               </div>
             )}
             <Link href={ligne.href} className="inline-flex h-11 items-center justify-center rounded-full bg-secondary px-4 text-sm font-semibold">
@@ -289,9 +298,9 @@ function CarteNotifications({ uid }: { uid: string }) {
     if (!isPushSupported() || (isIOS() && !isStandalone()) || permissionState() === "denied") return
     if (Date.now() - Number(localStorage.getItem(PLUS_TARD) ?? 0) < QUATORZE_JOURS) return
     let vivant = true
-    isSubscribed().then((abonne) => { if (vivant) setMontrer(!abonne) }, () => {})
+    isSubscribed(uid).then((abonne) => { if (vivant) setMontrer(!abonne) }, () => {})
     return () => { vivant = false }
-  }, [])
+  }, [uid])
   if (!montrer) return null
   return (
     <article data-testid="carte-notifications" className={`${CARTE} p-4`}>
@@ -349,7 +358,7 @@ export function AccueilNav2() {
   const { t } = useTranslation()
   const { user, profile } = useProfile()
   const disposition = useDisposition()
-  const { aVenir, tous, aujourdhui, chargement, erreur, data, petitDejLu, relire } = useServicesAVenir()
+  const { aVenir, tous, aujourdhui, chargement, erreur, data, petitDejLu, petitDejIllisible, relire } = useServicesAVenir()
 
   useMinuteQuiPasse()
   const maintenantLu = maintenant()
@@ -467,6 +476,7 @@ export function AccueilNav2() {
         ligne={ouverte}
         monNom={profile?.planningName ?? ""}
         petitDejLibre={petitDejLu && !!data && !data.petitDej.find((r) => r[0] === dimanche)?.[1]?.trim() && dimanche >= isoLocal(maintenantLu)}
+        relirePetitDej={petitDejIllisible ? relire : undefined}
         onFermer={() => setOuverte(null)}
       />
     </div>
