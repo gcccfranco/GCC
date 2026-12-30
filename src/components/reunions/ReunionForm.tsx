@@ -25,6 +25,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { ChampSalle, egliseInitiale, erreurSalle, valeursSalle, verifierSalle, type RefusEvenement } from "@/components/salles/ChampSalle"
 import { canSeeEvenement } from "@/lib/access"
 import { jourDeParis } from "@/lib/evenements/bascule"
+import { useParti } from "@/hooks/useParti"
 import { useAuth } from "@/lib/firebase/auth"
 import { useProfile } from "@/lib/firebase/users"
 
@@ -64,6 +65,7 @@ export function ReunionForm({ initial, pours, creation, titreCache = false, even
   const [busy, setBusy] = useState(false)
   const [refus, setRefus] = useState<RefusEvenement | null>(null)
   const { user } = useAuth()
+  const parti = useParti()
   const { profile } = useProfile()
   const set = (patch: Partial<EvenementValues>) => setV((x) => ({ ...x, ...patch }))
   const Titre = titreCache ? "h2" : "h1"
@@ -86,6 +88,8 @@ export function ReunionForm({ initial, pours, creation, titreCache = false, even
     } catch {
       setError(t("salles.formulaire.echec")); setBusy(false); return
     }
+    // La page quittée pendant la vérification : rien ne s'écrit (audit, n° 96).
+    if (parti.current) return
     // La fin d'une ancienne réunion n'a pas de champ ici : reportée après elle, la réunion la perd (sinon elle passerait
     // dans « passé » dès l'enregistrement).
     const finPerdue = !!v.dateFin && v.dateFin < v.date
@@ -180,7 +184,7 @@ export function ReunionForm({ initial, pours, creation, titreCache = false, even
           <Button type="submit" size="lg" disabled={busy} className="w-full">
             {creation ? t("evenements.form.createReunion") : t("evenements.form.save")}
           </Button>
-          <Button type="button" variant="ghost" className="w-full text-foreground" onClick={onCancel}>{t("evenements.form.cancel")}</Button>
+          <Button type="button" variant="ghost" className="w-full text-foreground" disabled={busy} onClick={onCancel}>{t("evenements.form.cancel")}</Button>
         </div>
       </div>
     </form>

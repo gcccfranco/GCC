@@ -171,6 +171,9 @@ export async function desinscrire(
     const lref = ref.collection("invites").doc(iid);
     const ins = await tx.get(iref);
     const liste = lireListe(await tx.get(lref));
+    // Rejouable, comme le retrait d'un invité : ma place déjà rendue (réponse perdue, puis « Me désinscrire » renvoyé)
+    // rend l'état du moment, rien ne s'écrit (audit, n° 200).
+    if (!ins.exists && iid === user.uid && !inviteId) return { inscrits: e.inscrits ?? 0, invites: [] as Invite[] };
     if (!ins.exists) throw new HttpError(404, "Inscription introuvable", "inscriptionIntrouvable");
     if (iid === user.uid && !gestion && aCommence(e, nowIsoParis())) throw new HttpError(409, "L'évènement a déjà commencé.", "commencee");
     const invites = (ins.data()?.invites as number) ?? 0;

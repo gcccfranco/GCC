@@ -38,6 +38,8 @@ import { useTaches } from "@/lib/taches/useTaches"
 import { ANNONCE_SECTIONS } from "@/types/annonce"
 import type { EvenementPour } from "@/types/evenement"
 import { EMPTY_EVENEMENT, EvenementForm, type EvenementValues } from "@/components/evenements/EvenementForm"
+import { LectureImpossible } from "@/components/evenements/LectureImpossible"
+import { useParti } from "@/hooks/useParti"
 import { ReunionForm } from "@/components/reunions/ReunionForm"
 import { compter } from "@/lib/usage"
 import { Squelette } from "@/components/layout/Squelette";
@@ -58,6 +60,9 @@ export function NouveauClient({ reunion = false }: { reunion?: boolean }) {
   const { user } = useAuth()
   const { profile, loading: profileLoading } = useProfile()
   const [initial, setInitial] = useState<EvenementValues | null>(from ? null : vide)
+  const [sourceIllisible, setSourceIllisible] = useState(false)
+  const [essai, setEssai] = useState(0)
+  const parti = useParti()
   // Duplication : la date de l'évènement source (le formulaire repart sans) et
   // les tâches des équipes où je crée (EQ16), pour les copier aux mêmes délais.
   const [sourceDate, setSourceDate] = useState("")
@@ -85,8 +90,8 @@ export function NouveauClient({ reunion = false }: { reunion?: boolean }) {
       void id; void organisateurUid; void organisateurNom; void inscrits; void createdAt; void updatedAt; void compteRendu
       // Lot BA4 : « sans compte » n'a plus de case ; un nouvel évènement ne le reprend pas (l'original le garde).
       setInitial({ ...rest, reunion, sansCompte: false, date: "", heure: e.heure, heureFin: e.heureFin, dateFin: "", inscriptionDebut: "", inscriptionFin: "" })
-    })
-  }, [from, reunion])
+    }).catch(() => setSourceIllisible(true))
+  }, [from, reunion, essai])
 
   const pours = creatableEvenementPours(user, profile, ANNONCE_SECTIONS).filter((p) => !reunion || publicDeReunion(p))
   if (ancienneAdresse) return null
@@ -102,6 +107,7 @@ export function NouveauClient({ reunion = false }: { reunion?: boolean }) {
       <div className="px-[var(--marge-page)]">{contenu}</div>
     </>
   )
+  if (sourceIllisible && !initial) return page(<LectureImpossible texte={t("evenements.illisible")} reessayer={() => { setSourceIllisible(false); setEssai((n) => n + 1) }} />)
   if (profileLoading || !user || !initial) return page(<Squelette enTete={false} className="p-0" />)
   if (pours.length === 0) return page(<p className="text-sm text-muted-foreground">{t("evenements.reserved")}</p>)
 
@@ -136,7 +142,7 @@ export function NouveauClient({ reunion = false }: { reunion?: boolean }) {
               // L'évènement existe : on ouvre sa fiche, dont le bloc Tâches montre ce qui a été copié.
             }
           }
-          router.push(`${baseBackOffice({ ...values, reunion })}/${id}`)
+          if (!parti.current) router.push(`${baseBackOffice({ ...values, reunion })}/${id}`)
         }}
         onCancel={() => router.push(from ? `${base}/${from}` : base)}
       />

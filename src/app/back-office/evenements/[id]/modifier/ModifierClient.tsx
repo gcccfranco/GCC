@@ -14,14 +14,25 @@ import { useAuth } from "@/lib/firebase/auth"
 import { useProfile } from "@/lib/firebase/users"
 import { canEditEvenement, creatableEvenementPours, estReunion } from "@/lib/access"
 import { baseBackOffice } from "@/lib/navigation"
-import { getEvenement, updateEvenement } from "@/lib/firebase/evenements"
+import { deplacerEvenement, EvenementChange, getEvenement, updateEvenement } from "@/lib/firebase/evenements"
 import { ANNONCE_SECTIONS } from "@/types/annonce"
 import type { Evenement } from "@/types/evenement"
-import { EvenementForm } from "@/components/evenements/EvenementForm"
+import { EvenementForm, type EvenementValues } from "@/components/evenements/EvenementForm"
+import { LectureImpossible } from "@/components/evenements/LectureImpossible"
+import { useParti } from "@/hooks/useParti"
 import { ReunionForm } from "@/components/reunions/ReunionForm"
 import { EnTetePage } from "@/components/layout/EnTetePage"
 import { useDeuxVolets } from "@/hooks/useDeuxVolets"
 import { Squelette } from "@/components/layout/Squelette";
+
+const MOMENT = ["date", "heure", "heureFin", "dateFin", "salle"] as const
+
+/** Les champs changés seulement (audit, n° 97) : ce qu'un autre a modifié entre-temps, ou une inscription fermée depuis la
+ *  fiche, n'est pas réécrit avec la copie de l'ouverture. */
+export function champsChanges(initial: EvenementValues, values: EvenementValues): Partial<EvenementValues> {
+  const texte = (x: unknown) => JSON.stringify(x ?? null)
+  return Object.fromEntries(Object.entries(values).filter(([k, x]) => texte(x) !== texte(initial[k as keyof EvenementValues])))
+}
 
 export function ModifierClient() {
   const { t } = useTranslation()
@@ -30,9 +41,12 @@ export function ModifierClient() {
   const { id } = useParams<{ id: string }>()
   const { user } = useAuth()
   const { profile, loading: profileLoading } = useProfile()
-  const [evenement, setEvenement] = useState<Evenement | null | undefined>(undefined)
+  const [lu, setEvenement] = useState<Evenement | null | "erreur" | undefined>(undefined)
+  const [essai, setEssai] = useState(0)
+  const parti = useParti()
 
-  useEffect(() => { getEvenement(id).then(setEvenement) }, [id])
+  useEffect(() => { getEvenement(id).then(setEvenement).catch(() => setEvenement("erreur")) }, [id, essai])
+  const evenement = lu === "erreur" ? null : lu
 
   const chemin = usePathname() || ""
   const base = evenement ? baseBackOffice(evenement) : null
@@ -60,6 +74,7 @@ export function ModifierClient() {
     </>
   )
   if (profileLoading || !user || evenement === undefined) return page(<Squelette enTete={false} className="p-0" />)
+  if (lu === "erreur") return page(<LectureImpossible texte={t("evenements.illisible")} reessayer={() => { setEvenement(undefined); setEssai((n) => n + 1) }} />)
   if (!evenement) return page(<p className="text-sm text-muted-foreground">{t("evenements.notFound")}</p>)
   if (!canEditEvenement(user, profile, evenement)) return page(<p className="text-sm text-muted-foreground">{t("evenements.reserved")}</p>)
 
@@ -68,6 +83,19 @@ export function ModifierClient() {
   void _id; void organisateurUid; void organisateurNom; void inscrits; void createdAt; void updatedAt; void compteRendu
   // L'organisateur garde le public de sa fiche même s'il ne pourrait plus le choisir aujourd'hui.
   const pours = Array.from(new Set([evenement.pour, ...creatableEvenementPours(user, profile, ANNONCE_SECTIONS)]))
+
+  const enregistrer = async (values: EvenementValues) => {
+    const changes = champsChanges(initial, values)
+    try {
+      // Le moment ou la salle changent : ils ont été vérifiés contre ce qu'on a lu, qui doit être encore en base.
+      if (MOMENT.some((k) => k in changes)) await deplacerEvenement(evenement.id, initial, changes)
+      else if (Object.keys(changes).length > 0) await updateEvenement(evenement.id, changes)
+    } catch (e) {
+      throw e instanceof EvenementChange ? new Error(t("evenements.changeEntreTemps")) : e
+    }
+    compter("cmd.evenement.modifier")
+    if (!parti.current) router.push(`${base}/${evenement.id}`)
+  }
 
   // Une réunion a son propre formulaire (Timothée, 08/11/2026 : « une réunion n'est pas un évènement ») ; ses champs
   // d'évènement (bannière, fin) restent en base tels quels.
@@ -78,11 +106,7 @@ export function ModifierClient() {
       pours={pours}
       creation={false}
       titreCache={!deuxVolets}
-      onSubmit={async (values) => {
-        await updateEvenement(evenement.id, values)
-        compter("cmd.evenement.modifier")
-        router.push(`${base}/${evenement.id}`)
-      }}
+      onSubmit={enregistrer}
       onCancel={() => router.push(`${base}/${evenement.id}`)}
     />
   )
@@ -94,11 +118,7 @@ export function ModifierClient() {
       creation={false}
       titreCache={!deuxVolets}
       inscrits={evenement.inscrits}
-      onSubmit={async (values) => {
-        await updateEvenement(evenement.id, values)
-        compter("cmd.evenement.modifier")
-        router.push(`${base}/${evenement.id}`)
-      }}
+      onSubmit={enregistrer}
       onCancel={() => router.push(`${base}/${evenement.id}`)}
     />
   )

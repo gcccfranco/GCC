@@ -20,6 +20,7 @@ import { MenuActions } from "@/components/layout/MenuActions"
 import { ChoixInscriptions, useRaisonInscription } from "@/components/evenements/ChoixInscriptions"
 import { PastilleEtat } from "@/components/evenements/PastilleEtat"
 import { QrCodeLink } from "@/components/evenements/QrCode"
+import { LectureImpossible } from "@/components/evenements/LectureImpossible"
 import { Button } from "@/components/ui/button"
 import { useDeuxVolets } from "@/hooks/useDeuxVolets"
 import { equipeDuPour } from "@/lib/access"
@@ -145,6 +146,8 @@ function CarteInscrits({ e, onChange }: { e: Evenement; onChange: (e: Evenement)
   const { t } = useTranslation()
   const retrait = useRetraitGestion(e)
   const [liste, setListe] = useState<Inscription[] | null>(null)
+  const [listeIllisible, setListeIllisible] = useState(false)
+  const [essai, setEssai] = useState(0)
   // Lot BA : null tant que les noms ne sont pas lus, « erreur » si la lecture échoue ; dans les deux cas, la liste
   // montre le nombre seul et l'export attend (jamais « sans nom » faute de lecture, relecture de fin de lot).
   const [invitesNommes, setInvitesNommes] = useState<Map<string, Invite[]> | null | "erreur">(null)
@@ -153,9 +156,9 @@ function CarteInscrits({ e, onChange }: { e: Evenement; onChange: (e: Evenement)
   const externe = refusInscription({ ...e, placesMax: null }, 0, nowIsoParis()) === "externe"
 
   useEffect(() => {
-    listInscriptions(e.id).then(setListe).catch(() => setListe([]))
+    listInscriptions(e.id).then((l) => { setListe(l); setListeIllisible(false) }).catch(() => setListeIllisible(true))
     listInvites(e.id).then(setInvitesNommes).catch(() => setInvitesNommes("erreur"))
-  }, [e.id, e.inscrits])
+  }, [e.id, e.inscrits, essai])
 
   const invites = (liste ?? []).reduce((n, i) => n + i.invites, 0)
   const nommes = invitesNommes instanceof Map ? invitesNommes : null
@@ -200,6 +203,7 @@ function CarteInscrits({ e, onChange }: { e: Evenement; onChange: (e: Evenement)
         )}
       </div>
       {erreur && <p role="alert" className="text-sm text-destructive">{erreur}</p>}
+      {!externe && listeIllisible && <LectureImpossible texte={t("evenements.inscritsIllisibles")} reessayer={() => setEssai((n) => n + 1)} />}
       {!externe && invitesNommes === "erreur" && invites > 0 && <p role="alert" className="text-sm text-destructive">{t("evenements.invitesIllisibles")}</p>}
       {externe ? (
         <a href={e.lienExterne} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-medium text-foreground underline underline-offset-4">{e.lienExterne}</a>

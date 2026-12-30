@@ -25,6 +25,7 @@ import type { UserProfile } from "@/types/user";
 import { EvenementCard } from "@/app/evenements/EvenementCard";
 import { DeuxVolets } from "@/components/layout/DeuxVolets";
 import { cn } from "@/lib/utils";
+import { LectureImpossible } from "@/components/evenements/LectureImpossible";
 import { Squelette } from "@/components/layout/Squelette";
 
 /** Qui peut créer dans l'entrée : une réunion (Réunions : une équipe dont on est référent) ou un
@@ -37,13 +38,15 @@ export function peutCreerDans(user: User | null, profile: UserProfile | null, re
   return reunions ? pours.some(publicDeReunion) : pours.length > 0;
 }
 
-type Gestion = { chargement: boolean; aVenir: Evenement[]; passes: Evenement[] };
+type Gestion = { chargement: boolean; illisibles: boolean; reessayer: () => void; aVenir: Evenement[]; passes: Evenement[] };
 
 /** Les évènements (ou les réunions) de la personne, à venir (infos comprises) et passés ; relus
  *  à chaque création, modification ou suppression (`EVENEMENTS_CHANGED`). */
 function useGestion(reunions: boolean): Gestion {
   const { user, profile, loading } = useProfile();
   const [evenements, setEvenements] = useState<Evenement[] | null>(null);
+  const [illisibles, setIllisibles] = useState(false);
+  const [essai, setEssai] = useState(0);
 
   useEffect(() => {
     if (!user) return;
@@ -55,24 +58,26 @@ function useGestion(reunions: boolean): Gestion {
       const n = ++derniere;
       const aJour = () => vivant && n === derniere;
       listEvenements(false)
-        .then((l) => { if (aJour()) setEvenements(l); })
-        .catch(() => { if (aJour()) setEvenements((l) => l ?? []); });
+        .then((l) => { if (aJour()) { setEvenements(l); setIllisibles(false); } })
+        .catch(() => { if (aJour()) setIllisibles(true); });
     };
     lire();
     window.addEventListener(EVENEMENTS_CHANGED, lire);
     return () => { vivant = false; window.removeEventListener(EVENEMENTS_CHANGED, lire); };
-  }, [user]);
+  }, [user, essai]);
 
   return useMemo(() => {
     const miens = (evenements ?? []).filter((e) =>
       reunions ? estReunion(e) && estDeLaReunion(user, profile, e) : !estReunion(e) && canEditEvenement(user, profile, e));
     const today = todayIso();
     return {
-      chargement: loading || evenements === null,
+      chargement: loading || (evenements === null && !illisibles),
+      illisibles,
+      reessayer: () => setEssai((n) => n + 1),
       aVenir: miens.filter((e) => isInfo(e) || !isPast(e, today)).sort(byDate),
       passes: miens.filter((e) => !isInfo(e) && isPast(e, today)).sort((a, b) => b.date.localeCompare(a.date)),
     };
-  }, [evenements, reunions, user, profile, loading]);
+  }, [evenements, illisibles, reunions, user, profile, loading]);
 }
 
 /**
@@ -107,7 +112,8 @@ function ListeGestion({ reunions, gestion, idActif }: { reunions: boolean; gesti
   const { t, i18n } = useTranslation();
   const deuxVolets = useDeuxVolets();
   const [passesVus, setPassesVus] = useState(false);
-  const { chargement, aVenir, passes } = gestion;
+  const { chargement, illisibles, reessayer, aVenir, passes } = gestion;
+  const echec = illisibles && <LectureImpossible texte={t("evenements.illisibles")} reessayer={reessayer} />;
   const cadre = cn("space-y-5", deuxVolets ? "px-3 py-4" : "px-[var(--marge-page)]");
 
   if (chargement) return <Squelette enTete={false} className={cadre} />;
@@ -120,7 +126,8 @@ function ListeGestion({ reunions, gestion, idActif }: { reunions: boolean; gesti
   if (reunions) {
     return (
       <div className={cadre}>
-        {aVenir.length === 0 && passes.length === 0 && <p className="px-1 text-sm text-muted-foreground">{t("backOffice.aucuneReunion")}</p>}
+        {echec}
+        {!illisibles && aVenir.length === 0 && passes.length === 0 && <p className="px-1 text-sm text-muted-foreground">{t("backOffice.aucuneReunion")}</p>}
         {aVenir.length > 0 && <section className="space-y-1">{titre(t("backOffice.aVenir"))}{aVenir.map((e) => ligne(e))}</section>}
         {passes.length > 0 && <section className="space-y-1">{titre(t("backOffice.passees"))}{passes.map((e) => ligne(e, true))}</section>}
       </div>
@@ -131,7 +138,8 @@ function ListeGestion({ reunions, gestion, idActif }: { reunions: boolean; gesti
   const mois = groupByMonth(aVenir, i18n.language);
   return (
     <div className={cadre}>
-      {aVenir.length === 0 && <p className="px-1 text-sm text-muted-foreground">{t("backOffice.aucunEvenement")}</p>}
+      {echec}
+      {!illisibles && aVenir.length === 0 && <p className="px-1 text-sm text-muted-foreground">{t("backOffice.aucunEvenement")}</p>}
       {infos.length > 0 && <section className="space-y-1" aria-label={t("evenements.infos")}>{infos.map((e) => ligne(e))}</section>}
       {mois.map((g) => <section key={g.key} className="space-y-1">{titre(g.label)}{g.evenements.map((e) => ligne(e))}</section>)}
       {passes.length > 0 && (

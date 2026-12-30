@@ -57,6 +57,7 @@ import { useDeuxVolets } from "@/hooks/useDeuxVolets"
 import { FicheGestion } from "@/app/back-office/evenements/FicheGestion"
 import styles from "@/app/back-office/evenements/gestion.module.css"
 import { styleTexteService } from "@/lib/couleurSombre"
+import { LectureImpossible } from "@/components/evenements/LectureImpossible"
 import { Squelette } from "@/components/layout/Squelette";
 
 const COLOR = PLANNING_COLORS.scene
@@ -132,6 +133,8 @@ export function EvenementClient({ espace = "app", id: idDonne }: { espace?: "app
   const { user, loading: authLoading } = useAuth()
   const { profile, loading: profileLoading } = useProfile()
   const [evenement, setEvenement] = useState<Evenement | null | undefined>(undefined)
+  const [illisible, setIllisible] = useState(false)
+  const [essai, setEssai] = useState(0)
   // L'organisateur a les deux cartes : sa place retirée dans le panneau fait
   // relire la fiche, son inscription dans la fiche fait relire le panneau.
   const [cleInscription, setCleInscription] = useState(0)
@@ -140,8 +143,8 @@ export function EvenementClient({ espace = "app", id: idDonne }: { espace?: "app
 
   useEffect(() => {
     if (authLoading) return
-    getEvenement(id).then(setEvenement).catch(() => setEvenement(null))
-  }, [id, authLoading])
+    getEvenement(id).then((e) => { setEvenement(e); setIllisible(false) }).catch(() => setIllisible(true))
+  }, [id, authLoading, essai])
 
   // Lot U6 (R2) : les réunions de la même équipe (R4), pour
   // « Réunions précédentes » et dater un sujet « repris le … ».
@@ -164,6 +167,7 @@ export function EvenementClient({ espace = "app", id: idDonne }: { espace?: "app
     && droitsDesPages(user, profile).reunions
   useEffect(() => { if (versReunions) router.replace(`/back-office/reunions/${id}`) }, [versReunions, id, router])
 
+  if (illisible && !authLoading) return <LectureImpossible texte={t("evenements.illisible")} reessayer={() => { setIllisible(false); setEssai((n) => n + 1) }} />
   if (authLoading || (user && profileLoading) || evenement === undefined) {
     return <Squelette />
   }

@@ -81,7 +81,10 @@ function fromFsInscription(raw: RawDoc): Inscription {
 }
 
 async function runQuery(parent: string, structuredQuery: Record<string, unknown>): Promise<RawDoc[]> {
-  return (await lireRequete(parent, structuredQuery)) ?? [];
+  // Une lecture refusée lève (audit, lot 2) : une liste vide ferait croire une salle libre ou un évènement disparu.
+  const docs = await lireRequete(parent, structuredQuery);
+  if (!docs) throw new Error("Évènements illisibles");
+  return docs;
 }
 
 /** Tous les évènements lisibles : `publicOnly` (sans compte) = « pour = eglise » seulement. `strict` : une lecture
@@ -128,18 +131,22 @@ export async function getEvenementsSince(sinceMs: number, max: number): Promise<
   return docs.map(fromFsEvenement);
 }
 
+/** Un évènement ; `null` s'il n'existe pas (ou n'est pas visible sans compte). Lecture en échec : une erreur. */
 export async function getEvenement(id: string): Promise<Evenement | null> {
   const headers = await authHeader();
   const res = await fetch(`${FS_BASE}/evenements/${id}`, { headers });
-  if (!res.ok) return null;
+  // 403 : sans compte, un évènement réservé (ou disparu) ne se lit pas.
+  if (res.status === 404 || res.status === 403) return null;
+  if (!res.ok) throw new Error(`Évènement illisible (${res.status})`);
   return fromFsEvenement((await res.json()) as RawDoc);
 }
 
-/** Ma place à un évènement (document inscriptions/{uid}), ou null. */
+/** Ma place à un évènement (document inscriptions/{uid}), ou null. Lecture en échec : une erreur. */
 export async function getInscription(evenementId: string, uid: string): Promise<Inscription | null> {
   const headers = await authHeader();
   const res = await fetch(`${FS_BASE}/evenements/${evenementId}/inscriptions/${uid}`, { headers });
-  if (!res.ok) return null;
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Inscription illisible (${res.status})`);
   return fromFsInscription((await res.json()) as RawDoc);
 }
 
@@ -199,17 +206,52 @@ export async function createEvenement(data: Omit<Evenement, "id">): Promise<stri
 
 /** Modification limitée aux champs donnés (updateMask) ; `inscrits` n'en fait jamais partie. */
 export async function updateEvenement(id: string, data: Partial<Omit<Evenement, "id" | "inscrits">>): Promise<void> {
+  await ecrireEvenement(id, data);
+}
+
+/** `version` (l'`updateTime` lu) : le document a changé depuis → `false`, rien n'est écrit. */
+async function ecrireEvenement(id: string, data: Partial<Omit<Evenement, "id" | "inscrits">>, version?: string): Promise<boolean> {
   const fields = { ...data, updatedAt: new Date().toISOString() };
   const headers = await authHeader();
   const mask = Object.keys(fields).map((k) => `updateMask.fieldPaths=${k}`).join("&");
-  const res = await fetch(`${FS_BASE}/evenements/${id}?${mask}`, {
+  const precondition = version ? `&currentDocument.updateTime=${encodeURIComponent(version)}` : "";
+  const res = await fetch(`${FS_BASE}/evenements/${id}?${mask}${precondition}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify({ fields: toFsFields(fields) }),
   });
   viderGardesTableau(); // lot LF, docs/spec-lectures-firestore.md
+  if (version && res.status === 400) {
+    const json = (await res.clone().json().catch(() => ({}))) as { error?: { status?: string } };
+    if (json.error?.status === "FAILED_PRECONDITION") return false;
+  }
   await checkRest(res);
   changed();
+  return true;
+}
+
+/** Le moment et la salle d'un évènement : ce qui se vérifie ensemble avant de s'écrire. */
+export type MomentEvenement = Pick<Evenement, "date" | "heure" | "heureFin" | "dateFin" | "salle">;
+const memeMoment = (a: MomentEvenement, b: MomentEvenement) =>
+  a.date === b.date && a.heure === b.heure && a.heureFin === b.heureFin && a.dateFin === b.dateFin && (a.salle ?? null) === (b.salle ?? null);
+
+/** L'évènement a été déplacé ou supprimé depuis qu'on l'a lu : rien n'est écrit (audit, lot 2). */
+export class EvenementChange extends Error {
+  constructor() { super("Évènement modifié entre-temps"); }
+}
+
+/** Écrit un nouveau moment seulement si celui qu'on a lu (`attendu`) est encore en base : le document se relit, puis
+ *  s'écrit sur cette version. Une inscription arrivée entre les deux ne compte pas : on relit et on recommence. */
+export async function deplacerEvenement(id: string, attendu: MomentEvenement, data: Partial<Omit<Evenement, "id" | "inscrits">>): Promise<void> {
+  for (let essai = 0; ; essai++) {
+    const res = await fetch(`${FS_BASE}/evenements/${id}`, { headers: await authHeader() });
+    if (res.status === 404) throw new EvenementChange();
+    await checkRest(res);
+    const raw = (await res.json()) as RawDoc & { updateTime?: string };
+    if (!memeMoment(fromFsEvenement(raw), attendu)) throw new EvenementChange();
+    if (await ecrireEvenement(id, data, raw.updateTime)) return;
+    if (essai >= 2) throw new EvenementChange();
+  }
 }
 
 /** Compte rendu d'une réunion (lot U6, R3), collé ou retiré (null) : ce seul

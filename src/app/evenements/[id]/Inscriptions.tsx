@@ -23,6 +23,7 @@ import { serviceButtonFill } from "@/lib/serviceButton"
 import { NOM_INVITE_MAX, NOM_INVITE_MIN, SANS_NOM, aCommence, invitesParMembre, modeInscriptions, nowIsoParis, placesRestantes, refusInscription } from "@/lib/evenements/agenda"
 import { PLANNING_COLORS } from "@/lib/serviceColors"
 import type { Evenement, Inscription, Invite, ModeInscriptions } from "@/types/evenement"
+import { LectureImpossible } from "@/components/evenements/LectureImpossible"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { ChampSelect } from "@/components/ui/champ-select"
 import { Input } from "@/components/ui/input"
@@ -166,6 +167,9 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
   const raison = useRaisonInscription()
   const confirmer = useConfirmer()
   const [mine, setMine] = useState<Inscription | null | undefined>(user ? undefined : null)
+  // Ma place n'a pas pu être lue (audit, n° 199) : ni « Inscrit » ni « S'inscrire », on le dit.
+  const [maPlaceIllisible, setMaPlaceIllisible] = useState(false)
+  const [essai, setEssai] = useState(0)
   // Lot BA : mes invités nommés (document invites/{uid}) : null tant qu'ils ne sont pas lus ; `invitesIllisibles`
   // si la lecture échoue (jamais « sans nom » faute de lecture). Puis les lignes en cours de saisie.
   const [mesInvites, setMesInvites] = useState<Invite[] | null>(null)
@@ -180,7 +184,7 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
   const [error, setError] = useState("")
   // La liste des inscrits, pour un membre ; celui qui gère l'a dans son panneau.
   const voitInscrits = canSeeInscrits(user) && !organisateur
-  const [liste, setListe] = useState<Inscription[] | null>(null)
+  const [liste, setListe] = useState<Inscription[] | null | "erreur">(null)
   const [showListe, setShowListe] = useState(false)
 
   // Un autre compte (ou la déconnexion) repart de zéro : ni la place ni les invités du compte d'avant ne restent
@@ -189,7 +193,7 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
   const uid = user?.uid ?? null
   const [compte, setCompte] = useState(uid)
   if (compte !== uid) {
-    setCompte(uid); setMine(uid ? undefined : null); setMesInvites(null); setInvitesIllisibles(false)
+    setCompte(uid); setMine(uid ? undefined : null); setMaPlaceIllisible(false); setMesInvites(null); setInvitesIllisibles(false)
     setLignes([]); setChoosing(false); setAjout(null); setDone(false); setError("")
   }
   // Une action partie sous un compte ne pose rien si le compte a changé avant sa réponse.
@@ -205,11 +209,11 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
       getInvites(e.id, user.uid)
         .then((l) => { if (actuel) setMesInvites(l) })
         .catch(() => { if (actuel) setInvitesIllisibles(true) })
-    }).catch(() => { if (actuel) setMine(null) })
+    }).catch(() => { if (actuel) setMaPlaceIllisible(true) })
     return () => { actuel = false }
-  }, [e.id, user])
+  }, [e.id, user, essai])
   useEffect(() => {
-    if (voitInscrits) listInscriptions(e.id).then(setListe).catch(() => setListe([]))
+    if (voitInscrits) listInscriptions(e.id).then(setListe).catch(() => setListe("erreur"))
   }, [e.id, voitInscrits])
 
   const now = nowIsoParis()
@@ -241,7 +245,8 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
     setBusy(true); setError("")
     try { await action(memeCompte) } catch (err) { if (memeCompte()) setError(err instanceof Error ? err.message : t("evenements.inscriptionError")) } finally { setBusy(false) }
   }
-  const relireListe = async () => { if (voitInscrits) setListe(await listInscriptions(e.id)) }
+  // L'inscription est faite : une liste qui ne se relit pas n'en est pas l'échec.
+  const relireListe = async () => { if (voitInscrits) setListe(await listInscriptions(e.id).catch(() => "erreur" as const)) }
 
   function participe(ev: FormEvent) {
     ev.preventDefault()
@@ -309,7 +314,9 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
     <section className="space-y-3" aria-label={t("evenements.inscription")}>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
-      {mine === undefined ? null : mine ? (
+      {maPlaceIllisible && mine === undefined ? (
+        <LectureImpossible texte={t("evenements.maPlaceIllisible")} reessayer={() => { setMaPlaceIllisible(false); setEssai((n) => n + 1) }} />
+      ) : mine === undefined ? null : mine ? (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
@@ -427,7 +434,8 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
               </span>
             )}
           </p>
-          {voitInscrits && liste && liste.length > 0 && (
+          {voitInscrits && liste === "erreur" && <p role="status" className="text-sm text-muted-foreground">{t("evenements.inscritsIllisibles")}</p>}
+          {voitInscrits && Array.isArray(liste) && liste.length > 0 && (
             <>
               <Button size="sm" variant="ghost" onClick={() => setShowListe((v) => !v)}>
                 {showListe ? t("evenements.masquerInscrits") : t("evenements.voirInscrits", { count: personnes(liste) })}
@@ -457,6 +465,7 @@ export function PanneauInscriptions({ evenement: e, relire, onInscrits, onMode, 
   const raison = useRaisonInscription()
   const retrait = useRetraitGestion(e)
   const [liste, setListe] = useState<Inscription[] | null>(null)
+  const [listeIllisible, setListeIllisible] = useState(false)
   // Lot BA : les invités nommés de chaque membre (qui gère les lit, règle `invites/{uid}`) ; null tant qu'ils ne
   // sont pas lus (la liste montre alors le nombre seul), « erreur » si la lecture échoue.
   const [invites, setInvites] = useState<Map<string, Invite[]> | null | "erreur">(null)
@@ -465,7 +474,7 @@ export function PanneauInscriptions({ evenement: e, relire, onInscrits, onMode, 
   const [error, setError] = useState("")
 
   useEffect(() => {
-    listInscriptions(e.id).then(setListe).catch(() => setListe([]))
+    listInscriptions(e.id).then((l) => { setListe(l); setListeIllisible(false) }).catch(() => setListeIllisible(true))
     listInvites(e.id).then(setInvites).catch(() => setInvites("erreur"))
   }, [e.id, relire])
 
@@ -502,6 +511,7 @@ export function PanneauInscriptions({ evenement: e, relire, onInscrits, onMode, 
             onChange={(m) => run(async () => { await updateEvenement(e.id, { inscriptions: m }); onMode(m) })} />
         </>
       )}
+      {listeIllisible && !externe && <p role="alert" className="text-sm text-destructive">{t("evenements.inscritsIllisibles")}</p>}
       {liste && liste.length > 0 && (
         <Button size="sm" variant="ghost" onClick={() => setShowListe((v) => !v)}>
           {showListe ? t("evenements.masquerInscrits") : t("evenements.voirInscrits", { count: personnes(liste) })}

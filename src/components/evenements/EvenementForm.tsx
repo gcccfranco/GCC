@@ -35,6 +35,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { ChampSalle, egliseInitiale, erreurSalle, valeursSalle, verifierSalle, type RefusEvenement } from "@/components/salles/ChampSalle"
 import { canSeeEvenement } from "@/lib/access"
 import { jourDeParis } from "@/lib/evenements/bascule"
+import { useParti } from "@/hooks/useParti"
 import { useAuth } from "@/lib/firebase/auth"
 import { useProfile } from "@/lib/firebase/users"
 
@@ -89,26 +90,32 @@ export function EvenementForm({ initial, pours, creation, inscrits = 0, titreCac
   onCancel: () => void
 }) {
   const { t } = useTranslation()
-  const [v, setV] = useState<EvenementValues>(() => {
+  const [saisie, setV] = useState<EvenementValues>(() => {
     const pour = pours.includes(initial.pour) ? initial.pour : (pours[0] as EvenementValues["pour"])
     return { ...initial, pour, ...(estReunion({ ...initial, pour }) && initial.type === "info" ? { type: TYPE_REUNION } : {}) }
   })
   const [eglise, setEglise] = useState(() => egliseInitiale(initial, creation))
-  const [prevenir, setPrevenir] = useState(initial.type !== "eglise")
+  // Le choix de la personne ; tant qu'elle n'y a pas touché, il suit le type (audit, n° 95).
+  const [choixPrevenir, setPrevenir] = useState<boolean | null>(null)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const [compressing, setCompressing] = useState(false)
   const [refus, setRefus] = useState<RefusEvenement | null>(null)
   const { user } = useAuth()
   const { profile } = useProfile()
-  const info = v.type === "info"
+  const parti = useParti()
+  const info = saisie.type === "info"
+  const sansInscription = { inscriptions: "fermees" as const, inscriptionDebut: "", inscriptionFin: "", sansCompte: false, placesMax: null, lienExterne: "" }
+  // Une info n'a ni date, ni salle, ni inscriptions : écartées de ce qui se lit et s'écrit, gardées dans la saisie pour
+  // qui revient à un autre type (audit, n° 95).
+  const v: EvenementValues = info ? { ...saisie, date: "", heure: "", heureFin: "", dateFin: "", salle: null, ...sansInscription } : saisie
+  const prevenir = choixPrevenir ?? saisie.type !== "eglise"
   // Réunion d'équipe (lot U6, R4) : pas d'inscriptions. Un évènement d'équipe (`reunion: false`,
   // « Nouvel évènement », lot E) en a, comme un évènement de l'assemblée.
   const reunion = estReunion(v)
   // Un évènement d'équipe ne se voit que de ses membres : pas d'inscription sans compte
   // (la route la refuse, retouches v18, E6).
   const reserve = publicDeReunion(v.pour)
-  const sansInscription = { inscriptions: "fermees" as const, inscriptionDebut: "", inscriptionFin: "", sansCompte: false, placesMax: null, lienExterne: "" }
   const mode = modeInscriptions(v)
   // Lien externe (lot 11) : l'inscription se passe ailleurs, le reste du bloc
   // ne s'applique plus (docs/spec-inscription-externe.md).
@@ -120,11 +127,6 @@ export function EvenementForm({ initial, pours, creation, inscrits = 0, titreCac
   // Listes au style des champs du site (fond gris, sans bord), de 44 px comme les champs d'une ligne.
   // Le titre dit l'action d'une réunion ; un évènement garde « Nouvel évènement » / « Modifier ».
   const Titre = reunion && !titreCache ? "h1" : "h2"
-
-  function setType(type: EvenementType) {
-    set({ type, ...(type === "info" ? { date: "", heure: "", heureFin: "", dateFin: "", salle: null, ...sansInscription } : {}) })
-    setPrevenir(type !== "eglise")
-  }
 
   async function addImages(files: FileList | null) {
     if (!files?.length) return
@@ -174,6 +176,8 @@ export function EvenementForm({ initial, pours, creation, inscrits = 0, titreCac
     } catch {
       setError(t("salles.formulaire.echec")); setBusy(false); return
     }
+    // La page quittée pendant la vérification : rien ne s'écrit (audit, n° 96).
+    if (parti.current) return
     try {
       await onSubmit({
         ...v,
@@ -241,7 +245,7 @@ export function EvenementForm({ initial, pours, creation, inscrits = 0, titreCac
           {/* Une réunion n'a pas de catégorie à choisir : la valeur déjà stockée reste (-8). */}
           {!reunion && (
             <Champ id="ev-type" label={t("evenements.form.type")}>
-              <ChampSelect id="ev-type" value={v.type} onChange={(e) => setType(e.target.value as EvenementType)}>
+              <ChampSelect id="ev-type" value={v.type} onChange={(e) => set({ type: e.target.value as EvenementType })}>
                 {EVENEMENT_TYPES.map((x) => <option key={x} value={x}>{t(`evenements.types.${x}`)}</option>)}
               </ChampSelect>
             </Champ>
@@ -418,7 +422,7 @@ export function EvenementForm({ initial, pours, creation, inscrits = 0, titreCac
         <Button type="submit" size="lg" disabled={busy || compressing} className="w-full">
           {creation ? t(reunion ? "evenements.form.createReunion" : "evenements.form.create") : t("evenements.form.save")}
         </Button>
-        <Button type="button" variant="ghost" className="w-full text-foreground" onClick={onCancel}>{t("evenements.form.cancel")}</Button>
+        <Button type="button" variant="ghost" className="w-full text-foreground" disabled={busy} onClick={onCancel}>{t("evenements.form.cancel")}</Button>
       </div>
       </div>
     </form>

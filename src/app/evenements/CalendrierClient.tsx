@@ -39,6 +39,7 @@ import { CarteFete, LigneFetePassee } from "./CarteFete"
 import { CarteEpingle } from "./CarteEpingle"
 import { EntreeSheetCarte, EvenementCard, EvenementCarte } from "./EvenementCard"
 import { EvenementClient } from "./[id]/EvenementClient"
+import { LectureImpossible } from "@/components/evenements/LectureImpossible"
 import { Squelette } from "@/components/layout/Squelette";
 import { BoutonNouveau } from "@/components/layout/BoutonNouveau";
 
@@ -57,23 +58,40 @@ export function CalendrierClient({ enTete, peutCreer, children }: {
   // Un volet, sur une fiche : l'agenda n'est pas montré, il n'est pas lu.
   const avecAgenda = grand || estSurLaListe(pathname, "/evenements")
   const [evenements, setEvenements] = useState<Evenement[] | null>(null)
+  const [illisibles, setIllisibles] = useState(false)
+  const [essai, setEssai] = useState(0)
   const [showPast, setShowPast] = useState(false)
 
   useEffect(() => {
     if (authLoading || !avecAgenda) return
-    const load = () => { listEvenements(!user).then(setEvenements).catch(() => setEvenements([])) }
+    // Les relectures se croisent : seule la dernière demandée s'affiche ; un échec garde la liste déjà là et se dit.
+    let derniere = 0
+    let vivant = true
+    const load = () => {
+      const n = ++derniere
+      const aJour = () => vivant && n === derniere
+      listEvenements(!user)
+        .then((l) => { if (aJour()) { setEvenements(l); setIllisibles(false) } })
+        .catch(() => { if (aJour()) { setEvenements((l) => l ?? []); setIllisibles(true) } })
+    }
     load()
     window.addEventListener(EVENEMENTS_CHANGED, load)
-    return () => window.removeEventListener(EVENEMENTS_CHANGED, load)
-  }, [authLoading, user, avecAgenda])
+    return () => { vivant = false; window.removeEventListener(EVENEMENTS_CHANGED, load) }
+  }, [authLoading, user, avecAgenda, essai])
 
   // Mes inscriptions (une lecture par évènement daté) : la carte affiche « Inscrit ».
   const [inscrits, setInscrits] = useState<Set<string>>(() => new Set())
   useEffect(() => {
     if (!user || !evenements) return
+    let vivant = true
     const ids = evenements.filter((e) => !isInfo(e) && !estReunion(e)).map((e) => e.id)
-    Promise.all(ids.map((id) => getInscription(id, user.uid).then((i) => (i ? id : null)).catch(() => null)))
-      .then((r) => setInscrits(new Set(r.filter((id): id is string => id !== null))))
+    Promise.all(ids.map((id) => getInscription(id, user.uid).then((i) => ({ id, inscrit: i !== null })).catch(() => null)))
+      .then((r) => {
+        if (!vivant) return
+        // Une lecture ratée garde ce qu'on savait de cet évènement.
+        setInscrits((avant) => new Set(ids.filter((id, k) => r[k]?.inscrit ?? avant.has(id))))
+      })
+    return () => { vivant = false }
   }, [user, evenements])
 
   // Le jour de Paris, comme les inscriptions (`nowIsoParis`) : la bascule (U9) tombe à minuit de
@@ -121,7 +139,7 @@ export function CalendrierClient({ enTete, peutCreer, children }: {
   const premiereEntree = premier ? undefined : upcoming.flatMap((g) => g.elements).find((x) => x.source === "sheet")
   // Rien à ouvrir à droite (ni fiche, ni entrée du Sheet, ni fête) : en grand, la liste prend seule la colonne et le
   // message vide y entre, au lieu d'une carte réduite au lien du guide à côté d'un message qui flotte (fin du lot AY).
-  const rienAOuvrir = !chargement && !(avecAgenda && sheetEnLecture) && !premier && !premiereEntree && !enVue
+  const rienAOuvrir = !chargement && !illisibles && !(avecAgenda && sheetEnLecture) && !premier && !premiereEntree && !enVue
   // Agencement AS12 : tablette portrait (un volet, md) à trois cartes ou plus = une seule rangée qui défile ;
   // cartes à 44 % pour que la troisième dépasse. Barre de défilement masquée au toucher seulement (pas en grand).
   const total = grandes.length + (enVue ? 1 : 0)
@@ -135,7 +153,7 @@ export function CalendrierClient({ enTete, peutCreer, children }: {
 
   // Rien de prévu : on ne l'affirme qu'une fois le Sheet lu (U9), et pas s'il n'a pu l'être. En grand, dans la liste
   // seule (`rienAOuvrir`).
-  const vide = (
+  const vide = !illisibles && (
     <p className="text-sm text-muted-foreground">
       {sheetEnLecture ? t("common.loading") : sheet?.injoignable ? t("evenements.sheetInjoignable") : (
         <>
@@ -150,6 +168,7 @@ export function CalendrierClient({ enTete, peutCreer, children }: {
     <Squelette enTete={false} className="p-0" />
   ) : (
     <div className={grand ? "space-y-5" : "max-w-2xl mx-auto space-y-6 md:max-w-none"}>
+      {illisibles && <LectureImpossible texte={t("evenements.illisibles")} reessayer={() => setEssai((n) => n + 1)} />}
       {total > 0 && (
         // `gap` plutôt que `space-y` : un enfant en `contents` n'a pas de boîte où poser la marge.
         <div className={`flex flex-col ${grand ? "gap-5" : `gap-6 ${total <= 2 ? "md:grid md:grid-cols-2 md:items-stretch md:gap-4" : `${masque} md:flex-row md:snap-x md:snap-mandatory md:gap-4 md:overflow-x-auto md:-mx-[var(--marge-page)] md:px-[var(--marge-page)] md:scroll-px-[var(--marge-page)]`}`}`}>
