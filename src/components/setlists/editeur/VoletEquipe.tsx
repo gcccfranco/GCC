@@ -28,15 +28,17 @@ const bouton =
 export function VoletEquipe({ equipe }: { equipe: EtatEquipe }) {
   const { t } = useTranslation();
   const [profils, setProfils] = useState<UserProfile[] | null>(null);
+  const [echec, setEchec] = useState(false);
+  const [essai, setEssai] = useState(0);
   const [ouvert, setOuvert] = useState(false);
   const [tous, setTous] = useState(false);
   const [requete, setRequete] = useState("");
 
   useEffect(() => {
     let vivant = true;
-    listProfiles().then((p) => vivant && setProfils(p)).catch(() => vivant && setProfils([]));
+    listProfiles().then((p) => vivant && setProfils(p)).catch(() => vivant && setEchec(true));
     return () => { vivant = false; };
-  }, []);
+  }, [essai]);
 
   const parUid = useMemo(() => new Map((profils ?? []).map((p) => [p.uid, p])), [profils]);
   // Un uid sans profil garde sa ligne (nom neutre) : sans elle, la puce le compte mais rien ne permet de le retirer.
@@ -79,6 +81,15 @@ export function VoletEquipe({ equipe }: { equipe: EtatEquipe }) {
       <TitreVolet className="text-xl font-bold tracking-tight">{t("setlists.equipe.titre")}</TitreVolet>
       <p className="text-sm text-muted-foreground">{t("setlists.equipe.aide")}</p>
       {!equipe.peutChanger && <p className="text-sm font-medium">{t("setlists.equipe.lectureSeule")}</p>}
+
+      {echec && profils === null && (
+        <div role="alert" className="text-sm">
+          <p>{t("setlists.equipe.illisible")}</p>
+          <button type="button" onClick={() => { setEchec(false); setEssai((n) => n + 1); }} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+            {t("common.retry")}
+          </button>
+        </div>
+      )}
 
       {membres.length > 0 ? (
         <ul className="divide-y divide-border rounded-2xl border border-border">
@@ -124,7 +135,7 @@ export function VoletEquipe({ equipe }: { equipe: EtatEquipe }) {
         profils !== null && <p className="text-sm text-muted-foreground">{t("setlists.equipe.personne")}</p>
       )}
 
-      {equipe.peutChanger && equipe.editeurs.length < EQUIPE_MAX && (
+      {equipe.peutChanger && !(echec && profils === null) && equipe.editeurs.length < EQUIPE_MAX && (
         <div className="space-y-3">
           <button
             type="button"

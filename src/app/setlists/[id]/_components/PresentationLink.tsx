@@ -36,7 +36,7 @@ export function PresentationLink({
   const { t } = useTranslation();
   const inputId = useId();
   const editing = edition;
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(edition ? url ?? "" : "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // Ce qui s'est passé côté président au dernier enregistrement (lot 2) :
@@ -116,10 +116,10 @@ export function PresentationLink({
           </p>
         )}
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" size="sm" disabled={saving}>
+          <Button type="submit" size="sm" disabled={saving || !draft.trim()}>
             {saving ? "…" : t("setlists.detail.presentationSave")}
           </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => onEdition(false)}>
+          <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={() => onEdition(false)}>
             {t("common.cancel", { defaultValue: "Annuler" })}
           </Button>
           {url && (

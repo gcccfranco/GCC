@@ -165,6 +165,8 @@ export function EditeurDeuxColonnes({
         data-volet
         aria-label={t("setlists.editeur.volet")}
         onKeyDown={(e) => {
+          // Saisie en pinyin : Échap l'efface, la bibliothèque reste.
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
           if (e.key === "Escape" && v.vue.nom === "bibliotheque") {
             e.preventDefault();
             fermerBibliotheque();

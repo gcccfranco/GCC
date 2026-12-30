@@ -256,7 +256,7 @@ test("une recherche qui cache des lignes fait baisser le compteur", async ({ pag
   await entrerEnSelection(page);
   await cocher(page, "Répétition du 10 janvier", "Répétition du 17 janvier", "Culte du 24 janvier");
 
-  await page.getByRole("searchbox").fill("Culte");
+  await page.getByRole("searchbox").fill("Culte du 24"); // « Culte » seul trouve aussi le service, écrit sur chaque ligne (n° 394)
   await expect(lignes(page)).toHaveCount(1);
   await expect(boutonSupprimer(page)).toHaveText("Supprimer (1)");
 });

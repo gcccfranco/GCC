@@ -8,7 +8,7 @@ import { PartagerMaPartition } from "@/components/partition/PartagerMaPartition"
 import type { LigneTouchee, RetoucheLecteur } from "@/components/performance/PerformanceMode";
 import type { TraitsParChant } from "@/components/performance/hooks/useTraitsAncres";
 import type { SongContent } from "@/lib/api/songs";
-import { deleteSourceLines, insertSourceLineAfter, materializeSectionCopy, replaceSourceLine } from "@/lib/chordpro/editSource";
+import { deleteSourceLines, insererApresLaLigne, materializeSectionCopy, replaceSourceLine } from "@/lib/chordpro/editSource";
 import { parseChordPro } from "@/lib/chordpro/parser";
 import type { PartitionDeChant } from "@/lib/firebase/partitions";
 import { historyAuthor } from "@/lib/firebase/setlistHistory";
@@ -298,7 +298,7 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
             return c.pinyinSrcLine !== undefined ? deleteSourceLines(next, [c.pinyinSrcLine]) : next;
           });
         }}
-        onInsertAfter={(newRaw) => retoucher((source, c) => insertSourceLineAfter(source, Math.max(c.srcLine, c.pinyinSrcLine ?? -1), newRaw))}
+        onInsertAfter={(newRaw, ligne) => retoucher((source, c) => insererApresLaLigne(source, c, newRaw, ligne))}
         onDeleteLine={() => retoucher((source, c) => deleteSourceLines(source, [c.srcLine, ...(c.pinyinSrcLine !== undefined ? [c.pinyinSrcLine] : []), ...(c.jianpuSrcLine !== undefined ? [c.jianpuSrcLine] : [])]))}
         surLecteur
       />

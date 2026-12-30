@@ -43,7 +43,9 @@ export function PourQuelService({ categories }: { categories: string[] }) {
     Promise.all([loadPlanningData(), getSetlistsFrom(aujourdhui, 200, { strict: true })])
       .then(([planning, setlists]) => {
         if (annule) return;
-        setEtat(prochainsServicesSansSetlist(setlistSeances(planning), setlists, categories, aujourdhui));
+        const services = prochainsServicesSansSetlist(setlistSeances(planning), setlists, categories, aujourdhui);
+        // Rien trouvé dans un planning lu en partie : ce n'est pas « aucun service ».
+        setEtat(services.length === 0 && (planning.incomplet || planning.perime) ? "erreur" : services);
       })
       .catch(() => {
         if (!annule) setEtat("erreur");

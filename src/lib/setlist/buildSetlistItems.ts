@@ -45,6 +45,7 @@ function formItemToFusionSong(item: FormItem): FusionSong {
     ...(Object.keys(sectionKeys).length > 0 ? { sectionKeys } : {}),
     // Version adaptée (sa Dernière phrase) : reconduite telle quelle.
     ...(item.contentOverride ? { contentOverride: item.contentOverride } : {}),
+    ...(item.sectionOrigins ? { sectionOrigins: item.sectionOrigins } : {}),
   };
 }
 

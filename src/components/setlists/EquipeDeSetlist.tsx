@@ -4,6 +4,8 @@
 // `ApercuSetlist` (lot AY, E3) pour servir aussi sur la page d'une setlist au téléphone.
 
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Bandeau } from "@/components/layout/Bandeau";
 import type { FSSetlist } from "@/types/setList";
 import { loadPlanningData, type PlanningData } from "@/lib/planning/names";
 import type { UserProfile } from "@/types/user";
@@ -19,21 +21,35 @@ export function useEquipeDeSetlist(setlist: FSSetlist, planning: PlanningData | 
   // écrits par le serveur, pas une équipe choisie.
   const aUneEquipe = !setlist.fete && !!setlist.editeurs?.length;
   const [profils, setProfils] = useState<UserProfile[]>([]);
+  const [echec, setEchec] = useState(false);
+  const [essai, setEssai] = useState(0);
   useEffect(() => {
     if (!aUneEquipe) return;
     let vivant = true;
-    listProfiles().then((p) => vivant && setProfils(p)).catch(() => {});
+    listProfiles().then((p) => vivant && setProfils(p)).catch(() => vivant && setEchec(true));
     return () => { vivant = false; };
-  }, [aUneEquipe]);
+  }, [aUneEquipe, essai]);
+  const relire = () => { setEchec(false); setEssai((n) => n + 1); };
   const equipe = useMemo(
     () => (aUneEquipe ? equipeDeLaSetlist(duPlanning, setlist, profils) : duPlanning),
     [aUneEquipe, duPlanning, setlist, profils],
   );
-  return { equipe, aUneEquipe, avecPlanning: duPlanning.length > 0 };
+  return { duPlanning, equipe, aUneEquipe, avecPlanning: duPlanning.length > 0, echec: aUneEquipe && echec, relire };
 }
 
 /** La carte de l'équipe, rien si l'équipe est vide. */
-export function CarteEquipeDeSetlist({ equipe, aUneEquipe, avecPlanning, monNom }: ReturnType<typeof useEquipeDeSetlist> & { monNom: string }) {
+export function CarteEquipeDeSetlist({ duPlanning, equipe, aUneEquipe, avecPlanning, echec, relire, monNom }: ReturnType<typeof useEquipeDeSetlist> & { monNom: string }) {
+  const { t } = useTranslation();
+  // Les personnes choisies manqueraient à la carte sans que rien le dise.
+  if (echec) return (
+    <div className="space-y-3">
+    {avecPlanning && <CarteEquipe equipe={duPlanning} monNom={monNom} />}
+    <Bandeau ton="info" role="alert">
+      <p>{t("setlists.equipe.illisible")}</p>
+      <button type="button" onClick={relire} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">{t("common.retry")}</button>
+    </Bandeau>
+    </div>
+  );
   if (equipe.length === 0) return null;
   return aUneEquipe
     ? avecPlanning

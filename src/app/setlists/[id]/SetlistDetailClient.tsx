@@ -102,10 +102,11 @@ import { getPersonalKeys, setPersonalKey } from "@/lib/setlist/personalKeys";
 import { telechargerBlob, demanderPleinEcran } from "@/lib/telecharger";
 import {
   replaceSourceLine,
-  insertSourceLineAfter,
+  insererApresLaLigne,
   deleteSourceLines,
   materializeSectionCopy,
 } from "@/lib/chordpro/editSource";
+import { finDEnregistrement } from "@/lib/setlist/enregistrementsEnCours";
 import { structUidAt, revertSectionOrigins, idDeSection } from "@/lib/setlist/sectionOrigins";
 import { pastillesDuPlan, type PastillePassage } from "@/lib/setlist/passages";
 import { TOUCHER_44 } from "@/lib/toucher44";
@@ -601,7 +602,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
           .catch(() => {});
       }
       Promise.all([
-        getSetlistOuCopie(id),
+        finDEnregistrement(id).then(() => getSetlistOuCopie(id)),
         indexP,
         // Règles pas publiées, hors-ligne… : la présidence seule, sans erreur (null = lecture échouée).
         getSetlistVersions(id).catch(() => null),
@@ -613,7 +614,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
         setVersionsLues(!res.copieVersions && v !== null);
       }).catch(() => {
         terminee = true;
-        if (courante()) setLoadError(true);
+        // Une copie déjà à l'écran y reste : la relecture se refera.
+        if (courante() && !copieAffichee.current) setLoadError(true);
       }).finally(() => {
         if (courante()) setLoadingSetlist(false);
       });
@@ -1344,40 +1346,33 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     if (!setlist || !connue) return false;
     setSavingLine(true);
     try {
-      let base = connue;
-      let version: string | null = null;
-      try {
-        const lu = await getSetlistAvecVersion(id);
-        // Comme à l'ouverture : une proposition dont le `.cho` est arrivé est déjà le chant (CF21).
-        const fresh = lu && { ...lu.setlist, items: resoudrePropositions(lu.setlist.items, Object.values(songsMap)) };
-        version = lu?.version ?? null;
-        if (fresh) {
-          const local = setlist.items[itemIndex];
-          const remote = fresh.items[itemIndex];
-          const structureChanged =
-            !remote || remote.songSlug !== local.songSlug || remote.type !== local.type;
-          const overrideChanged =
-            !structureChanged &&
-            (remote.contentOverride ?? null) !== (local.contentOverride ?? null);
-          // Un champ que cette écriture remplace (ordre, notes, accords du scan…) et que quelqu'un d'autre a changé.
-          const extraChanged =
-            !structureChanged && typeof extra === "object" &&
-            (Object.keys(extra) as (keyof SetlistItem)[]).some((k) => !memeValeur(remote[k], connue.items[itemIndex]?.[k]));
-          if (structureChanged || overrideChanged || extraChanged) {
-            setSetlist(fresh);
-            setlistRef.current = fresh;
-            fermerLigne();
-            flashFeedback(
-              t("setlists.contentEdit.conflict", {
-                defaultValue: "La setlist a été modifiée entre-temps — vérifie puis réessaie.",
-              })
-            );
-            return false;
-          }
-          base = fresh;
-        }
-      } catch {
-        /* hors-ligne / lecture impossible : on tente sur l'état local */
+      // Pas relue (réseau, quota, setlist partie à la corbeille) : rien ne s'écrit, l'état local effacerait les
+      // changements des autres.
+      const lu = await getSetlistAvecVersion(id);
+      if (!lu) throw new Error("setlist introuvable");
+      // Comme à l'ouverture : une proposition dont le `.cho` est arrivé est déjà le chant (CF21).
+      const base = { ...lu.setlist, items: resoudrePropositions(lu.setlist.items, Object.values(songsMap)) };
+      const local = setlist.items[itemIndex];
+      const remote = base.items[itemIndex];
+      const structureChanged =
+        !remote || remote.songSlug !== local.songSlug || remote.type !== local.type;
+      const overrideChanged =
+        !structureChanged &&
+        (remote.contentOverride ?? null) !== (local.contentOverride ?? null);
+      // Un champ que cette écriture remplace (ordre, notes, accords du scan…) et que quelqu'un d'autre a changé.
+      const extraChanged =
+        !structureChanged && typeof extra === "object" &&
+        (Object.keys(extra) as (keyof SetlistItem)[]).some((k) => !memeValeur(remote[k], connue.items[itemIndex]?.[k]));
+      if (structureChanged || overrideChanged || extraChanged) {
+        setSetlist(base);
+        setlistRef.current = base;
+        fermerLigne();
+        flashFeedback(
+          t("setlists.contentEdit.conflict", {
+            defaultValue: "La setlist a été modifiée entre-temps — vérifie puis réessaie.",
+          })
+        );
+        return false;
       }
       const items = base.items.map((it, i) => {
         if (i !== itemIndex) return it;
@@ -1386,7 +1381,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
         else rest.contentOverride = override;
         return rest;
       });
-      await updateSetlist(id, { items }, version);
+      await updateSetlist(id, { items }, lu.version);
       setSetlist({ ...base, items });
       setlistRef.current = { ...base, items };
       fermerLigne();
@@ -1740,8 +1735,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     });
   }
 
-  function handleInsertAfter(newRaw: string) {
-    retoucherLigne((m) => insertSourceLineAfter(m.source, Math.max(m.srcLine, m.pinyinSrcLine ?? -1), newRaw));
+  function handleInsertAfter(newRaw: string, ligne?: string) {
+    retoucherLigne((m) => insererApresLaLigne(m.source, m, newRaw, ligne));
   }
 
   function handleDeleteLine() {
@@ -2267,7 +2262,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
             ref={enTeteRef}
             data-en-tete
             // Une barre comme les autres (V8) : fond opaque qui repeint la page et son halo.
-            className="material-chrome print:hidden sticky z-20 border-b border-border transition-transform duration-300 [--barre-top:var(--nav-h)]"
+            className="barre-zone-sure material-chrome print:hidden sticky z-20 border-b border-border transition-transform duration-300 [--barre-top:var(--nav-h)]"
             style={{
               top: "var(--nav-h)",
               transform: scrollVisible ? "translateY(0)" : "translateY(calc(-100% - var(--nav-h) - 12px))",
@@ -2358,7 +2353,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
                   url={setlist.presentationUrl}
                   edition={editionLien}
                   onEdition={setEditionLien}
-                  onSaved={(presentationUrl) => setSetlist({ ...setlist, presentationUrl })}
+                  onSaved={(presentationUrl) => setSetlist((s) => (s ? { ...s, presentationUrl } : s))}
                   sansLien
                 />
               </div>
@@ -2379,7 +2374,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       ) : (
         <>
           {/* Top bar — même style que SongDetailClient */}
-          <div ref={toolbarRef} data-testid="barre-outils" className={`print:hidden fixed left-[var(--barre-laterale)] right-0 top-[var(--nav-h)] [--barre-top:var(--nav-h)] [--barre-left:var(--barre-laterale)] z-10 material-chrome transition-transform duration-300 ${ scrollVisible ? "translate-y-0" : "-translate-y-[calc(100%+var(--nav-h))]"}`}>
+          <div ref={toolbarRef} data-testid="barre-outils" className={`barre-zone-sure print:hidden fixed left-[var(--barre-laterale)] right-0 top-[var(--nav-h)] [--barre-top:var(--nav-h)] [--barre-left:var(--barre-laterale)] z-10 material-chrome transition-transform duration-300 ${ scrollVisible ? "translate-y-0" : "-translate-y-[calc(100%+var(--nav-h))]"}`}>
             <FondDeBarre sousNavbar />
             <div className="max-w-[1080px] mx-auto px-[var(--marge-page)]">
               {/* Une seule ligne sur téléphone (retour du 20/09/2026) : 9 commandes de 32 px
@@ -2485,7 +2480,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
                   url={setlist.presentationUrl}
                   edition={editionLien}
                   onEdition={setEditionLien}
-                  onSaved={(presentationUrl) => setSetlist({ ...setlist, presentationUrl })}
+                  onSaved={(presentationUrl) => setSetlist((s) => (s ? { ...s, presentationUrl } : s))}
                   className=""
                 />
               </div>

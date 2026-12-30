@@ -52,17 +52,22 @@ function LastPhraseForm({ onClose, song, contentOverride, keyOverride, sections,
   const [sectionId, setSectionId] = useState(defaultSectionId);
   const [count, setCount] = useState(1);
 
+  const [echec, setEchec] = useState(false);
+  const [essai, setEssai] = useState(0);
+
   // Sans version adaptée, le source vient du chant (l'index n'a pas les lignes).
   useEffect(() => {
     if (contentOverride) return;
     let alive = true;
-    fetchSongAST(song.slug).then((c) => {
-      if (alive && c) setSource(c.source);
+    fetchSongAST(song.slug).catch(() => null).then((c) => {
+      if (!alive) return;
+      if (c) setSource(c.source);
+      else setEchec(true);
     });
     return () => {
       alive = false;
     };
-  }, [contentOverride, song.slug]);
+  }, [contentOverride, song.slug, essai]);
 
   // Nom de la section créée : « Dernière phrase – R ». L'abréviation, sans
   // numéro : un mot de section ou un chiffre serait relu par le parseur.
@@ -122,6 +127,13 @@ function LastPhraseForm({ onClose, song, contentOverride, keyOverride, sections,
         <div aria-label={t("setlists.form.lastPhrase.preview")} className="rounded-lg border border-dashed border-border px-3 pt-3">
           {preview ? (
             <SectionView section={preview} language={language} showChords showPinyin={language === "zh"} useJianpu={false} />
+          ) : echec && !source ? (
+            <div role="alert" className="pb-3 text-sm text-muted-foreground">
+              <p>{t("setlists.form.lastPhrase.illisible")}</p>
+              <button type="button" onClick={() => { setEchec(false); setEssai((n) => n + 1); }} className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4">
+                {t("common.retry")}
+              </button>
+            </div>
           ) : (
             <p className="pb-3 text-sm text-muted-foreground">
               {source ? t("setlists.form.lastPhrase.empty") : t("common.loading")}

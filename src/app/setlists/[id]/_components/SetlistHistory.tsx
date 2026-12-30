@@ -341,10 +341,20 @@ export function SetlistHistory({ setlistId, songsMap }: { setlistId: string; son
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(1);
+  // La première lecture s'arrête à FIRST_READ, entrées vides comprises : il peut y en avoir d'autres.
+  const [resteALire, setResteALire] = useState(false);
+  const [echec, setEchec] = useState(false);
 
   useEffect(() => {
     getSetlistHistory(setlistId, FIRST_READ)
-      .then((list) => setEntries(list.filter((e) => e.changes.length > 0)))
+      .then(async (list) => {
+        const pleines = (l: HistoryEntry[]) => l.filter((e) => e.changes.length > 0);
+        const suite = list.length >= FIRST_READ;
+        // Que des entrées vides (retouches rétablies) : on lit plus loin.
+        const tout = suite && pleines(list).length === 0;
+        setEntries(pleines(tout ? await getSetlistHistory(setlistId) : list));
+        setResteALire(suite && !tout);
+      })
       .catch(() => { /* historique illisible : la ligne ne s'affiche pas */ });
   }, [setlistId]);
 
@@ -352,11 +362,13 @@ export function SetlistHistory({ setlistId, songsMap }: { setlistId: string; son
   if (!latest) return null;
 
   const showAll = async () => {
+    setEchec(false);
     try {
       const all = await getSetlistHistory(setlistId);
       setEntries(all.filter((e) => e.changes.length > 0));
-    } catch { /* on garde les entrées déjà lues */ }
-    setShown(Infinity);
+      setResteALire(false);
+      setShown(Infinity);
+    } catch { setEchec(true); }
   };
 
   const onlyCreated = latest.changes.every((c) => c.kind === "created");
@@ -379,7 +391,7 @@ export function SetlistHistory({ setlistId, songsMap }: { setlistId: string; son
         })}
       </button>
 
-      <Drawer open={open} onOpenChange={(o) => { setOpen(o); if (!o) setShown(1); }}>
+      <Drawer open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setShown(1); setEchec(false); } }}>
         <DrawerContent className="max-h-[85vh]">
           <DrawerHeader className="max-w-2xl w-full mx-auto">
             <DrawerTitle>{t("setlists.history.heading")}</DrawerTitle>
@@ -401,12 +413,13 @@ export function SetlistHistory({ setlistId, songsMap }: { setlistId: string; son
                 </ul>
               </article>
             ))}
-            {shown === 1 && entries.length > 1 && (
+            {shown === 1 && (entries.length > 1 || resteALire) && (
               <Button variant="outline" className="w-full h-11" onClick={() => setShown(5)}>
                 {t("setlists.history.more")}
               </Button>
             )}
-            {shown === 5 && entries.length > 5 && (
+            {echec && <p role="alert" className="text-sm text-destructive">{t("setlists.history.illisible")}</p>}
+            {shown === 5 && (entries.length > 5 || resteALire) && (
               <Button variant="outline" className="w-full h-11" onClick={() => void showAll()}>
                 {t("setlists.history.all")}
               </Button>

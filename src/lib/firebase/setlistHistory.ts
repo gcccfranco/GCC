@@ -1,7 +1,10 @@
 import { auth } from "@/lib/firebase/config";
 import { FS_BASE, authHeader, checkRest, fromFsValue, toFsFields, type RawDoc } from "@/lib/firebase/setlists";
 import { diffSetlists, mergeChanges, type HistoryChange, type SectionsOf, type SetlistSnapshot } from "@/lib/setlist/history";
+import { delaiMax } from "@/lib/delaiMax";
 import type { UserProfile } from "@/types/user";
+
+const DELAI_MS = 20_000;
 
 // Historique des modifications : sous-collection setlists/{id}/history
 // (docs/spec-setlist.md, lot 2). Lecture par tout connecté ; écriture par qui
@@ -36,6 +39,7 @@ export async function getSetlistHistory(setlistId: string, limit?: number): Prom
         ...(limit ? { limit } : {}),
       },
     }),
+    signal: delaiMax(DELAI_MS),
   });
   await checkRest(res);
   const rows = (await res.json()) as Array<{ document?: RawDoc }>;
@@ -62,6 +66,7 @@ async function writeEntry(setlistId: string, entryId: string, author: HistoryAut
         at: { timestampValue: new Date().toISOString() },
       },
     }),
+    signal: delaiMax(DELAI_MS),
   });
   await checkRest(res);
 }

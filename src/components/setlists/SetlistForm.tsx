@@ -10,7 +10,7 @@ import {
   authHeader,
   createSetlist,
   getSetlistAvecVersion,
-  SetlistModifiee,
+  ErreurFirestore, SetlistModifiee,
   updateSetlist,
   deleteSetlist,
 } from "@/lib/firebase/setlists";
@@ -35,8 +35,9 @@ import {
   makeDefaultSections,
   changerTonaliteFusion,
 } from "@/lib/setlist/formItems";
-import { champsChanges, garderSaisie, oublierSaisie, reprendre, type Champs, type SaisieGardee } from "@/lib/setlist/reprise";
+import { champsChanges, garderSaisie, lireSaisie, oublierSaisie, reprendre, type Champs, type SaisieGardee } from "@/lib/setlist/reprise";
 import { formatJourMois } from "@/lib/utils/formatDate";
+import { suivreEnregistrement } from "@/lib/setlist/enregistrementsEnCours";
 import { Bandeau } from "@/components/layout/Bandeau";
 import { buildSetlistItems, detectSetlistLanguage } from "@/lib/setlist/buildSetlistItems";
 import { historyAuthor, recordCreation, recordHistory, type HistoryPass } from "@/lib/firebase/setlistHistory";
@@ -115,6 +116,9 @@ async function notifySetlistReady(setlistId: string): Promise<void> {
     /* réseau indisponible */
   }
 }
+
+/** Clé de la création en cours parmi les saisies gardées sur l'appareil. */
+const NOUVELLE = "nouvelle";
 
 export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexteFete, onRecharger }: SetlistFormProps) {
   // Ordinateur et tablette en paysage : la piste 2 en deux colonnes (lot U5 bis, T3) ;
@@ -275,14 +279,13 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
     if (v === "__other__") { setLeaderOther(true); setLeader(""); return; }
     setLeaderOther(false);
     setLeader(v);
-    if (dateFixeeRef.current) return;
+    if (!v || dateFixeeRef.current) return;
     const key = normalizeName(v);
     const mine = categorySeances.filter((s) => normalizeName(s.leader) === key);
     if (!mine.length) return;
     const today = todayIso();
-    const upcoming = mine.filter((s) => s.date >= today).sort((a, b) => a.date.localeCompare(b.date));
-    const past = mine.filter((s) => s.date < today).sort((a, b) => b.date.localeCompare(a.date));
-    const pick = upcoming[0] ?? past[0];
+    // Que des séances passées (les suivantes ne sont pas publiées) : la date reste celle de l'écran.
+    const pick = mine.filter((s) => s.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
     if (!pick) return;
     setDate(pick.date);
     setMoment(pick.moment);
@@ -422,15 +425,61 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
   const abandonRef = useRef(false);
   const uid = user?.uid;
 
+  // Création quittée avant « Publier » (le brouillon en base ne survit pas à la sortie, et n'existe pas sans titre) :
+  // ses chants restent sur l'appareil, la création suivante propose de la reprendre.
+  const [aReprendre, setAReprendre] = useState<SaisieGardee | null>(null);
+  /** Le compte qui remplit ce formulaire : un autre, connecté dans un second onglet, n'en reçoit pas la saisie. */
+  const [auteur, setAuteur] = useState<string | null>(null);
+  if (!isEdit && !auteur && uid) { // le compte peut arriver après le premier rendu
+    setAuteur(uid);
+    setAReprendre(lireSaisie(uid, NOUVELLE));
+  }
+  const avecChantsRef = useRef(false);
+  useEffect(() => {
+    if (isEdit || !uid || uid !== auteur || publishingRef.current) return;
+    if (items.length > 0) {
+      const saisie = latestRef.current.payload;
+      // Une création gardée attend encore sa réponse : ses chants restent, ceux d'ici à la suite.
+      const avant = aReprendre?.saisie.items ?? [];
+      const tous = avant.length ? { ...saisie, items: [...avant, ...saisie.items].map((it, k) => ({ ...it, position: k + 1 })) } : saisie;
+      garderSaisie(uid, NOUVELLE, { saisie: tous, enregistre: {}, connu: {}, jour: todayIso() });
+    } else if (avecChantsRef.current) {
+      if (aReprendre) garderSaisie(uid, NOUVELLE, aReprendre);
+      else oublierSaisie(uid, NOUVELLE);
+    }
+    avecChantsRef.current = items.length > 0;
+  }, [isEdit, uid, auteur, aReprendre, payloadJson, items.length]);
+
+  function reprendreCreation({ saisie: s }: SaisieGardee) {
+    dateFixeeRef.current = true;
+    const nom = s.leader ?? "";
+    const auPlanning = !!planning && setlistSeances(planning).some((x) => x.category === s.category && normalizeName(x.leader) === normalizeName(nom));
+    setTitle(s.title ?? "");
+    setCategory(s.category ?? "");
+    setDate(s.date ?? todayIso());
+    setMoment(s.moment ?? undefined);
+    setLeader(nom);
+    setLeaderOther(!!nom && !auPlanning);
+    setNotes(s.notes ?? "");
+    setIsPrivate(!!s.isPrivate);
+    setEditeurs(s.editeurs ?? []);
+    setRolesPartage(s.rolesPartage ?? {});
+    // Des chants déjà choisis ici restent, à la suite.
+    setItems((ici) => [...buildFormItems(s.items ?? [], Object.fromEntries(songs.map((x) => [x.slug, x]))), ...ici]);
+    setAReprendre(null);
+  }
+
   // Les enregistrements se suivent : un envoi plus ancien ne peut pas arriver après un plus récent.
   const saveChainRef = useRef<Promise<boolean>>(Promise.resolve(true));
+  const historiqueRef = useRef<Promise<void>>(Promise.resolve());
 
   /** Envoie ce qui a changé depuis le dernier enregistrement (modification seulement). Rend faux si un changement n'est
    *  pas enregistré : champ manquant, choix à faire, écriture refusée. */
   const saveEdit = useCallback(() => {
+    const envoiDouteux = () => Object.keys(tenteRef.current).length > 0;
     saveChainRef.current = saveChainRef.current.then(async () => {
       const { json, valid, payload: next } = latestRef.current;
-      if (!isEdit || !setlistId || abandonRef.current || json === savedJsonRef.current) return true;
+      if (!isEdit || !setlistId || abandonRef.current || (json === savedJsonRef.current && !envoiDouteux())) return true;
       const enregistre = JSON.parse(savedJsonRef.current) as Champs;
       /** La saisie reste à l'écran, et sur l'appareil si la page se ferme. */
       const attendre = () => {
@@ -441,7 +490,10 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
       let ecrit = false;
       setAutoSaving(true);
       try {
-        const envoi: Champs = { ...champsChanges(next, enregistre), isDraft: false };
+        // Un envoi sans réponse a pu passer : ses champs repartent, même remis comme avant.
+        const { isDraft: _ecrit, ...douteux } = tenteRef.current;
+        const aRenvoyer = Object.fromEntries(Object.keys(douteux).map((k) => [k, next[k as keyof typeof next]])) as Champs;
+        const envoi: Champs = { ...aRenvoyer, ...champsChanges(next, enregistre), isDraft: false };
         let nbAjoutes = 0;
         for (let essai = 1; ; essai++) {
           const { champs: distant, version } = distantRef.current;
@@ -462,17 +514,20 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
             // Au formulaire tout de suite : si l'envoi rate, le suivant les contient encore. L'historique, lui, les compte
             // dans l'état de départ : ils ne sont pas à mon nom.
             setItems((prev) => [...prev, ...formes]);
-            const etat = historyPassRef.current?.baseline ?? JSON.parse(baselineJsonRef.current);
-            const base = { ...etat, items: [...etat.items, ...envoi.items.slice(-formes.length)] };
-            baselineJsonRef.current = JSON.stringify(base);
-            if (historyPassRef.current) historyPassRef.current.baseline = base;
+            const recus = envoi.items.slice(-formes.length);
+            const avec = <T extends { items: unknown[] }>(etat: T): T => ({ ...etat, items: [...etat.items, ...recus] });
+            const passage = historyPassRef.current;
+            if (passage) historiqueRef.current = historiqueRef.current.then(() => { passage.baseline = avec(passage.baseline); });
+            else baselineJsonRef.current = JSON.stringify(avec(JSON.parse(baselineJsonRef.current)));
           }
-          tenteRef.current = { ...tenteRef.current, ...envoi };
+          const tenteAvant = tenteRef.current;
+          tenteRef.current = { ...tenteAvant, ...envoi };
           try {
             const nouvelle = await updateSetlist(setlistId, envoi, version);
             distantRef.current = { champs: { ...distant, ...envoi }, version: nouvelle };
             break;
           } catch (e) {
+            if (e instanceof ErreurFirestore || e instanceof SetlistModifiee) tenteRef.current = tenteAvant; // refusé : rien n'est passé
             if (!(e instanceof SetlistModifiee) || essai >= 4) throw e;
             const lu = await getSetlistAvecVersion(setlistId);
             if (!lu) throw e;
@@ -493,15 +548,18 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
         const author = historyAuthor(profileRef.current);
         if (author) {
           historyPassRef.current ??= { setlistId, author, baseline: JSON.parse(baselineJsonRef.current) };
-          await recordHistory(historyPassRef.current, etatEcrit, sectionsOfRef.current);
+          // Dans sa propre file : un historique qui traîne ne retient ni l'enregistrement suivant ni « Terminé ».
+          const passage = historyPassRef.current;
+          historiqueRef.current = historiqueRef.current.then(() => recordHistory(passage, etatEcrit, sectionsOfRef.current));
         }
       } catch {
-        setAutoSaveError(true);
+        setAutoSaveError(latestRef.current.json !== savedJsonRef.current || envoiDouteux());
       } finally {
         setAutoSaving(false);
       }
       return ecrit;
     });
+    if (setlistId) suivreEnregistrement(setlistId, saveChainRef.current);
     return saveChainRef.current;
   }, [isEdit, setlistId, uid]);
 
@@ -523,10 +581,16 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
   }
 
   useEffect(() => {
-    if (!isEdit || invalidReason || payloadJson === savedJsonRef.current) return;
+    if (!isEdit || invalidReason) return;
+    if (payloadJson === savedJsonRef.current && Object.keys(tenteRef.current).length === 0) {
+      // Remis comme en base : plus rien à enregistrer.
+      setAutoSaveError(false);
+      return;
+    }
     const timer = setTimeout(() => void saveEdit(), jourReprise ? 0 : 2000); // une saisie reprise se compare tout de suite
     return () => clearTimeout(timer);
-  }, [isEdit, invalidReason, payloadJson, saveEdit, jourReprise]);
+    // `lastSaved` : une valeur remise pendant l'envoi ne diffère de la base qu'une fois l'envoi fini.
+  }, [isEdit, invalidReason, payloadJson, saveEdit, jourReprise, lastSaved]);
 
   // Quitter l'éditeur : le changement pas encore parti est envoyé, puis
   // l'équipe est prévenue si la setlist est prête (le serveur n'envoie qu'une fois).
@@ -549,6 +613,8 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
 
   async function finishEdit() {
     if (!(await saveEdit())) return; // la barre du bas dit pourquoi ; un choix à faire, le bandeau au-dessus du bouton
+    // L'historique, dans sa propre file, a un instant pour arriver : la page de la setlist ne le lit qu'une fois.
+    await Promise.race([historiqueRef.current, new Promise((r) => setTimeout(r, 1500))]);
     router.push(contexteFete?.depuisFete ? `/evenements/scene/${contexteFete.fete}` : `/setlists/${setlistId}`);
   }
 
@@ -650,6 +716,8 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
         savedId = await createSetlist(published);
       }
       committedIdRef.current = savedId;
+      if (uid && aReprendre) garderSaisie(uid, NOUVELLE, aReprendre); // l'autre création attend toujours sa réponse
+      else if (uid) oublierSaisie(uid, NOUVELLE);
       compter("cmd.setlist.creer");
       const author = historyAuthor(profile);
       if (author) await recordCreation(savedId, author);
@@ -768,6 +836,14 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
         <div className="mt-1 flex flex-wrap gap-x-5">
           <button type="button" onClick={garderLaMienne} className="min-h-11 font-semibold underline underline-offset-4">{t("setlists.form.conflit.mienne")}</button>
           <button type="button" onClick={prendreLAutre} className="min-h-11 font-semibold underline underline-offset-4">{t("setlists.form.conflit.autre")}</button>
+        </div>
+      </Bandeau>
+    ) : aReprendre ? (
+      <Bandeau ton="info" testId="creation-a-reprendre">
+        <p>{t("setlists.form.reprise.texte", { jour: formatJourMois(aReprendre.jour, i18n.language), count: aReprendre.saisie.items?.length ?? 0 })}</p>
+        <div className="mt-1 flex flex-wrap gap-x-5">
+          <button type="button" disabled={songs.length === 0} onClick={() => reprendreCreation(aReprendre)} className="min-h-11 font-semibold underline underline-offset-4 disabled:opacity-40">{t("setlists.form.reprise.reprendre")}</button>
+          <button type="button" onClick={() => { if (uid) oublierSaisie(uid, NOUVELLE); setAReprendre(null); }} className="min-h-11 font-semibold underline underline-offset-4">{t("setlists.form.reprise.oublier")}</button>
         </div>
       </Bandeau>
     ) : null,

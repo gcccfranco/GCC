@@ -45,13 +45,14 @@ import type { SongIndexEntry } from "@/types/song";
 import { PullToRefresh } from "@/components/layout/PullToRefresh";
 import { GROUPE } from "@/components/ui/group";
 import { FondDeBarre } from "@/components/layout/FondDeBarre";
-import { langueCourte } from "@/lib/utils/formatDate";
+import { formatDate, langueCourte } from "@/lib/utils/formatDate";
 import { useSetlistsNavState, type Tab } from "@/hooks/useSetlistsNavState";
 import { EtatVide } from "@/components/layout/EtatVide";
 import { Squelette } from "@/components/layout/Squelette";
+import { Bandeau } from "@/components/layout/Bandeau";
 import { useMessageTemporaire } from "@/hooks/useMessageTemporaire";
 import { clesDeMesServices, estDeMesServices, trierSetlists } from "@/lib/setlist/liste";
-import { EcranConnexionRequise, EcranProfilIllisible, EcranProfilRequis } from "./_components/EcransAccesListe";
+import { EcranConnexionRequise, EcranProfilIllisible, EcranProfilRequis, SetlistsGardees } from "./_components/EcransAccesListe";
 import { SectionCorbeille } from "./_components/SectionCorbeille";
 import { ConfirmationSuppressionGroupee, ConfirmationSuppressionDefinitive } from "./_components/ConfirmationsSuppression";
 import { jourDeParis } from "@/lib/evenements/bascule";
@@ -82,6 +83,8 @@ export default function SetlistsPage() {
   // Lecture refusée ou sans réseau ≠ liste vide : « Réessayer » relit (`essai`).
   const [echecListe, setEchecListe] = useState(false);
   const [echecMine, setEchecMine] = useState(false);
+  // Les setlists partagées avec moi, lues à part : leur échec se dit sans cacher le reste.
+  const [echecEquipe, setEchecEquipe] = useState(false);
   const [essai, setEssai] = useState(0);
   const [planning, setPlanning] = useState<PlanningData | null>(null);
   // Onglet, recherche, catégorie : dans l'URL (retour navigateur fidèle).
@@ -105,8 +108,9 @@ export default function SetlistsPage() {
 
   const todayStr = useMemo(() => jourDeParis(), []);
 
+  const [echecPlanning, setEchecPlanning] = useState(false);
   useEffect(() => {
-    loadPlanningData().then(setPlanning);
+    loadPlanningData().then(setPlanning).catch(() => setEchecPlanning(true));
   }, []);
 
   // Clés des services réels de l'utilisateur (filtre « Mes services »), `src/lib/setlist/liste.ts` : pour Campus,
@@ -134,10 +138,11 @@ export default function SetlistsPage() {
     if (!user) { setSetlists([]); setLoading(false); return; }
     setLoading(true);
     setEchecListe(false);
-    Promise.all([getSetlists(true), getSetlistsPartagees(user.uid).catch(() => [] as FSSetlist[])])
+    Promise.all([getSetlists(true), getSetlistsPartagees(user.uid).catch(() => null)])
       .then(([toutes, miennes]) => {
         setSetlists(toutes);
-        setPartagees(miennes);
+        setEchecEquipe(!miennes);
+        if (miennes) setPartagees(miennes);
       })
       .catch(() => setEchecListe(true))
       .finally(() => setLoading(false));
@@ -183,6 +188,8 @@ export default function SetlistsPage() {
   const [enCorbeille, setEnCorbeille] = useState<string[]>([]);
   const fermerBandeau = useCallback(() => setEnCorbeille([]), []);
   const [corbeille, setCorbeille] = useState<FSSetlist[]>([]);
+  const [etatCorbeille, setEtatCorbeille] = useState<"lecture" | "lue" | "echec">("lecture");
+  const [erreurCorbeille, setErreurCorbeille] = useState<string | null>(null);
   const [corbeilleOuverte, setCorbeilleOuverte] = useState(false);
   const [aSupprimerDefinitivement, setASupprimerDefinitivement] = useState<FSSetlist | null>(null);
   const [versionCorbeille, setVersionCorbeille] = useState(0);
@@ -197,8 +204,8 @@ export default function SetlistsPage() {
 
   useEffect(() => {
     if (!user) return;
-    getCorbeille().then(setCorbeille).catch(() => {});
-  }, [user, versionCorbeille]);
+    getCorbeille().then((c) => { setCorbeille(c); setEtatCorbeille("lue"); }).catch(() => setEtatCorbeille("echec"));
+  }, [user, versionCorbeille, essai]);
 
   /** « Voir la corbeille » du bandeau : ouvre la section, puis y descend après le rendu. */
   function voirCorbeille() {
@@ -207,18 +214,19 @@ export default function SetlistsPage() {
     window.setTimeout(() => document.getElementById("corbeille")?.scrollIntoView({ behavior: reduit ? "auto" : "smooth", block: "start" }), 0);
   }
 
-  /** Relit les listes de la page sans l'écran « Chargement » : après une restauration. */
+  /** Relit les listes de la page sans l'écran « Chargement » : après une restauration. Tout ou rien : une lecture
+   *  refusée laisse les listes affichées et le dit. */
   async function rafraichir() {
     if (!user) return;
-    const [toutesLues, miennes, privees] = await Promise.all([
-      getSetlists(),
-      getSetlistsPartagees(user.uid).catch(() => [] as FSSetlist[]),
-      getMySetlists(user.uid),
-    ]);
-    setSetlists(toutesLues);
-    setPartagees(miennes);
-    setMySetlists(privees);
     setVersionCorbeille((v) => v + 1);
+    try {
+      const [toutesLues, miennes, privees] = await Promise.all([getSetlists(true), getSetlistsPartagees(user.uid), getMySetlists(user.uid, true)]);
+      setSetlists(toutesLues);
+      setPartagees(miennes);
+      setMySetlists(privees);
+    } catch {
+      montrerMessage(t("setlists.corbeille.nonRelue"));
+    }
   }
 
   // Filtre commun : catégorie + recherche
@@ -230,8 +238,11 @@ export default function SetlistsPage() {
         s.title.toLowerCase().includes(q) ||
         titreAffiche(s, langueCourte(i18n.language)).toLowerCase().includes(q) ||
         (s.leader ?? "").toLowerCase().includes(q) ||
+        // Ce qui est écrit sur la ligne : le service dans la langue de l'app, et la date.
+        t("categories." + s.category, { defaultValue: s.category }).toLowerCase().includes(q) ||
+        formatDate(s.date, i18n.language).toLowerCase().includes(q) ||
         s.date.includes(q));
-  }, [categoryFilter, query, i18n.language]);
+  }, [categoryFilter, query, i18n.language, t]);
 
   const displayed = useMemo(() => {
     if (tab === "mine") return mySetlists.filter(matches);
@@ -401,11 +412,12 @@ export default function SetlistsPage() {
     const rates = cibles.filter((s) => ko.includes(s.id)).map((s) => `« ${s.title} »`);
     if (vers.ok.length) {
       compter("cmd.setlist.corbeille.mettre");
-      setEnCorbeille(vers.ok);
+      // Avec celles dont le bandeau est encore là : « Annuler » les rend toutes.
+      setEnCorbeille((avant) => [...avant, ...vers.ok]);
       setVersionCorbeille((v) => v + 1);
     }
     // Les mises à la corbeille se disent par le bandeau « Annuler » ; ici, les suppressions définitives et les échecs.
-    montrerMessage(
+    const bilan =
       [
         definitives.ok.length ? t("setlists.list.deleteDone", { count: definitives.ok.length }) : null,
         rates.length
@@ -413,48 +425,55 @@ export default function SetlistsPage() {
           : null,
       ]
         .filter(Boolean)
-        .join(" ")
-    );
+        .join(" ");
+    if (bilan) montrerMessage(bilan);
     setEnCours(false);
     if (ko.length === 0) setSelectionMode(false);
   }
 
   async function annulerCorbeille() {
     const ids = enCorbeille;
-    try {
-      for (const id of ids) await restaurerSetlist(id);
-      compter("cmd.setlist.corbeille.restaurer");
-    } catch {
-      montrerMessage(t("setlists.corbeille.erreur"));
-    }
-    setEnCorbeille([]);
-    await rafraichir().catch(() => {});
+    const rates: string[] = [];
+    for (const id of ids) await restaurerSetlist(id).catch(() => rates.push(id));
+    // Les ratées gardent leur bandeau : « Annuler » les réessaie, elles seules.
+    setEnCorbeille(rates);
+    if (rates.length) montrerMessage(t("setlists.corbeille.erreurAnnuler", { count: rates.length }));
+    if (rates.length === ids.length) return;
+    compter("cmd.setlist.corbeille.restaurer");
+    await rafraichir();
   }
 
   async function restaurer(s: FSSetlist) {
+    setErreurCorbeille(null);
     try {
       await restaurerSetlist(s.id);
-      compter("cmd.setlist.corbeille.restaurer");
-      await rafraichir();
     } catch {
-      montrerMessage(t("setlists.corbeille.erreur"));
+      setErreurCorbeille(s.id);
+      return;
     }
+    compter("cmd.setlist.corbeille.restaurer");
+    await rafraichir();
   }
 
   async function supprimerDefinitivement(s: FSSetlist) {
     setEnCours(true);
+    setErreurCorbeille(null);
     try {
       await deleteSetlist(s.id);
       compter("cmd.setlist.corbeille.supprimer");
       setVersionCorbeille((v) => v + 1);
+      setASupprimerDefinitivement(null);
     } catch {
-      montrerMessage(t("setlists.corbeille.erreur"));
+      setErreurCorbeille(s.id); // la confirmation reste ouverte et le dit
     }
     setEnCours(false);
-    setASupprimerDefinitivement(null);
   }
 
   // « Mes services » allumé filtre aussi la recherche : le dire, et pouvoir l'ôter d'ici (D2, 17/12/2026).
+  // « Mes services » s'appuie sur le planning : pas encore lu, on attend ; lu en partie, « aucun culte » serait faux.
+  const filtreParPlanning = tab !== "mine" && onlyMine && !!profile?.planningName && displayed.length === 0;
+  const planningAttendu = filtreParPlanning && !planning && !echecPlanning;
+  const planningPartiel = filtreParPlanning && !query && toutes.length > 0 && (echecPlanning || !!planning?.incomplet || !!planning?.perime);
   const rechercheFiltree = !!query && tab !== "mine" && onlyMine && !!profile?.planningName;
   const emptyMessage = rechercheFiltree
     ? t("setlists.list.emptySearchMine")
@@ -476,7 +495,11 @@ export default function SetlistsPage() {
   }
 
   if (echec && !profile && !admin) {
-    return <EcranProfilIllisible onReessayer={relire} />;
+    return (
+      <div className="mx-auto max-w-2xl px-[var(--marge-page)] pb-28 pt-6">
+        <SetlistsGardees uid={user.uid} onReessayer={relire} sinon={<EcranProfilIllisible onReessayer={relire} />} />
+      </div>
+    );
   }
 
   // Connecté mais profil incomplet (les admins passent quand même)
@@ -484,6 +507,28 @@ export default function SetlistsPage() {
     return <EcranProfilRequis />;
   }
 
+
+  const relireTout = () => setEssai((n) => n + 1);
+  const messageIllisible = (
+    <EtatVide
+      surGris={!grand}
+      action={
+        <button
+          type="button"
+          onClick={relireTout}
+          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
+        >
+          {t("common.retry")}
+        </button>
+      }
+    >
+      {t("setlists.list.listUnreadable")}
+    </EtatVide>
+  );
+  // « À venir » : sans réseau, les setlists gardées sur l'appareil restent ouvertes.
+  const listeIllisible = tab === "upcoming"
+    ? <SetlistsGardees uid={user.uid} onReessayer={relireTout} sinon={messageIllisible} />
+    : messageIllisible;
 
   // « Mes services » : seul sur sa ligne au téléphone (inchangé) ; en tête de la rangée des
   // filtres en grand et sur tablette (planches `setlists-*`).
@@ -631,7 +676,7 @@ export default function SetlistsPage() {
         )}
 
         {enCorbeille.length > 0 && (
-          <BandeauCorbeille count={enCorbeille.length} onAnnuler={annulerCorbeille} onFermer={fermerBandeau} onVoir={voirCorbeille} />
+          <BandeauCorbeille key={enCorbeille.join()} count={enCorbeille.length} onAnnuler={annulerCorbeille} onFermer={fermerBandeau} onVoir={voirCorbeille} />
         )}
 
         {/* ── Barre d'action de la sélection ──
@@ -663,23 +708,30 @@ export default function SetlistsPage() {
           </div>
         )}
 
+        {echecEquipe && tab !== "mine" && !loading && !echecListe && (
+          <Bandeau ton="info" role="alert" className="mb-4" testId="equipe-illisible">
+            <p>{t("setlists.list.equipeIllisible")}</p>
+            <button type="button" onClick={() => setEssai((n) => n + 1)} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+              {t("common.retry")}
+            </button>
+          </Bandeau>
+        )}
+
         {/* ── Contenu ── */}
-        {(tab === "mine" ? loadingMine : loading || !programmesLus) ? (
+        {(tab === "mine" ? loadingMine : loading || !programmesLus || planningAttendu) ? (
           <Squelette enTete={false} className="px-0" />
         ) : (tab === "mine" ? echecMine : echecListe) ? (
+          listeIllisible
+        ) : displayed.length === 0 && planningPartiel ? (
           <EtatVide
             surGris={!grand}
             action={
-              <button
-                type="button"
-                onClick={() => setEssai((n) => n + 1)}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
-              >
-                {t("common.retry")}
+              <button type="button" onClick={() => setOnlyMine(() => false)} className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground">
+                {t("setlists.list.voirToutes")}
               </button>
             }
           >
-            {t("setlists.list.listUnreadable")}
+            {t("setlists.list.planningIllisible")}
           </EtatVide>
         ) : displayed.length === 0 ? (
           <EtatVide
@@ -737,6 +789,9 @@ export default function SetlistsPage() {
         {user && (canCreate || corbeilleVisible.length > 0) && (
           <SectionCorbeille
             setlists={corbeilleVisible}
+            etat={etatCorbeille}
+            erreur={erreurCorbeille}
+            onRelire={(tab === "mine" ? echecMine : echecListe) ? undefined : () => setVersionCorbeille((v) => v + 1)}
             ouverte={corbeilleOuverte}
             onBasculer={() => setCorbeilleOuverte((o) => !o)}
             onRestaurer={(s) => void restaurer(s)}
@@ -802,8 +857,9 @@ export default function SetlistsPage() {
         {/* ── Suppression définitive depuis la corbeille ── */}
         <ConfirmationSuppressionDefinitive
           setlist={aSupprimerDefinitivement}
-          onFermer={() => setASupprimerDefinitivement(null)}
+          onFermer={() => { setASupprimerDefinitivement(null); setErreurCorbeille(null); }}
           enCours={enCours}
+          erreur={!!erreurCorbeille && erreurCorbeille === aSupprimerDefinitivement?.id}
           onConfirmer={(s) => void supprimerDefinitivement(s)}
         />
     </div>

@@ -181,6 +181,8 @@ export function AnnotationFieldInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
+          // Saisie en pinyin : Entrée et Échap sont au clavier chinois.
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
           if (e.key === "Enter" || e.key === "Escape") {
             e.preventDefault();
             onClose();

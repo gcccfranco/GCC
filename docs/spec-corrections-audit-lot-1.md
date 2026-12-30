@@ -40,3 +40,44 @@ Go de Timothée le 30/12/2026 (« Go pour le lot 1 ») : corriger les 33 défaut
   prévenue à tort), un laissé : retoucher deux fois le même chant pendant la même écriture demande de réessayer, rien
   n'est perdu. Laissé aussi : un brouillon invisible peut rester si « Publier » échoue après le départ de la page ;
   le supprimer risquerait d'effacer une setlist publiée dont la réponse s'est perdue.
+- **30/12/2026, passe finale du lot** (cinq dispositions, 2 574 tests réussis) : restaient `pdf-droits` (page d'un chant,
+  réglé depuis par le lot 4) et des tests instables avant comme après le lot (`setlist-g`, `site-version-du-culte`,
+  `ma-partition-reprise`).
+
+## Suite du lot (go de Timothée le 30/12/2026 : « go pour la suite du lot 1 »)
+
+Setlists seulement : n° 205, 274 à 286, 385 à 399, puis l'iPad (413, 415, 419, 420, 421). Hors de cette suite : 206 et
+417 (corrigés par d'autres sessions), le mode louange et l'app Musiciens (lot 6).
+
+### Ce que le code exige désormais
+
+1. **La page d'une setlist attend l'enregistrement en route avant de lire** (n° 413).
+2. **Une relecture ratée n'écrit rien** : la retouche le dit et la base ne bouge pas (n° 205). Un quota dépassé (429) se
+   traite comme une absence de réseau : la copie de l'appareil sert, et reste à l'écran (n° 275).
+3. **Ce qui n'a pas été lu se dit, avec « Réessayer »** : comptes de l'équipe, corbeille, setlists partagées, planning,
+   chant de « Dernière phrase », historique entier (n° 276, 278, 280, 281, 282, 389, 390).
+4. **Une opération qui échoue ne ferme pas ce qui permet de la refaire** : bandeau de la corbeille, ligne, fenêtre de
+   suppression, liste déjà à l'écran (n° 277, 279, 391, 392).
+5. **L'éditeur enregistre la dernière valeur, même remise comme avant**, sans attendre l'historique (n° 284, 285, 399).
+6. **Sans réseau, la page Setlists montre les setlists gardées sur l'appareil** (n° 415).
+7. **La zone de l'heure appartient à la barre d'outils** : les paroles ne passent plus dessous (n° 421).
+
+### Décisions déléguées
+
+- **30/12, n° 419** : une création quittée sans être publiée se garde sur l'appareil ; à la prochaine nouvelle setlist, un
+  bandeau propose « La reprendre » ou « L'oublier ». Raison : une question à la sortie ne peut pas s'afficher sur le
+  retour par le bord d'iOS.
+- **30/12, n° 420** : la présidence ne choisit plus jamais une date passée ; sans séance à venir, la date ne bouge pas.
+  Cause la plus probable : le trimestre de janvier n'était pas publié, donc ses séances n'étaient pas lues.
+- **30/12, n° 398** : retirer la dernière section garde le comportement (tout le chant est joué), et l'éditeur l'écrit.
+- **30/12, n° 421** : dans un navigateur, avec une zone sûre simulée, les boutons sont bien dessous ; c'est la bande
+  au-dessus d'eux qui laissait voir les paroles. À confirmer sur l'iPad.
+
+### Avancement
+
+- **30/12/2026** : tous les numéros ci-dessus corrigés (388 l'était déjà par le lot). Tests :
+  `tests/corrections-audit-suite.spec.ts`, vus en échec sur le code d'avant (sauf les deux de la Navigation 2.0, écrits après).
+- **30/12/2026, relecture de la suite** : sept constats repris. Ignorer une création gardée ne l'efface plus (la reprendre
+  garde les chants déjà choisis) ; les setlists gardées s'affichent aussi quand le réseau tombe en cours de route ; un
+  envoi dont la réponse s'est perdue repart ; « Terminé » laisse 1,5 s à l'historique ; l'équipe du planning reste visible
+  quand les comptes ne se lisent pas ; la saisie d'un compte ne passe pas à un autre ; deux tests durcis.

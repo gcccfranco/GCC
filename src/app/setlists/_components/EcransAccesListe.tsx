@@ -1,6 +1,14 @@
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Lock, LogIn, UserPen } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Bandeau } from "@/components/layout/Bandeau";
+import { GROUPE } from "@/components/ui/group";
+import { SetlistCard } from "@/components/setlists/SetlistCard";
+import { listerCopies } from "@/lib/setlist/copieHorsLigne";
+import { trierSetlists } from "@/lib/setlist/liste";
+import { todayIso } from "@/lib/scene/dimanches";
+import type { FSSetlist } from "@/types/setList";
 
 /** Non connecté : les setlists sont réservées aux membres. */
 export function EcranConnexionRequise() {
@@ -26,6 +34,29 @@ export function EcranConnexionRequise() {
           </Link>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Les setlists gardées sur l'appareil par ce compte, quand la base ne répond pas ; `sinon` s'il n'y en a aucune. */
+export function SetlistsGardees({ uid, onReessayer, sinon }: { uid: string; onReessayer: () => void; sinon: ReactNode }) {
+  const { t } = useTranslation();
+  const [copies, setCopies] = useState<FSSetlist[]>([]);
+  useEffect(() => {
+    let vivant = true;
+    listerCopies(uid).then((c) => vivant && setCopies(trierSetlists(c.map((x) => x.setlist), true, todayIso(), () => 0)), () => {});
+    return () => { vivant = false; };
+  }, [uid]);
+  if (copies.length === 0) return sinon;
+  return (
+    <div data-testid="setlists-gardees">
+      <Bandeau ton="info">
+        <p>{t("setlists.list.copiesTitre")}</p>
+        <button type="button" onClick={onReessayer} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">{t("common.retry")}</button>
+      </Bandeau>
+      <ul className={`${GROUPE} mt-4 px-4 py-1`}>
+        {copies.map((s) => <li key={s.id} className="group-row relative"><SetlistCard setlist={s} /></li>)}
+      </ul>
     </div>
   );
 }

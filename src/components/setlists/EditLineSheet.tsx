@@ -259,8 +259,8 @@ type SheetProps = {
   onClose: () => void;
   /** Remplace la ligne courante (raw déjà en tonalité d'origine). */
   onSaveLine: (newRaw: string) => void;
-  /** Insère une ligne instrumentale après la ligne courante. */
-  onInsertAfter: (newRaw: string) => void;
+  /** Insère une ligne instrumentale après la ligne courante ; `ligne` : la ligne courante, si elle a été retouchée avant. */
+  onInsertAfter: (newRaw: string, ligne?: string) => void;
   onDeleteLine: () => void;
   /** Ligne d'une section répétée en « Ma version » (lot 9) : la retouche vaut
    *  pour toutes les répétitions ou pour ce seul passage. Absent = pas de choix. */
@@ -432,7 +432,7 @@ function SheetBody({
       }
       const line = makeInstrumentalLine(instrAnnotation, instrChords);
       const raw = serializeEditableLine(toSourceKey(line));
-      if (instrNew) onInsertAfter(raw);
+      if (instrNew) onInsertAfter(raw, JSON.stringify(draft) === JSON.stringify(initial) ? undefined : serializeEditableLine(toSourceKey(draft)));
       else onSaveLine(raw);
       return;
     }
@@ -679,7 +679,8 @@ function SheetBody({
               </div>
             )}
 
-            <div className="flex gap-2 pt-1">
+            {/* Pavé ouvert : son « Valider l'accord » d'abord, comme sur une ligne chantée ; sinon l'accord choisi se perdrait. */}
+            {instrPad === null && <div className="flex gap-2 pt-1">
               {!instrNew && (
                 <Button
                   variant="outline"
@@ -700,7 +701,7 @@ function SheetBody({
               <Button data-action-principale className="flex-1 h-11" disabled={instrChords.length === 0 || saving || sansPassage} onClick={handleValidate}>
                 {saving ? "…" : t("common.confirm", { defaultValue: "Valider" })}
               </Button>
-            </div>
+            </div>}
           </div>
         )}
 

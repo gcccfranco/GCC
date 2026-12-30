@@ -16,6 +16,8 @@ export type FusionSong = {
   /** Version adaptée de ce chant dans la fusion : ses sections « Dernière
    *  phrase » (docs/spec-fusions-dp.md) ; absent = le chant d'origine. */
   contentOverride?: string | null;
+  /** Passages retouchés seuls de cette version (comme `SetlistItem.sectionOrigins`). */
+  sectionOrigins?: Record<string, string>;
 };
 
 export type FusionMixedSection = {

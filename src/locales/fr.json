@@ -211,6 +211,10 @@
       "passageVoisin": "Passage {{i}} · {{qui}}"
     },
     "list": {
+      "copiesTitre": "Pas de réseau : voici les setlists gardées sur ton appareil.",
+      "voirToutes": "Voir toutes les setlists",
+      "planningIllisible": "Le planning n'a pas pu être lu en entier : les setlists de tes services peuvent manquer.",
+      "equipeIllisible": "Les setlists partagées avec toi n'ont pas pu être lues.",
       "title": "GCC Louange",
       "newButton": "Nouvelle setlist",
       "sousTitre": "Les chants prévus pour chaque service",
@@ -261,6 +265,10 @@
       "trashYes": "Mettre à la corbeille"
     },
     "corbeille": {
+      "erreurAnnuler_other": "{{count}} setlists sont encore dans la corbeille : l'opération a échoué. Réessaie.",
+      "erreurAnnuler_one": "Une setlist est encore dans la corbeille : l'opération a échoué. Réessaie.",
+      "nonRelue": "C'est restauré, mais la liste n'a pas pu être relue.",
+      "illisible": "La corbeille n'a pas pu être lue.",
       "bandeau_one": "Setlist mise à la corbeille",
       "bandeau_other": "{{count}} setlists mises à la corbeille",
       "annuler": "Annuler",
@@ -364,6 +372,12 @@
       "sectionKeyChange": "Modulation ({{key}})"
     },
     "form": {
+      "reprise": {
+        "texte_one": "Le {{jour}}, tu as commencé une setlist ({{count}} élément) sans la publier.",
+        "texte_other": "Le {{jour}}, tu as commencé une setlist ({{count}} éléments) sans la publier.",
+        "reprendre": "La reprendre",
+        "oublier": "L'oublier"
+      },
       "conflit": {
         "statut": "Pas enregistré",
         "texte": "La setlist a été modifiée entre-temps. Tes changements ne sont pas encore enregistrés : choisis la version à garder.",
@@ -412,7 +426,7 @@
       "errorDefault": "Erreur lors de la création. Réessaie.",
       "errorSaveDefault": "Erreur lors de la sauvegarde. Réessaie.",
       "structure": "Structure",
-      "emptySections": "Aucune section — ajoute en cliquant sur les boutons.",
+      "emptySections": "Sans section choisie, tout le chant est joué. Ajoute des sections avec les boutons.",
       "songNotePlaceholder": "Note (optionnel)…",
       "nuanceNotePlaceholder": "Précision libre…",
       "reorderLabel": "Réordonner",
@@ -421,6 +435,7 @@
       "unfuseButton": "Défusionner",
       "mixedStructureLabel": "Mélanger",
       "lastPhrase": {
+        "illisible": "Le chant n'a pas pu être lu.",
         "add": "Dernière phrase",
         "title": "Dernière phrase (Dp)",
         "hint": "Les dernières lignes d'une section, avec leurs accords, ajoutées comme une étape « Dp » à la fin de la structure.",
@@ -452,6 +467,7 @@
       "dapres": "d'après le planning"
     },
     "equipe": {
+      "illisible": "Les personnes choisies ne peuvent pas être lues pour le moment.",
       "puce": "Équipe",
       "titre": "L'équipe de cette setlist",
       "aide": "Les personnes choisies voient et modifient la setlist, même privée, et sont prévenues quand elle est prête.",
@@ -563,6 +579,7 @@
       "reprendreErreur": "La copie n'a pas pu être créée. Réessaie."
     },
     "history": {
+      "illisible": "La suite de l'historique n'a pas pu être lue. Réessaie.",
       "heading": "Historique des modifications",
       "modifiedBy": "Modifiée par {{name}} {{when}}",
       "createdBy": "Créée par {{name}} {{when}}",

@@ -1312,6 +1312,9 @@
 }
 @layer utilities {
   :root[data-nav2]:not([data-bo]) .barre-haut { display: none; }
+  /* Setlist, app installée : plus rien n'occupe la zone sûre au-dessus de la barre d'outils ; son fond la couvre, sinon
+     les paroles passent sous l'heure et touchent le haut des boutons (audit, n° 421). */
+  :root[data-nav2]:not([data-bo]) .barre-zone-sure > .barre-fond { top: calc(-1 * var(--sat)); }
 }
 /* Index A–Z des chants : sa bande commence sous l'en-tête (avatar, sélecteur Setlists | Chants), mesuré par
    SongListClient (`--index-entete`) ; 152 px avant la mesure. Sans cela il passait sur l'avatar et le sélecteur au

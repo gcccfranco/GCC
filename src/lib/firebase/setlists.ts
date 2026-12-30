@@ -366,7 +366,7 @@ export async function getSetlistsSince(sinceMs: number, max: number): Promise<FS
 }
 
 /** Les setlists dont `uid` est de l'équipe (`editeurs`), brouillons écartés. Refiltrée par
- *  l'appelant : la requête n'est pas crue sur parole. */
+ *  l'appelant : la requête n'est pas crue sur parole. Lève si la lecture est refusée. */
 export async function getSetlistsPartagees(uid: string): Promise<FSSetlist[]> {
   const docs = await lireRequete("", {
     from: [{ collectionId: "setlists" }],
@@ -374,7 +374,8 @@ export async function getSetlistsPartagees(uid: string): Promise<FSSetlist[]> {
       fieldFilter: { field: { fieldPath: "editeurs" }, op: "ARRAY_CONTAINS", value: { stringValue: uid } },
     },
   });
-  return (docs ?? [])
+  if (!docs) throw new Error("Setlists partagées illisibles");
+  return docs
     .map(fromFsDoc)
     .filter((s) => !s.isDraft && !!s.editeurs?.includes(uid) && sansFetes(s) && horsCorbeille(s));
 }
@@ -444,7 +445,8 @@ export async function getSetlistAvecVersion(id: string): Promise<{ setlist: FSSe
   // autre) → null. Toute autre erreur (réseau, 5xx) est levée pour que
   // l'appelant puisse proposer de réessayer au lieu d'afficher « introuvable ».
   if (res.status === 404 || res.status === 403) return null;
-  if (res.status >= 500) throw new ErreurReseau(`Erreur Firestore (HTTP ${res.status})`);
+  // 429 (quota) et 408 passent : la copie gardée sert en attendant, comme pour une panne.
+  if (res.status >= 500 || res.status === 429 || res.status === 408) throw new ErreurReseau(`Erreur Firestore (HTTP ${res.status})`);
   await checkRest(res);
   const raw = await res.json() as RawDoc;
   const setlist = fromFsDoc(raw);
@@ -630,13 +632,14 @@ export async function restaurerSetlist(id: string): Promise<void> {
 }
 
 /** Les setlists à la corbeille, la plus récemment supprimée d'abord. Même requête que `getSetlists` ;
- *  l'appelant garde celles que la personne pourrait supprimer. */
+ *  l'appelant garde celles que la personne pourrait supprimer. Lève si la lecture est refusée. */
 export async function getCorbeille(): Promise<FSSetlist[]> {
   const docs = await lireRequete("", {
     from: [{ collectionId: "setlists" }],
     orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
   });
-  return (docs ?? [])
+  if (!docs) throw new Error("Corbeille illisible");
+  return docs
     .map(fromFsDoc)
     .filter((s) => !!s.supprimeeLe && !s.isDraft && sansFetes(s))
     .sort((a, b) => (b.supprimeeLe ?? "").localeCompare(a.supprimeeLe ?? ""));

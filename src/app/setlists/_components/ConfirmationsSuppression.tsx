@@ -79,8 +79,11 @@ export function ConfirmationSuppressionDefinitive({
   setlist,
   onFermer,
   enCours,
+  erreur,
   onConfirmer,
 }: {
+  /** La suppression vient d'échouer : la fenêtre reste et le dit. */
+  erreur: boolean;
   setlist: FSSetlist | null;
   onFermer: () => void;
   enCours: boolean;
@@ -95,6 +98,7 @@ export function ConfirmationSuppressionDefinitive({
             {t("setlists.corbeille.definitifTitre", { titre: setlist ? titreAffiche(setlist, langueCourte(i18n.language)) : "" })}
           </AlertDialogTitle>
           <AlertDialogDescription>{t("setlists.corbeille.definitifCorps")}</AlertDialogDescription>
+          {erreur && <p role="alert" className="text-sm text-destructive">{t("setlists.corbeille.erreur")}</p>}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={enCours}>{t("setlists.detail.deleteCancel")}</AlertDialogCancel>

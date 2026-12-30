@@ -356,7 +356,7 @@ export function useSalutation(): { titre: string; date: string } {
 
 export function AccueilNav2() {
   const { t } = useTranslation()
-  const { user, profile } = useProfile()
+  const { user, profile, echec: echecProfil, relire: relireProfil } = useProfile()
   const disposition = useDisposition()
   const { aVenir, tous, aujourdhui, chargement, erreur, data, petitDejLu, petitDejIllisible, relire } = useServicesAVenir()
 
@@ -402,8 +402,8 @@ export function AccueilNav2() {
 
   const blocService = chargement ? (
     <Chargement testId="prochain-chargement" />
-  ) : erreur ? (
-    <CarteSimple testId="prochain-erreur" titre={t("nav2.prochainService")} texte={t("nav2.illisible")} relire={relire} />
+  ) : erreur || (echecProfil && !profile) ? ( // profil non lu : « Relie ton compte » serait faux
+    <CarteSimple testId="prochain-erreur" titre={t("nav2.prochainService")} texte={t("nav2.illisible")} relire={() => { relire(); relireProfil() }} />
   ) : prochain.length ? (
     <ProchainService prochain={prochain} aujourdhui={aujourdhui} setlist={setlist} relireSetlist={relireSetlist} />
   ) : !profile?.planningName?.trim() ? (

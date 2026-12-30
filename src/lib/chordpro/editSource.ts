@@ -209,6 +209,15 @@ export function insertSourceLineAfter(source: string, index: number, raw: string
   return lines.join("\n");
 }
 
+/** Insère `raw` après la ligne touchée (et son pinyin séparé). `ligne` : la ligne touchée elle-même, retouchée dans la
+ *  même feuille ; son pinyin est alors dedans, la ligne séparée disparaît. */
+export function insererApresLaLigne(source: string, c: { srcLine: number; pinyinSrcLine?: number }, raw: string, ligne?: string): string {
+  const avec = insertSourceLineAfter(source, Math.max(c.srcLine, c.pinyinSrcLine ?? -1), raw);
+  if (ligne === undefined) return avec;
+  const next = replaceSourceLine(avec, c.srcLine, ligne);
+  return c.pinyinSrcLine !== undefined ? deleteSourceLines(next, [c.pinyinSrcLine]) : next;
+}
+
 /** Supprime plusieurs lignes (indices dans le source d'origine). */
 export function deleteSourceLines(source: string, indices: number[]): string {
   const toDelete = new Set(indices);

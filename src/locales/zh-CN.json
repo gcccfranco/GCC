@@ -211,6 +211,10 @@
       "passageVoisin": "第 {{i}} 个节目 · {{qui}}"
     },
     "list": {
+      "copiesTitre": "没有网络：以下是保存在你设备上的歌单。",
+      "voirToutes": "查看所有歌单",
+      "planningIllisible": "无法完整读取排班表：可能缺少你服事的歌单。",
+      "equipeIllisible": "无法读取与你共享的歌单。",
       "title": "GCC 敬拜",
       "newButton": "新建歌单",
       "sousTitre": "每次服事预备的诗歌",
@@ -261,6 +265,10 @@
       "trashYes": "移到回收站"
     },
     "corbeille": {
+      "erreurAnnuler_other": "还有 {{count}} 个歌单在回收站中：操作失败，请重试。",
+      "erreurAnnuler_one": "还有 {{count}} 个歌单在回收站中：操作失败，请重试。",
+      "nonRelue": "已恢复，但无法重新读取列表。",
+      "illisible": "无法读取回收站。",
       "bandeau_one": "歌单已移到回收站",
       "bandeau_other": "{{count}} 个歌单已移到回收站",
       "annuler": "撤销",
@@ -363,6 +371,12 @@
       "sectionKeyChange": "升调（{{key}}）"
     },
     "form": {
+      "reprise": {
+        "texte_one": "{{jour}}，你开始了一个歌单（{{count}} 项），尚未发布。",
+        "texte_other": "{{jour}}，你开始了一个歌单（{{count}} 项），尚未发布。",
+        "reprendre": "继续编辑",
+        "oublier": "不再保留"
+      },
       "conflit": {
         "statut": "未保存",
         "texte": "歌单刚刚被修改过。你的更改尚未保存：请选择要保留的版本。",
@@ -411,7 +425,7 @@
       "errorDefault": "创建歌单失败，请重试。",
       "errorSaveDefault": "保存歌单失败，请重试。",
       "structure": "结构",
-      "emptySections": "无段落 — 请点击上方按钮添加段落。",
+      "emptySections": "未选择段落时，将演奏整首歌。请点击按钮添加段落。",
       "songNotePlaceholder": "备注（选填）…",
       "nuanceNotePlaceholder": "补充说明…",
       "reorderLabel": "拖动排序",
@@ -420,6 +434,7 @@
       "unfuseButton": "拆分",
       "mixedStructureLabel": "混合",
       "lastPhrase": {
+        "illisible": "无法读取这首歌。",
         "add": "最后一句",
         "title": "最后一句（Dp）",
         "hint": "把某一段的最后几行连同和弦，作为一个「Dp」步骤加到结构末尾。",
@@ -451,6 +466,7 @@
       "dapres": "根据排班表"
     },
     "equipe": {
+      "illisible": "暂时无法读取所选成员。",
       "puce": "服事团队",
       "titre": "本歌单服事团队",
       "aide": "选中的人可以查看和编辑此歌单（即使是私人歌单），歌单就绪时会收到通知。",
@@ -559,6 +575,7 @@
       "reprendreErreur": "无法创建副本，请重试。"
     },
     "history": {
+      "illisible": "无法读取更早的修改记录，请重试。",
       "heading": "修改记录",
       "modifiedBy": "{{name}} {{when}}修改",
       "createdBy": "{{name}} {{when}}创建",

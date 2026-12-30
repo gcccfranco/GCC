@@ -7,12 +7,21 @@ import { formatDate, langueCourte } from "@/lib/utils/formatDate";
 /** La corbeille en bas de la page Setlists, sur tous les onglets ; vide, elle le dit (décision du 17/11/2026). */
 export function SectionCorbeille({
   setlists,
+  etat,
+  erreur,
+  onRelire,
   ouverte,
   onBasculer,
   onRestaurer,
   onSupprimer,
 }: {
   setlists: FSSetlist[];
+  /** « Vide » ne se dit que d'une corbeille lue. */
+  etat: "lecture" | "lue" | "echec";
+  /** La setlist dont la restauration ou la suppression vient d'échouer. */
+  erreur: string | null;
+  /** Absente quand le « Réessayer » de la liste relit déjà tout. */
+  onRelire?: () => void;
   ouverte: boolean;
   onBasculer: () => void;
   onRestaurer: (s: FSSetlist) => void;
@@ -26,12 +35,19 @@ export function SectionCorbeille({
       : new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit" }).format(d);
   };
   return (
-    <section id="corbeille" className="mt-8 scroll-mt-24" data-testid="corbeille" data-vide={setlists.length === 0 ? "" : undefined}>
+    <section id="corbeille" className="mt-8 scroll-mt-24" data-testid="corbeille" data-vide={setlists.length === 0 && etat === "lue" ? "" : undefined}>
       {setlists.length === 0 ? (
         <div className="py-1">
           <h2 className="block text-base font-semibold text-foreground">{t("setlists.corbeille.titreVide")}</h2>
           <p className="block text-sm text-muted-foreground">{t("setlists.corbeille.aide")}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{t("setlists.corbeille.vide")}</p>
+          <p className="mt-1 text-sm text-muted-foreground" role={etat === "echec" ? "alert" : undefined}>
+            {t(etat === "lue" ? "setlists.corbeille.vide" : etat === "echec" ? "setlists.corbeille.illisible" : "common.loading")}
+          </p>
+          {etat === "echec" && onRelire && (
+            <button type="button" onClick={onRelire} className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
+              {t("common.retry")}
+            </button>
+          )}
         </div>
       ) : (
       <button
@@ -59,6 +75,7 @@ export function SectionCorbeille({
                 {" · "}
                 {t("setlists.corbeille.supprimeeLe", { date: dateCourte(s.supprimeeLe!) })}
               </p>
+              {erreur === s.id && <p role="alert" className="mt-1 text-sm text-destructive">{t("setlists.corbeille.erreur")}</p>}
               <div className="mt-2 flex flex-wrap gap-2">
                 <button
                   type="button"

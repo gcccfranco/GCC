@@ -240,7 +240,7 @@ export function buildFormItems(
       if (item.type === "fusion" && item.fusionSongs) {
         const songs: FormItem[] = item.fusionSongs.flatMap((fs) => {
           const song = songsMap[fs.songSlug];
-          return [toFormItem(song, fs.keyOverride, "", fs.structureOverride, fs.sectionNotes, {}, fs.sectionNuances, fs.sectionKeys, undefined, { contentOverride: fs.contentOverride })];
+          return [toFormItem(song, fs.keyOverride, "", fs.structureOverride, fs.sectionNotes, {}, fs.sectionNuances, fs.sectionKeys, undefined, { contentOverride: fs.contentOverride, sectionOrigins: fs.sectionOrigins })];
         });
         if (songs.length === 0) return [];
 
