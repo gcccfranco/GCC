@@ -155,7 +155,7 @@ for (const [slug, cle, modulation, vers, attendu] of [
   ["abba-pere", "A", "B", "G", "A"],
   ["一生爱你", "E", "F#", "D", "E"],
 ] as const) {
-  test(`29, 34, 36 · ${slug} depuis une setlist : la modulation suit la tonalité, « Personnaliser » agit, « Réinitialiser » garde la tonalité`, async ({ page }) => {
+  test(`29, 36, 37 · ${slug} depuis une setlist : la modulation suit la tonalité, « Personnaliser » agit, « Réinitialiser » garde la tonalité`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("jianpu-sheet-pref", "never"));
     const items = [item(slug, 1, { structureOverride: ["verse-2-0", "chorus-3-1"], sectionKeys: { "chorus-3-1": modulation } })];
     await ouvrir(page, items, lien(slug, { structure: ["verse-2-0", "chorus-3-1"], sectionKeys: { "chorus-3-1": modulation }, key: cle, setlist: SETLIST_ID, item: 1 }));
@@ -177,7 +177,7 @@ for (const [slug, cle, modulation, vers, attendu] of [
   });
 }
 
-test("37 · le PDF d'un chant reçoit ses modulations", () => {
+test("34 · le PDF d'un chant reçoit ses modulations", () => {
   const source = readFileSync("src/app/songs/[slug]/SongDetailClient.tsx", "utf8");
   expect(source).toMatch(/<SongPDF[\s\S]{0,600}sectionKeys=\{sectionsKeys\}/);
   expect(typeof SongPDF).toBe("function");
