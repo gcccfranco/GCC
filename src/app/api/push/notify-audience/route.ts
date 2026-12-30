@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
     envoyerReserve(db, cle, { at: Date.now(), uid }, { delaiMs: 60_000 }, envoi, apres);
   const dejaEnvoye = () =>
     NextResponse.json(
-      { error: "Notification identique déjà envoyée il y a moins d'une minute." },
+      { error: "Notification identique déjà envoyée il y a moins d'une minute.", code: "identique" },
       { status: 429 }
     );
 
@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
       // L'expéditeur ne peut cibler que des personnes de ses catégories autorisées.
       const allowed = await uidsDesAudiences(rights.filter((r) => r !== NOTIFY_ALL));
       if (wanted.some((u) => !allowed.has(u))) {
-        return NextResponse.json({ error: "Action non autorisée" }, { status: 403 });
+        return NextResponse.json({ error: "Action non autorisée", code: "droits" }, { status: 403 });
       }
     }
     const envoi = await envoyer(() => sendPushToUids(wanted, payload), () => recordNotification({
@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Audience invalide" }, { status: 400 });
   }
   if (!peutNotifierAudience(audience, isAdmin, me)) {
-    return NextResponse.json({ error: "Action non autorisée" }, { status: 403 });
+    return NextResponse.json({ error: "Action non autorisée", code: "droits" }, { status: 403 });
   }
   const isAll = audience === NOTIFY_ALL;
   const catUids = isAll ? [] : audience.startsWith("equipe:") || audience.startsWith("louange:")

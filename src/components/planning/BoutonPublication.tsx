@@ -3,6 +3,7 @@
 import { compter } from "@/lib/usage"
 import { useState } from "react"
 import { Send, EyeOff } from "lucide-react"
+import { messageDuRefus } from "@/lib/refus"
 import { useTranslation } from "react-i18next"
 import { useConfirmer } from "@/components/layout/Confirmer"
 import { authHeader } from "@/lib/firebase/setlists"
@@ -48,7 +49,7 @@ export function BoutonPublication({ planningKey, planningLabel, annee, tri, publ
         // « Prévenir des changements » n'existe pas en ligne (back-office coupé) : le texte n'y renvoie pas.
         if (data.dejaAnnonce) setInfo(t(BACK_OFFICE ? "planning.dejaAnnonce" : "planning.dejaAnnonceEnLigne"))
       }
-      else setErreur(data.error || t("planning.publierEchec"))
+      else setErreur(messageDuRefus(t, res.status, data, t("planning.publierEchec")))
     } catch {
       setErreur(t("planning.publierEchec"))
     } finally {

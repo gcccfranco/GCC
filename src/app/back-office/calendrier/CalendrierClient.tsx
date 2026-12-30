@@ -31,6 +31,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
+import { libelleService } from "@/components/admin/libelles";
 import { useTranslation } from "react-i18next";
 import Link from "next/link";
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CloudOff, ListChecks, Plus, SlidersHorizontal, UserRound, Users, X } from "lucide-react";
@@ -230,13 +231,13 @@ export function CalendrierClient() {
     const m = new Map<string, EntreeCalendrier[]>();
     if (!user || !base) return m;
     const donnees: DonneesCalendrier = { ...base, sheet: sheet?.lecture.entrees ?? [] };
-    const toutes = entreesCalendrier(debut, fin, donnees, { user, profile: profil, lang, today: aujourdhui });
+    const toutes = entreesCalendrier(debut, fin, donnees, { user, profile: profil, lang, today: aujourdhui, service: (x) => libelleService(t, lang === "zh-CN", x) });
     const sources = filtre === "tout" ? prefs.sources.filter((s) => permises.includes(s)) : [filtre];
     for (const e of filtrerEntrees(toutes, { sources, seulementMoi: prefs.seulementMoi })) {
       m.set(e.date, [...(m.get(e.date) ?? []), e]);
     }
     return m;
-  }, [user, profil, base, sheet, debut, fin, lang, aujourdhui, prefs, permises, filtre]);
+  }, [user, profil, base, sheet, debut, fin, lang, aujourdhui, prefs, permises, filtre, t]);
 
   const chargement = !periode || periode.de !== lu || periode.cle !== clePeriode || sheet?.fenetre !== `${debut}|${fin}`;
   const changer = (p: PreferencesCalendrier) => { setPrefs(p); ecrirePreferences(p); };

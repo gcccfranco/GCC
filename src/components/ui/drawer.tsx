@@ -4,7 +4,7 @@ import * as React from "react"
 import { Drawer as DrawerPrimitive } from "vaul"
 
 import { cn } from "@/lib/utils"
-import { RetenirFocus, triEnCours } from "@/components/ui/dialog"
+import { RetenirFocus, rendreFocus, triEnCours } from "@/components/ui/dialog"
 
 const Drawer = ({
   // vaul empêche sinon le focus d'entrer dans la feuille.
@@ -65,8 +65,7 @@ const DrawerPanneau = React.forwardRef<
         onCloseAutoFocus?.(e)
         if (e.defaultPrevented) return
         e.preventDefault()
-        const el = avant.current
-        if (el instanceof HTMLElement && el.isConnected && el !== document.body) el.focus()
+        rendreFocus(avant.current)
       }}
       {...props}
     >

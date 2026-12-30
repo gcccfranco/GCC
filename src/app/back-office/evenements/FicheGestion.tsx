@@ -12,6 +12,8 @@
 import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { messageErreur } from "@/lib/refus"
+import { libelleService } from "@/components/admin/libelles"
 import { useTranslation } from "react-i18next"
 import type { User } from "firebase/auth"
 import { CalendarDays, Clock, Copy, Download, Eye, Info, MapPin, Pencil, Trash2, Users } from "lucide-react"
@@ -28,7 +30,6 @@ import { cleNomEquipe } from "@/lib/equipes/table"
 import { isInfo, modeInscriptions, nowIsoParis, refusInscription } from "@/lib/evenements/agenda"
 import { listInscriptions, listInvites, updateEvenement } from "@/lib/firebase/evenements"
 import { fdFullL } from "@/lib/planning/utils"
-import { categoryLabel } from "@/lib/serviceColors"
 import { cn } from "@/lib/utils"
 import { TOUCHER_44 } from "@/lib/toucher44"
 import { langueSalle, lieuAffiche } from "@/lib/salles/salles"
@@ -79,7 +80,7 @@ export function FicheGestion({ e, user, profile, onSupprimer, erreur, onChange }
   const publicLabel = e.pour === "eglise"
     ? t("evenements.pourEglise")
     : equipeDuPour(e.pour) ? t(cleNomEquipe(equipeDuPour(e.pour)!))
-    : categoryLabel(e.pour)
+    : libelleService(t, i18n.language === "zh-CN", e.pour)
   const infos: [typeof CalendarDays, string][] = [
     ...(isInfo(e) ? [] : [[CalendarDays, e.dateFin
       ? t("evenements.du", { from: fdFullL(e.date, i18n.language), to: fdFullL(e.dateFin, i18n.language) })
@@ -190,7 +191,7 @@ function CarteInscrits({ e, onChange }: { e: Evenement; onChange: (champs: Parti
       apres()
       onChange({ inscrits: n })
     } catch (err) {
-      setErreur(err instanceof Error ? err.message : t("evenements.inscriptionError"))
+      setErreur(messageErreur(t, err, t("evenements.inscriptionError")))
     } finally { setBusy(false) }
   }
 
@@ -254,7 +255,7 @@ function CartePeriode({ e, onChange }: { e: Evenement; onChange: (champs: Partia
           onChange={async (m) => {
             setBusy(true); setErreur("")
             try { await updateEvenement(e.id, { inscriptions: m }); onChange({ inscriptions: m }) }
-            catch (err) { setErreur(err instanceof Error ? err.message : t("evenements.inscriptionError")) }
+            catch (err) { setErreur(messageErreur(t, err, t("evenements.inscriptionError"))) }
             finally { setBusy(false) }
           }} />
       )}

@@ -35,8 +35,8 @@ import {
   COLONNES_MUSICIENS, matriceMusiciens, matriceMusiciensOrganigramme, type LigneMusicien,
 } from "@/lib/equipes/musiciens";
 import { findMyServices, loadPlanningData, type PlanningData } from "@/lib/planning/names";
-import { categoryLabel } from "@/lib/serviceColors";
-import { SERVICE_LIEUX, SERVICE_ROLE_LABELS, type UserProfile } from "@/types/user";
+import { libelleRole, libelleService } from "@/components/admin/libelles";
+import { SERVICE_LIEUX, type UserProfile } from "@/types/user";
 import { SOUS_EQUIPES, SOUS_EQUIPES_EDD, type Equipe, type MembreEquipe, type SousEquipe } from "@/types/equipe";
 import { libellesResponsabilites } from "@/lib/equipes/responsabilites";
 import { colonnesEdd } from "@/lib/equipes/edd";
@@ -901,7 +901,8 @@ function FichePersonne({
   admin: boolean;
   onClose: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const zh = i18n.language === "zh-CN";
   const p = profils.find((x) => x.uid === uid) ?? null;
   const siennes = equipes.filter((e) => e.membres.some((m) => m.uid === uid));
   // Nouveau mode (lot AO-B) : ni `serviceRoles` ni le planning, seulement l'organigramme.
@@ -958,7 +959,7 @@ function FichePersonne({
               <h3 className="text-xs font-semibold uppercase text-muted-foreground">{t("equipes.fiche.services")}</h3>
               {Object.entries(p.serviceRoles).map(([cat, r]) => (
                 <p key={cat} className="text-sm text-foreground">
-                  {categoryLabel(cat)} · {r.map((x) => SERVICE_ROLE_LABELS[x]).join(", ")}
+                  {libelleService(t, zh, cat)} · {r.map((x) => libelleRole(t, zh, x)).join(", ")}
                 </p>
               ))}
             </section>

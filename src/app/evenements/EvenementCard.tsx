@@ -8,12 +8,13 @@
 // pas, il y mène (lot 6 bis, 16/09/2026). Le haut de carte sert aussi à la fiche.
 
 import Link from "next/link"
+import { libelleService } from "@/components/admin/libelles"
 import { useTranslation } from "react-i18next"
 import { CalendarDays, Check, Clock, ExternalLink, Info, MapPin } from "lucide-react"
 import { isInfo, nowIsoParis, placesRestantes, refusInscription, type EntreeSheetPublique } from "@/lib/evenements/agenda"
 import { useRaisonInscription } from "@/components/evenements/ChoixInscriptions"
 import { fdFullL } from "@/lib/planning/utils"
-import { categoryColor, categoryLabel, PLANNING_COLORS } from "@/lib/serviceColors"
+import { categoryColor, PLANNING_COLORS } from "@/lib/serviceColors"
 import { equipeDuPour, estReunion, publicDeReunion } from "@/lib/access"
 import { cleNomEquipe } from "@/lib/equipes/table"
 import type { Evenement } from "@/types/evenement"
@@ -32,7 +33,7 @@ function monthLabel(iso: string, lang: string): string {
 
 /** Le public en pastille : « Toute l'église », une section, une équipe (« TEAM DA », « Louange », EQ23). */
 function PastillePublic({ pour, className }: { pour: string; className: string }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   return (
     <span className={`inline-block rounded-full font-semibold bg-secondary blanc-sur-gris text-foreground ${pour === "eglise" ? "" : "texte-service"} ${className}`}
       style={pour === "eglise" ? undefined : { background: `${categoryColor(pour)}18`, ...styleTexteService(categoryColor(pour)) }}>
@@ -40,7 +41,7 @@ function PastillePublic({ pour, className }: { pour: string; className: string }
         ? t("evenements.pourEglise")
         : equipeDuPour(pour)
           ? t(cleNomEquipe(equipeDuPour(pour)!))
-          : categoryLabel(pour)}
+          : libelleService(t, i18n.language === "zh-CN", pour)}
     </span>
   )
 }

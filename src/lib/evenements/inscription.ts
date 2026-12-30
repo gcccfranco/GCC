@@ -1,5 +1,6 @@
 import { authHeader } from "@/lib/firebase/setlists";
 import { EVENEMENTS_CHANGED } from "@/lib/firebase/evenements";
+import { ErreurDite } from "@/lib/refus";
 import { messageTraduit } from "@/lib/messageTraduit";
 import type { Inscription, Invite } from "@/types/evenement";
 import { viderGardesTableau } from "@/lib/tableauDeBord/gardes";
@@ -20,7 +21,7 @@ async function call<T>(path: string, body: Record<string, unknown>): Promise<T> 
   if (!res.ok) {
     const cle = json.code ? `evenements.refus.${json.code}` : "";
     const traduit = cle ? messageTraduit(cle) : "";
-    throw new Error(traduit || messageTraduit("evenements.inscriptionError"));
+    throw new ErreurDite(traduit || messageTraduit("evenements.inscriptionError"));
   }
   // Les pages qui montrent « Inscrit » et le compteur se relisent (audit, n° 98).
   if (typeof window !== "undefined") window.dispatchEvent(new Event(EVENEMENTS_CHANGED));

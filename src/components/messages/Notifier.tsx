@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
+import { messageDuRefus } from "@/lib/refus";
 import { Trans, useTranslation } from "react-i18next";
 import { Send, Lock } from "lucide-react";
 import { ChampSelect } from "@/components/ui/champ-select";
@@ -191,7 +192,7 @@ export function Notifier({ backOffice = false, titre }: { backOffice?: boolean; 
         setBody("");
         setEnvois((n) => n + 1);
       } else {
-        setFeedback(data.error || t("notifier.echec"));
+        setFeedback(messageDuRefus(t, res.status, data, t("notifier.echec")));
       }
     } catch {
       setFeedback(t("notifier.echec"));

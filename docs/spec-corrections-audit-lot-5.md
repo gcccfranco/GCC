@@ -22,6 +22,9 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
 - **Accessibilité** : toute feuille (`DrawerContent`, `DrawerPanneau`), toute fenêtre et tout panneau de GCC Louange prend
   le focus, le retient et le rend à ce qui l'a ouvert ; un ordre se change aussi au clavier (Espace, flèches), avec des
   annonces dans la langue ; chaque bouton sans texte a un nom, chaque champ est relié à son libellé ; 4,5:1 au moins.
+- **Langue** : un refus du serveur porte un `code` et se lit dans la langue de l'app (`src/lib/refus.ts`) ; une phrase déjà
+  traduite passe telle quelle (`ErreurDite`) ; les nombres s'écrivent selon la langue. Une route qui refuse avec un
+  message nouveau : lui donner un `code` et sa clé `refus.*`.
 
 ## Décisions déléguées (30/12)
 
@@ -40,6 +43,9 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
 - **102** : `--destructive` passe de 51 % à 44 % de clarté en thème clair ; les couleurs de `serviceColors.ts` ne changent
   pas, l'en-tête des grilles prend `serviceButtonFill`, déjà employé pour les boutons.
 - **« Notes pour l'équipe »** (trouvé en route) : 4 px de plus, trois lignes se lisaient en défilant.
+- **57 à 59, 144** : un refus sans code connu montre la phrase générale de l'écran, jamais le texte brut du serveur.
+- **Focus rendu** (défaut de ce lot, corrigé) : une feuille qui se ferme ne reprend pas le focus à celle qu'elle vient
+  d'ouvrir ; « Ici », dans la fiche d'un accord, refermait les idées d'harmonie.
 
 ## Écartés, avec la raison
 
@@ -61,3 +67,4 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
   `pdf-droits`, `export-pdf`, `pdf-ma-version`, `navigation-2-calendrier` ; vrai rendu regardé.
 - **30/12/2026, accessibilité (12 à 14, 99 à 103, 178)** : fait. `audit-lot-5-accessibilite` (nouvelle) et huit specs
   voisines, téléphone et tablette.
+- **30/12/2026, langue (57 à 59, 144)** : fait. `audit-lot-5-langue` (nouvelle), `coherence`, `usage-lecture`.

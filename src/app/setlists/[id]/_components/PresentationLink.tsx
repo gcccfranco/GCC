@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { messageDuRefus } from "@/lib/refus";
 import { useTranslation } from "react-i18next";
 import { ExternalLink, Presentation } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -73,7 +74,7 @@ export function PresentationLink({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || t("setlists.detail.presentationError"));
+        setError(messageDuRefus(t, res.status, data, t("setlists.detail.presentationError")));
         return;
       }
       if (next.trim()) compter("cmd.setlist.presentation");

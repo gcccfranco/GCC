@@ -134,6 +134,8 @@ interface ContexteCalendrier {
   profile: ProfilCalendrier | null;
   lang: NotifLang;
   today: string;
+  /** Le nom d'un service dans la langue de l'interface (`libelleService`). */
+  service?: (categorie: string) => string;
 }
 
 // ─── Libellés ────────────────────────────────────────────────────────────────
@@ -293,7 +295,7 @@ function services(d: DonneesCalendrier, c: ContexteCalendrier, debut: string, fi
       date: s.date,
       heure: "",
       heureFin: "",
-      titre: categoryLabel(s.category),
+      titre: (c.service ?? categoryLabel)(s.category),
       detail: s.leader ? m.presidence(s.leader) : "",
       couleur: categoryColor(s.category),
       duSheet: false,
@@ -493,7 +495,7 @@ function setlists(d: DonneesCalendrier, c: ContexteCalendrier, debut: string, fi
       heure: "",
       heureFin: "",
       titre: s.title,
-      detail: joindre([categoryLabel(s.category), m.chants(s.items.length)]),
+      detail: joindre([(c.service ?? categoryLabel)(s.category), m.chants(s.items.length)]),
       couleur: categoryColor(s.category),
       duSheet: false,
       moi: !!s.ownerId && s.ownerId === c.user.uid,

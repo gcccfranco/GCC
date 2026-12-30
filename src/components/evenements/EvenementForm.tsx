@@ -15,10 +15,11 @@
 // salle (ou aucune, lieu « Église »), « Ailleurs » rend le lieu libre ; une salle choisie montre l'heure de fin et se vérifie à l'enregistrement (chevauchement refusé, SA8).
 
 import { useState, type FormEvent } from "react"
+import { messageErreur } from "@/lib/refus"
+import { libelleService } from "@/components/admin/libelles"
 import { useTranslation } from "react-i18next"
 import { ChevronDown, ImagePlus, Trash2 } from "lucide-react"
 import { compressImage } from "@/lib/utils/compressImage"
-import { categoryLabel } from "@/lib/serviceColors"
 import { equipeDuPour, estReunion, publicDeReunion } from "@/lib/access"
 import { cleNomEquipe } from "@/lib/equipes/table"
 import { EVENEMENT_TYPES, type Evenement, type EvenementType } from "@/types/evenement"
@@ -89,7 +90,7 @@ export function EvenementForm({ initial, pours, creation, inscrits = 0, titreCac
   onSubmit: (values: EvenementValues, prevenir: boolean) => Promise<void>
   onCancel: () => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [saisie, setV] = useState<EvenementValues>(() => {
     const pour = pours.includes(initial.pour) ? initial.pour : (pours[0] as EvenementValues["pour"])
     return { ...initial, pour, ...(estReunion({ ...initial, pour }) && initial.type === "info" ? { type: TYPE_REUNION } : {}) }
@@ -141,7 +142,7 @@ export function EvenementForm({ initial, pours, creation, inscrits = 0, titreCac
       }
       set({ images: next })
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("annonces.form.errorImageAdd"))
+      setError(t(e instanceof Error && e.message.startsWith("Image trop lourde") ? "planning.gestion.imageErreur" : "annonces.form.errorImageAdd"))
     } finally {
       setCompressing(false)
     }
@@ -201,7 +202,7 @@ export function EvenementForm({ initial, pours, creation, inscrits = 0, titreCac
         ...(reunion ? sansInscription : {}),
       }, creation && prevenir)
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("evenements.form.errorSave"))
+      setError(messageErreur(t, err, t("evenements.form.errorSave")))
       setBusy(false)
     }
   }
@@ -261,7 +262,7 @@ export function EvenementForm({ initial, pours, creation, inscrits = 0, titreCac
               })}>
               {pours.map((p) => {
                 const equipe = equipeDuPour(p)
-                return <option key={p} value={p}>{p === "eglise" ? t("evenements.pourEglise") : equipe ? t(cleNomEquipe(equipe, reunion)) : categoryLabel(p)}</option>
+                return <option key={p} value={p}>{p === "eglise" ? t("evenements.pourEglise") : equipe ? t(cleNomEquipe(equipe, reunion)) : libelleService(t, i18n.language === "zh-CN", p)}</option>
               })}
             </ChampSelect>
           </Champ>

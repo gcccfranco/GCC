@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
   // La même règle que le bouton de la page (`estRegieDeLaSetlist` ; une setlist de fête : TEAM RÉGIE, CF27).
   if (!canSetPresentationLink(user, safeProfile, setlist, estRegieDeLaSetlist(safeProfile, setlist))) {
     return NextResponse.json(
-      { error: "Seules la Régie de ce lieu (organigramme) et les personnes qui peuvent modifier la setlist changent ce lien." },
+      { error: "Seules la Régie de ce lieu (organigramme) et les personnes qui peuvent modifier la setlist changent ce lien.", code: "lienRegie" },
       { status: 403 },
     );
   }

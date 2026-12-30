@@ -19,6 +19,7 @@ import { creatableCategories, isAdminUser, canDeleteSetlist, canSetSetlistTeam }
 import type { FSSetlist } from "@/types/setList";
 import { notifierSetlistPrete, type RolePartage } from "@/lib/setlist/partage";
 import { loadPlanningData, setlistSeances, normalizeName, type PlanningData, type SetlistSeance } from "@/lib/planning/names";
+import { messageErreur } from "@/lib/refus";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type { DragEndEvent } from "@dnd-kit/core";
@@ -727,7 +728,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
       if (notifierSetlistPrete({ isPrivate, editeurs })) void notifySetlistReady(savedId);
       if (!quitteeRef.current) router.push(`/setlists/${savedId}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("setlists.form.errorDefault"));
+      setError(messageErreur(t, err, t("setlists.form.errorDefault")));
       setSaving(false);
       publishingRef.current = false;
     }

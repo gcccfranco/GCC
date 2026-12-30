@@ -3,6 +3,7 @@
 import { compter } from "@/lib/usage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Send, Check, EyeOff } from "lucide-react";
+import { messageDuRefus } from "@/lib/refus";
 import { useTranslation } from "react-i18next";
 import { authHeader } from "@/lib/firebase/setlists";
 import { BACK_OFFICE } from "@/lib/backOffice";
@@ -10,7 +11,7 @@ import { ChampSelect } from "@/components/ui/champ-select"
 import { EchecLecture } from "@/components/layout/EchecLecture";
 import { nbEchecs, nomPublication } from "@/lib/planning/lectures";
 import { getCurrentTri } from "@/lib/planning/utils";
-import { audienceLabel } from "@/lib/push/audiences";
+import { libelleAudience, libelleServicePlanning } from "@/components/admin/libelles";
 import {
   PUBLISHABLE_PLANNINGS,
   canPublishPlanning,
@@ -33,7 +34,7 @@ export function PublishPlanningPanel({
   isAdmin: boolean;
   notifyRights: string[];
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const year = new Date().getFullYear();
   const current = getCurrentTri();
 
@@ -101,7 +102,7 @@ export function PublishPlanningPanel({
             : t("planning.trimestreMasque", { tri })
         );
       } else if (cleChoisie.current === key) {
-        setFeedback(data.error || t("backOffice.boE1.publier.echec"));
+        setFeedback(messageDuRefus(t, res.status, data, t("backOffice.boE1.publier.echec")));
       }
     } catch {
       if (cleChoisie.current === key) setFeedback(t("backOffice.boE1.publier.echecConnexion"));
@@ -133,7 +134,7 @@ export function PublishPlanningPanel({
         >
           {plannings.map((p) => (
             <option key={p.key} value={p.key}>
-              {p.label}
+              {libelleServicePlanning(t, i18n.language === "zh-CN", p.label)}
             </option>
           ))}
         </ChampSelect>
@@ -142,7 +143,7 @@ export function PublishPlanningPanel({
       <p className="text-sm text-muted-foreground">
         {t("backOffice.boE1.publier.explicationDebut")}{" "}
         <span className="font-semibold text-foreground">
-          {audienceLabel(planning.notifyAudience)}
+          {libelleAudience(t, i18n.language === "zh-CN", planning.notifyAudience)}
         </span>{" "}
         {t("backOffice.boE1.publier.explicationFin")}
       </p>
@@ -167,7 +168,7 @@ export function PublishPlanningPanel({
                     {tri} {year}
                   </span>
                   {isPublished ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-green-700">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-green-700 dark:text-green-400">
                       <Check className="h-3.5 w-3.5" /> {t("backOffice.boE1.publier.publie")}
                     </span>
                   ) : isPastOrCurrent ? (
@@ -225,8 +226,8 @@ export function PublishPlanningPanel({
             {confirmTri} {year}
           </span>{" "}
           {t("backOffice.boE1.publier.confirmFin", {
-            label: planning.label,
-            audience: audienceLabel(planning.notifyAudience),
+            label: libelleServicePlanning(t, i18n.language === "zh-CN", planning.label),
+            audience: libelleAudience(t, i18n.language === "zh-CN", planning.notifyAudience),
           })}
         </p>
       )}

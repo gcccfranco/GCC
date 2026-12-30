@@ -9,9 +9,10 @@
 // salle (ou aucune, lieu « Église »), « Ailleurs » rend le lieu libre ; une salle choisie montre l'heure de fin et se vérifie à l'enregistrement (chevauchement refusé, SA8).
 
 import { useState, type FormEvent } from "react"
+import { messageErreur } from "@/lib/refus"
+import { libelleService } from "@/components/admin/libelles"
 import { useTranslation } from "react-i18next"
 import { Trash2 } from "lucide-react"
-import { categoryLabel } from "@/lib/serviceColors"
 import { equipeDuPour, publicDeReunion } from "@/lib/access"
 import { cleNomEquipe } from "@/lib/equipes/table"
 import type { EvenementValues } from "@/components/evenements/EvenementForm"
@@ -49,7 +50,7 @@ export function ReunionForm({ initial, pours, creation, titreCache = false, even
   onSubmit: (values: EvenementValues, prevenir: boolean) => Promise<void>
   onCancel: () => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   // Seulement des équipes : à la modification, la page passe aussi « toute l'église » et les sections, qui feraient de
   // la réunion un évènement.
   const equipes = pours.filter((p) => publicDeReunion(p) || p === initial.pour)
@@ -107,7 +108,7 @@ export function ReunionForm({ initial, pours, creation, titreCache = false, even
         ...SANS_INSCRIPTION,
       }, creation && prevenir)
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("evenements.form.errorSave"))
+      setError(messageErreur(t, err, t("evenements.form.errorSave")))
       setBusy(false)
     }
   }
@@ -129,7 +130,7 @@ export function ReunionForm({ initial, pours, creation, titreCache = false, even
             <ChampSelect id="ev-pour" value={v.pour} onChange={(e) => set({ pour: e.target.value as EvenementValues["pour"] })}>
               {equipes.map((p) => {
                 const equipe = equipeDuPour(p)
-                return <option key={p} value={p}>{equipe ? t(cleNomEquipe(equipe, true)) : categoryLabel(p)}</option>
+                return <option key={p} value={p}>{equipe ? t(cleNomEquipe(equipe, true)) : libelleService(t, i18n.language === "zh-CN", p)}</option>
               })}
             </ChampSelect>
           </Champ>

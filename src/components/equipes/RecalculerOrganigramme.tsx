@@ -9,6 +9,7 @@
 // icône et l'infobulle n'existe pas au toucher ; l'aide (ce que le calcul écrit sur les
 // profils) se lit dans la fenêtre du site, avant de lancer.
 import { useState } from "react";
+import { ErreurDite, messageDuRefus, messageErreur } from "@/lib/refus";
 import { useTranslation } from "react-i18next";
 import { RefreshCw } from "lucide-react";
 import { authHeader } from "@/lib/firebase/setlists";
@@ -32,7 +33,7 @@ export function useRecalculOrganigramme() {
     });
     viderCacheProfils(); // même en cas d'échec : le serveur a pu écrire (lot LF)
     const json = (await res.json().catch(() => ({}))) as { maj?: number; nouveaux?: { uid: string; nom: string; equipe: string }[]; error?: string };
-    if (!res.ok) throw new Error(json.error ?? `Erreur ${res.status}`);
+    if (!res.ok) throw new ErreurDite(messageDuRefus(t, res.status, json, t("equipes.recalcul.erreur")));
     return json;
   }
 
@@ -50,11 +51,11 @@ export function useRecalculOrganigramme() {
           action: t("equipes.recalcul.referentsAction"),
         }))) { setEtat(null); return; }
         json = await demander(json.nouveaux.map((r) => `${r.uid}|${r.equipe}`));
-        if (json.nouveaux?.length) throw new Error(t("equipes.recalcul.change"));
+        if (json.nouveaux?.length) throw new ErreurDite(t("equipes.recalcul.change"));
       }
       setEtat(json.maj ?? 0);
     } catch (e) {
-      setErreur(e instanceof Error ? e.message : t("equipes.recalcul.erreur"));
+      setErreur(messageErreur(t, e, t("equipes.recalcul.erreur")));
       setEtat(null);
     }
   }

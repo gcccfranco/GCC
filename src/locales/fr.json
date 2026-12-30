@@ -2,10 +2,10 @@
   "common": {
     "tri": {
       "instructions": "Pour déplacer une ligne : Espace ou Entrée pour la saisir, flèches haut et bas pour la déplacer, Espace ou Entrée pour la poser, Échap pour annuler.",
-      "saisi": "« {{nom}} » saisi, position {{position}} sur {{total}}.",
-      "deplace": "« {{nom}} » en position {{position}} sur {{total}}.",
-      "pose": "« {{nom}} » posé en position {{position}} sur {{total}}.",
-      "annule": "Déplacement annulé : « {{nom}} » reste à sa place."
+      "saisi": "« {{nom}} » saisi, position {{position}} sur {{total}}.",
+      "deplace": "« {{nom}} » en position {{position}} sur {{total}}.",
+      "pose": "« {{nom}} » posé en position {{position}} sur {{total}}.",
+      "annule": "Déplacement annulé : « {{nom}} » reste à sa place."
     },
     "lectureImpossible": "Lecture impossible : vérifie ta connexion.",
     "noAccess": "Cette page est réservée aux musiciens de l'équipe.",
@@ -686,6 +686,18 @@
       "jianpuStructureWarning": "La structure n'est pas modifiable en mode 简谱 — le chant s'affiche dans son intégralité.",
       "emptySections": "Aucune section — ajoute en cliquant sur les boutons ci-dessus."
     }
+  },
+  "refus": {
+    "droits": "Tu n'as pas le droit de faire cela.",
+    "reseau": "Pas de réponse du réseau. Vérifie ta connexion et réessaie.",
+    "setlistPrivee": "Cette setlist est privée.",
+    "equipeTropGrande": "L'équipe de cette setlist est trop grande pour être prévenue.",
+    "datePassee": "La date de cette setlist est passée.",
+    "tropPeuDeChants": "La setlist doit contenir au moins 4 chants.",
+    "dejaPrevenue": "Une notification a déjà été envoyée pour cette setlist aujourd'hui.",
+    "quota": "Trop de notifications envoyées, réessaie dans une heure.",
+    "identique": "Notification identique déjà envoyée il y a moins d'une minute.",
+    "lienRegie": "Seules la Régie de ce lieu et les personnes qui peuvent modifier la setlist changent ce lien."
   },
   "categories": {
     "Culte Francophone": "Culte Francophone",

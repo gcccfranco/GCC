@@ -10,6 +10,7 @@ import { compter } from "@/lib/usage"
 import { useEffect, useState } from "react"
 import { useParams, usePathname, useRouter } from "next/navigation"
 import { useTranslation } from "react-i18next"
+import { ErreurDite } from "@/lib/refus"
 import { useAuth } from "@/lib/firebase/auth"
 import { useProfile } from "@/lib/firebase/users"
 import { canEditEvenement, creatableEvenementPours, estReunion } from "@/lib/access"
@@ -91,7 +92,7 @@ export function ModifierClient() {
       if (MOMENT.some((k) => k in changes)) await deplacerEvenement(evenement.id, initial, changes)
       else if (Object.keys(changes).length > 0) await updateEvenement(evenement.id, changes)
     } catch (e) {
-      throw e instanceof EvenementChange ? new Error(t("evenements.changeEntreTemps")) : e
+      throw e instanceof EvenementChange ? new ErreurDite(t("evenements.changeEntreTemps")) : e
     }
     compter("cmd.evenement.modifier")
     if (!parti.current) router.push(`${base}/${evenement.id}`)

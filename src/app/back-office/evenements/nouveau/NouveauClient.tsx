@@ -19,6 +19,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useTranslation } from "react-i18next"
+import { ErreurDite } from "@/lib/refus"
 import { useConfirmer } from "@/components/layout/Confirmer"
 import { EnTetePage } from "@/components/layout/EnTetePage"
 import { useDeuxVolets } from "@/hooks/useDeuxVolets"
@@ -128,7 +129,7 @@ export function NouveauClient({ reunion = false }: { reunion?: boolean }) {
           const tachesLues = !(from && sourceDate && values.date) ? []
             : await Promise.all(equipesOuCreer(user, profile).map(listTachesSeules)).catch(() => null)
           if (!tachesLues && !(await confirmer({ titre: t("evenements.tachesNonLues"), action: t("evenements.creerSansTaches") }))) {
-            throw new Error(t("evenements.tachesNonLues"))
+            throw new ErreurDite(t("evenements.tachesNonLues"))
           }
           if (parti.current) return
           const now = new Date().toISOString()

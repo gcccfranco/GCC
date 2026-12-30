@@ -11,6 +11,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import Link from "next/link"
+import { messageErreur } from "@/lib/refus"
 import { useTranslation } from "react-i18next"
 import { useConfirmer } from "@/components/layout/Confirmer"
 import { Check, Plus, X } from "lucide-react"
@@ -243,7 +244,7 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
     const depart = uidCourant.current
     const memeCompte = () => uidCourant.current === depart
     setBusy(true); setError("")
-    try { await action(memeCompte) } catch (err) { if (memeCompte()) setError(err instanceof Error ? err.message : t("evenements.inscriptionError")) } finally { setBusy(false) }
+    try { await action(memeCompte) } catch (err) { if (memeCompte()) setError(messageErreur(t, err, t("evenements.inscriptionError"))) } finally { setBusy(false) }
   }
   // L'inscription est faite : une liste qui ne se relit pas n'en est pas l'échec.
   const relireListe = async () => { if (voitInscrits) setListe(await listInscriptions(e.id).catch(() => "erreur" as const)) }
@@ -487,7 +488,7 @@ export function PanneauInscriptions({ evenement: e, relire, onInscrits, onMode, 
 
   async function run(action: () => Promise<void>) {
     setBusy(true); setError("")
-    try { await action() } catch (err) { setError(err instanceof Error ? err.message : t("evenements.inscriptionError")) } finally { setBusy(false) }
+    try { await action() } catch (err) { setError(messageErreur(t, err, t("evenements.inscriptionError"))) } finally { setBusy(false) }
   }
 
   return (

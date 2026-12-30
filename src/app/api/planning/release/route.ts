@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
     ? null
     : ((await adminDb().collection("users").doc(uid).get()).data() as ({ notify?: string[]; publieParRole?: string[] } & ProfilOrganigramme) | undefined) ?? null;
   if (!droitsDePublication(planning, isAdmin, me)) {
-    return NextResponse.json({ error: "Action non autorisée" }, { status: 403 });
+    return NextResponse.json({ error: "Action non autorisée", code: "droits" }, { status: 403 });
   }
 
   // 4. Mise à jour du flag de publication

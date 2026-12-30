@@ -25,6 +25,15 @@ export const triEnCours = () => !!document.querySelector('[aria-roledescription=
 /** Voile et pile communs (comme le tiroir et la fenêtre de confirmation) : `z-50`, noir à 35 %.
  *  Sans `DialogTrigger` (ouverte par un état), Radix ne sait pas où rendre le focus : on retient
  *  l'élément qui l'avait à l'ouverture. */
+/** Rend le focus à ce qui l'avait avant l'ouverture. Sauf si une autre feuille s'est ouverte entre-temps ailleurs (« Ici »
+ *  ferme la fiche d'un accord et ouvre les idées d'harmonie) : un focus rendu dehors la refermerait. */
+export function rendreFocus(el: Element | null) {
+  if (!(el instanceof HTMLElement) || !el.isConnected || el === document.body) return
+  const autre = document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')
+  if (autre && !el.closest('[role="dialog"], [role="alertdialog"]')) return
+  el.focus()
+}
+
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { overlayClassName?: string }
@@ -45,8 +54,7 @@ const DialogContent = React.forwardRef<
           onCloseAutoFocus?.(e)
           if (e.defaultPrevented) return
           e.preventDefault()
-          const el = avant.current
-          if (el instanceof HTMLElement && el.isConnected && el !== document.body) el.focus()
+          rendreFocus(avant.current)
         }}
         {...props}
       >

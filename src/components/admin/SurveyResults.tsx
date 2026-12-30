@@ -50,7 +50,7 @@ function QuestionBlock({
   q: SurveyQuestion;
   responses: SurveyResponse[];
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [showTexts, setShowTexts] = useState(false);
   const label = t(`survey.q.${q.id}.label`);
 
@@ -64,7 +64,7 @@ function QuestionBlock({
         <div className="flex items-baseline justify-between gap-2">
           <p className="text-xs font-semibold text-foreground">{label}</p>
           <span className="text-sm font-bold text-foreground shrink-0 tabular-nums">
-            {values.length ? virgule(avg) : "—"}
+            {values.length ? uneDecimale(avg, i18n.language) : "—"}
             <span className="text-xs font-normal text-muted-foreground">
               /{RATING_MAX} ({values.length})
             </span>
@@ -173,7 +173,8 @@ function moyenneDeLaPartie(section: string, responses: SurveyResponse[]): number
   return notes.length ? notes.reduce((a, b) => a + b, 0) / notes.length : null;
 }
 
-const virgule = (n: number) => n.toFixed(1).replace(".", ",");
+/** « 3,5 » en français, « 3.5 » en 中文. */
+const uneDecimale = (n: number, langue: string) => new Intl.NumberFormat(langue === "zh-CN" ? "zh-CN" : "fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
 
 /** Dépouillement du questionnaire de satisfaction (onglet /admin ; Back-Office si `backOffice`). */
 export function SurveyResults({ backOffice = false }: { backOffice?: boolean }) {
@@ -366,7 +367,7 @@ export function SurveyResults({ backOffice = false }: { backOffice?: boolean }) 
           {SURVEY_SECTIONS.map((x) => {
             const n = SURVEY_QUESTIONS.filter((q) => q.section === x.id).length;
             const m = moyenneDeLaPartie(x.id, responses);
-            return ligne(x.id, t(`survey.s.${x.id}.title`), t("admin.questionnaire.questions", { count: n }), m === null ? null : `${virgule(m)}/${RATING_MAX}`);
+            return ligne(x.id, t(`survey.s.${x.id}.title`), t("admin.questionnaire.questions", { count: n }), m === null ? null : `${uneDecimale(m, i18n.language)}/${RATING_MAX}`);
           })}
           {ligne("personnes", t("admin.questionnaire.parPersonne"), t("admin.questionnaire.repondants", { count: byName.length }), null)}
         </div>
@@ -387,7 +388,7 @@ export function SurveyResults({ backOffice = false }: { backOffice?: boolean }) 
         <h2 className="text-xl font-bold leading-tight tracking-tight text-foreground">{t(`survey.s.${partie}.title`)}</h2>
         <p className="mb-4 mt-0.5 text-sm text-muted-foreground">
           {t("admin.questionnaire.questions", { count: questions.length })}
-          {moyenne !== null ? ` · ${t("admin.questionnaire.moyenne", { moyenne: virgule(moyenne), max: RATING_MAX })}` : ""}
+          {moyenne !== null ? ` · ${t("admin.questionnaire.moyenne", { moyenne: uneDecimale(moyenne, i18n.language), max: RATING_MAX })}` : ""}
         </p>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] items-start gap-4">
           {questions.map((q) => (

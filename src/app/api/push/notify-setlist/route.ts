@@ -87,18 +87,18 @@ export async function POST(req: NextRequest) {
   const equipeChoisie = sl.editeurs ?? [];
   if (sl.isPrivate && equipeChoisie.length === 0) {
     if (auto) return NextResponse.json({ ok: true, skipped: "private" });
-    return NextResponse.json({ error: "Cette setlist est privée." }, { status: 400 });
+    return NextResponse.json({ error: "Cette setlist est privée.", code: "setlistPrivee" }, { status: 400 });
   }
 
   if (equipeChoisie.length > EQUIPE_MAX) {
     if (auto) return NextResponse.json({ ok: true, skipped: "team-too-large" });
-    return NextResponse.json({ error: `L'équipe d'une setlist compte ${EQUIPE_MAX} personnes au plus.` }, { status: 400 });
+    return NextResponse.json({ error: `L'équipe d'une setlist compte ${EQUIPE_MAX} personnes au plus.`, code: "equipeTropGrande" }, { status: 400 });
   }
 
   // Un service passé n'a plus personne à prévenir.
   if ((sl.date ?? "").slice(0, 10) < jourDeParis()) {
     if (auto) return NextResponse.json({ ok: true, skipped: "past" });
-    return NextResponse.json({ error: "La date de cette setlist est passée." }, { status: 400 });
+    return NextResponse.json({ error: "La date de cette setlist est passée.", code: "datePassee" }, { status: 400 });
   }
 
   // 3. Au moins 4 vrais chants (les transitions ne comptent pas)
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
     // En auto, une setlist pas encore prête n'est pas une erreur : on l'ignore.
     if (auto) return NextResponse.json({ ok: true, skipped: "below-min" });
     return NextResponse.json(
-      { error: `La setlist doit contenir au moins ${MIN_SONGS} chants` },
+      { error: `La setlist doit contenir au moins ${MIN_SONGS} chants`, code: "tropPeuDeChants" },
       { status: 400 }
     );
   }
@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
   const me = (await db.collection("users").doc(uid).get()).data() as
     | ({ serviceRoles?: Record<string, ServiceRole[]> } & ProfilOrganigramme)
     | undefined;
-  if (!isAdmin && !me) return NextResponse.json({ error: "Action non autorisée" }, { status: 403 });
+  if (!isAdmin && !me) return NextResponse.json({ error: "Action non autorisée", code: "droits" }, { status: 403 });
   if (!sl.isPrivate && !isAdmin && !isOwner && !equipeChoisie.includes(uid)) {
     if (BACK_OFFICE) {
       // Lot AO (A4) : exécutant = la catégorie fait partie de celles où l'organigramme lui laisse CRÉER (lieux de
@@ -134,7 +134,7 @@ export async function POST(req: NextRequest) {
     }
   }
   if (!peutPrevenirEquipe({ ownerId: sl.ownerId, isPrivate: sl.isPrivate, editeurs: equipeChoisie }, { uid, estAdmin: isAdmin, estExecutant: isPerformer })) {
-    return NextResponse.json({ error: "Action non autorisée" }, { status: 403 });
+    return NextResponse.json({ error: "Action non autorisée", code: "droits" }, { status: 403 });
   }
 
   // 5. Verrou d'envoi : un seul appel à la fois lit l'état (notifLog `setlist-<id>`), envoie, puis l'écrit.
@@ -166,7 +166,7 @@ export async function POST(req: NextRequest) {
     } else if (lastSentAt && Date.now() - lastSentAt < RESEND_COOLDOWN_MS) {
       // Manuel : 1 envoi / 24 h.
       return NextResponse.json(
-        { error: "Une notification a déjà été envoyée pour cette setlist aujourd'hui." },
+        { error: "Une notification a déjà été envoyée pour cette setlist aujourd'hui.", code: "dejaPrevenue" },
         { status: 429 }
       );
     }
@@ -200,7 +200,7 @@ export async function POST(req: NextRequest) {
     // Limite par personne, comptée seulement quand quelqu'un est à prévenir.
     if (prefUids.length && !(await prendreQuota(db, `quota-setlist-${uid}`, QUOTA))) {
       if (auto) return NextResponse.json({ ok: true, skipped: "quota" });
-      return NextResponse.json({ error: "Trop de notifications envoyées, réessaie dans une heure." }, { status: 429 });
+      return NextResponse.json({ error: "Trop de notifications envoyées, réessaie dans une heure.", code: "quota" }, { status: 429 });
     }
 
     // 7. Envoi, une fournée par langue (lot 8) : chacun lit le message dans la

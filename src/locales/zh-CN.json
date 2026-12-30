@@ -683,6 +683,18 @@
       "emptySections": "无段落 — 请点击上方按钮添加段落。"
     }
   },
+  "refus": {
+    "droits": "你没有权限进行此操作。",
+    "reseau": "网络没有响应，请检查网络后重试。",
+    "setlistPrivee": "此歌单为私密歌单。",
+    "equipeTropGrande": "此歌单的团队人数过多，无法通知。",
+    "datePassee": "此歌单的日期已过。",
+    "tropPeuDeChants": "歌单至少需要 4 首诗歌。",
+    "dejaPrevenue": "今天已为此歌单发送过通知。",
+    "quota": "发送的通知过多，请一小时后再试。",
+    "identique": "一分钟内已发送过相同的通知。",
+    "lienRegie": "只有该聚会的音控团队和可以修改歌单的人才能更改此链接。"
+  },
   "categories": {
     "Culte Francophone": "法语崇拜",
     "Intergroupe": "联合聚会",

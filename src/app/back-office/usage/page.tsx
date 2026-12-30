@@ -16,8 +16,9 @@ import { Pill, ReserveAuxAdmins } from "@/components/admin/commun";
 type Periode = "3" | "6" | "12";
 
 function Tableau({ lignes, testid }: { lignes: LigneUsage[]; testid: string }) {
-  const { t } = useTranslation();
-  const pct = (p: number) => `${(p * 100).toFixed(1).replace(".", ",")} %`;
+  const { t, i18n } = useTranslation();
+  const enPourCent = new Intl.NumberFormat(i18n.language === "zh-CN" ? "zh-CN" : "fr-FR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const pct = (p: number) => enPourCent.format(p);
   return (
     <div className="carte-groupe overflow-hidden">
       <table data-testid={testid} className="w-full table-fixed text-sm">
@@ -49,7 +50,7 @@ function Tableau({ lignes, testid }: { lignes: LigneUsage[]; testid: string }) {
 }
 
 export default function UsagePage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user, loading } = useProfile();
   const admin = peutLireUsage(user);
   const [periode, setPeriode] = useState<Periode>("3");
@@ -89,7 +90,7 @@ export default function UsagePage() {
         ) : (
           <>
             <p className="text-sm text-muted-foreground" data-testid="usage-resume">
-              <span data-testid="usage-total">{t("backOffice.usage.total", { total: calcul.total.toLocaleString("fr-FR") })}</span>
+              <span data-testid="usage-total">{t("backOffice.usage.total", { total: calcul.total.toLocaleString(i18n.language === "zh-CN" ? "zh-CN" : "fr-FR") })}</span>
               {" · "}
               {t("backOffice.usage.moisLus", { lus: calcul.moisLus, demandes: pret!.mois.length })}
             </p>

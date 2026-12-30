@@ -31,6 +31,7 @@ import { datesServies, findMyServices, loadPlanningData, type ServiceEntry } fro
 import { roleDuPlanning, presideLeService } from "@/lib/planning/rolePlanning";
 import type { DateServie } from "@/types/planning";
 import { canSeeSetlist, canEditSetlist, canExporterPdfSetlist, canDeleteSetlist, canDuplicateSetlist, canSetPresentationLink, estRegieDeLaSetlist, peutExporterFreeShow } from "@/lib/access";
+import { messageDuRefus } from "@/lib/refus";
 import { useTranslation } from "react-i18next";
 import type { SongIndexEntry } from "@/types/song";
 import type { JianpuChords, SetlistItem } from "@/types/setList";
@@ -1213,7 +1214,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
         flashFeedback(
           data.code === "busy"
             ? t("setlists.detail.notifyBusy")
-            : data.error || t("setlists.detail.notifyError", { defaultValue: "Échec de l'envoi." })
+            : messageDuRefus(t, res.status, data, t("setlists.detail.notifyError"))
         );
       }
     } catch {
