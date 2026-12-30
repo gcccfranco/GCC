@@ -24,6 +24,9 @@ export function servicesDeVariante(planning: Pick<PlanningData, "intergroupe" | 
 /** Jours lus après aujourd'hui : treize de la bande, six de plus pour la semaine du volet. */
 const JOURS_LUS = 13 + 6;
 
+/** La page a-t-elle lu ce jour ? Au-delà, la feuille « Réserver » le lit elle-même (audit, n° 5). */
+export const jourLu = (date: string, today: string) => date >= today && date <= addDays(today, JOURS_LUS);
+
 /** Les réservations que la page peut montrer. */
 export function chargerReservations(today: string): Promise<Reservation[]> {
   return listReservations(today, addDays(today, JOURS_LUS));
@@ -54,29 +57,36 @@ export async function chargerSalles(today: string, voir: (e: Evenement) => boole
   return { sources: { services, scene, reservations, evenements }, echec };
 }
 
-/** SA12 : les occupations du jour d'un évènement, relues avant de l'écrire (réservations et évènements de ce jour-là).
- *  Le planning (variante du dimanche) et la scène en panne comptent pour rien ; réservations ou évènements illisibles
- *  font échouer la vérification (rejet) : l'évènement ne s'écrit pas sans elle. */
-export async function occupationsPourEvenement(date: string, today: string, voir: (e: Evenement) => boolean): Promise<Occupation[]> {
+/** Ce qui occupe les salles un jour, relu avant d'écrire (réservations, évènements, fêtes) : une seule de ces lectures
+ *  en échec rejette, rien ne s'enregistre sans elle. Le planning (la variante du dimanche), lu dans le Sheet, a ses
+ *  propres données de secours. */
+export async function relireJour(date: string, today: string, voir: (e: Evenement) => boolean): Promise<SourcesSalles> {
   const [services, scene, reservations, evenements] = await Promise.all([
     loadPlanningData().then(servicesDeVariante).catch(() => []),
-    chargerScene(today).catch(() => []),
+    chargerScene(today),
     listReservations(date, date),
     chargerEvenements(voir),
   ]);
-  return occupationsDu(date, { services, scene, reservations, evenements });
+  return { services, scene, reservations, evenements };
+}
+
+/** SA12 : les occupations du jour d'un évènement, relues avant de l'écrire. */
+export async function occupationsPourEvenement(date: string, today: string, voir: (e: Evenement) => boolean): Promise<Occupation[]> {
+  return occupationsDu(date, await relireJour(date, today, voir));
 }
 
 /** Lot 5 (AR22) : ce que la page d'une fête lit pour dire quand la Scène est libre pendant sa saison, `du` à `au` :
  *  l'emploi du temps fixe (variante du dimanche), les réservations de Salles et des autres fêtes, les évènements. Les
  *  réservations de la fête elle-même (`fete`) se lisent à part (`listCreneaux`). Une source en panne compte pour
- *  rien : l'écran montre alors trop de place, et le refus à l'enregistrement relit le jour (`occupationsPourEvenement`). */
-export async function chargerAutresScene(du: string, au: string, today: string, fete: string, voir: (e: Evenement) => boolean): Promise<SourcesSalles> {
+ *  rien, et `echec` le dit : l'écran montre peut-être trop de place, le refus à l'enregistrement relit le jour. */
+export async function chargerAutresScene(du: string, au: string, today: string, fete: string, voir: (e: Evenement) => boolean): Promise<{ sources: SourcesSalles; echec: boolean }> {
+  let echec = false;
+  const rien = () => { echec = true; return []; };
   const [services, scene, reservations, evenements] = await Promise.all([
-    loadPlanningData().then(servicesDeVariante).catch(() => []),
-    chargerScene(today).catch(() => []),
-    listReservations(du, au).catch(() => []),
-    chargerEvenements(voir).catch(() => []),
+    loadPlanningData().then(servicesDeVariante).catch(rien),
+    chargerScene(today).catch(rien),
+    listReservations(du, au).catch(rien),
+    chargerEvenements(voir).catch(rien),
   ]);
-  return { services, scene, reservations: reservations.filter((r) => r.fete !== fete), evenements };
+  return { sources: { services, scene, reservations: reservations.filter((r) => r.fete !== fete), evenements }, echec };
 }

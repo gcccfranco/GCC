@@ -8,5 +8,6 @@ export async function annulerReservation(reservationId: string, motif: string): 
     headers: { "Content-Type": "application/json", ...(await authHeader()) },
     body: JSON.stringify({ reservationId, motif }),
   });
-  if (!res.ok) throw new Error(`annulation ${res.status}`);
+  // 404 : la réservation n'existe plus (déjà annulée, ou la réponse d'un premier envoi s'est perdue).
+  if (!res.ok && res.status !== 404) throw new Error(`annulation ${res.status}`);
 }

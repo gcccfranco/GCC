@@ -133,6 +133,8 @@ export function GrilleSalles({ occupations, heure, ouvrir, langue, dateLongue }:
                     }}
                     onPointerMove={(e) => {
                       const g = geste.current
+                      // Bouton relâché hors de la colonne avant d'avoir glissé : le geste est fini (audit, n° 162).
+                      if (g && e.buttons === 0) { geste.current = null; setPlage(null); return }
                       if (!g || g.salle !== s.id || (!g.glisse && Math.abs(e.clientY - g.y0) < 6)) return
                       if (!g.glisse) {
                         g.glisse = true
@@ -143,10 +145,10 @@ export function GrilleSalles({ occupations, heure, ouvrir, langue, dateLongue }:
                     onPointerUp={(e) => {
                       const g = geste.current
                       geste.current = null
+                      setPlage(null)
                       if (!g?.glisse || !ouvrir) return
                       const p = plageGlissee(g.y0 - g.haut, e.clientY - g.haut)
                       finDuGlisser.current = Date.now()
-                      setPlage(null)
                       ouvrir({ salle: s.id, debut: enHeure(p.debut), fin: enHeure(p.fin) })
                     }}
                     onPointerCancel={() => {

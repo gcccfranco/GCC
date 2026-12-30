@@ -4962,6 +4962,8 @@
       "feteFermee": "Réservations de {{fete}} fermées. Ta réservation sera ordinaire.",
       "note": "Note · facultatif",
       "echec": "La réservation n'a pas pu être enregistrée. Réessayez.",
+      "jourEnLecture": "Lecture des salles de ce jour…",
+      "jourNonLu": "Les salles de ce jour n'ont pas pu être lues.",
       "erreurs": {
         "finAvantDebut": "La fin doit venir après le début.",
         "horsHeures": "Entre 6:00 et 23:59.",
@@ -4970,7 +4972,8 @@
     },
     "supprimer": {
       "titre": "Supprimer la réservation ?",
-      "texte": "« {{quoi}} » disparaît de Salles pour tout le monde."
+      "texte": "« {{quoi}} » disparaît de Salles pour tout le monde.",
+      "echec": "La réservation n'a pas pu être supprimée. Réessaie."
     },
     "annuler": {
       "titre": "Annuler la réservation…",

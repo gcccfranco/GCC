@@ -36,7 +36,7 @@ import { BoutonNouveau } from "@/components/layout/BoutonNouveau"
 import { useConfirmer } from "@/components/layout/Confirmer"
 import { estSurLaListe } from "@/lib/deuxVolets"
 import { addDays } from "@/lib/taches/echeances"
-import { chargerReservations, chargerSalles } from "@/lib/salles/charger"
+import { chargerReservations, chargerSalles, jourLu } from "@/lib/salles/charger"
 import { varianteDu } from "@/lib/salles/emploi"
 import { MotLibre } from "@/components/salles/MotLibre"
 import { styleTexteService } from "@/lib/couleurSombre"
@@ -157,6 +157,7 @@ function Salles({ enTete, children }: { enTete: React.ReactNode; children: React
   const [lecture, setLecture] = useState<{ sources: SourcesSalles; echec: boolean } | null>(null)
   const [ouverture, setOuverture] = useState<Ouverture | null>(null)
   const [aAnnuler, setAAnnuler] = useState<Reservation | null>(null)
+  const [suppressionRatee, setSuppressionRatee] = useState(false)
   const retenue = useSyncExternalStore(suivreVue, vueRetenue, () => null)
   // Sur la journée d'une salle, le volet de gauche reste la Liste (la Grille ne tient pas dans un volet).
   const vue: Vue = !surLaListe ? "liste" : retenue ?? (grand ? "grille" : "liste")
@@ -167,11 +168,19 @@ function Salles({ enTete, children }: { enTete: React.ReactNode; children: React
     chargerSalles(today, (e) => canSeeEvenement(user, profile, e)).then(setLecture)
   }, [user, profile, today])
 
-  // Après une écriture, les réservations se relisent (les autres sources ne changent pas).
+  // Après une écriture, les réservations se relisent (les autres sources ne changent pas). Relecture ratée : l'écran garde
+  // ce qu'il avait et le dit, l'écriture elle-même a réussi.
   const relireReservations = async () => {
-    const reservations = await chargerReservations(today)
-    setLecture((l) => l && { ...l, sources: { ...l.sources, reservations } })
-    return reservations
+    try {
+      const reservations = await chargerReservations(today)
+      setLecture((l) => l && { ...l, sources: { ...l.sources, reservations } })
+    } catch {
+      setLecture((l) => l && { ...l, echec: true })
+    }
+  }
+  const oterReservation = async (id: string) => {
+    setLecture((l) => l && { ...l, sources: { ...l.sources, reservations: l.sources.reservations?.filter((r) => r.id !== id) } })
+    await relireReservations()
   }
 
   const etat = useMemo<EtatSalles | null>(() => lecture && ({
@@ -181,11 +190,17 @@ function Salles({ enTete, children }: { enTete: React.ReactNode; children: React
     modifier: (r) => setOuverture({ reservation: r }),
     annule: (r) => canAnnulerReservation(user, profile, r),
     supprimer: async (r) => {
+      setSuppressionRatee(false)
       if (canAnnulerReservation(user, profile, r)) { setAAnnuler(r); return }
       const oui = await confirmer({ titre: t("salles.supprimer.titre"), texte: t("salles.supprimer.texte", { quoi: r.quoi }), action: t("common.buttons.delete"), destructif: true })
       if (!oui) return
-      await deleteReservation(r.id)
-      await relireReservations()
+      try {
+        await deleteReservation(r.id)
+      } catch {
+        setSuppressionRatee(true)
+        return
+      }
+      await oterReservation(r.id)
     },
   }), [lecture, today, date, langue, user, profile, confirmer, t]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -199,13 +214,16 @@ function Salles({ enTete, children }: { enTete: React.ReactNode; children: React
     return () => window.removeEventListener(RESERVER_SALLE, reserver)
   })
 
-  const { feteDu, nomFete, enregistrer } = useReserver({ sources: lecture?.sources ?? null, relire: () => relireReservations() })
+  const { feteDu, nomFete, enregistrer, occupationsDuJour, etatJour, lireJour, oublier } = useReserver({
+    sources: lecture?.sources ?? null, couvre: (d) => Boolean(lecture && !lecture.echec && jourLu(d, today)), apres: relireReservations,
+  })
 
   const choisirJour = (d: string) => {
     setDate(d)
     setRepere(d === today ? "maintenant" : "08:00")
   }
 
+  const alerte = suppressionRatee && <p role="alert" className="mb-3 px-1 text-sm text-destructive">{t("salles.supprimer.echec")}</p>
   const liste = !etat ? <Squelette enTete={false} className="p-0" /> : (
     <Liste etat={etat} vue={vue} surGris={!grand || vue === "grille"} choisirVue={surLaListe ? retenirVue : null} repere={repere} setRepere={setRepere} choisirJour={choisirJour} reserver={canReserverSalle(user) ? reserver : null} reserverCase={canReserverSalle(user) && date >= today ? reserverCase : null} echec={lecture!.echec} actif={surLaListe ? null : pathname.split("/")[3] ?? null} />
   )
@@ -215,24 +233,25 @@ function Salles({ enTete, children }: { enTete: React.ReactNode; children: React
       {grand && vue === "grille" ? (
         <div>
           {enTete}
-          <div data-fond-groupe className="px-[var(--marge-page)] pb-6">{liste}</div>
+          <div data-fond-groupe className="px-[var(--marge-page)] pb-6">{alerte}{liste}</div>
         </div>
       ) : grand ? (
         <div>
           {enTete}
-          <DeuxVolets racine={RACINE_SALLES} colonneSeule liste={<div className="px-3 py-4">{liste}</div>}>{children}</DeuxVolets>
+          <DeuxVolets racine={RACINE_SALLES} colonneSeule liste={<div className="px-3 py-4">{alerte}{liste}</div>}>{children}</DeuxVolets>
         </div>
       ) : (
         <>
           {surLaListe && enTete}
           <main className={`px-[var(--marge-page)] pb-16 ${surLaListe ? "" : "pt-6"}`}>
+            {alerte}
             <DeuxVolets racine={RACINE_SALLES} liste={<div className="mx-auto max-w-2xl md:max-w-none">{liste}</div>}>{children}</DeuxVolets>
           </main>
         </>
       )}
-      <FeuilleAnnuler reservation={aAnnuler} fermer={() => setAAnnuler(null)} apres={relireReservations} />
+      <FeuilleAnnuler reservation={aAnnuler} fermer={() => setAAnnuler(null)} apres={oterReservation} />
       {etat && (
-        <FeuilleReserver ouverture={ouverture} fermer={() => setOuverture(null)} today={today} langue={langue} occupationsDu={etat.occupations} enregistrer={enregistrer}
+        <FeuilleReserver ouverture={ouverture} fermer={() => { setOuverture(null); oublier() }} today={today} langue={langue} occupationsDu={occupationsDuJour} etatJour={etatJour} lireJour={lireJour} enregistrer={enregistrer}
           feteDu={feteDu} nomFete={nomFete} />
       )}
     </Contexte.Provider>

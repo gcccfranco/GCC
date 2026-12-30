@@ -4904,6 +4904,8 @@
       "feteFermee": "{{fete}}预约已关闭。你的预约将是普通预约。",
       "note": "备注 · 选填",
       "echec": "预订未能保存，请重试。",
+      "jourEnLecture": "正在读取当天的场地情况…",
+      "jourNonLu": "无法读取当天的场地情况。",
       "erreurs": {
         "finAvantDebut": "结束时间须晚于开始时间。",
         "horsHeures": "须在 6:00 至 23:59 之间。",
@@ -4912,7 +4914,8 @@
     },
     "supprimer": {
       "titre": "删除此预订？",
-      "texte": "“{{quoi}}”将从场地中删除，所有人都看不到。"
+      "texte": "“{{quoi}}”将从场地中删除，所有人都看不到。",
+      "echec": "预订未能删除，请重试。"
     },
     "annuler": {
       "titre": "取消预约…",

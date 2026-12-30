@@ -10,13 +10,14 @@
 // relue à l'envoi) est refusée en mots : l'occupant et son heure, les salles libres au même moment, « Décaler ».
 // T7 (AS13, RS8) : la pastille de la salle devant son nom ; dans la phrase d'une salle libre, « Libre » en graisse 600.
 
-import { Fragment, useId, useState } from "react"
+import { Fragment, useEffect, useId, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { FeuilleOuPanneau } from "@/components/stats/FeuilleOuPanneau"
 import { ChoixPersonnes, type Personne } from "@/components/salles/ChoixPersonnes"
 import { MotLibre } from "@/components/salles/MotLibre"
 import { Pastille } from "@/components/salles/Pastille"
 import { RefusSalle } from "@/components/salles/RefusSalle"
+import { Button } from "@/components/ui/button"
 import { Champ } from "@/components/ui/champ"
 import { ChampSelect } from "@/components/ui/champ-select"
 import { Input } from "@/components/ui/input"
@@ -41,6 +42,9 @@ export type Saisie = Pick<Reservation, "salle" | "date" | "debut" | "fin" | "pou
 /** La feuille ouverte : une nouvelle réservation (moment pré-rempli, et la salle d'une case de la Grille, T3c) ou celle
  *  à modifier. */
 export type Ouverture = { date: string; debut: string; fin: string; salle?: SalleId; /** RS4 : on vient de la page de la fête, « Oui, pour <fête> » d'avance. */ pourFete?: boolean; reservation?: undefined } | { reservation: Reservation; salle?: undefined }
+
+/** Les occupations d'un jour : lues, en cours de lecture (ou à lire), illisibles. */
+export type EtatJour = "lu" | "lecture" | "echec"
 
 const PERSONNES = "personnes"
 const estDeLaListe = (pour: string) => pour === "" || (QUI as readonly string[]).includes(pour) || pour.startsWith("equipe:")
@@ -70,12 +74,15 @@ export type FeteDeLaFeuille = {
   saison: Saison
 }
 
-export function FeuilleReserver({ ouverture, fermer, today, langue, occupationsDu, feteDu, nomFete, enregistrer }: {
+export function FeuilleReserver({ ouverture, fermer, today, langue, occupationsDu, etatJour, lireJour, feteDu, nomFete, enregistrer }: {
   ouverture: Ouverture | null
   fermer: () => void
   today: string
   langue: Langue
   occupationsDu: (date: string) => Occupation[]
+  /** Un jour que la page n'a pas lu se lit ici : ses salles ne se disent pas libres avant (audit, n° 5). */
+  etatJour: (date: string) => EtatJour
+  lireJour: (date: string) => void
   feteDu?: (date: string) => FeteDeLaFeuille | null
   /** AS7 : le nom d'une fête (« Noël 2026 ») pour la ligne en lecture d'une réservation qui la porte. */
   nomFete?: (id: string) => string | null
@@ -85,20 +92,27 @@ export function FeuilleReserver({ ouverture, fermer, today, langue, occupationsD
 }) {
   const { t } = useTranslation()
   const titre = ouverture?.reservation ? t("salles.feuille.modifierTitre") : t("salles.reserver")
+  // Pendant l'envoi, la feuille ne se ferme pas : un refus ou un échec s'y lit (audit, n° 161).
+  const [envoi, setEnvoi] = useState(false)
   return (
-    <FeuilleOuPanneau ouvert={Boolean(ouverture)} onOpenChange={(o) => { if (!o) fermer() }} titre={titre} testidPanneau="salles-reserver-panneau" testidFeuille="salles-reserver-feuille">
+    <FeuilleOuPanneau ouvert={Boolean(ouverture)} onOpenChange={(o) => { if (!o && !envoi) fermer() }} titre={titre} testidPanneau="salles-reserver-panneau" testidFeuille="salles-reserver-feuille">
       {/* Une clé par ouverture : le formulaire repart de ce qui l'a ouvert. */}
-      {ouverture && <Formulaire key={JSON.stringify(ouverture)} ouverture={ouverture} fermer={fermer} today={today} langue={langue} occupationsDu={occupationsDu} feteDu={feteDu} nomFete={nomFete} enregistrer={enregistrer} />}
+      {ouverture && <Formulaire key={JSON.stringify(ouverture)} ouverture={ouverture} fermer={fermer} today={today} langue={langue} occupationsDu={occupationsDu} etatJour={etatJour} lireJour={lireJour} feteDu={feteDu} nomFete={nomFete} enregistrer={enregistrer} envoi={envoi} setEnvoi={setEnvoi} />}
     </FeuilleOuPanneau>
   )
 }
 
-function Formulaire({ ouverture, fermer, today, langue, occupationsDu, feteDu, nomFete, enregistrer }: {
+function Formulaire({ ouverture, fermer, today, langue, occupationsDu, etatJour, lireJour, feteDu, nomFete, enregistrer, envoi, setEnvoi }: {
   ouverture: Ouverture
+  envoi: boolean
+  setEnvoi: (envoi: boolean) => void
   fermer: () => void
   today: string
   langue: Langue
   occupationsDu: (date: string) => Occupation[]
+  /** Un jour que la page n'a pas lu se lit ici : ses salles ne se disent pas libres avant (audit, n° 5). */
+  etatJour: (date: string) => EtatJour
+  lireJour: (date: string) => void
   feteDu?: (date: string) => FeteDeLaFeuille | null
   /** AS7 : le nom d'une fête (« Noël 2026 ») pour la ligne en lecture d'une réservation qui la porte. */
   nomFete?: (id: string) => string | null
@@ -126,10 +140,11 @@ function Formulaire({ ouverture, fermer, today, langue, occupationsDu, feteDu, n
   const [personnesCoche, setPersonnesCoche] = useState(Boolean(r?.fete && r.personnes?.length))
   const [quoiFete, setQuoiFete] = useState(r?.fete ? r.quoi : "")
   const [note, setNote] = useState(r?.note ?? "")
-  const [envoi, setEnvoi] = useState(false)
   const [echec, setEchec] = useState<string | boolean>(false)
 
   const erreur = erreurDuMoment(date, debut, fin, today)
+  const jour = erreur ? "lu" : etatJour(date)
+  useEffect(() => { if (jour === "lecture") lireJour(date) }) // sans dépendances : `lireJour` ne relance pas un jour en cours
   // Les occupations du jour, sans la réservation qu'on modifie (SA10).
   const occupations = erreur ? [] : occupationsDu(date).filter((o) => !r || o.id !== r.id)
   const raisonDe = (s: SalleId): string | null => {
@@ -137,13 +152,14 @@ function Formulaire({ ouverture, fermer, today, langue, occupationsDu, feteDu, n
     return o ? etatEnMots({ type: "occupe", occupation: o, jusqua: o.fin }, langue) : null
   }
   // Une salle libre dit jusqu'à quand, comme la Liste (critique-design T3a : lignes de même hauteur).
-  const libreDe = (s: SalleId): string | null => (erreur ? null : etatEnMots(etatA(occupations, s, debut), langue))
-  const lignes = SALLES.map((s) => ({ s, raison: raisonDe(s.id) }))
+  const libreDe = (s: SalleId): string | null => (erreur || jour !== "lu" ? null : etatEnMots(etatA(occupations, s, debut), langue))
+  // La réservation d'une fête reste dans la Grande salle (AS14 ; audit, n° 73).
+  const lignes = SALLES.filter((s) => !r?.fete || s.id === "grande").map((s) => ({ s, raison: raisonDe(s.id) }))
   const triees = [...lignes.filter((l) => !l.raison), ...lignes.filter((l) => l.raison)]
   const salleLibre = salle !== null && !lignes.find((l) => l.s.id === salle)?.raison
   // SA8 : la salle choisie est prise sur ce moment ; ce qui l'occupe, les salles libres et la fenêtre « Décaler ».
   const bloque = salle && !erreur ? chevauchement(occupations, salle, { debut, fin }) : null
-  const libres = bloque ? sallesLibres(occupations, { debut, fin }) : []
+  const libres = bloque && !r?.fete ? sallesLibres(occupations, { debut, fin }) : []
   const decale = bloque && salle ? decalage(occupations, salle, { debut, fin }) : null
   const noms = personnes.map((p) => p.nom)
   const pour = (choixPour === PERSONNES ? noms.join(", ") : choixPour).trim().slice(0, 200)
@@ -158,7 +174,7 @@ function Formulaire({ ouverture, fermer, today, langue, occupationsDu, feteDu, n
   const detailPret = modeFete
     ? quiFinal.length > 0 && (!personnesCoche || personnes.length > 0) && (QUOI as readonly string[]).includes(quoiFete)
     : quoi.trim().length > 0 && (choixPour !== PERSONNES || personnes.length > 0)
-  const pret = !erreur && salleLibre && (!question || reponse !== null) && detailPret && !envoi
+  const pret = !erreur && jour === "lu" && salleLibre && (!question || reponse !== null) && detailPret && !envoi
   const reponduA = fete?.court ?? ""
 
   async function envoyer(ev: React.FormEvent) {
@@ -176,9 +192,9 @@ function Formulaire({ ouverture, fermer, today, langue, occupationsDu, feteDu, n
       if (avec) saisie.personnes = personnes
       else if (r?.personnes) saisie.personnes = undefined
       const res = await enregistrer(saisie, r?.id)
+      setEnvoi(false)
       if (res === "ok") return fermer()
       if (res !== "refus") setEchec(res)
-      setEnvoi(false)
     } catch {
       setEchec(true)
       setEnvoi(false)
@@ -201,6 +217,13 @@ function Formulaire({ ouverture, fermer, today, langue, occupationsDu, feteDu, n
           </Champ>
         </div>
         {erreur && erreur !== "incomplet" && <p role="status" className="text-sm text-destructive">{t(`salles.feuille.erreurs.${erreur}`)}</p>}
+        {jour === "lecture" && <p role="status" className="text-sm text-muted-foreground">{t("salles.feuille.jourEnLecture")}</p>}
+        {jour === "echec" && (
+          <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-destructive">
+            {t("salles.feuille.jourNonLu")}
+            <Button type="button" variant="outline" onClick={() => lireJour(date)}>{t("common.retry")}</Button>
+          </div>
+        )}
       </div>
 
       {/* Le refus (SA8), sous le moment : ce qui prend la salle, les salles libres au même moment, « Décaler ». */}
