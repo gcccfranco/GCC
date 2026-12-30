@@ -57,6 +57,8 @@ export interface FormFusionItem {
   kind: "fusion";
   songs: FormItem[];
   mixedStructure: FusionMixedSectionForm[] | null;
+  /** Le mélange éteint par « Mélanger », rendu au rallumage : dans l'éditeur seulement, jamais écrit. */
+  melangeGarde?: FusionMixedSectionForm[];
 }
 
 export interface FormTransitionItem {
@@ -74,7 +76,17 @@ export interface FormPropositionItem {
   titre: string;
 }
 
-export type FormListItem = FormItem | FormFusionItem | FormTransitionItem | FormPropositionItem;
+/** Un élément dont un chant manque à l'index lu (ajouté depuis par un autre, renommé, retiré du recueil) : gardé tel
+ *  qu'il est en base et réécrit tel quel, seule sa place change. */
+export interface FormInconnuItem {
+  uid: string;
+  kind: "inconnu";
+  item: SetlistItem;
+  /** Ce qu'on en sait : le nom de fichier du chant, ou les titres connus de la fusion. */
+  titre: string;
+}
+
+export type FormListItem = FormItem | FormFusionItem | FormTransitionItem | FormPropositionItem | FormInconnuItem;
 
 export function isFormFusion(item: FormListItem): item is FormFusionItem {
   return (item as FormFusionItem).kind === "fusion";
@@ -88,9 +100,13 @@ export function isFormProposition(item: FormListItem): item is FormPropositionIt
   return (item as FormPropositionItem).kind === "proposition";
 }
 
-/** Un chant seul (ni fusion, ni transition, ni proposition). */
+export function isFormInconnu(item: FormListItem): item is FormInconnuItem {
+  return (item as FormInconnuItem).kind === "inconnu";
+}
+
+/** Un chant seul (ni fusion, ni transition, ni proposition, ni inconnu). */
 export function isFormChant(item: FormListItem): item is FormItem {
-  return !isFormFusion(item) && !isFormTransition(item) && !isFormProposition(item);
+  return !isFormFusion(item) && !isFormTransition(item) && !isFormProposition(item) && !isFormInconnu(item);
 }
 
 /** La nouvelle tonalité d'un chant de l'éditeur ; ses modulations suivent du même écart. */
@@ -196,6 +212,12 @@ function toFormItem(
   };
 }
 
+/** Les chants d'une setlist que l'index ne connaît pas. */
+export function slugsInconnus(items: SetlistItem[], songsMap: Record<string, SongIndexEntry>): string[] {
+  return items.flatMap((i) => (i.type === "fusion" ? (i.fusionSongs ?? []).map((f) => f.songSlug) : i.songSlug ? [i.songSlug] : []))
+    .filter((slug) => !songsMap[slug]);
+}
+
 export function buildFormItems(
   items: SetlistItem[],
   songsMap: Record<string, SongIndexEntry>
@@ -209,10 +231,13 @@ export function buildFormItems(
       if (item.type === "proposition") {
         return item.proposition ? [{ uid: nextUid(), kind: "proposition", id: item.proposition.id, titre: item.proposition.titre }] : [];
       }
+      if (slugsInconnus([item], songsMap).length > 0) {
+        const slugs = item.type === "fusion" ? item.fusionSongs!.map((f) => f.songSlug) : [item.songSlug];
+        return [{ uid: nextUid(), kind: "inconnu", item, titre: slugs.map((s) => songsMap[s]?.title ?? s).join(" / ") }];
+      }
       if (item.type === "fusion" && item.fusionSongs) {
         const songs: FormItem[] = item.fusionSongs.flatMap((fs) => {
           const song = songsMap[fs.songSlug];
-          if (!song) return [];
           return [toFormItem(song, fs.keyOverride, "", fs.structureOverride, fs.sectionNotes, {}, fs.sectionNuances, fs.sectionKeys, undefined, { contentOverride: fs.contentOverride })];
         });
         if (songs.length === 0) return [];
@@ -225,13 +250,13 @@ export function buildFormItems(
             const fusionSong = item.fusionSongs!.find((fs) => fs.songSlug === ms.songSlug);
             // Une Dernière phrase n'existe que dans la version adaptée du chant.
             const section = itemSections(song, fusionSong?.contentOverride).find((s) => s.id === ms.sectionId);
-            if (!section) return [];
             const nuance = ms.nuance ?? fusionSong?.sectionNuances?.[ms.sectionId];
             return [{
               uid: nextUid(),
               songSlug: ms.songSlug,
               sectionId: ms.sectionId,
-              sectionName: section.name || section.type,
+              // Section renommée ou retirée du chant depuis : le passage reste, sous son identifiant.
+              sectionName: section?.name || section?.type || ms.sectionId,
               songTitle: song.title,
               note: ms.note ?? fusionSong?.sectionNotes?.[ms.sectionId] ?? "",
               transition: ms.transition ?? "",
@@ -255,6 +280,24 @@ export function buildFormItems(
  *  le « + » entre deux éléments de la bibliothèque (docs/spec-editeur-setlist.md, Q8). */
 export function insererA(items: FormListItem[], index: number, nouveau: FormListItem): FormListItem[] {
   return [...items.slice(0, index), nouveau, ...items.slice(index)];
+}
+
+/** Le mélange de départ d'une fusion : les sections de ses chants, dans l'ordre. */
+export function melangeDepuis(songs: FormItem[]): FusionMixedSectionForm[] {
+  return songs.flatMap((song) =>
+    song.sectionItems.map((si) => ({
+      uid: nextUid(),
+      songSlug: song.song.slug,
+      sectionId: si.sectionId,
+      sectionName: si.name,
+      songTitle: song.song.title,
+      note: si.note,
+      keyChange: si.keyChange ?? "",
+      transition: si.transition ?? "",
+      nuanceTags: si.nuanceTags ?? [],
+      nuanceNote: si.nuanceNote ?? "",
+    })),
+  );
 }
 
 /** Fusionne les chants seuls dont l'uid est donné, dans l'ordre de la setlist,

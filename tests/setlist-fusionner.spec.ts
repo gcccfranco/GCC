@@ -223,6 +223,8 @@ test("réglages d'une fusion — tonalité par chant, « Mélanger », « Défus
   await expect.poll(() => (itemsEnBase(db)[3]?.mixedStructure ?? []).length, { timeout: 10_000 }).toBeGreaterThan(0);
 
   await volet(page).getByRole("button", { name: "Défusionner" }).click();
+  // Le mélange serait perdu : on confirme (docs/spec-corrections-audit-lot-1.md, n° 81).
+  await page.getByRole("alertdialog").or(page.getByRole("dialog")).filter({ hasText: "Défusionner ces chants ?" }).getByRole("button", { name: "Défusionner" }).click();
   await expect(listeCourte(page).locator("[data-element]")).toHaveCount(5);
   await expect.poll(() => itemsEnBase(db).map((i) => i.songSlug), { timeout: 10_000 }).toEqual([
     "que-ma-bouche-chante-ta-louange", "", "一生爱你", "je-reviens-au-coeur", "abba-pere",

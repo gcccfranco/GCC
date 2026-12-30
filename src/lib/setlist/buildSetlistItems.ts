@@ -1,5 +1,5 @@
 import type { FormItem, FormListItem, FormSectionItem } from "@/lib/setlist/formItems";
-import { isFormFusion, isFormProposition, isFormTransition } from "@/lib/setlist/formItems";
+import { isFormFusion, isFormInconnu, isFormProposition, isFormTransition } from "@/lib/setlist/formItems";
 import type { SetlistItem, FusionSong, SectionNuance } from "@/types/setList";
 
 /** Sérialise les nuances non vides des sections, keyées par uid. */
@@ -15,24 +15,26 @@ function buildSectionNuances(
   return Object.fromEntries(entries);
 }
 
-/** Structure à ne pas écrire : celle du chant, dans l'ordre. Jamais pour une
- *  version adaptée — sa structure par défaut serait la sienne, Dernière phrase
- *  comprise, et une Dp retirée de la structure se jouerait encore. */
-function defaultStructure(item: FormItem, currentIds: string[], allIds: string[]): boolean {
-  return !item.contentOverride && JSON.stringify(currentIds) === JSON.stringify(allIds);
+/** La structure à écrire, et les étapes sous l'identifiant qui portera leurs réglages. `null` : la structure du chant,
+ *  dans l'ordre ; les réglages se lisent alors sous `<id>-<rang>` (une section retirée puis remise a un autre uid ici).
+ *  Jamais `null` pour une version adaptée — sa structure par défaut serait la sienne, Dernière phrase comprise, et une
+ *  Dp retirée de la structure se jouerait encore. */
+function structureEtEtapes(item: FormItem): { structureOverride: string[] | null; etapes: FormSectionItem[] } {
+  const etapes = item.sectionItems;
+  const sections = item.song.sections ?? [];
+  const parDefaut = !item.contentOverride && etapes.length === sections.length && etapes.every((e, i) => e.sectionId === sections[i].id);
+  if (parDefaut) return { structureOverride: null, etapes: etapes.map((e, i) => ({ ...e, uid: `${e.sectionId}-${i}` })) };
+  return { structureOverride: etapes.map((e) => e.uid), etapes };
 }
 
 function formItemToFusionSong(item: FormItem): FusionSong {
-  const allIds = (item.song.sections ?? []).map((s) => s.id);
-  const currentIds = item.sectionItems.map((s) => s.sectionId);
-  const currentUid = item.sectionItems.map((s) => s.uid);
-  const structureOverride = defaultStructure(item, currentIds, allIds) ? null : currentUid;
+  const { structureOverride, etapes } = structureEtEtapes(item);
   const sectionNotes = Object.fromEntries(
-    item.sectionItems.filter((s) => s.note.trim()).map((s) => [s.uid, s.note.trim()])
+    etapes.filter((s) => s.note.trim()).map((s) => [s.uid, s.note.trim()])
   );
-  const sectionNuances = buildSectionNuances(item.sectionItems);
+  const sectionNuances = buildSectionNuances(etapes);
   const sectionKeys = Object.fromEntries(
-    item.sectionItems.filter((s) => s.keyChange?.trim()).map((s) => [s.uid, s.keyChange.trim()])
+    etapes.filter((s) => s.keyChange?.trim()).map((s) => [s.uid, s.keyChange.trim()])
   );
   return {
     songSlug: item.song.slug,
@@ -48,6 +50,8 @@ function formItemToFusionSong(item: FormItem): FusionSong {
 
 export function buildSetlistItems(items: FormListItem[]): SetlistItem[] {
   return items.map((item, idx) => {
+    // Chant inconnu de l'index : tel qu'en base, à sa nouvelle place.
+    if (isFormInconnu(item)) return { ...item.item, position: idx + 1 };
     if (isFormTransition(item)) {
       return {
         type: "transition" as const,
@@ -106,19 +110,16 @@ export function buildSetlistItems(items: FormListItem[]): SetlistItem[] {
         }) ?? null,
       };
     }
-    const allIds = (item.song.sections ?? []).map((s) => s.id);
-    const currentIds = item.sectionItems.map((s) => s.sectionId);
-    const currentUid = item.sectionItems.map((s) => s.uid);
-    const structureOverride = defaultStructure(item, currentIds, allIds) ? null : currentUid;
+    const { structureOverride, etapes } = structureEtEtapes(item);
     const sectionNotes = Object.fromEntries(
-      item.sectionItems.filter((s) => s.note.trim()).map((s) => [s.uid, s.note.trim()])
+      etapes.filter((s) => s.note.trim()).map((s) => [s.uid, s.note.trim()])
     );
     const sectionTransitions = Object.fromEntries(
-      item.sectionItems.filter((s) => s.transition.trim()).map((s) => [s.uid, s.transition.trim()])
+      etapes.filter((s) => s.transition.trim()).map((s) => [s.uid, s.transition.trim()])
     );
-    const sectionNuances = buildSectionNuances(item.sectionItems);
+    const sectionNuances = buildSectionNuances(etapes);
     const sectionKeys = Object.fromEntries(
-      item.sectionItems.filter((s) => s.keyChange?.trim()).map((s) => [s.uid, s.keyChange.trim()])
+      etapes.filter((s) => s.keyChange?.trim()).map((s) => [s.uid, s.keyChange.trim()])
     );
     return {
       songSlug: item.song.slug,
@@ -148,7 +149,7 @@ export function buildSetlistItems(items: FormListItem[]): SetlistItem[] {
 export function detectSetlistLanguage(items: FormListItem[]): "fr" | "zh" | "mixed" {
   const langs = new Set(
     items.flatMap((i) => {
-      if (isFormTransition(i) || isFormProposition(i)) return [];
+      if (isFormTransition(i) || isFormProposition(i) || isFormInconnu(i)) return [];
       if (isFormFusion(i)) return i.songs.map((s) => s.song.language);
       return [i.song.language];
     })

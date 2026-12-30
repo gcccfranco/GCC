@@ -11,9 +11,20 @@ import type { SongIndexEntry } from "@/types/song";
 let cache: SongIndexEntry[] | null = null;
 let enCours: Promise<SongIndexEntry[]> | null = null;
 
+/** L'index relu sur le réseau quand `slug` manque à celui qu'on a (un chant mis en ligne depuis). L'adresse porte le
+ *  slug : le service worker n'a pas de copie à cette adresse, il va donc au réseau. Rejette hors ligne. */
+export function relireIndexPour(slug: string): Promise<SongIndexEntry[]> {
+  const avant = enCours;
+  enCours = null;
+  return chargerIndexChants(`?avec=${encodeURIComponent(slug)}`).catch((e) => {
+    enCours = avant;
+    throw e;
+  });
+}
+
 /** Lecture partagée de l'index (une seule requête, gardée en mémoire) ; rejette hors ligne. */
-export function chargerIndexChants(): Promise<SongIndexEntry[]> {
-  enCours ??= fetch("/songs-index.json")
+export function chargerIndexChants(requete = ""): Promise<SongIndexEntry[]> {
+  enCours ??= fetch(`/songs-index.json${requete}`)
     .then((r) => {
       if (!r.ok) throw new Error(`songs-index.json : HTTP ${r.status}`);
       return r.json() as Promise<{ songs: SongIndexEntry[] }>;

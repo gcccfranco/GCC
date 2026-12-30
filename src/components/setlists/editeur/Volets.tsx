@@ -4,10 +4,11 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, Link2, Shuffle, Trash2, Unlink } from "lucide-react";
 import { formatSectionName } from "@/lib/chordpro/parser";
-import { nextUid } from "@/lib/uid";
 import {
   itemSections,
+  melangeDepuis,
   type FormFusionItem,
+  type FormInconnuItem,
   type FormItem,
   type FormPropositionItem,
   type FormTransitionItem,
@@ -15,6 +16,7 @@ import {
   changerTonalite,
 } from "@/lib/setlist/formItems";
 import { MixedStructureEditor, type LastPhraseTarget } from "@/components/setlists/SetlistFormRows";
+import { useConfirmer } from "@/components/layout/Confirmer";
 import { KeyPill } from "@/components/ui/key-pill";
 import { ParSection, StructurePastilles, Tonalites } from "@/components/setlists/editeur/Reglages";
 import { BoutonOK, TitreVolet, useFeuille } from "@/components/setlists/editeur/feuille";
@@ -224,27 +226,20 @@ export function VoletFusion({
   onRetirer: () => void;
 }) {
   const { t } = useTranslation();
+  const confirmer = useConfirmer();
   const melange = item.mixedStructure !== null;
 
-  // Comme aujourd'hui (FusionRow) : le mélange part de l'ordre des chants, ou s'arrête.
+  // Le mélange part de l'ordre des chants, ou s'arrête ; rallumé, il revient tel qu'on l'a laissé.
   function basculerMelange() {
     if (melange) return onChangeMixed(null);
-    onChangeMixed(
-      item.songs.flatMap((song) =>
-        song.sectionItems.map((si) => ({
-          uid: nextUid(),
-          songSlug: song.song.slug,
-          sectionId: si.sectionId,
-          sectionName: si.name,
-          songTitle: song.song.title,
-          note: si.note,
-          keyChange: si.keyChange ?? "",
-          transition: si.transition ?? "",
-          nuanceTags: si.nuanceTags ?? [],
-          nuanceNote: si.nuanceNote ?? "",
-        })),
-      ),
-    );
+    onChangeMixed(item.melangeGarde?.length ? item.melangeGarde : melangeDepuis(item.songs));
+  }
+
+  async function defusionner() {
+    if (item.mixedStructure?.length && !(await confirmer({
+      titre: t("setlists.editeur.defusionnerTitre"), texte: t("setlists.editeur.melangePerdu"), action: t("setlists.form.unfuseButton"), destructif: true,
+    }))) return;
+    onDefusionner();
   }
 
   return (
@@ -276,7 +271,7 @@ export function VoletFusion({
         )}
       </section>
       <div className="flex items-center justify-between gap-3">
-        <button type="button" onClick={onDefusionner} className={boutonGris}>
+        <button type="button" onClick={() => void defusionner()} className={boutonGris}>
           <Unlink className="h-4 w-4" aria-hidden />
           {t("setlists.form.unfuseButton")}
         </button>
@@ -315,6 +310,23 @@ export function VoletTransition({
           className="w-full resize-none rounded-xl border border-dashed border-amber-300 bg-amber-50/50 px-3.5 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-amber-400/30 dark:border-amber-700 dark:bg-amber-950/20"
         />
       </section>
+      <div className="flex justify-end">
+        <button type="button" onClick={onRetirer} className={boutonRetirer}>
+          <Trash2 className="h-4 w-4" aria-hidden />
+          {t("setlists.editeur.retirer")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Un chant que l'index de l'appareil ne connaît pas : il reste tel quel dans la setlist ; « Retirer ». */
+export function VoletInconnu({ item, onRetirer }: { item: FormInconnuItem; onRetirer: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-6">
+      <EnTeteVolet surtitre={t("setlists.editeur.inconnu")} titre={item.titre} />
+      <p className="text-sm text-muted-foreground">{t("setlists.editeur.inconnuAide")}</p>
       <div className="flex justify-end">
         <button type="button" onClick={onRetirer} className={boutonRetirer}>
           <Trash2 className="h-4 w-4" aria-hidden />

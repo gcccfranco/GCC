@@ -7,6 +7,7 @@ import {
   fusionner,
   isFormChant,
   isFormFusion,
+  isFormInconnu,
   isFormProposition,
   isFormTransition,
   type FormItem,
@@ -18,7 +19,7 @@ import { numerosDesElements } from "@/components/setlists/editeur/ListeCourte";
 import type { ContexteBibliotheque } from "@/lib/stats/chantsJoues";
 import { Bibliotheque } from "@/components/setlists/editeur/Bibliotheque";
 import { VoletEquipe, type EtatEquipe } from "@/components/setlists/editeur/VoletEquipe";
-import { ChoixFusion, VoletChant, VoletFusion, VoletProposition, VoletTransition } from "@/components/setlists/editeur/Volets";
+import { ChoixFusion, VoletChant, VoletFusion, VoletInconnu, VoletProposition, VoletTransition } from "@/components/setlists/editeur/Volets";
 
 // Ce que montre le volet de l'éditeur (lot U5 bis) : les réglages de l'élément
 // choisi, le choix des chants à fusionner, ou la bibliothèque. Partagé par les deux
@@ -59,7 +60,7 @@ export function useVolet({
   /** L'équipe de la setlist (docs/spec-partage-setlist.md) : la vue « Équipe » du volet. */
   equipe: EtatEquipe;
   /** Setlist de fête : la bibliothèque propose un chant absent du répertoire (CF20). */
-  proposer?: (titre: string, index?: number) => void;
+  proposer?: (titre: string, index?: number, onAjoutee?: () => void) => void;
   /** Service, date et id de la setlist : les statistiques de la bibliothèque (lot ST, ST5). */
   contexte: ContexteBibliotheque;
 }) {
@@ -78,6 +79,7 @@ export function useVolet({
     const slugs = new Set<string>();
     for (const item of items) {
       if (isFormTransition(item) || isFormProposition(item)) continue;
+      if (isFormInconnu(item)) { if (item.item.songSlug) slugs.add(item.item.songSlug); continue; }
       if (isFormFusion(item)) item.songs.forEach((s) => slugs.add(s.song.slug));
       else slugs.add(item.song.slug);
     }
@@ -161,7 +163,8 @@ export function useVolet({
             setAjoutes((prev) => new Set(prev).add(song.slug));
           }}
           onTermine={onTermineBibliotheque}
-          proposer={proposer && ((titre) => proposer(titre, insertion ?? undefined))}
+          // Ajoutée, la proposition prend la place visée : l'ajout suivant va après elle.
+          proposer={proposer && ((titre) => proposer(titre, insertion ?? undefined, () => setInsertion((i) => (i === null ? null : i + 1))))}
         />
       );
     }
@@ -191,6 +194,7 @@ export function useVolet({
       );
     }
     if (isFormProposition(element)) return <VoletProposition item={element} onRetirer={() => retirer(element.uid)} />;
+    if (isFormInconnu(element)) return <VoletInconnu item={element} onRetirer={() => retirer(element.uid)} />;
     if (isFormFusion(element)) {
       return (
         <VoletFusion

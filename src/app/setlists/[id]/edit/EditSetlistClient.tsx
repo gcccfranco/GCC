@@ -2,11 +2,11 @@
 
 import { langueCourte } from "@/lib/utils/formatDate";
 import { useState, useEffect } from "react";
-import { useRouter, useParams, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { getSetlistAvecVersion } from "@/lib/firebase/setlists";
 import type { FSSetlist } from "@/types/setList";
-import { chargerIndexChants } from "@/hooks/useSongsIndex";
+import { chargerIndexChants, relireIndexPour } from "@/hooks/useSongsIndex";
 import { getProgramme } from "@/lib/firebase/programmes";
 import { anneeDe, feteDe, libelleEdition } from "@/lib/scene/fetes";
 import { resoudrePropositions } from "@/lib/setlist/propositions";
@@ -16,18 +16,18 @@ import { canEditSetlist } from "@/lib/access";
 import { useTranslation } from "react-i18next";
 import type { SongIndexEntry } from "@/types/song";
 import { lireSaisie } from "@/lib/setlist/reprise";
-import { buildFormItems } from "@/lib/setlist/formItems";
+import { buildFormItems, slugsInconnus } from "@/lib/setlist/formItems";
 import { SetlistForm, type SetlistFormInitial } from "@/components/setlists/SetlistForm";
 import type { ContexteFeteEditeur } from "@/components/setlists/editeur/EnTeteEditeur";
 import type { Programme } from "@/types/programme";
 import { Squelette } from "@/components/layout/Squelette";
+import { EcranErreur, EcranIntrouvable } from "../_components/EcransSetlist";
 
 export function EditSetlistClient() {
   const { t, i18n } = useTranslation();
   const params = useParams();
   const depuisFete = useSearchParams().get("depuis") === "fete";
   const id = params.id as string;
-  const router = useRouter();
   const { user, profile, loading: authLoading } = useProfile();
 
   const [songs, setSongs] = useState<SongIndexEntry[]>([]);
@@ -36,20 +36,38 @@ export function EditSetlistClient() {
   const [lecture, setLecture] = useState(0);
   const [programme, setProgramme] = useState<Programme | null | undefined>(undefined);
 
+  const [introuvable, setIntrouvable] = useState(false);
+  // Lecture impossible : on propose de réessayer, et le retour du réseau réessaie seul.
+  const [echec, setEchec] = useState(false);
+  const [essai, setEssai] = useState(0);
+  const reessayer = () => { setEchec(false); setEssai((n) => n + 1); };
+  useEffect(() => {
+    if (!echec) return;
+    window.addEventListener("online", reessayer);
+    return () => window.removeEventListener("online", reessayer);
+  }, [echec]);
+
   useEffect(() => {
     if (authLoading || !user) return;
-    Promise.all([
-      getSetlistAvecVersion(id),
-      chargerIndexChants().then((songs) => ({ songs })),
-    ]).then(async ([lu, indexData]) => {
-      if (!lu) { router.push("/setlists"); return; }
+    let vivant = true;
+    Promise.all([getSetlistAvecVersion(id), chargerIndexChants()]).then(async ([lu, lus]) => {
+      if (!vivant) return;
+      if (!lu) { setIntrouvable(true); return; }
       const lue = lu.setlist;
       // Une saisie qui attendait un choix (quelqu'un d'autre avait changé la même chose) : l'éditeur la remontre.
       const reprise = lireSaisie(user.uid, id) ?? undefined;
       const sl: FSSetlist = { ...lue, ...reprise?.saisie };
-      const songsMap: Record<string, SongIndexEntry> = {};
-      for (const s of (indexData.songs ?? [])) songsMap[s.slug] = s;
-      setSongs(indexData.songs ?? []);
+      const parSlug = (index: SongIndexEntry[]) => Object.fromEntries(index.map((s) => [s.slug, s])) as Record<string, SongIndexEntry>;
+      let index = lus;
+      let songsMap = parSlug(index);
+      // Un chant mis en ligne après l'index gardé ici : relu sur le réseau. Toujours inconnu, il reste tel quel dans la setlist.
+      const [manquant] = slugsInconnus(sl.items, songsMap);
+      if (manquant) {
+        index = await relireIndexPour(manquant).catch(() => lus);
+        songsMap = parSlug(index);
+        if (!vivant) return;
+      }
+      setSongs(index);
       setSetlist(lue);
       setInitial({
         lue,
@@ -67,11 +85,12 @@ export function EditSetlistClient() {
         fete: sl.fete,
         rolesPartage: sl.rolesPartage,
         // Une proposition dont le `.cho` est arrivé devient le chant (CF21) ; l'éditeur l'écrit ainsi.
-        items: buildFormItems(resoudrePropositions(sl.items, indexData.songs ?? []), songsMap),
+        items: buildFormItems(resoudrePropositions(sl.items, index), songsMap),
       });
       if (sl.fete) setProgramme(await getProgramme(sl.fete.programme).catch(() => null));
-    });
-  }, [id, router, authLoading, user, lecture]);
+    }).catch(() => { if (vivant) setEchec(true); });
+    return () => { vivant = false; };
+  }, [id, authLoading, user, lecture, essai]);
 
   if (!authLoading && !user) {
     return (
@@ -83,6 +102,10 @@ export function EditSetlistClient() {
       </div>
     );
   }
+
+  // Une fois l'éditeur ouvert, une relecture ratée ne le ferme pas.
+  if (!initial && introuvable) return <EcranIntrouvable backPath="/setlists" />;
+  if (!initial && echec) return <EcranErreur onRetry={reessayer} />;
 
   if (!initial || !setlist || !user || (setlist.fete && programme === undefined)) {
     return <Squelette />;

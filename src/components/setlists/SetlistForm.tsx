@@ -143,7 +143,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
   // Setlist d'un passage de fête : jamais de « setlist prête » (CF15).
   const estFete = !!initial?.fete;
   // Chant hors répertoire : le titre cherché pendant que le tiroir « Proposer » est ouvert (CF20).
-  const [propositionPour, setPropositionPour] = useState<{ titre: string; index?: number } | null>(null);
+  const [propositionPour, setPropositionPour] = useState<{ titre: string; index?: number; onAjoutee?: () => void } | null>(null);
   // L'équipe (PS6) : ses champs ne partent que pour qui peut la changer, et un champ vide
   // seulement s'il a déjà existé.
   const [editeurs, setEditeurs] = useState<string[]>(initial?.editeurs ?? []);
@@ -164,6 +164,8 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
   // ── UI state ────────────────────────────────────────────
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // « Publier » refusé faute d'un champ : le champ manquant se relit à chaque rendu, et le message part dès qu'il est rempli.
+  const [publierIncomplet, setPublierIncomplet] = useState(false);
 
   // ── Enregistrement automatique ──────────────────────────
   // Création : brouillon invisible (isDraft) jusqu'à « Publier ».
@@ -190,7 +192,8 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
   useEffect(() => {
     return () => {
       const draftId = autoSaveIdRef.current;
-      if (!isEdit && draftId && draftId !== committedIdRef.current) {
+      // « Publier » en route : c'est ce document qui devient la setlist, il ne se supprime pas.
+      if (!isEdit && draftId && draftId !== committedIdRef.current && !publishingRef.current) {
         // `deleteSetlist` lève désormais sur un refus (lot 10) : personne
         // n'attend ce nettoyage, on ne laisse pas la promesse rejeter seule.
         void deleteSetlist(draftId).catch(() => {});
@@ -313,6 +316,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
   };
   const payloadJson = JSON.stringify(payload);
   const invalidReason = isEdit ? missingField() : "";
+  const manquePourPublier = publierIncomplet ? missingField() : "";
   // Dernier état, lu par les minuteries et en quittant la page. L'objet
   // lui-même est envoyé (et non son JSON) : un `moment` retiré doit partir à
   // null pour effacer l'ancien.
@@ -582,7 +586,9 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
   function patchFusionMixed(fusionUid: string, mixed: FusionMixedSectionForm[] | null) {
     setItems((prev) =>
       prev.map((item) =>
-        item.uid === fusionUid && isFormFusion(item) ? { ...item, mixedStructure: mixed } : item
+        item.uid === fusionUid && isFormFusion(item)
+          ? { ...item, mixedStructure: mixed, melangeGarde: mixed === null ? item.mixedStructure ?? undefined : undefined }
+          : item
       )
     );
   }
@@ -609,8 +615,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
   // ── Publier (création) ─────────────────────────────────
   async function publish() {
     setError("");
-    const missing = missingField();
-    if (missing) { setError(missing); return; }
+    if (missingField()) { setPublierIncomplet(true); return; }
     if (!user) {
       router.push(`/login?from=${loginFrom}`);
       return;
@@ -666,7 +671,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
 
   // Repère d'enregistrement, à côté du bouton principal (visible aussi sur téléphone).
   function saveStatus() {
-    if (error) return <span className="text-destructive">{error}</span>;
+    if (error || manquePourPublier) return <span className="text-destructive">{error || manquePourPublier}</span>;
     if (invalidReason) {
       const reason = invalidReason.charAt(0).toLowerCase() + invalidReason.slice(1);
       return <span className="text-destructive">{t("setlists.form.notSaved", { reason })}</span>;
@@ -754,7 +759,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
     saving,
     onPublier: () => void publish(),
     onTerminer: () => void finishEdit(),
-    proposer: estFete ? (titre, index) => setPropositionPour({ titre, index }) : undefined,
+    proposer: estFete ? (titre, index, onAjoutee) => setPropositionPour({ titre, index, onAjoutee }) : undefined,
   };
 
   return (
@@ -768,7 +773,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
             titreInitial: propositionPour.titre,
             setlistId,
             setlistTitre: title,
-            onAjoutee: (p) => addProposition(p, propositionPour.index),
+            onAjoutee: (p) => { addProposition(p, propositionPour.index); propositionPour.onAjoutee?.(); },
           }}
         />
       )}

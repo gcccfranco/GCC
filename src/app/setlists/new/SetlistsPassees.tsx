@@ -26,22 +26,24 @@ export function SetlistsPassees() {
   const [recherche, setRecherche] = useState("");
   const [enCours, setEnCours] = useState<string | null>(null);
   const [erreur, setErreur] = useState(false);
+  const [illisible, setIllisible] = useState(false);
+  const [essai, setEssai] = useState(0);
 
   useEffect(() => {
     if (!user) return;
     let annule = false;
     // Partagées + mes privées (getSetlists ne rend ni privées ni brouillons).
-    Promise.all([getSetlists(), getMySetlists(user.uid)])
+    Promise.all([getSetlists(true), getMySetlists(user.uid, true)])
       .then(([partagees, privees]) => {
         if (!annule) setSetlists([...new Map([...partagees, ...privees].map((s) => [s.id, s])).values()]);
       })
       .catch(() => {
-        if (!annule) setSetlists([]);
+        if (!annule) setIllisible(true);
       });
     return () => {
       annule = true;
     };
-  }, [user]);
+  }, [user, essai]);
 
   const passees = useMemo(() => {
     if (!user || !setlists) return [];
@@ -111,7 +113,22 @@ export function SetlistsPassees() {
           </p>
         )}
 
-        {setlists === null ? (
+        {illisible ? (
+          <EtatVide
+            surGris
+            action={
+              <button
+                type="button"
+                onClick={() => { setIllisible(false); setSetlists(null); setEssai((n) => n + 1); }}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
+              >
+                {t("common.retry")}
+              </button>
+            }
+          >
+            {t("setlists.list.listUnreadable")}
+          </EtatVide>
+        ) : setlists === null ? (
           <p className="py-8 text-center text-sm text-muted-foreground">{t("common.loading")}</p>
         ) : affichees.length === 0 ? (
           <EtatVide role="status" surGris>

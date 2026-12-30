@@ -38,7 +38,10 @@ export function CreateSetlistClient() {
     chargerIndexChants().then(setSongs).catch(() => {}); // hors ligne : bibliothèque vide, comme avant
   }, []);
 
-  if (loading) {
+  // Une relecture du profil (retour dans l'app) ne démonte pas l'éditeur : il supprimerait son brouillon.
+  const [dejaPret, setDejaPret] = useState(false);
+  if (!loading && user && !dejaPret) setDejaPret(true);
+  if (loading && !(dejaPret && user && (profile || admin))) {
     return <Squelette />;
   }
 

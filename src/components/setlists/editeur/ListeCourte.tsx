@@ -6,7 +6,7 @@ import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, 
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ChevronRight, CirclePlus, GripVertical, MessageSquare } from "lucide-react";
-import { isFormChant, isFormFusion, isFormProposition, isFormTransition, itemSections, type FormItem, type FormListItem } from "@/lib/setlist/formItems";
+import { isFormChant, isFormFusion, isFormInconnu, isFormProposition, isFormTransition, itemSections, type FormItem, type FormListItem } from "@/lib/setlist/formItems";
 import { KeyPill } from "@/components/ui/key-pill";
 import { TOUCHER_44 } from "@/lib/toucher44";
 import { PastilleSection, dessinSection } from "@/components/setlists/editeur/Reglages";
@@ -20,7 +20,7 @@ import { PastilleSection, dessinSection } from "@/components/setlists/editeur/Re
 /** Titre d'un élément tel que la liste le nomme (et son bouton) : le chant, « A / B », « Transition ». */
 function titreElement(item: FormListItem, transition: string): string {
   if (isFormTransition(item)) return transition;
-  if (isFormProposition(item)) return item.titre;
+  if (isFormProposition(item) || isFormInconnu(item)) return item.titre;
   if (isFormFusion(item)) return item.songs.map((s) => s.song.title).join(" / ");
   return item.song.title;
 }
@@ -144,7 +144,7 @@ function LigneElement({
     );
   }
 
-  if (isFormProposition(item)) {
+  if (isFormProposition(item) || isFormInconnu(item)) {
     return (
       <li ref={setNodeRef} style={style} data-element data-uid={item.uid} className={classeLi}>
         {boutonInserer}
@@ -160,7 +160,7 @@ function LigneElement({
               <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <span className="text-base font-semibold leading-snug">{titre}</span>
                 <span className="rounded-full px-2 py-0.5 text-xs font-semibold text-orange-700 dark:text-orange-300" style={{ background: "#ea580c1f" }}>
-                  {t("planning.fete.propositionEnAttente")}
+                  {t(isFormInconnu(item) ? "setlists.editeur.inconnu" : "planning.fete.propositionEnAttente")}
                 </span>
               </span>,
             )}

@@ -34,7 +34,7 @@ export interface ProprietesEditeur {
   onPublier: () => void;
   onTerminer: () => void;
   /** Setlist de fête (CF20) : proposer un chant hors répertoire depuis la bibliothèque. */
-  proposer?: (titre: string, index?: number) => void;
+  proposer?: (titre: string, index?: number, onAjoutee?: () => void) => void;
 }
 
 /** Ce que la bibliothèque sait de la setlist en cours : service et date (AAAA-MM-JJ) s'ils sont choisis. */

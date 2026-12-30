@@ -23,7 +23,8 @@ import { keyOptions } from "@/lib/transpose";
 import { useTranslation } from "react-i18next";
 import { useDefaultSensors } from "@/lib/dnd/sensors";
 import { nextUid } from "@/lib/uid";
-import type { FormItem, FormSectionItem, FormFusionItem, FusionMixedSectionForm } from "@/lib/setlist/formItems";
+import { useConfirmer } from "@/components/layout/Confirmer";
+import { melangeDepuis, type FormItem, type FormSectionItem, type FormFusionItem, type FusionMixedSectionForm } from "@/lib/setlist/formItems";
 import type { SectionSummary, SongIndexEntry } from "@/types/song";
 import { LastPhraseSheet } from "@/components/setlists/LastPhraseSheet";
 import { NUANCES, nuanceFull } from "@/lib/setlist/nuances";
@@ -568,6 +569,7 @@ export function MixedStructureEditor({
   const { t } = useTranslation();
   const sensors = useDefaultSensors();
   const mixed = fusionItem.mixedStructure!;
+  const confirmer = useConfirmer();
   // « Dernière phrase » d'un chant de la fusion : elle s'ajoute à la suite du mélange.
   const [dpSong, setDpSong] = useState<FormItem | null>(null);
 
@@ -577,6 +579,14 @@ export function MixedStructureEditor({
     const oldIdx = mixed.findIndex((m) => m.uid === active.id);
     const newIdx = mixed.findIndex((m) => m.uid === over.id);
     onChangeMixed(arrayMove(mixed, oldIdx, newIdx));
+  }
+
+  /** Repart de l'ordre des chants. */
+  async function reinitialiser() {
+    if (mixed.length && !(await confirmer({
+      titre: t("setlists.editeur.reinitialiserTitre"), texte: t("setlists.editeur.melangePerdu"), action: t("setlists.form.mixedStructureReset"), destructif: true,
+    }))) return;
+    onChangeMixed(melangeDepuis(fusionItem.songs));
   }
 
   function addSection(song: FormItem, si: FormSectionItem) {
@@ -605,7 +615,7 @@ export function MixedStructureEditor({
         </p>
         <button
           type="button"
-          onClick={() => onChangeMixed(null)}
+          onClick={() => void reinitialiser()}
           className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
         >
           <RotateCcw className="h-2.5 w-2.5" />
