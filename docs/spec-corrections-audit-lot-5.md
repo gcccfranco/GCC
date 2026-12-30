@@ -109,3 +109,7 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
   page courante lue dans le `referrer` par le service worker, focus rendu sans faire défiler, fin égale au début, « Inscrit »
   vidé quand le compte change, nombres des refus donnés par le serveur, quatre tests renforcés. n° 193 vérifié sur un
   build : les 385 chants identiques, noms chinois et adresse inconnue compris.
+- **30/12/2026, passe sur les cinq dispositions** (41 specs) : 2 506 passés, 83 sautés, 7 échecs. Quatre venaient du test 175
+  sur grand écran (test corrigé) ou de la charge (`agencement-v18-confirmations:54`, repassé). Trois révélaient un défaut
+  d'avant le lot : Next remplace la balise `viewport` au chargement, et le zoom restait parfois permis dans le lecteur ;
+  `ViewportLecture` surveille maintenant la balise.

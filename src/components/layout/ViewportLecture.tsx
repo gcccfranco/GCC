@@ -32,8 +32,16 @@ export function ViewportLecture() {
   const segments = useSelectedLayoutSegments();
   const fige = estPageDeLecture(chemin) || estLecteurMusiciens(segments);
   useEffect(() => {
-    const meta = document.querySelector('meta[name="viewport"]');
-    if (meta) meta.setAttribute("content", fige ? FIGE : BASE);
+    const contenu = fige ? FIGE : BASE;
+    const poser = () => {
+      const meta = document.querySelector('meta[name="viewport"]');
+      if (meta && meta.getAttribute("content") !== contenu) meta.setAttribute("content", contenu);
+    };
+    poser();
+    // Next remplace la balise au chargement, parfois après cet effet : la neuve reprend le zoom de la page.
+    const veille = new MutationObserver(poser);
+    veille.observe(document.head, { childList: true });
+    return () => veille.disconnect();
   }, [fige, chemin]);
   return null;
 }

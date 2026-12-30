@@ -128,6 +128,13 @@ test.describe("app Musiciens : Options d'affichage", () => {
     await ouvrirApp(page, MUSICIEN, docs, adresse);
     const viewport = () => page.locator('meta[name="viewport"]').getAttribute("content");
     await expect.poll(viewport).toContain("user-scalable=no");
+    // Next remplace la balise en cours de route : la neuve est figée aussi.
+    await page.evaluate(() => {
+      const neuve = document.createElement("meta");
+      neuve.name = "viewport"; neuve.content = "width=device-width, initial-scale=1, viewport-fit=cover";
+      document.querySelector('meta[name="viewport"]')!.replaceWith(neuve);
+    });
+    await expect.poll(viewport).toContain("user-scalable=no");
     await ouvrirOptions(page);
     const o = options(page);
     await expect(o.locator("[data-taille]")).toHaveText("100 %");
