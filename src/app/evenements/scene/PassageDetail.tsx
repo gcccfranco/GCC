@@ -20,7 +20,8 @@ const COLOR = PLANNING_COLORS.scene
 export type DroitsPassage = { id: string; chants: boolean; musiques: boolean; mien: boolean }
 
 export type DetailFete = {
-  setlists: FSSetlist[]
+  /** `null` : elles n'ont pas pu être lues (jamais « Pas de chant », audit, n° 321). */
+  setlists: FSSetlist[] | null
   songs: SongIndexEntry[] | null
   /** Aligné sur les passages ; `null` = rien à montrer (lecture, ou droits pas encore lus). */
   droits: DroitsPassage[] | null
@@ -32,7 +33,7 @@ export type DetailFete = {
 
 /** La setlist d'un passage (celle dont `fete.passage` est son id), avec ses propositions résolues. */
 function setlistDuPassage(p: Passage, d: DetailFete): { setlist: FSSetlist; items: SetlistItem[] } | null {
-  const setlist = p.id ? d.setlists.find((s) => s.fete?.passage === p.id) : undefined
+  const setlist = p.id ? d.setlists?.find((s) => s.fete?.passage === p.id) : undefined
   if (!setlist) return null
   return { setlist, items: resoudrePropositions(setlist.items, d.songs ?? []) }
 }
@@ -102,7 +103,7 @@ export function PassageContenu({ passage, d }: { passage: Passage; d: DetailFete
     <div className="mt-2 space-y-1.5">
       {chants.length > 0 ? (
         <ul className="space-y-1" aria-label={t("planning.fete.chants")}>{chants.map((c, i) => <Chant key={i} item={c} songs={d.songs} />)}</ul>
-      ) : (
+      ) : d.setlists && (
         <p className="text-sm text-muted-foreground">{t("planning.fete.pasDeChant")}</p>
       )}
       {medias.length > 0 && <ul className="space-y-1" aria-label={t("planning.fete.media.liste")}>{medias.map((m) => <Media key={m.id} m={m} p={passage} d={d} />)}</ul>}

@@ -16,6 +16,7 @@ import { appliquerMedia, nouvelIdPassage, validerMedias, type OperationMedia } f
 import { useSongsIndex } from "@/hooks/useSongsIndex"
 import { PLANNING_COLORS } from "@/lib/serviceColors"
 import type { MediaPassage, Passage, Programme } from "@/types/programme"
+import { LectureImpossible } from "@/components/evenements/LectureImpossible"
 import { Pilules } from "@/components/layout/Onglets"
 import { MediaForm } from "./MediaForm"
 import { OrdrePassage } from "./OrdrePassage"
@@ -36,7 +37,8 @@ export function OrdreAvecChants({ programme, actions, canEdit = false, onSave, e
   const { t } = useTranslation()
   const router = useRouter()
   const { songs } = useSongsIndex()
-  const [setlists, setSetlists] = useState<FSSetlist[]>([])
+  const [setlists, setSetlists] = useState<FSSetlist[] | null>([])
+  const [echecChants, setEchecChants] = useState(false)
   const [droits, setDroits] = useState<DroitsPassage[] | null>(null)
   const [filtre, setFiltre] = useState<"tous" | "mien">("tous")
   const [message, setMessage] = useState("")
@@ -54,10 +56,12 @@ export function OrdreAvecChants({ programme, actions, canEdit = false, onSave, e
   useEffect(() => {
     let vivant = true
     ;(async () => {
-      const lues = await getSetlistsDeFete(programme.id).catch(() => [])
+      const lues = await getSetlistsDeFete(programme.id, true).catch(() => null)
       const r = actions ? await appelerFetes<{ passages: DroitsPassage[] }>("droits", { programme: programme.id }) : null
       if (!vivant) return
-      setSetlists(lues)
+      // Relecture refusée : les chants déjà lus restent ; jamais lus, ils ne se disent pas absents (audit, n° 321).
+      setEchecChants(!lues)
+      setSetlists((avant) => lues ?? (avant?.length ? avant : null))
       if (!r) return
       setDroits(r.ok ? r.data.passages : null)
       // La route vient de donner leurs `id` aux passages d'avant : on relit le programme une fois.
@@ -123,6 +127,7 @@ export function OrdreAvecChants({ programme, actions, canEdit = false, onSave, e
         )}
       </div>}
       {message && <p ref={alerte} role="alert" className="text-sm text-destructive">{message}</p>}
+      {echecChants && <LectureImpossible texte={t("planning.fete.chantsNonLus")} reessayer={charger} />}
       <OrdrePassage passages={programme.passages} canEdit={canEdit} onSave={onSave ?? (async () => undefined)} detail={detail} seulementMiens={seulementMiens} />
       {feuille && (
         <MediaForm

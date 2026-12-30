@@ -22,7 +22,9 @@ const CHAMP: Record<ErreurMedia, "titre" | "lien" | "duree" | "depart" | "note" 
   titre: "titre", lien: "lien", duree: "duree", depart: "depart", note: "note", format: "general", trop: "general", type: "general",
 }
 
-function Champs({ initial, onSubmit, onCancel }: {
+function Champs({ initial, onSubmit, onCancel, busy, setBusy }: {
+  busy: boolean
+  setBusy: (busy: boolean) => void
   initial: MediaPassage
   /** Renvoie un message d'erreur, ou `null` si c'est enregistré. */
   onSubmit: (m: MediaPassage) => Promise<string | null>
@@ -31,7 +33,6 @@ function Champs({ initial, onSubmit, onCancel }: {
   const { t } = useTranslation()
   const [v, setV] = useState<MediaPassage>(initial)
   const [erreur, setErreur] = useState<{ champ: string; message: string } | null>(null)
-  const [busy, setBusy] = useState(false)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -92,7 +93,7 @@ function Champs({ initial, onSubmit, onCancel }: {
       </div>
       <div className="flex gap-2">
         <Button type="submit" disabled={busy} className="h-11 flex-1 rounded-xl" style={{ background: COLOR }}>{t("planning.programme.save")}</Button>
-        <Button type="button" variant="ghost" className="h-11 rounded-xl" onClick={onCancel}>{t("planning.programme.cancel")}</Button>
+        <Button type="button" variant="ghost" className="h-11 rounded-xl" disabled={busy} onClick={onCancel}>{t("planning.programme.cancel")}</Button>
       </div>
     </form>
   )
@@ -106,14 +107,16 @@ export function MediaForm({ open, initial, onSubmit, onCancel }: {
 }) {
   const { t } = useTranslation()
   useStandaloneScrollLock(open)
+  // Pendant l'envoi, la feuille ne se ferme pas : un refus s'y lit, et la réponse ne ferme pas la suivante (audit, n° 322).
+  const [busy, setBusy] = useState(false)
   return (
-    <Drawer open={open} onOpenChange={(o) => !o && onCancel()}>
+    <Drawer open={open} onOpenChange={(o) => { if (!o && !busy) onCancel() }}>
       <DrawerContent className="max-h-[92vh] md:max-w-lg md:mx-auto" aria-describedby={undefined}>
         <DrawerHeader className="pb-1 text-left">
           <DrawerTitle className="text-xl font-bold">{t("planning.fete.media.feuille")}</DrawerTitle>
         </DrawerHeader>
         {/* Remontée à neuf à chaque ouverture : un champ n'en garde pas un autre. */}
-        {open && <Champs key={initial.id} initial={initial} onSubmit={onSubmit} onCancel={onCancel} />}
+        {open && <Champs key={initial.id} initial={initial} onSubmit={onSubmit} onCancel={onCancel} busy={busy} setBusy={setBusy} />}
       </DrawerContent>
     </Drawer>
   )

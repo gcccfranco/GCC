@@ -9,6 +9,7 @@ import { langueCourte } from "@/lib/utils/formatDate";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
+import { LectureImpossible } from "@/components/evenements/LectureImpossible";
 import { categoryColor } from "@/lib/serviceColors";
 import { getProgramme } from "@/lib/firebase/programmes";
 import { getSetlistsDeFete } from "@/lib/firebase/setlists";
@@ -20,7 +21,9 @@ import type { Passage, Programme } from "@/types/programme";
 
 interface PassageDeLaSetlist {
   programme: Programme;
-  setlists: FSSetlist[];
+  /** `null` : elles n'ont pas pu être lues ; `relire` les redemande (audit, n° 318). */
+  setlists: FSSetlist[] | null;
+  relire: () => void;
   index: number;
   fete: string;
   titreFete: string;
@@ -29,22 +32,24 @@ interface PassageDeLaSetlist {
 /** Le programme et les setlists de l'édition d'une setlist de fête ; `null` tant qu'ils ne sont pas lus. */
 export function usePassageDeLaSetlist(setlist: FSSetlist | null): PassageDeLaSetlist | null {
   const { i18n } = useTranslation();
-  const [lu, setLu] = useState<{ programme: Programme; setlists: FSSetlist[] } | null>(null);
+  const [lu, setLu] = useState<{ programme: Programme; setlists: FSSetlist[] | null } | null>(null);
+  const [essai, setEssai] = useState(0);
   const edition = setlist?.fete?.programme;
   useEffect(() => {
     if (!edition) return;
     let vivant = true;
-    void Promise.all([getProgramme(edition), getSetlistsDeFete(edition)]).then(([programme, setlists]) => {
+    void Promise.all([getProgramme(edition), getSetlistsDeFete(edition, true).catch(() => null)]).then(([programme, setlists]) => {
       if (vivant && programme) setLu({ programme, setlists });
     }).catch(() => {});
     return () => { vivant = false; };
-  }, [edition]);
+  }, [edition, essai]);
   if (!setlist?.fete || !lu || lu.programme.id !== edition) return null;
   const fete = feteDe(lu.programme);
   const annee = anneeDe(lu.programme);
   if (!fete || annee === null) return null;
   return {
     ...lu,
+    relire: () => setEssai((n) => n + 1),
     index: lu.programme.passages.findIndex((p) => p.id === setlist.fete!.passage),
     fete,
     titreFete: libelleEdition(fete, annee, langueCourte(i18n.language)),
@@ -82,11 +87,11 @@ export function CartesFete({ passage }: { passage: PassageDeLaSetlist }) {
   const { t, i18n } = useTranslation();
   const langue = langueCourte(i18n.language);
   const quiDe = (p: Passage) => p.qui.map((q) => libelleQui(q, langue)).join(" · ");
-  const { programme, setlists, index } = passage;
+  const { programme, setlists, index, relire } = passage;
   if (index < 0) return null;
   const courant = programme.passages[index];
   const medias = courant.medias ?? [];
-  const setlistDe = (id: string | undefined) => setlists.find((s) => id && s.fete?.passage === id && true);
+  const setlistDe = (id: string | undefined) => setlists?.find((s) => id && s.fete?.passage === id && true);
   const voisin = (i: number) => {
     const p = programme.passages[i];
     return p ? { p, i, setlist: setlistDe(p.id) } : null;
@@ -128,14 +133,15 @@ export function CartesFete({ passage }: { passage: PassageDeLaSetlist }) {
             </li>
           ))}
         </ol>
-        <nav aria-label={t("setlists.fete.dansLOrdre")} className="mt-2 flex gap-2 md:hidden">
+        {!setlists && <div className="mt-2"><LectureImpossible texte={t("setlists.fete.ordreNonLu")} reessayer={relire} /></div>}
+        {setlists && <nav aria-label={t("setlists.fete.dansLOrdre")} className="mt-2 flex gap-2 md:hidden">
           {[voisin(index - 1), voisin(index + 1)].map((v, k) => {
             if (!v) return <span key={k} className="flex-1" />;
             const texte = k === 0 ? `‹ ${t("setlists.fete.passageVoisin", { i: v.i + 1, qui: quiDe(v.p) })}` : `${t("setlists.fete.passageVoisin", { i: v.i + 1, qui: quiDe(v.p) })} ›`;
             const classe = "flex min-h-11 flex-1 items-center justify-center rounded-full bg-secondary px-3 text-center text-sm font-semibold text-foreground";
             return v.setlist ? <Link key={k} href={`/setlists/${v.setlist.id}`} className={classe}>{texte}</Link> : <span key={k} className={`${classe} opacity-60`}>{texte}</span>;
           })}
-        </nav>
+        </nav>}
       </section>
     </div>
   );
