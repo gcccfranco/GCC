@@ -207,18 +207,45 @@ export async function cyclerEtat(
   return etat;
 }
 
-/** Déplacer une tâche unique (lot U8, C6) : son échéance seule (masque), et sa fois
- *  commencée, nommée par sa date, qui suit sous la nouvelle date. */
-export async function deplacerTache(equipe: string, id: string, vers: string, fois: Fois | null): Promise<void> {
+/** La tâche a été déplacée, terminée ou supprimée depuis qu'on l'a lue : rien n'est écrit. */
+export class TacheChangee extends Error {}
+
+/** Déplacer une tâche unique (lot U8, C6) du jour `de` au jour `vers` : son échéance seule (masque), et sa fois commencée,
+ *  nommée par sa date, qui suit. La tâche et sa fois se relisent, puis tout s'écrit d'un bloc (`documents:commit`) sur cette
+ *  version : une coupure ne laisse pas la moitié du déplacement (audit, n° 27, 116, 117). */
+export async function deplacerTache(equipe: string, id: string, de: string, vers: string): Promise<void> {
   const headers = await authHeader();
-  const res = await fetch(`${FS_BASE}/${tachePath(equipe, id)}?updateMask.fieldPaths=echeance&updateMask.fieldPaths=updatedAt`, {
-    method: "PATCH",
+  const lue = await fetch(`${FS_BASE}/${tachePath(equipe, id)}`, { headers });
+  if (lue.status === 404) throw new TacheChangee();
+  await checkRest(lue);
+  const raw = (await lue.json()) as RawDoc;
+  const tache = fromFsTache(raw, equipe);
+  const fois = await lireFois(equipe, id, de);
+  if (tache.echeance !== de || tache.repetition || fois?.etat === "terminee") throw new TacheChangee();
+  const patch = { echeance: vers, updatedAt: new Date().toISOString() };
+  const res = await fetch(`${FS_BASE}:commit`, {
+    method: "POST",
     headers: { "Content-Type": "application/json", ...headers },
-    body: JSON.stringify({ fields: toFsFields({ echeance: vers, updatedAt: new Date().toISOString() }) }),
+    body: JSON.stringify({
+      writes: [
+        {
+          update: { name: raw.name, fields: toFsFields(patch) },
+          updateMask: { fieldPaths: Object.keys(patch) },
+          currentDocument: raw.updateTime ? { updateTime: raw.updateTime } : { exists: true },
+        },
+        ...(fois ? [
+          { update: { name: `${raw.name}/fois/${vers}`, fields: toFsFields({ ...fois, date: vers, equipe } as unknown as Record<string, unknown>) } },
+          { delete: `${raw.name}/fois/${de}` },
+        ] : []),
+      ],
+    }),
   });
   viderGardesTableau(); // lot LF, docs/spec-lectures-firestore.md
+  if (res.status === 400) {
+    const json = (await res.clone().json().catch(() => ({}))) as { error?: { status?: string } };
+    if (json.error?.status === "FAILED_PRECONDITION") throw new TacheChangee();
+  }
   await checkRest(res);
-  if (fois) await deplacerFois(equipe, id, fois, vers);
 }
 
 /** Une tâche unique change d'échéance : sa fois, nommée par sa date, la suit. */

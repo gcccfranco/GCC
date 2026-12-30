@@ -4505,7 +4505,8 @@
       "confirmer": "Déplacer",
       "ok": "OK",
       "repetee": "Change la répétition dans la tâche",
-      "erreur": "Le déplacement n'a pas été enregistré. Réessaie.",
+      "erreur": "Le déplacement n'est pas confirmé. Réessaie.",
+      "change": "Cette entrée a changé entre-temps ou n'existe plus. Regarde où elle en est avant de la déplacer.",
       "refus": {
         "avantAujourdhui": "Pas avant aujourd'hui",
         "sceneFermee": "La scène n'est pas ouverte ce jour-là",

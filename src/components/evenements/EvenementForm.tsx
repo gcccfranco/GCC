@@ -194,7 +194,8 @@ export function EvenementForm({ initial, pours, creation, inscrits = 0, titreCac
         inscriptionFin: mode === "auto" ? v.inscriptionFin ?? "" : "",
         epingle: reunion ? false : v.epingle,
         sansCompte: !reserve && v.sansCompte,
-        invitesParMembre: invitesParMembre(v),
+        // En modification, un réglage jamais posé reste absent tant qu'on n'y touche pas (audit, n° 97).
+        invitesParMembre: creation ? invitesParMembre(v) : v.invitesParMembre,
         ...(reunion ? sansInscription : {}),
       }, creation && prevenir)
     } catch (err) {

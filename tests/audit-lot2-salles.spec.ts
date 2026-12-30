@@ -153,6 +153,8 @@ test("n° 161 : pendant l'envoi, Échap ne ferme pas la feuille", async ({ page 
   await f.getByRole("button", { name: "Réserver", exact: true }).click();
   await expect.poll(envoi.retenues).toBe(1);
   await page.keyboard.press("Escape");
+  // Le temps d'une fermeture animée : une feuille qui se ferme est encore visible juste après la touche.
+  await page.waitForTimeout(800);
   await expect(f).toBeVisible();
   envoi.lacher();
   await expect(f).toBeHidden();
@@ -161,7 +163,7 @@ test("n° 161 : pendant l'envoi, Échap ne ferme pas la feuille", async ({ page 
 test("n° 162 : bouton relâché hors de la colonne, la souris qui revient ne dessine plus de plage", async ({ page }) => {
   await ouvrir(page, { vue: "grille" });
   const col = page.locator('[data-grille-salles] [data-colonne="grande"]');
-  const case_ = col.locator('[data-case="11:00"]');
+  const case_ = col.locator('[data-case="20:00"]'); // libre : le dimanche, l'emploi du temps fixe tient la journée
   await case_.scrollIntoViewIfNeeded();
   const b = (await case_.boundingBox())!;
   const x = b.x + 3;
@@ -172,5 +174,12 @@ test("n° 162 : bouton relâché hors de la colonne, la souris qui revient ne de
   await page.mouse.move(b.x - 20, y);
   await page.mouse.up();
   await page.mouse.move(x, y + 20, { steps: 3 });
+  await page.waitForTimeout(300);
   await expect(page.locator("[data-plage]")).toHaveCount(0);
+  // Le même chemin, bouton tenu, dessine bien une plage.
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 20, { steps: 3 });
+  await expect(page.locator("[data-plage]")).toHaveCount(1);
+  await page.mouse.up();
 });

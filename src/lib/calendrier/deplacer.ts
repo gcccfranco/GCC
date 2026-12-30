@@ -10,7 +10,7 @@ import { creneauxLibres, joursReservables, saisonDe, type Place } from "@/lib/sc
 import { addDays } from "@/lib/taches/echeances";
 import type { Evenement } from "@/types/evenement";
 import type { Creneau } from "@/types/programme";
-import type { Fois, Tache } from "@/types/tache";
+import type { Tache } from "@/types/tache";
 import type { NotifLang } from "@/types/user";
 
 /** « Pas avant aujourd'hui », « La scène n'est pas ouverte ce jour-là », « Aucun créneau libre ce jour-là » ;
@@ -31,7 +31,8 @@ export type PlanDeplacement =
       /** Tâches liées (lot 14) : nommées, elles ne bougent pas (question 7). */
       tachesLiees: string[];
     }
-  | { type: "tache"; tache: Tache; de: string; vers: string; /** Sa fois commencée, qui suit. */ fois: Fois | null }
+  /** Sa fois commencée suit : relue et écrite avec elle (`deplacerTache`). */
+  | { type: "tache"; tache: Tache; de: string; vers: string }
   | { type: "creneau"; programmeId: string; creneau: Creneau; places: Place[]; /** La même heure, si elle est libre. */ parDefaut: Place | null };
 
 const utc = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
@@ -56,7 +57,7 @@ export function champsDecales(e: Evenement, n: number): ChampsDecales {
 }
 
 /** L'id de la source dans la clé `${source}:${id}:${date}`. */
-const idDe = (e: EntreeCalendrier) => e.cle.slice(e.cle.indexOf(":") + 1, e.cle.lastIndexOf(":"));
+export const idDe = (e: EntreeCalendrier) => e.cle.slice(e.cle.indexOf(":") + 1, e.cle.lastIndexOf(":"));
 
 /** Une vraie date « AAAA-MM-JJ » : le champ date de Chrome laisse taper une année à cinq chiffres. */
 const dateValide = (iso: string) => /^\d{4}-\d{2}-\d{2}$/.test(iso) && !Number.isNaN(Date.parse(iso));
@@ -73,6 +74,8 @@ export function planDeplacement(
   vers: string,
   donnees: Pick<DonneesCalendrier, "evenements" | "taches" | "scene">,
   horloge: { today: string; maintenant: string },
+  /** Ce qui occupe déjà la Grande salle le jour visé (Salles, évènements, emploi fixe), quand c'est lu. */
+  autres: readonly { debut: string; fin: string }[] = [],
 ): PlanDeplacement | null {
   if (vers === entree.date || !dateValide(vers)) return null;
   if (vers < horloge.today) return { type: "refus", refus: "avantAujourdhui" };
@@ -100,7 +103,7 @@ export function planDeplacement(
     case "taches": {
       const t = donnees.taches.find((x) => x.tache.id === id);
       if (!t) return null;
-      return { type: "tache", tache: t.tache, de: entree.date, vers, fois: t.fois.find((f) => f.date === entree.date) ?? null };
+      return { type: "tache", tache: t.tache, de: entree.date, vers };
     }
     case "scene": {
       // L'édition qui porte le créneau : il reste dans sa fête, sa grille et son programme.
@@ -109,7 +112,7 @@ export function planDeplacement(
       if (!scene || !creneau) return null;
       const saison = saisonDe(scene.programme);
       if (!joursReservables(saison, scene.programme.jourJ).includes(vers)) return { type: "refus", refus: "sceneFermee" };
-      const places = creneauxLibres(saison, scene.programme.jourJ, scene.creneaux, { sauf: creneau.id, ...horloge }).filter(
+      const places = creneauxLibres(saison, scene.programme.jourJ, scene.creneaux, { sauf: creneau.id, ...horloge, autresDu: (jour) => (jour === vers ? autres : []) }).filter(
         (p) => p.jour === vers,
       );
       if (places.length === 0) return { type: "refus", refus: "aucunCreneau" };

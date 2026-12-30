@@ -9,7 +9,7 @@ import { cleDeplacement, cleVeille, deplacementsAPrevenir, destinatairesDeplacem
 import { notificationsDuMatin } from "../src/lib/reunions/rappels";
 import type { Evenement } from "../src/types/evenement";
 import type { Creneau, Programme } from "../src/types/programme";
-import type { Fois, Tache } from "../src/types/tache";
+import type { Tache } from "../src/types/tache";
 import { creneauxEnReservations } from "./helpers/creneauxScene";
 
 // Lot U8, tranches C6 et C7 (docs/spec-calendrier.md, Q5 à Q8) : déplacer une entrée,
@@ -141,13 +141,10 @@ test.describe("déplacer (pur)", () => {
     expect(planDeplacement(entree("taches", "noel", "2026-10-15"), "2026-09-30", d, horloge)).toEqual({ type: "refus", refus: "avantAujourdhui" });
   });
 
-  test("tâche unique : de l'échéance au jour visé, sa fois en cours suit", () => {
-    const enCours: Fois = { date: "2026-10-15", parUid: "u-moi", parNom: "Alix P.", le: MAINTENANT, etat: "encours", debutLe: MAINTENANT };
+  test("tâche unique : de l'échéance au jour visé", () => {
     const t = tache({ id: "noel", titre: "Chants de Noël" });
     expect(planDeplacement(entree("taches", "noel", "2026-10-15"), "2026-10-14", donnees({ taches: [{ tache: t, fois: [] }] }), horloge))
-      .toMatchObject({ type: "tache", de: "2026-10-15", vers: "2026-10-14", fois: null });
-    expect(planDeplacement(entree("taches", "noel", "2026-10-15"), "2026-10-14", donnees({ taches: [{ tache: t, fois: [enCours] }] }), horloge))
-      .toMatchObject({ type: "tache", fois: enCours });
+      .toMatchObject({ type: "tache", de: "2026-10-15", vers: "2026-10-14" });
   });
 
   test("évènement : « Prévenir les inscrits (4) », ses tâches liées nommées ; sans inscrits ou inscription externe, pas de case", () => {

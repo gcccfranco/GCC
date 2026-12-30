@@ -77,7 +77,7 @@ export async function chargerCalendrier(
     lireScene(today).catch(sinon([], "scene")),
     // Lecteur de U3 : une lecture en échec donne null (rien, jamais « Libre »).
     lirePetitDej().catch(sinon(null, "petitDej")),
-    pourLeWidget ? [] : getSetlists().catch(sinon([], "setlists")),
+    pourLeWidget ? [] : getSetlists(true).catch(sinon([], "setlists")),
     // « Cases vides » : les plannings du widget 4 de U6 (qu'on remplit, sinon qu'on publie ; le Culte
     // pour un admin). Illisibles : aucune case vide annoncée.
     pourLeWidget ? undefined : lireGrilles(planningsCasesVides({}, user, profile)).catch(() => undefined),

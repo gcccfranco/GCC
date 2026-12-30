@@ -62,6 +62,8 @@ export function TacheForm({ open, enLigne, equipe, equipes, evenement, echeance,
 }) {
   useStandaloneScrollLock(open && !enLigne);
   const { t } = useTranslation();
+  // Pendant l'envoi, la feuille ne se ferme pas : un échec s'y lit, et sa réponse ne ferme pas la suivante (audit, n° 118).
+  const [envoi, setEnvoi] = useState(false);
   if (enLigne) {
     return open ? (
       <div className="carte-groupe max-w-[720px] rounded-2xl pt-5">
@@ -70,20 +72,20 @@ export function TacheForm({ open, enLigne, equipe, equipes, evenement, echeance,
     ) : null;
   }
   return (
-    <Drawer open={open} onOpenChange={(o) => !o && onClose()}>
+    <Drawer open={open} onOpenChange={(o) => !o && !envoi && onClose()}>
       <DrawerContent className="max-h-[92vh] md:max-w-lg md:mx-auto" aria-describedby={undefined}>
         <DrawerHeader className="pb-1">
           <DrawerTitle>{initial ? t("taches.modifier") : t("taches.nouvelle")}</DrawerTitle>
         </DrawerHeader>
         {open && (
-          <Champs equipe={equipe} equipes={equipes} evenement={evenement} echeance={echeance} initial={initial} membres={membres} onSubmit={onSubmit} onDelete={onDelete} onClose={onClose} />
+          <Champs equipe={equipe} equipes={equipes} evenement={evenement} echeance={echeance} initial={initial} membres={membres} onEnvoi={setEnvoi} onSubmit={onSubmit} onDelete={onDelete} onClose={onClose} />
         )}
       </DrawerContent>
     </Drawer>
   );
 }
 
-function Champs({ enLigne, equipe: equipeDepart, equipes, evenement, echeance, initial, membres, onSubmit, onDelete, onClose }: Omit<Parameters<typeof TacheForm>[0], "open">) {
+function Champs({ enLigne, equipe: equipeDepart, equipes, evenement, echeance, initial, membres, onEnvoi, onSubmit, onDelete, onClose }: Omit<Parameters<typeof TacheForm>[0], "open"> & { onEnvoi?: (envoi: boolean) => void }) {
   const { t } = useTranslation();
   const titreId = useId();
   const confirmer = useConfirmer();
@@ -118,23 +120,29 @@ function Champs({ enLigne, equipe: equipeDepart, equipes, evenement, echeance, i
     if (!v.titre.trim()) return setError(t("taches.titreRequis"));
     if (!v.echeance) return setError(t("taches.echeanceRequise"));
     setBusy(true);
+    onEnvoi?.(true);
     setError("");
     try {
       await onSubmit({ ...v, titre: v.titre.trim(), lien: v.lien.trim(), note: v.note.trim() }, equipe);
     } catch {
       setError(t("taches.erreur"));
       setBusy(false); // après un succès, le formulaire se ferme ou la page change : un second toucher ferait un doublon
+    } finally {
+      onEnvoi?.(false);
     }
   }
 
   async function remove() {
     if (!onDelete || !(await confirmer({ titre: t("taches.confirmerSuppression"), action: t("common.buttons.delete"), destructif: true }))) return;
     setBusy(true);
+    onEnvoi?.(true);
     try {
       await onDelete();
     } catch {
       setError(t("taches.erreur"));
       setBusy(false);
+    } finally {
+      onEnvoi?.(false);
     }
   }
 
@@ -250,13 +258,13 @@ function Champs({ enLigne, equipe: equipeDepart, equipes, evenement, echeance, i
       {enLigne ? (
         // Formulaires (R13) : en bas de la carte, à droite, « Annuler » (texte, 44 px) puis le bouton plein.
         <div className="flex justify-end gap-2 border-t border-border/70 pt-4">
-          <Button type="button" variant="ghost" className="h-11 text-foreground" onClick={onClose}>{t("taches.annuler")}</Button>
+          <Button type="button" variant="ghost" className="h-11 text-foreground" disabled={busy} onClick={onClose}>{t("taches.annuler")}</Button>
           <Button type="submit" className="h-11 rounded-full" disabled={busy}>{initial ? t("taches.enregistrer") : t("taches.creer")}</Button>
         </div>
       ) : (
       <div className="flex flex-col gap-2 pt-1">
         <Button type="submit" className="h-[50px] w-full" disabled={busy}>{initial ? t("taches.enregistrer") : t("taches.creer")}</Button>
-        <Button type="button" variant="ghost" className="h-11 w-full" onClick={onClose}>{t("taches.annuler")}</Button>
+        <Button type="button" variant="ghost" className="h-11 w-full" disabled={busy} onClick={onClose}>{t("taches.annuler")}</Button>
         {onDelete && (
           <Button type="button" variant="ghost" className="h-11 w-full text-destructive" disabled={busy} onClick={remove}>
             {t("taches.supprimer")}

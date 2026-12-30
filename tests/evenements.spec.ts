@@ -489,7 +489,7 @@ test("organisateur : liste des inscrits avec invités, retrait, fermeture des in
     sent = route.request().postDataJSON();
     return route.fulfill({ json: { ok: true, inscrits: 2 } });
   });
-  await page.getByRole("button", { name: "Voir les inscrits (2)" }).click();
+  await page.getByRole("button", { name: "Voir les inscrits (3)" }).click();
   const liste = page.getByRole("list", { name: "Inscrits" });
   await expect(liste.getByRole("listitem")).toHaveCount(2);
   await expect(liste).toContainText("Jo L.");
@@ -513,7 +513,7 @@ test("membre connecté : voit qui est inscrit, avec les invités, sans pouvoir r
   });
   await expect(page.getByRole("heading", { name: "Foot au parc" })).toBeVisible();
   await expect(page.getByText("4 déjà inscrits")).toBeVisible();
-  await page.getByRole("button", { name: "Voir les inscrits (2)" }).click();
+  await page.getByRole("button", { name: "Voir les inscrits (3)" }).click();
   const liste = page.getByRole("list", { name: "Inscrits" });
   await expect(liste.getByRole("listitem")).toHaveCount(2);
   await expect(liste).toContainText("Jo L.");
@@ -1050,9 +1050,8 @@ test("lot 11 formulaire : le lien est écrit, le mode et les dates disparaissent
   await expect(page.getByLabel("Places")).toBeDisabled();
   await expect(page.getByLabel("Invités par membre")).toBeDisabled();
   await page.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(page.getByRole("heading", { name: "Cours de théologie" })).toBeVisible();
-  const write = db.writes.find((w) => w.method === "PATCH" && w.path === "evenements/theologie");
-  expect(write?.data.lienExterne).toBe(FORMULAIRE);
+  // Le titre est déjà celui de la page « Modifier » : on attend l'écriture elle-même.
+  await expect.poll(() => db.writes.find((w) => w.method === "PATCH" && w.path === "evenements/theologie")?.data.lienExterne).toBe(FORMULAIRE);
 });
 
 test("lot 11 formulaire : une adresse sans http(s) est refusée, comme les liens", async ({ page }) => {

@@ -9,24 +9,32 @@
 // Salles (chantier AR, T4b, SA8 et SA12) : à « Déplacer », un évènement ou une réunion qui porte une salle relit les
 // occupations du jour visé (mêmes heures, même salle) ; prise, le dépôt est refusé en une phrase qui nomme l'occupant,
 // sans « Décaler » ni autre salle (le déplacement ne change que la date) : décision déléguée (session T4b, 16/11).
+// Audit, lot 2 (n° 26, 27, 115 à 117) : le calendrier a pu être lu il y a longtemps. L'évènement se relit à l'ouverture
+// (la case et son nombre) puis avant d'écrire ; un créneau, les occupations de la Grande salle du jour visé ; une tâche et
+// sa fois, dans `deplacerTache`. Ce qui a changé de jour ou disparu n'est pas déplacé : on le dit, le calendrier se relit.
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { verifierSalle } from "@/components/salles/ChampSalle";
 import { canSeeEvenement } from "@/lib/access";
 import { useAuth } from "@/lib/firebase/auth";
 import { useProfile } from "@/lib/firebase/users";
-import { nomOccupant } from "@/lib/salles/occupations";
-import { estSalleId, langueSalle, nomSalle } from "@/lib/salles/salles";
+import { nomOccupant, occupationsDe, occupationsDu, type Occupation } from "@/lib/salles/occupations";
+import { estSalleId, langueSalle, nomSalle, type SalleId } from "@/lib/salles/salles";
 import { useTranslation } from "react-i18next";
 import type { DonneesCalendrier, EntreeCalendrier } from "@/lib/calendrier/entrees";
-import { planDeplacement, questionDeplacement, type PlanDeplacement } from "@/lib/calendrier/deplacer";
+import { idDe, planDeplacement, questionDeplacement, type PlanDeplacement } from "@/lib/calendrier/deplacer";
 import { titreJour } from "@/lib/calendrier/grille";
 import { dernierJourDuSheet } from "@/lib/evenements/bascule";
-import { updateEvenement } from "@/lib/firebase/evenements";
+import { deplacerEvenement, EvenementChange, getEvenement } from "@/lib/firebase/evenements";
 import { updateCreneau } from "@/lib/firebase/programmes";
-import { deplacerTache } from "@/lib/firebase/taches";
+import { listReservations } from "@/lib/firebase/reservations";
+import { deplacerTache, TacheChangee } from "@/lib/firebase/taches";
+import { relireJour } from "@/lib/salles/charger";
+import { autreQuiCroise, chevauchement } from "@/lib/salles/conflit";
+import { signalerConflit } from "@/lib/salles/signalerConflit";
 import { heureLocale, type Place } from "@/lib/scene/saison";
 import { cn } from "@/lib/utils";
+import type { Evenement } from "@/types/evenement";
 import type { NotifLang } from "@/types/user";
 import {
   AlertDialog,
@@ -45,24 +53,10 @@ const BOUTON =
 
 const minuscule = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
-async function ecrire(plan: PlanDeplacement, choix: { prevenir: boolean; place: Place | null }, uid: string) {
-  switch (plan.type) {
-    case "tache":
-      return deplacerTache(plan.tache.equipe, plan.tache.id, plan.vers, plan.fois);
-    case "evenement": {
-      // Case cochée : `deplacement` pour le rappel du matin (C7) ; sinon vidé, pour
-      // qu'un déplacement précédent ne soit pas annoncé à la place de celui-ci.
-      const deplacement =
-        plan.prevenir && choix.prevenir
-          ? { de: plan.evenement.date, vers: plan.champs.date, le: new Date().toISOString(), parUid: uid }
-          : null;
-      return updateEvenement(plan.evenement.id, { ...plan.champs, deplacement });
-    }
-    case "creneau":
-      if (!choix.place) return;
-      return updateCreneau(plan.programmeId, plan.creneau.id, { dimanche: choix.place.jour, debut: choix.place.debut, fin: choix.place.fin });
-  }
-}
+/** L'entrée a changé de jour ou n'existe plus : rien n'est écrit. */
+class EntreeChangee extends Error {}
+/** Les salles n'ont pas pu être relues : rien n'est écrit, « Déplacer » peut se redonner. */
+class SallesIllisibles extends Error {}
 
 export function DialogueDeplacer({
   demande,
@@ -86,10 +80,16 @@ export function DialogueDeplacer({
   const avecChamp = demande.vers === null;
   const [date, setDate] = useState("");
   const vers = demande.vers ?? date;
-  const plan = useMemo(
-    () => (vers ? planDeplacement(entree, vers, donnees, { today: aujourdhui, maintenant: heureLocale() }) : null),
-    [entree, vers, donnees, aujourdhui],
-  );
+  const connu = entree.source === "evenements" || entree.source === "reunions" ? donnees.evenements.find((e) => e.id === idDe(entree)) : undefined;
+  // L'évènement tel qu'il est maintenant, relu à l'ouverture.
+  const [frais, setFrais] = useState<Evenement | null>(null);
+  const [change, setChange] = useState(false);
+  // Un créneau : ce qui occupe la Grande salle le jour visé, pour ne proposer que des places vraiment libres.
+  const [occupees, setOccupees] = useState<{ jour: string; liste: Occupation[] } | null>(null);
+  const planDe = (e: Evenement | null) =>
+    planDeplacement(entree, vers, e ? { ...donnees, evenements: [e] } : donnees, { today: aujourdhui, maintenant: heureLocale() },
+      occupees?.jour === vers ? occupees.liste : []);
+  const plan = vers ? planDe(frais) : null;
   const [prevenir, setPrevenir] = useState(true);
   // Le créneau choisi : celui de la personne, sinon la même heure si elle est libre.
   const [placeChoisie, setPlace] = useState<Place | null>(null);
@@ -98,50 +98,124 @@ export function DialogueDeplacer({
   const [erreur, setErreur] = useState(false);
   const { user } = useAuth();
   const { profile } = useProfile();
-  // Le refus de la salle (SA8), pour le jour où il a été vu : une autre date l'efface.
-  const [sallePrise, setSallePrise] = useState<{ vers: string; phrase: string } | null>(null);
-  const refusSalle = sallePrise && sallePrise.vers === vers ? sallePrise.phrase : null;
+  // Le refus de la salle (SA8), pour le jour (et le créneau) où il a été vu : un autre choix l'efface.
+  const [sallePrise, setSallePrise] = useState<{ vers: string; phrase: string; encore?: boolean } | null>(null);
+  const cleSalle = `${vers}|${place?.debut ?? ""}`;
+  const refusSalle = sallePrise && sallePrise.vers === cleSalle ? sallePrise.phrase : null;
 
   const refus = plan?.type === "refus" ? t(`calendrier.deplacer.refus.${plan.refus}`, { jour: dernierJourDuSheet() }) : null;
   const question = vers && vers !== entree.date ? questionDeplacement(entree.titre, entree.date, vers, lang) : null;
   const titre = avecChamp ? t("calendrier.deplacer.titre", { titre: entree.titre }) : (refus ?? question ?? "");
-  const pret = !!plan && plan.type !== "refus" && (plan.type !== "creneau" || !!place) && !refusSalle;
+  const pret = !!plan && plan.type !== "refus" && (plan.type !== "creneau" || !!place) && (!refusSalle || sallePrise?.encore) && !change;
+
+  const connuId = connu?.id;
+  const connuDate = connu?.date;
+  useEffect(() => {
+    if (!connuId) return;
+    let vivant = true;
+    // Une relecture ratée ici ne bloque rien : « Déplacer » relit encore.
+    getEvenement(connuId).then((e) => {
+      if (!vivant) return;
+      if (e && e.date === connuDate) setFrais(e);
+      else setChange(true);
+    }).catch(() => {});
+    return () => { vivant = false; };
+  }, [connuId, connuDate]);
+
+  const voir = (x: Evenement) => canSeeEvenement(user, profile, x);
+  const deScene = entree.source === "scene";
+  useEffect(() => {
+    if (!deScene || !vers || vers < aujourdhui) return;
+    let vivant = true;
+    relireJour(vers, aujourdhui, () => true).then((lu) => {
+      // Les créneaux de fête sont déjà ceux du plan (le créneau déplacé s'en exclut lui-même).
+      if (vivant) setOccupees({ jour: vers, liste: occupationsDe(occupationsDu(vers, lu), "grande").filter((o) => o.source !== "scene") });
+    }).catch(() => {});
+    return () => { vivant = false; };
+  }, [deScene, vers, aujourdhui]);
+
+  const phraseSallePrise = (salle: SalleId, o: Occupation) =>
+    t("salles.refus", { salle: nomSalle(salle, langueSalle(lang)), qui: nomOccupant(o, lang === "zh-CN" ? "zh" : "fr"), debut: o.debut, fin: o.fin === "24:00" ? "23:59" : o.fin });
+  /** La vérification de la salle : la phrase du refus, ou `null`. Une lecture ratée lève, rien ne s'écrit sans elle. */
+  const salleRefusee = async (verifier: () => Promise<{ salle: SalleId; bloque: Occupation } | null>) => {
+    try {
+      const r = await verifier();
+      return r ? phraseSallePrise(r.salle, r.bloque) : null;
+    } catch (e) {
+      throw e instanceof EntreeChangee ? e : new SallesIllisibles();
+    }
+  };
+
+  /** `null` : déplacé ; sinon le refus à montrer. */
+  async function deplacerLEvenement(id: string): Promise<string | null> {
+    const e = await getEvenement(id);
+    if (!e || e.date !== connuDate) throw new EntreeChangee();
+    setFrais(e);
+    const p = planDe(e);
+    // Refusé avec l'évènement relu (son public, ses dates) : la phrase s'affiche d'elle-même.
+    if (p?.type !== "evenement") return "";
+    if (estSalleId(e.salle) && e.heure && e.heureFin) {
+      const refusee = await salleRefusee(() => verifierSalle({ ...e, date: p.champs.date }, e.id, aujourdhui, voir));
+      if (refusee) return refusee;
+    }
+    await deplacerEvenement(id, e, (lu) => {
+      const maintenant = planDe(lu);
+      if (maintenant?.type !== "evenement") throw new EntreeChangee();
+      // Case cochée : `deplacement` pour le rappel du matin (C7) ; sinon vidé, pour
+      // qu'un déplacement précédent ne soit pas annoncé à la place de celui-ci.
+      const deplacement = maintenant.prevenir && prevenir
+        ? { de: lu.date, vers: maintenant.champs.date, le: new Date().toISOString(), parUid: uid }
+        : null;
+      return { ...maintenant.champs, deplacement };
+    });
+    return null;
+  }
+
+  async function deplacerLeCreneau(p: Extract<PlanDeplacement, { type: "creneau" }>, choisie: Place): Promise<string | null> {
+    const { id, dimanche, debut, fin } = p.creneau;
+    const refusee = await salleRefusee(async () => {
+      const [avant, apres] = await Promise.all([listReservations(dimanche, dimanche), relireJour(choisie.jour, aujourdhui, voir)]);
+      if (!avant.some((r) => r.id === id && r.debut === debut && r.fin === fin)) throw new EntreeChangee();
+      const bloque = chevauchement(occupationsDu(choisie.jour, apres), "grande", choisie, id);
+      return bloque && { salle: "grande", bloque };
+    });
+    if (refusee) return refusee;
+    // Les places proposées sont dans les plages de la saison : ce n'est plus « un autre moment » (`libre` retiré).
+    await updateCreneau(p.programmeId, id, { dimanche: choisie.jour, debut: choisie.debut, fin: choisie.fin, libre: undefined });
+    // SA9 : une réservation enregistrée au même moment se signale. Le déplacement est fait, un échec ici n'en est pas un.
+    try {
+      const lues = await listReservations(choisie.jour, choisie.jour);
+      const moi = lues.find((r) => r.id === id);
+      const autre = moi && autreQuiCroise(moi, lues);
+      if (autre) void signalerConflit([moi.id, autre.id]);
+    } catch {}
+    return null;
+  }
 
   async function confirmer() {
     if (!plan || !pret) return;
     setEnCours(true);
     setErreur(false);
     try {
-      if (plan.type === "evenement" && estSalleId(plan.evenement.salle) && plan.evenement.heure && plan.evenement.heureFin) {
-        const e = plan.evenement;
-        let phrase: string | null = null;
-        try {
-          const r = await verifierSalle({ ...e, date: plan.champs.date }, e.id, aujourdhui, (x) => canSeeEvenement(user, profile, x));
-          if (r) {
-            phrase = t("salles.refus", {
-              salle: nomSalle(r.salle, langueSalle(lang)), qui: nomOccupant(r.bloque, lang === "zh-CN" ? "zh" : "fr"),
-              debut: r.bloque.debut, fin: r.bloque.fin === "24:00" ? "23:59" : r.bloque.fin,
-            });
-          }
-        } catch {
-          phrase = t("salles.formulaire.echec");
-        }
-        if (phrase) {
-          setSallePrise({ vers: plan.champs.date, phrase });
-          setEnCours(false);
-          return;
-        }
-      }
-      await ecrire(plan, { prevenir, place }, uid);
-      onDeplace();
-    } catch {
-      setErreur(true);
-      setEnCours(false);
+      let refusee: string | null = null;
+      if (plan.type === "tache") await deplacerTache(plan.tache.equipe, plan.tache.id, plan.de, plan.vers);
+      else if (plan.type === "evenement") refusee = await deplacerLEvenement(plan.evenement.id);
+      else if (place) refusee = await deplacerLeCreneau(plan, place);
+      if (refusee === null) return onDeplace();
+      setSallePrise({ vers: cleSalle, phrase: refusee });
+    } catch (e) {
+      if (e instanceof EntreeChangee || e instanceof EvenementChange || e instanceof TacheChangee) setChange(true);
+      else if (e instanceof SallesIllisibles) setSallePrise({ vers: cleSalle, phrase: t("salles.formulaire.echec"), encore: true });
+      else setErreur(true);
     }
+    setEnCours(false);
   }
 
+  // Après une erreur ou un changement, l'écran montre peut-être un ancien jour : le calendrier se relit à la fermeture.
+  const fermer = erreur || change ? onDeplace : onFermer;
+
   return (
-    <AlertDialog open onOpenChange={(o) => !o && !enCours && onFermer()}>
+    <AlertDialog open onOpenChange={(o) => !o && !enCours && fermer()}>
       <AlertDialogContent className="max-w-md gap-5 rounded-3xl max-sm:w-[calc(100%-32px)] max-sm:rounded-3xl">
         <AlertDialogHeader className="text-left sm:text-left">
           <AlertDialogTitle className="text-lg leading-snug">{titre}</AlertDialogTitle>
@@ -217,17 +291,18 @@ export function DialogueDeplacer({
               )}
               {refusSalle && <p role="alert" data-refus-salle className="font-semibold text-destructive">{refusSalle}</p>}
               {erreur && <p role="alert" className="font-semibold text-destructive">{t("calendrier.deplacer.erreur")}</p>}
+              {change && <p role="alert" className="font-semibold text-destructive">{t("calendrier.deplacer.change")}</p>}
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="gap-2 sm:space-x-0">
-          {refus && !avecChamp ? (
-            <button type="button" onClick={onFermer} className={cn(BOUTON, "bg-foreground text-background")}>
+          {change || (refus && !avecChamp) ? (
+            <button type="button" onClick={fermer} className={cn(BOUTON, "bg-foreground text-background")}>
               {t("calendrier.deplacer.ok")}
             </button>
           ) : (
             <>
-              <button type="button" onClick={onFermer} disabled={enCours} className={cn(BOUTON, "bg-secondary text-foreground")}>
+              <button type="button" onClick={fermer} disabled={enCours} className={cn(BOUTON, "bg-secondary text-foreground")}>
                 {t("calendrier.deplacer.annuler")}
               </button>
               {(!avecChamp || (plan && plan.type !== "refus")) && (

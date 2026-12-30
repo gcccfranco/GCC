@@ -21,8 +21,24 @@ seulement. Rien vers `main`. Les numéros sont ceux de la liste de l'audit (comm
   passage changé le fait. Raison : un changement de date ne retire aucun passage.
 - **30/12, n° 52** : l'échec du suivi des setlists a son propre message et son « Réessayer », qui ne réécrit pas la fête.
 - **30/12, n° 50** : une même erreur reste sous le réglage qui l'a causée, même quand un autre réglage est touché ensuite.
+- **30/12, n° 48** : la liste des enregistrements d'un passage ne s'envoie plus entière, mais une opération (ajouter,
+  modifier, retirer). Une page restée ouverte sur l'ancienne version reçoit « recharge la page » au lieu d'écrire.
+- **30/12, n° 5 et 74** : avant de se dire libre, un jour hors de la fenêtre lue se lit en entier (réservations,
+  évènements, fêtes) ; une seule de ces lectures ratée, et rien ne s'enregistre. Le planning garde ses données de secours.
+- **30/12, n° 95 et 198** : passer par « Info » masque la date, la salle et les inscriptions sans les perdre ; elles ne
+  s'écrivent pas tant que la catégorie est « Info ».
+- **30/12, n° 97** : seuls les champs changés s'écrivent. Si la date, l'heure ou la salle changent, le moment lu à
+  l'ouverture doit être encore en base ; sinon rien ne s'écrit et le formulaire le dit.
+- **30/12, n° 26** : une place prise se refuse avec le nom de l'occupant, comme dans Salles ; la personne choisit une autre
+  place. À l'ouverture, les places proposées tiennent compte de Salles, des évènements et de l'emploi fixe du jour visé.
+- **30/12, n° 27, 115 et 116** : un évènement se relit à l'ouverture de la confirmation et avant d'écrire ; une tâche et
+  son état, avant d'écrire. Déplacé, terminé ou supprimé par un autre : on le dit, le calendrier se relit à la fermeture.
 
 ## Avancement
 
 - **30/12/2026, fêtes et scène** : n° 2, 3, 47, 49, 50, 51, 52, 53, 136, 138, 139, 140, 141 corrigés
   (`tests/audit-lot2-fetes.spec.ts`, rouge sur l'ancien code, vert sur téléphone et tablette).
+- **30/12/2026, fêtes, suite** : n° 48 et 137 corrigés (même fichier, et `tests/chants-fetes-serveur.spec.ts`).
+- **30/12/2026, salles** : n° 5, 73, 74, 75, 159, 160, 161, 162 corrigés (`tests/audit-lot2-salles.spec.ts`).
+- **30/12/2026, évènements** : n° 95, 96, 97, 98, 198, 199, 200 corrigés (`tests/audit-lot2-evenements.spec.ts`).
+- **30/12/2026, calendrier** : n° 26, 27, 28, 115, 116, 117, 118, 119 corrigés (`tests/audit-lot2-calendrier.spec.ts`).

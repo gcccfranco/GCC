@@ -229,6 +229,8 @@ export type FakeDb = {
   list(collection: string): string[];
   /** Ajoute ou remplace un document en cours de test (simule une écriture d'un autre membre). */
   set(path: string, data: Record<string, unknown>): void;
+  /** Retire un document en cours de test (supprimé par un autre membre). */
+  supprimer(path: string): void;
 };
 
 /** État d'une base simulée : partagé quand deux sessions (deux contextes) écrivent dans la même
@@ -379,6 +381,27 @@ export async function fakeFirestore(
       };
       return json(route, paths.map((p) => ({ document: docSelect(p) })));
     }
+    // `documents:commit` : toutes les écritures ou aucune (les compteurs d'usage, à `updateTransforms`, n'en sont pas).
+    if (tail === ":commit" && !(request.postData() ?? "").includes("updateTransforms")) {
+      type Ecriture = { update?: { name: string; fields: FsFields }; delete?: string; updateMask?: { fieldPaths: string[] }; currentDocument?: { updateTime?: string } };
+      const ecrits = (request.postDataJSON() as { writes: Ecriture[] }).writes.map((w) => ({ ...w, path: (w.update?.name ?? w.delete!).split("/documents/")[1] }));
+      if (ecrits.some((w) => w.currentDocument?.updateTime && w.currentDocument.updateTime !== versions.get(w.path))) {
+        return json(route, { error: { code: 400, message: "the stored version does not match the required base version", status: "FAILED_PRECONDITION" } }, 400);
+      }
+      for (const w of ecrits) {
+        if (!w.update) {
+          writes.push({ method: "DELETE", path: w.path, data: {} });
+          store.delete(w.path);
+          versions.delete(w.path);
+          continue;
+        }
+        const gardes = w.updateMask ? Object.fromEntries(Object.entries(store.get(w.path) ?? {}).filter(([k]) => !w.updateMask!.fieldPaths.includes(k))) : {};
+        store.set(w.path, { ...gardes, ...w.update.fields });
+        nouvelleVersion(etat, w.path);
+        writes.push({ method: "PATCH", path: w.path, data: jsFields(w.update.fields) });
+      }
+      return json(route, { writeResults: ecrits.map(() => ({})) });
+    }
     if (method === "GET") {
       if (store.has(tail)) {
         const d = docJson(tail) as { fields?: Record<string, unknown> };
@@ -443,6 +466,7 @@ export async function fakeFirestore(
     doc: (path) => (store.has(path) ? jsFields(store.get(path)!) : undefined),
     list: (collection) => children(collection),
     set: (path, data) => { store.set(path, fsDoc(path, data).fields); nouvelleVersion(etat, path); },
+    supprimer: (path) => { store.delete(path); versions.delete(path); },
   };
   etats.set(db, etat);
   return db;

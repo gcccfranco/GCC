@@ -246,7 +246,8 @@ export function CalendrierClient() {
   // Sur téléphone, le jour touché s'affiche sous le Mois à points, sans feuille (question 3).
   const choisir = (date: string, cle: string | null = null) => {
     setLigneOuverte(cle);
-    if (voletFlottant) setVoletOuvert(date !== choisi || !voletOuvert);
+    // Une autre entrée du même jour garde le volet ouvert (audit, n° 119) ; le même jour, ou la même entrée, le ferme.
+    if (voletFlottant) setVoletOuvert(date !== choisi || (cle !== null && cle !== ligneOuverte) || !voletOuvert);
     setChoisi(date);
     if (!aDroite && !telephone) setFeuille(true);
   };

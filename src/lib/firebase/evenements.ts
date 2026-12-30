@@ -230,6 +230,8 @@ async function ecrireEvenement(id: string, data: Partial<Omit<Evenement, "id" | 
   return true;
 }
 
+type Champs = Partial<Omit<Evenement, "id" | "inscrits">>;
+
 /** Le moment et la salle d'un évènement : ce qui se vérifie ensemble avant de s'écrire. */
 export type MomentEvenement = Pick<Evenement, "date" | "heure" | "heureFin" | "dateFin" | "salle">;
 const memeMoment = (a: MomentEvenement, b: MomentEvenement) =>
@@ -241,15 +243,21 @@ export class EvenementChange extends Error {
 }
 
 /** Écrit un nouveau moment seulement si celui qu'on a lu (`attendu`) est encore en base : le document se relit, puis
- *  s'écrit sur cette version. Une inscription arrivée entre les deux ne compte pas : on relit et on recommence. */
-export async function deplacerEvenement(id: string, attendu: MomentEvenement, data: Partial<Omit<Evenement, "id" | "inscrits">>): Promise<void> {
+ *  s'écrit sur cette version. Une inscription arrivée entre les deux ne compte pas : on relit et on recommence. `data` : les
+ *  champs, ou leur calcul sur l'évènement tel qu'il est au moment d'écrire. */
+export async function deplacerEvenement(
+  id: string,
+  attendu: MomentEvenement,
+  data: Champs | ((e: Evenement) => Champs),
+): Promise<void> {
   for (let essai = 0; ; essai++) {
     const res = await fetch(`${FS_BASE}/evenements/${id}`, { headers: await authHeader() });
     if (res.status === 404) throw new EvenementChange();
     await checkRest(res);
-    const raw = (await res.json()) as RawDoc & { updateTime?: string };
-    if (!memeMoment(fromFsEvenement(raw), attendu)) throw new EvenementChange();
-    if (await ecrireEvenement(id, data, raw.updateTime)) return;
+    const raw = (await res.json()) as RawDoc;
+    const e = fromFsEvenement(raw);
+    if (!memeMoment(e, attendu)) throw new EvenementChange();
+    if (await ecrireEvenement(id, typeof data === "function" ? data(e) : data, raw.updateTime)) return;
     if (essai >= 2) throw new EvenementChange();
   }
 }

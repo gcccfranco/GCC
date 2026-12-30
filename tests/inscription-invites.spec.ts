@@ -384,7 +384,9 @@ test("BA4 : le formulaire règle « Invités par membre » à la place de la cas
   await menu.selectOption("0");
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect.poll(() => db.writes.find((w) => w.method === "PATCH" && w.path === "evenements/repas")?.data)
-    .toMatchObject({ invitesParMembre: 0, sansCompte: true });
+    .toMatchObject({ invitesParMembre: 0 });
+  // Seul ce qui a changé s'écrit (audit, n° 97) : « sans compte » reste tel qu'il était.
+  expect(db.doc("evenements/repas")).toMatchObject({ invitesParMembre: 0, sansCompte: true });
 });
 
 test("BA4 : « Dupliquer » reprend « Invités par membre » ; sans réglage, 5", async ({ page }) => {
