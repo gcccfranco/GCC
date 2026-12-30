@@ -47,7 +47,7 @@ async function modifier(page: Page, id: string, debut: string) {
   return feuille(page);
 }
 const ecritures = (db: FakeDb, debut: string) => db.writes.filter((w) => w.path.startsWith(debut));
-const illisible = /n'ont pas pu être lus : l'état peut être incomplet/;
+const illisible = /l'état peut être incomplet/;
 
 test("n° 273 : une réservation déplacée par un autre depuis l'ouverture de la page n'est pas remise en place ; on le dit", async ({ page }) => {
   const db = await salles(page, { vue: "grille" });

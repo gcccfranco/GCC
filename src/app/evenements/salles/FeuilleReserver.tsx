@@ -12,12 +12,12 @@
 
 import { Fragment, useEffect, useId, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { LectureImpossible } from "@/components/evenements/LectureImpossible"
 import { FeuilleOuPanneau } from "@/components/stats/FeuilleOuPanneau"
 import { ChoixPersonnes, type Personne } from "@/components/salles/ChoixPersonnes"
 import { MotLibre } from "@/components/salles/MotLibre"
 import { Pastille } from "@/components/salles/Pastille"
 import { RefusSalle } from "@/components/salles/RefusSalle"
-import { Button } from "@/components/ui/button"
 import { Champ } from "@/components/ui/champ"
 import { ChampSelect } from "@/components/ui/champ-select"
 import { Input } from "@/components/ui/input"
@@ -237,12 +237,7 @@ function Formulaire({ ouverture, fermer, today, langue, occupationsDu, etatJour,
         </div>
         {erreur && erreur !== "incomplet" && <p role="status" className="text-sm text-destructive">{t(`salles.feuille.erreurs.${erreur}`)}</p>}
         {jour === "lecture" && <p role="status" className="text-sm text-muted-foreground">{t("salles.feuille.jourEnLecture")}</p>}
-        {jour === "echec" && (
-          <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-destructive">
-            {t("salles.feuille.jourNonLu")}
-            <Button type="button" variant="outline" onClick={() => lireJour(date)}>{t("common.retry")}</Button>
-          </div>
-        )}
+        {jour === "echec" && <LectureImpossible texte={t("salles.feuille.jourNonLu")} reessayer={() => lireJour(date)} />}
       </div>
 
       {/* Le refus (SA8), sous le moment : ce qui prend la salle, les salles libres au même moment, « Décaler ». */}

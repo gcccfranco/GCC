@@ -59,3 +59,6 @@ seulement. Rien vers `main`. Go du même jour pour la suite : 22 défauts du sec
 - **30/12/2026, suite** : n° 273, 318, 320, 321, 322, 381, 382, 383, 408, 409, 410, 411, 412, 416, 422 corrigés
   (`tests/audit-lot2-suite.spec.ts`). Déjà corrigés par les tranches d'avant ou par un autre lot, vérifiés : n° 236, 294, 295,
   296, 319, 379, 380, 384, 407.
+- **30/12/2026, passes** : téléphone et tablette, tests touchés et voisins, puis à nouveau après la relecture ; ordinateur,
+  tablette couchée et 1 440 px avant la suite, puis les tests de Salles et de la suite après elle. Tout est vert. Pas
+  regardé dans le simulateur iOS (session cloud).
