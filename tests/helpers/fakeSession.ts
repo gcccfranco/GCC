@@ -264,7 +264,8 @@ const json = (route: Route, body: unknown, status = 200) =>
  * `partage` : la base d'une autre session (autre contexte de navigateur), que celle-ci lit et
  * écrit aussi ; seuls les documents qu'elle n'a pas encore s'y ajoutent.
  * Un PATCH qui porte `currentDocument.updateTime` d'une autre version que celle du document est
- * refusé (HTTP 400 `FAILED_PRECONDITION`), rien n'est écrit — comme Firestore.
+ * refusé (HTTP 400 `FAILED_PRECONDITION`), rien n'est écrit — comme Firestore ; de même
+ * `currentDocument.exists=false` sur un document qui existe (409) et `=true` sur un absent (404).
  */
 export async function fakeFirestore(
   page: Page,
@@ -392,6 +393,13 @@ export async function fakeFirestore(
       return json(route, {
         error: { code: 400, message: `the stored version (${versions.get(tail)}) does not match the required base version (${attendue})`, status: "FAILED_PRECONDITION" },
       }, 400);
+    }
+    const existe = url.searchParams.get("currentDocument.exists");
+    if (existe === "false" && store.has(tail)) {
+      return json(route, { error: { code: 409, message: "Document already exists", status: "ALREADY_EXISTS" } }, 409);
+    }
+    if (existe === "true" && !store.has(tail)) {
+      return json(route, { error: { code: 404, message: "No document to update", status: "NOT_FOUND" } }, 404);
     }
     const mask = url.searchParams.getAll("updateMask.fieldPaths");
     const next: FsFields = mask.length ? structuredClone(store.get(tail) ?? {}) : {};

@@ -1,5 +1,6 @@
 {
   "common": {
+    "lectureImpossible": "Lecture impossible : vérifie ta connexion.",
     "noAccess": "Cette page est réservée aux musiciens de l'équipe.",
     "noAccessAide": "Demande à un responsable de Louange de t'ajouter.",
     "header": {
@@ -2913,6 +2914,7 @@
     }
   },
   "taches": {
+    "changee": "Cette tâche vient de changer : voici où elle en est.",
     "title": "Tâches",
     "mesTaches": "Mes tâches",
     "retourEquipe": "Tâches de {{equipe}}",
@@ -3808,6 +3810,7 @@
       "saisitFetes": "Saisit les chants des fêtes"
     },
     "role": {
+      "disparu": "Ce rôle n'existe plus : il vient d'être supprimé.",
       "nouveau": "Nouveau rôle",
       "modifier": "Modifier le rôle",
       "creer": "Créer le rôle",

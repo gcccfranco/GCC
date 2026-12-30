@@ -53,6 +53,7 @@ function Page() {
       selecteur={selecteur}
       onLu={organigrammes.remplacer}
       onRelire={organigrammes.relire}
+      onRecopie={organigrammes.relireProfils}
     />
   );
 }

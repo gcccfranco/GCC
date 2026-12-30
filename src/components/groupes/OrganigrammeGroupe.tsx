@@ -44,15 +44,17 @@ export function useOrganigrammes() {
   const [lus, setLus] = useState<GroupeLu[] | null>(null);
   const [profils, setProfils] = useState<UserProfile[]>([]);
   const [erreur, setErreur] = useState(false);
-  const relire = useCallback(() => {
-    listGroupes().then((l) => { setErreur(false); setLus(l); }).catch(() => setErreur(true));
-  }, []);
+  /** Rend les groupes relus, ou `null` si la lecture a échoué. */
+  const relire = useCallback(() =>
+    listGroupes().then((l) => { setErreur(false); setLus(l); return l; }).catch(() => { setErreur(true); return null; }), []);
+  /** À relire après chaque recopie : le serveur a pu faire entrer quelqu'un dans un groupe. */
+  const relireProfils = useCallback(() => { listProfiles().then(setProfils).catch(() => { /* la liste d'avant reste */ }); }, []);
   useEffect(() => {
-    relire();
-    listProfiles().then(setProfils).catch(() => setProfils([]));
-  }, [relire]);
+    void relire();
+    relireProfils();
+  }, [relire, relireProfils]);
   const remplacer = useCallback((lu: GroupeLu) => setLus((l) => l?.map((x) => (x.groupe.id === lu.groupe.id ? lu : x)) ?? l), []);
-  return { lus, profils, erreur, relire, remplacer };
+  return { lus, profils, erreur, relire, relireProfils, remplacer };
 }
 
 type Recherche =
@@ -61,7 +63,7 @@ type Recherche =
   | { mode: "relier"; nom: string };
 
 export function OrganigrammeGroupe({
-  lu, profils, selecteur, onglets, onLu, onRelire, app = false,
+  lu, profils, selecteur, onglets, onLu, onRelire, onRecopie, app = false,
 }: {
   /** App › Équipes (OG-E) : tout se lit, rien ne se modifie, même pour un admin ; bandeau « Toi ». */
   app?: boolean;
@@ -72,7 +74,9 @@ export function OrganigrammeGroupe({
   /** Le rail Organigramme · Personnes (admins). */
   onglets?: ReactNode;
   onLu: (lu: GroupeLu) => void;
-  onRelire: () => void;
+  onRelire: () => Promise<GroupeLu[] | null>;
+  /** Les droits viennent d'être recopiés sur les profils : ceux qu'on a lus sont périmés. */
+  onRecopie: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const zh = i18n.language === "zh-CN";
@@ -90,9 +94,10 @@ export function OrganigrammeGroupe({
   const [nommer, setNommer] = useState<Pick<Groupe, "president" | "vp" | "maxVp"> | null>(null);
   const [recherche, setRecherche] = useState<(Recherche & OuvertureRecherche) | null>(null);
   const [enCours, setEnCours] = useState(false);
-  const [erreurForm, setErreurForm] = useState("");
+  /** L'erreur d'un panneau, avec le panneau qui l'a demandée : une réponse tardive ne s'affiche pas dans le suivant. */
+  const [erreurForm, setErreurForm] = useState<{ pour: unknown; texte: string } | null>(null);
   const [alerte, setAlerte] = useState("");
-  /** Les comptes du dernier appel de la route qui a échoué : « Réessayer » les renvoie. */
+  /** Les comptes dont la recopie a échoué : « Réessayer », ou le geste suivant, les renvoie. */
   const [aRecopier, setARecopier] = useState<string[] | null>(null);
 
   const profilDe = useMemo(() => new Map(profils.map((p) => [p.uid, p])), [profils]);
@@ -121,7 +126,7 @@ export function OrganigrammeGroupe({
       }
       return t("equipes.erreur");
     }
-    await recopier([...comptesCites(groupe), ...comptesCites(nouveau)]);
+    await recopier([...comptesCites(groupe), ...comptesCites(nouveau), ...(aRecopier ?? [])]);
     setEnCours(false);
     return "";
   }
@@ -129,10 +134,9 @@ export function OrganigrammeGroupe({
   async function recopier(uids: string[]) {
     try {
       await majGroupe(groupe.id, uids);
-      setAlerte("");
       setARecopier(null);
+      onRecopie();
     } catch {
-      setAlerte(t("groupes.droitsNonRecopies"));
       setARecopier(uids);
     }
   }
@@ -141,7 +145,7 @@ export function OrganigrammeGroupe({
   async function geste(nouveau: Groupe) {
     if (enCours) return false;
     const e = await ecrire(nouveau);
-    if (e) setAlerte(e);
+    setAlerte(e);
     return !e;
   }
 
@@ -184,8 +188,9 @@ export function OrganigrammeGroupe({
       lecture={app}
       moi={app ? user?.uid : undefined}
       grise={grise}
+      enCours={enCours}
       onFiche={() => setFicheId(r.id)}
-      onModifier={() => { setErreurForm(""); setForm({ role: r }); }}
+      onModifier={() => setForm({ role: r })}
       onAjouter={(ancre) => ouvrirRecherche({ mode: "ajouter", roleId: r.id }, ancre)}
     />
   );
@@ -214,7 +219,7 @@ export function OrganigrammeGroupe({
         <h2 className="whitespace-nowrap text-base font-bold text-foreground">{t("groupes.enTete.titre")}</h2>
         <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-muted-foreground"><Lock className="h-3 w-3" aria-hidden />{t("groupes.enTete.nommesParAdmin")}</span>
         {admin && (
-          <Button variant="outline" className={`ml-auto h-8 ${TOUCHER_44}`} onClick={() => { setErreurForm(""); setNommer({ president: groupe.president, vp: groupe.vp, maxVp: groupe.maxVp }); }}>
+          <Button variant="outline" className={`ml-auto h-8 ${TOUCHER_44}`} onClick={() => { setErreurForm(null); setNommer({ president: groupe.president, vp: groupe.vp, maxVp: groupe.maxVp }); }}>
             {t("groupes.enTete.nommer")}
           </Button>
         )}
@@ -266,7 +271,7 @@ export function OrganigrammeGroupe({
   const aucun = (
     <div className="carte-groupe rounded-2xl p-6 text-center">
       <p className="text-sm text-muted-foreground">{t("groupes.aucunRole")}</p>
-      {peutTenir && <Button className="mt-3 h-10" onClick={() => { setErreurForm(""); setForm({ role: null }); }}>{t("groupes.role.nouveau")}</Button>}
+      {peutTenir && <Button className="mt-3 h-10" onClick={() => setForm({ role: null })}>{t("groupes.role.nouveau")}</Button>}
     </div>
   );
 
@@ -276,7 +281,7 @@ export function OrganigrammeGroupe({
         retour={app ? { href: "/moi", label: t(NAVIGATION_2 ? "nav2.profil" : "moi.title") } : undefined}
         titre={app ? t("equipes.title") : t("backOffice.entrees.equipes")}
         sousTitre={app ? t("groupes.app.sousTitre") : t("groupes.sousTitre", { groupe: nomGroupe, count: personnes })}
-        action={peutTenir ? <BoutonNouveau label={t("groupes.role.nouveau")} onClick={() => { setErreurForm(""); setForm({ role: null }); }} /> : undefined}
+        action={peutTenir ? <BoutonNouveau label={t("groupes.role.nouveau")} onClick={() => setForm({ role: null })} /> : undefined}
         onglets={onglets}
         apres={
           <>
@@ -284,9 +289,13 @@ export function OrganigrammeGroupe({
             {alerte && (
               <p role="alert" className="mt-2 flex items-center gap-2 text-sm text-destructive">
                 {alerte}
-                {aRecopier
-                  ? <button type="button" onClick={() => recopier(aRecopier)} className="font-semibold underline">{t("groupes.reessayer")}</button>
-                  : <button type="button" onClick={() => { setAlerte(""); onRelire(); }} className="font-semibold underline">{t("groupes.recharger")}</button>}
+                <button type="button" onClick={() => { setAlerte(""); void onRelire(); }} className="font-semibold underline">{t("groupes.recharger")}</button>
+              </p>
+            )}
+            {aRecopier && (
+              <p role="alert" className="mt-2 flex items-center gap-2 text-sm text-destructive">
+                {t("groupes.droitsNonRecopies")}
+                <button type="button" disabled={enCours} onClick={() => void recopier(aRecopier)} className="font-semibold underline">{t("groupes.reessayer")}</button>
               </p>
             )}
           </>
@@ -333,11 +342,11 @@ export function OrganigrammeGroupe({
         peutTenir={peutTenir}
         admin={admin}
         grise={grise}
-        alerte={alerte}
+        alerte={alerte || (aRecopier ? t("groupes.droitsNonRecopies") : "")}
         enCours={enCours}
         onFermer={() => setFicheId(null)}
-        onModifier={() => { setErreurForm(""); setForm({ role: fiche }); }}
-        onSupprimer={async () => { if (fiche && (await geste(supprimerRole(groupe, fiche.id)))) setFicheId(null); }}
+        onModifier={() => setForm({ role: fiche })}
+        onSupprimer={async () => { if (fiche && (await geste(supprimerRole(groupe, fiche.id)))) setFicheId((id) => (id === fiche.id ? null : id)); }}
         onAjouter={(ancre) => fiche && ouvrirRecherche({ mode: "ajouter", roleId: fiche.id }, ancre)}
         onRetirer={(x) => fiche && geste(retirerTitulaire(groupe, fiche.id, x))}
         onRelier={(x) => ouvrirRecherche({ mode: "relier", nom: x.nom }, null)}
@@ -357,13 +366,16 @@ export function OrganigrammeGroupe({
               groupe={groupe}
               role={form.role}
               enCours={enCours}
-              erreur={erreurForm}
-              onRecharger={() => { setErreurForm(""); onRelire(); }}
+              erreur={erreurForm?.pour === form ? erreurForm.texte : ""}
+              onRecharger={() => { setErreurForm(null); void onRelire(); }}
               onAnnuler={() => setForm(null)}
               onEnregistrer={async (r) => {
-                const e = await ecrire(enregistrerRole(groupe, r));
-                if (e) setErreurForm(e);
-                else setForm(null);
+                // Les titulaires ne se changent pas dans ce formulaire : ceux du rôle tel qu'il est maintenant restent.
+                const actuel = groupe.roles.find((x) => x.id === r.id);
+                if (form.role && !actuel) { setErreurForm({ pour: form, texte: t("groupes.role.disparu") }); return; }
+                const e = await ecrire(enregistrerRole(groupe, { ...r, titulaires: actuel?.titulaires ?? [] }));
+                setErreurForm(e ? { pour: form, texte: e } : null);
+                if (!e) setForm((f) => (f === form ? null : f));
               }}
             />
           )}
@@ -374,16 +386,22 @@ export function OrganigrammeGroupe({
         <FeuilleNommer
           ouvert
           enCours={enCours}
-          erreur={erreurForm}
-          onRecharger={() => { setErreurForm(""); onRelire(); }}
+          erreur={erreurForm?.pour === "nommer" ? erreurForm.texte : ""}
+          onRecharger={async () => {
+            // Les noms relus remplacent le brouillon : l'autre personne a pu nommer quelqu'un.
+            const relu = (await onRelire())?.find((l) => l.groupe.id === groupe.id)?.groupe;
+            if (!relu) { setErreurForm({ pour: "nommer", texte: t("groupes.lectureImpossible") }); return; }
+            setErreurForm(null);
+            setNommer((n) => n && { president: relu.president, vp: relu.vp, maxVp: relu.maxVp });
+          }}
           brouillon={nommer}
           setBrouillon={setNommer}
           onFermer={() => setNommer(null)}
           onChercher={(place, ancre) => ouvrirRecherche({ mode: "nommer", place }, ancre)}
           onEnregistrer={async () => {
             const e = await ecrire({ ...groupe, ...nommer });
-            if (e) setErreurForm(e);
-            else setNommer(null);
+            setErreurForm(e ? { pour: "nommer", texte: e } : null);
+            if (!e) setNommer((n) => (n === nommer ? null : n));
           }}
         />
       )}

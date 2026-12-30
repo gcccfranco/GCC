@@ -86,7 +86,7 @@ export function FicheRole({
         <>
           <Button variant="outline" onClick={onModifier} className="h-9 gap-1.5"><Pencil className="h-3.5 w-3.5" aria-hidden />{t("groupes.fiche.modifier")}</Button>
           <MenuActions actions={[{
-            label: t("groupes.role.supprimer"), icone: Trash2, destructif: true, onSelect: onSupprimer,
+            label: t("groupes.role.supprimer"), icone: Trash2, destructif: true, desactive: enCours, onSelect: onSupprimer,
             confirmer: { titre: t("groupes.role.supprimerTitre", { nom: role.nom }), texte: t("groupes.role.supprimerTexte"), action: t("groupes.role.supprimer") },
           }]} />
         </>
@@ -107,8 +107,8 @@ export function FicheRole({
                 const aussi = rolesDe(groupe, x, role.id);
                 const autre = grise(x);
                 const actions = peutTenir ? [
-                  ...(admin && !x.uid ? [{ label: t("groupes.relier.action"), icone: UserRoundCheck, ouvreUnChamp: true, onSelect: () => onRelier(x) }] : []),
-                  { label: t("groupes.retirer"), icone: UserMinus, destructif: true, onSelect: () => onRetirer(x) },
+                  ...(admin && !x.uid ? [{ label: t("groupes.relier.action"), icone: UserRoundCheck, ouvreUnChamp: true, desactive: enCours, onSelect: () => onRelier(x) }] : []),
+                  { label: t("groupes.retirer"), icone: UserMinus, destructif: true, desactive: enCours, onSelect: () => onRetirer(x) },
                 ] : [];
                 return (
                   <li key={x.uid || x.nom} className={`flex items-center gap-2 border-t border-border py-2 ${autre ? "opacity-50" : ""}`}>
@@ -132,8 +132,9 @@ export function FicheRole({
             {peutTenir && !etatPlaces(role).plein && (
               <button
                 type="button"
+                disabled={enCours}
                 onClick={(e) => onAjouter(e.currentTarget.getBoundingClientRect())}
-                className="flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"
+                className="flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground disabled:opacity-50"
               >
                 <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-full border border-dashed border-muted-foreground/50"><Plus className="h-4 w-4" /></span>
                 {t("groupes.ajouterTitulaire")}

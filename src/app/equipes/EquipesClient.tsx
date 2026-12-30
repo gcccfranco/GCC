@@ -68,15 +68,28 @@ export function EquipesClient({
   const { t } = useTranslation();
   const { user, profile } = useProfile();
   const [equipes, setEquipes] = useState<Equipe[]>([]);
+  // Une équipe pas encore lue n'est pas une équipe vide : ni « Aucun membre », ni crayon avant une lecture réussie.
+  const [lecture, setLecture] = useState<"enCours" | "lue" | "erreur">("enCours");
   const [profils, setProfils] = useState<UserProfile[]>([]);
   const [planning, setPlanning] = useState<PlanningData | null>(null);
   const [fiche, setFiche] = useState<string | null>(null);
   const [onglet, setOnglet] = useState<"equipes" | "musiciens">("equipes");
-  const [editee, setEditee] = useState<string | null>(null);
+  // `n` distingue deux ouvertures : un enregistrement qui finit après la fermeture de son panneau ne ferme que le sien.
+  const [editee, setEditee] = useState<{ id: string; n: number } | null>(null);
+  const ouvertures = useRef(0);
+  const editer = (id: string) => setEditee({ id, n: ++ouvertures.current });
+  /** Équipes écrites dont la recopie des droits a échoué, avec les comptes à renvoyer : l'alerte survit au panneau. */
+  const [aRecopier, setARecopier] = useState<Record<string, string[]>>({});
+
+  /** Relit les équipes ; rend `false` si la lecture a échoué. */
+  const lireEquipes = () => listEquipes({ strict: true })
+    .then((l) => { setEquipes(l); setLecture("lue"); return true; })
+    .catch(() => { setLecture((e) => (e === "lue" ? e : "erreur")); return false; });
+  const lireProfils = () => listProfiles().then(setProfils).catch(() => { /* la liste d'avant reste */ });
 
   useEffect(() => {
-    listEquipes().then(setEquipes);
-    listProfiles().then(setProfils);
+    void lireEquipes();
+    void lireProfils();
     // Nouveau mode (lot AO) : ni le planning ni `serviceRoles` ne servent plus ici, l'organigramme suffit.
     if (!BACK_OFFICE) loadPlanningData().then(setPlanning);
   }, []);
@@ -85,7 +98,7 @@ export function EquipesClient({
   // Lot AO-B : le crayon n'apparaît que sur les cartes qu'on peut modifier (Orga, référent de l'équipe, référent
   // d'une sous-équipe de Louange) ; l'ancien mode garde le droit « Équipes » pour toutes.
   const modifiable = (id: string) =>
-    !peutEditer ? false
+    !peutEditer || lecture !== "lue" ? false
       : !BACK_OFFICE ? true
       : peutModifierEquipe(user, profile, id) || (id === "louange" && SOUS_EQUIPES.some((s) => peutPlacerSousEquipe(user, profile, s)));
   const onglets = [t("equipes.onglet.equipes"), t("equipes.onglet.musiciens")];
@@ -96,17 +109,50 @@ export function EquipesClient({
   const equipeDe = (id: string) => equipes.find((e) => e.id === id) ?? null;
   const enregistre = (maj: Equipe) => setEquipes((prev) => [...prev.filter((e) => e.id !== maj.id), maj]);
 
+  /** Recopie les droits des comptes touchés, avec ceux d'un essai raté de la même équipe. Rend `false` si elle échoue. */
+  async function recopier(id: string, uids: string[]): Promise<boolean> {
+    const tous = [...new Set([...uids, ...(aRecopier[id] ?? [])])];
+    if (tous.length === 0) return true;
+    try {
+      await majRattachement(tous, id);
+    } catch {
+      setARecopier((r) => ({ ...r, [id]: [...new Set([...(r[id] ?? []), ...tous])] }));
+      return false;
+    }
+    setARecopier(({ [id]: _faits, ...reste }) => reste);
+    void lireProfils(); // les droits viennent de changer
+    return true;
+  }
+
+  const alertes = (
+    <>
+      {lecture === "erreur" && (
+        <p role="alert" className="mt-2 flex items-center gap-2 text-sm text-destructive">
+          {t("groupes.lectureImpossible")}
+          <button type="button" onClick={() => { setLecture("enCours"); void lireEquipes(); }} className="font-semibold underline">{t("groupes.recharger")}</button>
+        </p>
+      )}
+      {Object.keys(aRecopier).filter((id) => id !== editee?.id).map((id) => (
+        <p key={id} role="alert" className="mt-2 flex items-center gap-2 text-sm text-destructive">
+          {t(cleNomEquipe(id, true))} · {t("groupes.droitsNonRecopies")}
+          <button type="button" onClick={() => void recopier(id, [])} className="font-semibold underline">{t("groupes.reessayer")}</button>
+        </p>
+      ))}
+    </>
+  );
+
   const carte = (def: (typeof EQUIPES)[number]) => (
     <CarteEquipe
       key={def.id}
       def={def}
       equipe={equipeDe(def.id)}
+      lue={lecture === "lue"}
       peutEditer={modifiable(def.id)}
       // Piste A (BO7, BO4) : le nom de l'équipe ouvre sa page à qui peut la voir (coupée en ligne).
       href={BACK_OFFICE && peutVoirEquipe(user, profile, def.id) ? gestion ? `/back-office/equipes/${def.id}` : `/equipes/${def.id}?depuis=equipes` : undefined}
       enBandeau={bandeau}
       onFiche={setFiche}
-      onModifier={() => setEditee(def.id)}
+      onModifier={() => editer(def.id)}
     />
   );
 
@@ -137,7 +183,7 @@ export function EquipesClient({
   if (gestion) {
     // Back-Office (agencement v18, B8) : l'en-tête commun, Équipes · Musiciens en rail
     // (une vue de la page) ; la grille sous l'en-tête, ou la matrice des musiciens.
-    const defEditee = EQUIPES.find((d) => d.id === editee) ?? null;
+    const defEditee = EQUIPES.find((d) => d.id === editee?.id) ?? null;
     const entete = (
       <EnTetePage
         {...enTete}
@@ -151,6 +197,7 @@ export function EquipesClient({
               </div>
             ) : vues}
             {enTete?.sousEnTete}
+            {alertes}
           </>
         }
       />
@@ -175,11 +222,22 @@ export function EquipesClient({
         {fichePersonne}
         {peutEditer && (
           <PanneauEquipe
+            ouverture={editee?.n ?? 0}
             def={defEditee}
             equipe={defEditee ? equipeDe(defEditee.id) : null}
             profils={profils}
             onClose={() => setEditee(null)}
-            onEnregistre={(e) => { enregistre(e); setEditee(null); }}
+            onEcrite={enregistre}
+            onFini={(n) => setEditee((e) => (e?.n === n ? null : e))}
+            aRecopier={!!editee && editee.id in aRecopier}
+            recopier={recopier}
+            onRecharger={async () => {
+              const id = editee?.id;
+              const ok = await lireEquipes();
+              // Le panneau repart de l'équipe relue : garder le brouillon effacerait les changements de l'autre personne.
+              if (ok && id) setEditee((e) => (e?.id === id ? { id, n: ++ouvertures.current } : e));
+              return ok;
+            }}
           />
         )}
       </>
@@ -193,12 +251,17 @@ export function EquipesClient({
       retour={{ href: "/moi", label: t(NAVIGATION_2 ? "nav2.profil" : "moi.title") }}
       titre={t("equipes.title")}
       sousTitre={selecteur ? t("groupes.app.sousTitre") : t("equipes.sousTitre")}
-      apres={selecteur ? (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0">{selecteur}</div>
-          <div className="shrink-0">{vues}</div>
-        </div>
-      ) : vues}
+      apres={
+        <>
+          {selecteur ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">{selecteur}</div>
+              <div className="shrink-0">{vues}</div>
+            </div>
+          ) : vues}
+          {alertes}
+        </>
+      }
     />
   );
   if (bandeau) {
@@ -234,14 +297,14 @@ export function EquipesClient({
 /** Agencement v18 (B8) : l'édition d'une équipe s'ouvre à côté du bandeau, 420 px à droite
  *  en grand, en feuille sur tablette debout et téléphone ; la carte garde sa hauteur. */
 function PanneauEquipe({
-  def, equipe, profils, onClose, onEnregistre,
+  ouverture, def, equipe, onClose, ...edition
 }: {
+  /** Le numéro de cette ouverture : un panneau rouvert repart de l'équipe lue. */
+  ouverture: number;
   def: EquipeDef | null;
   equipe: Equipe | null;
-  profils: UserProfile[];
   onClose: () => void;
-  onEnregistre: (e: Equipe) => void;
-}) {
+} & Pick<ComponentProps<typeof EditionEquipe>, "profils" | "onEcrite" | "aRecopier" | "recopier" | "onRecharger"> & { onFini: (ouverture: number) => void }) {
   const { t } = useTranslation();
   const disposition = useDisposition();
   const aDroite = disposition === "grand";
@@ -259,14 +322,14 @@ function PanneauEquipe({
       >
         {def && (
           <EditionEquipe
-            key={def.id}
+            key={ouverture}
+            {...edition}
+            onFini={() => edition.onFini(ouverture)}
             def={def}
             sousTitre={sousTitre}
             membres={equipe?.membres ?? []}
             version={equipe?.version ?? null}
-            profils={profils}
             onClose={onClose}
-            onEnregistre={onEnregistre}
           />
         )}
       </DrawerContent>
@@ -277,10 +340,12 @@ function PanneauEquipe({
 // ── Une équipe ──────────────────────────────────────────────────────────────
 
 function CarteEquipe({
-  def, equipe, peutEditer, href, enBandeau, onFiche, onModifier,
+  def, equipe, lue, peutEditer, href, enBandeau, onFiche, onModifier,
 }: {
   def: EquipeDef;
   equipe: Equipe | null;
+  /** Les équipes sont lues : sinon la carte ne dit pas « Aucun membre ». */
+  lue: boolean;
   peutEditer: boolean;
   /** La page de l'équipe, pour qui peut la voir. */
   href?: string;
@@ -368,7 +433,7 @@ function CarteEquipe({
       </header>
 
       {membres.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("equipes.aucunMembre")}</p>
+        lue && <p className="text-sm text-muted-foreground">{t("equipes.aucunMembre")}</p>
       ) : nouveauLouange ? (
         <CorpsLouange
           membres={membres}
@@ -446,7 +511,7 @@ function appliqueRetraits(membres: MembreEquipe[], retires: Set<string>, sienne:
 }
 
 function EditionEquipe({
-  def, sousTitre, membres, version: versionLue, profils, onClose, onEnregistre,
+  def, sousTitre, membres, version: versionLue, profils, onClose, onEcrite, onFini, aRecopier, recopier: recopierDroits, onRecharger,
 }: {
   def: EquipeDef;
   sousTitre: string;
@@ -455,18 +520,23 @@ function EditionEquipe({
   version: string | null;
   profils: UserProfile[];
   onClose: () => void;
-  onEnregistre: (e: Equipe) => void;
+  /** Le document est écrit : la carte le montre, que la recopie des droits passe ou non. */
+  onEcrite: (e: Equipe) => void;
+  /** Tout a passé : ce panneau-ci se ferme. */
+  onFini: () => void;
+  /** Le document est écrit mais la recopie des profils a échoué : « Réessayer » la redemande, ici ou sur la page. */
+  aRecopier: boolean;
+  recopier: (id: string, uids: string[]) => Promise<boolean>;
+  /** Relit les équipes et rouvre le panneau sur l'équipe relue ; `false` si la lecture échoue. */
+  onRecharger: () => Promise<boolean>;
 }) {
   const { t } = useTranslation();
   const { user, profile } = useProfile();
   const [brouillon, setBrouillon] = useState<MembreEquipe[]>(membres);
   const [recherche, setRecherche] = useState("");
   const [erreur, setErreur] = useState("");
+  const [perimee, setPerimee] = useState(false);
   const [enCours, setEnCours] = useState(false);
-  // Le document est écrit mais la recopie des profils a échoué : les comptes à recopier, que « Réessayer » renvoie
-  // (comme `aRecopier` d'OrganigrammeGroupe). Le panneau reste ouvert tant que la recopie n'a pas passé.
-  const [aRecopier, setARecopier] = useState<string[] | null>(null);
-  const [enregistree, setEnregistree] = useState<Equipe | null>(null);
   // Version du document : celle de la lecture, puis celle de la dernière écriture de ce panneau.
   const version = useRef<string | null>(versionLue);
 
@@ -519,36 +589,37 @@ function EditionEquipe({
   const remet = (m: MembreEquipe) =>
     setRetires((prev) => { const n = new Set(prev); n.delete(cleMembre(m)); return n; });
 
-  async function recopier(uids: string[], ecrite: Equipe) {
-    try {
-      await majRattachement(uids, def.id);
-    } catch {
-      setARecopier(uids);
-      setEnregistree(ecrite);
-      setErreur(t("groupes.droitsNonRecopies"));
-      return;
-    }
-    setARecopier(null);
-    onEnregistre(ecrite);
+  async function recopier(uids: string[]) {
+    setEnCours(true);
+    const ok = await recopierDroits(def.id, uids);
+    setEnCours(false);
+    if (ok) onFini();
+  }
+
+  async function recharger() {
+    setEnCours(true);
+    if (!(await onRecharger())) setErreur(t("groupes.lectureImpossible"));
+    setEnCours(false);
   }
 
   async function enregistrer() {
     if (!user) return;
     setEnCours(true);
     setErreur("");
+    setPerimee(false);
     try {
       const nom = profile ? nomComplet(profile) : (user.email ?? "");
       const aEcrire = appliqueRetraits(brouillon, retires, sousSeulement ? droits.sous : null);
-      let ecrite: Equipe;
       try {
         const nouvelle = await saveEquipe(def.id, aEcrire, { uid: user.uid, nom }, version.current);
         version.current = nouvelle ?? version.current;
-        ecrite = {
+        onEcrite({
           id: def.id, membres: aEcrire,
           updatedAt: new Date().toISOString(), parUid: user.uid, parNom: nom,
           ...(version.current ? { version: version.current } : {}),
-        };
+        });
       } catch (e) {
+        setPerimee(e instanceof ModifieEntreTemps);
         setErreur(e instanceof ModifieEntreTemps
           ? (e.prenom ? t("planning.programme.modifieEntreTemps", { prenom: e.prenom }) : t("planning.programme.modifieEntreTempsSansNom"))
           : t("equipes.erreur"));
@@ -558,9 +629,7 @@ function EditionEquipe({
       // Seuls les comptes aux lignes changées (ajoutées, retirées, modifiées) : la recopie d'un compte ne lit que ses
       // lignes et l'id de l'équipe, qui ne s'édite pas ici. Le document est déjà écrit : si la recopie échoue, les
       // comptes restent à recopier (« Réessayer »).
-      const touches = [...new Set([...uidsAChanger(membres, aEcrire), ...(aRecopier ?? [])])];
-      if (touches.length) await recopier(touches, ecrite);
-      else onEnregistre(ecrite);
+      await recopier(uidsAChanger(membres, aEcrire));
     } finally {
       setEnCours(false);
     }
@@ -664,12 +733,12 @@ function EditionEquipe({
         </div>
       </div>
       <div className="shrink-0 px-4">
-        {erreur && (
+        {(erreur || (aRecopier && !enCours)) && (
           <p role="alert" className="flex items-center gap-2 pb-2 text-sm text-destructive">
-            {erreur}
-            {aRecopier && enregistree && (
-              <button type="button" disabled={enCours} onClick={() => { setErreur(""); void recopier(aRecopier, enregistree); }} className="font-semibold underline">
-                {t("groupes.reessayer")}
+            {erreur || t("groupes.droitsNonRecopies")}
+            {(perimee || !erreur) && (
+              <button type="button" disabled={enCours} onClick={() => void (perimee ? recharger() : recopier([]))} className="font-semibold underline">
+                {t(perimee ? "groupes.recharger" : "groupes.reessayer")}
               </button>
             )}
           </p>

@@ -51,7 +51,7 @@ function PastillesRole({ role, groupeId }: { role: RoleGroupe; groupeId: string 
 }
 
 export function CarteRole({
-  role, groupeId, couleur, peutTenir, grise, onFiche, onModifier, onAjouter, lecture = false, moi = "",
+  role, groupeId, couleur, peutTenir, grise, enCours = false, onFiche, onModifier, onAjouter, lecture = false, moi = "",
 }: {
   role: RoleGroupe;
   groupeId: string;
@@ -59,6 +59,8 @@ export function CarteRole({
   peutTenir: boolean;
   /** Un titulaire d'un autre groupe (OG3) : « Dans le Groupe Bonté », grisé ; `null` sinon. */
   grise: (t: Titulaire) => string | null;
+  /** Un geste s'enregistre : « Ajouter un titulaire » attend. */
+  enCours?: boolean;
   onFiche: () => void;
   onModifier: () => void;
   onAjouter: (ancre: DOMRect) => void;
@@ -130,8 +132,9 @@ export function CarteRole({
       {peutTenir && !plein && (
         <button
           type="button"
+          disabled={enCours}
           onClick={(e) => { arrete(e); onAjouter(e.currentTarget.getBoundingClientRect()); }}
-          className="flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground"
+          className="flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground disabled:opacity-50"
         >
           <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-full border border-dashed border-muted-foreground/50">
             <Plus className="h-4 w-4" />

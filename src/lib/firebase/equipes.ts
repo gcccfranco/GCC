@@ -49,8 +49,8 @@ async function parNomActuel(id: string): Promise<string> {
 }
 
 /** Réécrit la liste des membres en bloc (une liste, pas un ensemble de retouches), à la condition que personne
- *  n'ait modifié le document depuis la lecture (`version`, comme `enregistrerGroupe`) ; sans version, le document
- *  est écrit tel quel. Le PATCH porte un masque : l'ancien champ de rattachement, que le relevé de la migration lit
+ *  n'ait modifié le document depuis la lecture (`version`, comme `enregistrerGroupe`) ; sans version, l'équipe n'a
+ *  pas encore de document : l'écriture est refusée s'il en existe un. Le PATCH porte un masque : l'ancien champ de rattachement, que le relevé de la migration lit
  *  encore (EQ-E), n'est ni écrit ni effacé. Refusé parce que le document a changé : `ModifieEntreTemps`, rien
  *  n'est écrit. Rend la nouvelle version. */
 export async function saveEquipe(
@@ -67,14 +67,14 @@ export async function saveEquipe(
     parNom: par.nom,
   };
   const mask = Object.keys(data).map((k) => `updateMask.fieldPaths=${k}`).join("&");
-  const precondition = version ? `&currentDocument.updateTime=${encodeURIComponent(version)}` : "";
+  const precondition = version ? `&currentDocument.updateTime=${encodeURIComponent(version)}` : "&currentDocument.exists=false";
   const res = await fetch(`${FS_BASE}/equipes/${id}?${mask}${precondition}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify({ fields: toFsFields(data) }),
   });
   if (res.status === 409) throw new ModifieEntreTemps(await parNomActuel(id));
-  if (version && res.status === 400) {
+  if (res.status === 400) {
     const json = (await res.clone().json().catch(() => ({}))) as { error?: { status?: string } };
     if (json.error?.status === "FAILED_PRECONDITION") throw new ModifieEntreTemps(await parNomActuel(id));
   }

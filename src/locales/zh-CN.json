@@ -1,5 +1,6 @@
 {
   "common": {
+    "lectureImpossible": "无法读取，请检查网络。",
     "noAccess": "此页面仅限乐手查看。",
     "noAccessAide": "请联系敬拜负责人把你加入。",
     "header": {
@@ -2873,6 +2874,7 @@
     }
   },
   "taches": {
+    "changee": "该任务刚有变动，现在显示最新状态。",
     "title": "任务",
     "mesTaches": "我的任务",
     "retourEquipe": "{{equipe}}的任务",
@@ -3760,6 +3762,7 @@
       "saisitFetes": "填写节日诗歌"
     },
     "role": {
+      "disparu": "该岗位已不存在，刚被删除。",
       "nouveau": "新岗位",
       "modifier": "修改岗位",
       "creer": "创建岗位",

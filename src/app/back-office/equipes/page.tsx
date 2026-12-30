@@ -81,6 +81,7 @@ function OrganigrammePage() {
         onglets={rail}
         onLu={organigrammes.remplacer}
         onRelire={organigrammes.relire}
+        onRecopie={organigrammes.relireProfils}
       />
     );
   }

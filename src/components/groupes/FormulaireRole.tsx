@@ -35,7 +35,7 @@ export function FormulaireRole({
   const [b, setB] = useState<RoleGroupe>(
     role ?? { id: nouvelIdRole(), nom: "", nomZh: "", places: null, comite: false, colonne: null, droits: SANS_DROIT, titulaires: [] },
   );
-  const n = b.titulaires.length;
+  const n = groupe.roles.find((r) => r.id === b.id)?.titulaires.length ?? 0;
   // Le nombre tapé reste tel quel ; il se borne (au moins les titulaires, au moins 1) en quittant le champ.
   const [placesTexte, setPlacesTexte] = useState<string | null>(null);
   const colonnes = colonnesProposees(groupe, role?.id ?? null);
