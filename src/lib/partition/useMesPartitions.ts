@@ -133,9 +133,9 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
     const nePlusMontrer = () => {
       if (toutDeSuite) setMontrees((m) => (m[p.slug] === posee ? Object.fromEntries(Object.entries(m).filter(([s]) => s !== p.slug)) : m));
     };
-    let etat;
+    let rendu;
     try {
-      etat = await enregistrerOuMettreEnFile(ecrite);
+      rendu = await enregistrerOuMettreEnFile(ecrite, avant ?? null);
     } catch (e) {
       nePlusMontrer();
       // Écriture refusée (ni réseau ni 5xx : rien en file) : la version refusée ne reste pas en mémoire, sinon l'écriture
@@ -149,10 +149,13 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
       }
       throw e;
     }
-    setMes((m) => ({ ...m, [p.slug]: { ...ecrite, updatedAt: new Date() } }));
+    // Ce qui est écrit porte aussi ce qu'un autre appareil avait fait. Une retouche partie depuis garde la main : elle le
+    // rendra à son tour.
+    if (mesRef.current[p.slug] === posee) mesRef.current = { ...mesRef.current, [p.slug]: rendu.p };
+    setMes((m) => ({ ...m, [p.slug]: rendu.p }));
     nePlusMontrer();
     setEnAttente(etatEnregistrement(p.ownerUid).enAttente > 0);
-    return etat;
+    return rendu.etat;
   }, [choix.partageTout]);
 
   /** Partage (ou retire) ma partition de ce chant avec `autre`. */
@@ -176,9 +179,10 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
       const p = mesRef.current[lue.slug] ?? partitionEnFile(uid, lue.slug) ?? lue;
       // Écrit en direct : `enregistrer` ajouterait `partageTout` d'avant à une partition absente de `mes`.
       const ecrite = { ...p, sharedWith: oui ? [...new Set([...p.sharedWith, autre])] : p.sharedWith.filter((u) => u !== autre) };
-      await enregistrerOuMettreEnFile(ecrite);
-      if (mesRef.current[p.slug]) mesRef.current = { ...mesRef.current, [p.slug]: { ...ecrite, updatedAt: new Date() } };
-      setMes((m) => (m[p.slug] ? { ...m, [p.slug]: { ...ecrite, updatedAt: new Date() } } : m));
+      const connue = mesRef.current[p.slug];
+      const rendu = await enregistrerOuMettreEnFile(ecrite, p);
+      if (connue && mesRef.current[p.slug] === connue) mesRef.current = { ...mesRef.current, [p.slug]: rendu.p };
+      setMes((m) => (m[p.slug] ? { ...m, [p.slug]: rendu.p } : m));
     }
     const lu = (await lireChoix(uid)) ?? { choices: {}, partageTout: [] };
     const partageTout = oui ? [...new Set([...lu.partageTout, autre])] : lu.partageTout.filter((u) => u !== autre);

@@ -1,6 +1,7 @@
 import { delaiMax } from "@/lib/delaiMax";
 import { FS_BASE, authHeader, checkRest, fromFsValue, toFsFields, type RawDoc } from "@/lib/firebase/setlists";
 import { traitsAplatis, traitsValides } from "@/lib/annotations/ancres";
+import { rebaser } from "@/lib/partition/rebaser";
 import { repairCopyIds } from "@/lib/setlist/sectionOrigins";
 import type { ChoixPartitions, Partition } from "@/types/partition";
 
@@ -107,21 +108,32 @@ async function verifier(res: Response): Promise<void> {
   }
 }
 
-/** Réécrit le document en entier ; `updatedAt` est horodaté ici. Lève si l'écriture échoue. */
-export async function enregistrerPartition(p: PartitionDeChant): Promise<void> {
-  const { slug, updatedAt: _ignore, ...brut } = p;
-  const doc = { ...brut, traits: traitsAplatis(brut.traits) };
-  void _ignore;
-  const propres = Object.fromEntries(Object.entries(doc).filter(([, v]) => v !== undefined));
-  const res = await fetch(`${FS_BASE}/partitions/${encodeURIComponent(idPartition(p.ownerUid, slug))}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json", ...(await authHeader()) },
-    body: JSON.stringify({
-      fields: { ...toFsFields(propres), updatedAt: { timestampValue: new Date().toISOString() } },
-    }),
-    signal: delaiMax(10_000),
-  });
-  await verifier(res);
+/** Écrit mon changement (`avant` → `apres`, fait à l'instant `le`) sur le document tel qu'il est maintenant : relu juste
+ *  avant, réuni (`rebaser`), puis écrit seulement s'il n'a pas bougé entre les deux ; sinon on recommence. Rend le document
+ *  écrit. `updatedAt` est horodaté ici. Lève si la lecture ou l'écriture échoue. */
+export async function enregistrerPartition(avant: PartitionDeChant | null, apres: PartitionDeChant, le: number): Promise<PartitionDeChant> {
+  const adresse = `${FS_BASE}/partitions/${encodeURIComponent(idPartition(apres.ownerUid, apres.slug))}`;
+  for (let essai = 1; ; essai++) {
+    const lu = await fetch(adresse, { headers: await authHeader(), signal: delaiMax(10_000) });
+    if (lu.status !== 404) await verifier(lu);
+    const doc = lu.status === 404 ? null : ((await lu.json()) as RawDoc);
+    const p = rebaser(avant, apres, doc && versPartition(doc), le);
+    const { slug: _slug, updatedAt: _ignore, ...brut } = p;
+    void _slug; void _ignore;
+    const propres = Object.fromEntries(Object.entries({ ...brut, traits: traitsAplatis(brut.traits) }).filter(([, v]) => v !== undefined));
+    const garde = doc ? (doc.updateTime ? `?currentDocument.updateTime=${encodeURIComponent(doc.updateTime)}` : "") : "?currentDocument.exists=false";
+    const maintenant = new Date();
+    const res = await fetch(adresse + garde, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...(await authHeader()) },
+      body: JSON.stringify({ fields: { ...toFsFields(propres), updatedAt: { timestampValue: maintenant.toISOString() } } }),
+      signal: delaiMax(10_000),
+    });
+    // Le document a bougé depuis la relecture (autre appareil, autre onglet) : on relit.
+    if (essai < 4 && (res.status === 409 || res.status === 404 || (res.status === 400 && (await res.clone().text()).includes("FAILED_PRECONDITION")))) continue;
+    await verifier(res);
+    return { ...p, updatedAt: maintenant };
+  }
 }
 
 export async function supprimerPartition(uid: string, slug: string): Promise<void> {
