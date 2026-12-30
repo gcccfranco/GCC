@@ -1601,7 +1601,7 @@
       "videes_other": "{{count}} cases vidées.",
       "changeesEntreTemps_one": "{{count}} case changée entre-temps par quelqu'un d'autre, laissée telle quelle.",
       "changeesEntreTemps_other": "{{count}} cases changées entre-temps par quelqu'un d'autre, laissées telles quelles.",
-      "aVerifier": "Dimanche {{date}} : le serveur n'a pas répondu, à vérifier. « Annuler » le remet aussi comme avant.",
+      "aVerifier": "Dimanche {{date}} : le serveur n'a pas répondu, à vérifier. « Annuler » le remet aussi comme avant.",
       "pasToutEnregistre": "Tout n'a pas été enregistré.",
       "annuler": "Annuler",
       "clavier": "Au clavier · Clic : une case · Maj + clic : jusqu'à cette case · flèches : se déplacer · Entrée : ouvrir « Choisir » · Échap : tout désélectionner"
@@ -3470,7 +3470,7 @@
       "court": "Jouer",
       "feuilleTitre": "Ouvre GCC Louange depuis ton écran d'accueil",
       "feuilleTexte": "L'app s'ouvrira sur cette setlist.",
-      "feuilleEchec": "Pas de réseau : ouvre cette setlist depuis « Setlists » dans l'app."
+      "feuilleEchec": "Pas de réseau : ouvre cette setlist depuis « Setlists » dans l'app."
     }
   },
   "musiciens": {

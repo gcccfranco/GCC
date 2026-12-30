@@ -25,6 +25,9 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
 - **Langue** : un refus du serveur porte un `code` et se lit dans la langue de l'app (`src/lib/refus.ts`) ; une phrase déjà
   traduite passe telle quelle (`ErreurDite`) ; les nombres s'écrivent selon la langue. Une route qui refuse avec un
   message nouveau : lui donner un `code` et sa clé `refus.*`.
+- **Vitesse** : le planning (une vingtaine d'onglets) ne se lit pour l'accès Harmonie que si ni le rôle ni l'organigramme ne
+  suffisent, et sa réponse sert six heures ; le calendrier ne demande les évènements passés que si on les montre ; le texte
+  d'un chant (`/api/song/[slug]`) est calculé au build.
 
 ## Décisions déléguées (30/12)
 
@@ -46,8 +49,17 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
 - **57 à 59, 144** : un refus sans code connu montre la phrase générale de l'écran, jamais le texte brut du serveur.
 - **Focus rendu** (défaut de ce lot, corrigé) : une feuille qui se ferme ne reprend pas le focus à celle qu'elle vient
   d'ouvrir ; « Ici », dans la fiche d'un accord, refermait les idées d'harmonie.
+- **90** : un onglet qui échoue n'est pas retenu ; la porte de GCC Louange relit un « pas musicien » retenu, pour qu'une
+  personne tout juste inscrite au planning n'attende pas six heures.
 
 ## Écartés, avec la raison
+
+- **190** (les deux langues dans toutes les pages) : environ 54 Ko compressés sur 455, au tout premier chargement
+  seulement, puis gardés sur l'appareil. Charger le chinois à part ferait voir la page en français avant le chinois, et une
+  personne hors ligne pourrait rester en français.
+- **192** (le mode louange chargé avec la page d'une setlist) : mesuré sur un build, téléphone simulé (processeur ralenti
+  quatre fois) : ce morceau prend 1 ms sur les 230 ms de calcul de la page. Reste 137 Ko compressés, une seule fois.
+  Le charger à part le sortirait de la copie hors ligne : le mode louange pourrait manquer un dimanche sans réseau.
 
 ## À revoir sur l'iPhone et l'iPad
 
@@ -68,3 +80,5 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
 - **30/12/2026, accessibilité (12 à 14, 99 à 103, 178)** : fait. `audit-lot-5-accessibilite` (nouvelle) et huit specs
   voisines, téléphone et tablette.
 - **30/12/2026, langue (57 à 59, 144)** : fait. `audit-lot-5-langue` (nouvelle), `coherence`, `usage-lecture`.
+- **30/12/2026, vitesse (90, 188, 193)** : fait. `audit-lot-5-vitesse` (nouvelle), `app-musiciens-porte`, `harmonie-porte1`,
+  `harmonie-porte2`, `navigation-2-calendrier`.

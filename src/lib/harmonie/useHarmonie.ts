@@ -10,12 +10,14 @@
 //   déjà mis en cache mémoire 5 minutes par `fetchSheet`).
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { canUseHarmonie, estMusicien } from "@/lib/access";
+import { canUseHarmonie, estMusicien, ROLES_INSTRUMENT } from "@/lib/access";
+import { BACK_OFFICE } from "@/lib/backOffice";
 import { useAuth } from "@/lib/firebase/auth";
 import { useProfile } from "@/lib/firebase/users";
 import { useLectureJson } from "@/lib/harmonie/useLectureJson";
 import { getRoleSansMigrer } from "@/lib/performance/roleCompte";
 import { findMyServices, loadPlanningData } from "@/lib/planning/names";
+import { echecsSheet } from "@/lib/planning/sheets";
 import type { Fiche, HarmonieIndex, Instrument } from "@/types/harmonie";
 
 export function useCatalogue(): { fiches: Fiche[]; parcours: HarmonieIndex["parcours"]; chargement: boolean; echec: boolean; relire: () => void } {
@@ -38,21 +40,53 @@ export interface AccesHarmonie {
   relire: () => void;
 }
 
-export function useAccesHarmonie(): AccesHarmonie {
+/** Les rôles tenus au planning, gardés six heures sur l'appareil pour ce compte et ce nom : les relire demande une
+ *  vingtaine d'onglets et autant de lectures Firestore, sur chaque page chargée (audit, lot 5, n° 90). */
+const DUREE_ROLES_MS = 6 * 3600_000;
+const cleRoles = (uid: string) => `gcc-roles-planning:${uid}`;
+
+function rolesGardes(uid: string, nom: string): { role: string }[] | null {
+  try {
+    const g = JSON.parse(localStorage.getItem(cleRoles(uid)) ?? "null") as { nom: string; roles: string[]; le: number } | null;
+    const age = g ? Date.now() - g.le : -1;
+    return g && g.nom === nom && age >= 0 && age < DUREE_ROLES_MS ? g.roles.map((role) => ({ role })) : null;
+  } catch { return null; }
+}
+
+function garderRoles(uid: string, nom: string, services: { role: string }[]): void {
+  try {
+    localStorage.setItem(cleRoles(uid), JSON.stringify({ nom, roles: [...new Set(services.map((s) => s.role))], le: Date.now() }));
+  } catch { /* stockage refusé : on relira */ }
+}
+
+/** `relireSiNon` : un « pas musicien » gardé se revérifie (la porte de GCC Louange : quelqu'un tout juste inscrit au
+ *  planning n'attend pas six heures). */
+export function useAccesHarmonie({ relireSiNon = false }: { relireSiNon?: boolean } = {}): AccesHarmonie {
   const { user, profile, loading, echec, relire } = useProfile();
-  const nom = profile?.planningName?.trim() ?? "";
+  // Le planning ne se lit que s'il peut changer la réponse : ni pour un admin, ni pour un musicien de l'organigramme.
+  const nom = BACK_OFFICE && estMusicien(user, profile, []) ? "" : profile?.planningName?.trim() ?? "";
+  const uid = user?.uid ?? "";
   const [services, setServices] = useState<{ role: string }[] | null>(null);
 
   useEffect(() => {
     // Sans nom de planning, il n'y a rien à lire : l'accès se joue alors sur
     // le seul statut d'admin.
     if (loading || !nom) return;
+    const gardes = rolesGardes(uid, nom);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lu du stockage de l'appareil, après le montage
+    if (gardes && !(relireSiNon && !gardes.some((s) => ROLES_INSTRUMENT.includes(s.role)))) { setServices(gardes); return; }
     let vivant = true;
+    const echecsAvant = echecsSheet();
     loadPlanningData()
-      .then((data) => { if (vivant) setServices(findMyServices(data, nom)); })
+      .then((data) => {
+        const services = findMyServices(data, nom);
+        // Un onglet qui n'a pas répondu ne se garde pas six heures.
+        if (echecsSheet() === echecsAvant) garderRoles(uid, nom, services);
+        if (vivant) setServices(services);
+      })
       .catch(() => { if (vivant) setServices([]); });
     return () => { vivant = false; };
-  }, [loading, nom]);
+  }, [loading, nom, uid, relireSiNon]);
 
   return useMemo(() => {
     const acces = canUseHarmonie(user, (nom ? services : []) ?? [], profile);

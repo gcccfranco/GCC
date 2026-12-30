@@ -26,7 +26,7 @@ import { useAuth } from "@/lib/firebase/auth"
 import { useProfile } from "@/lib/firebase/users"
 import { canSeeEvenement, estReunion } from "@/lib/access"
 import { EVENEMENTS_CHANGED, getInscription, listEvenements } from "@/lib/firebase/evenements"
-import { agendaPublic, daysAgo, epinglesEnGrand, isExpired, isInfo } from "@/lib/evenements/agenda"
+import { agendaPublic, daysAgo, epinglesEnGrand, isExpired, isInfo, isPast } from "@/lib/evenements/agenda"
 import { avantBascule, BASCULE_EVENEMENTS, jourDeParis } from "@/lib/evenements/bascule"
 import { lireSheetEvenements, type LectureSheet } from "@/lib/evenements/sheet"
 import { estSurLaListe } from "@/lib/deuxVolets"
@@ -79,24 +79,25 @@ export function CalendrierClient({ enTete, peutCreer, children }: {
     return () => { vivant = false; window.removeEventListener(EVENEMENTS_CHANGED, load) }
   }, [authLoading, user, avecAgenda, essai])
 
-  // Mes inscriptions (une lecture par évènement daté) : la carte affiche « Inscrit ».
+  // Le jour de Paris, comme les inscriptions (`nowIsoParis`) : la bascule (U9) tombe à minuit de
+  // Paris sur tous les appareils.
+  const today = jourDeParis()
+
+  // Mes inscriptions (une lecture par évènement daté) : la carte affiche « Inscrit ». Les évènements passés ne se
+  // demandent qu'une fois montrés (audit, lot 5, n° 188).
   const [inscrits, setInscrits] = useState<Set<string>>(() => new Set())
   useEffect(() => {
     if (!user || !evenements) return
     let vivant = true
-    const ids = evenements.filter((e) => !isInfo(e) && !estReunion(e)).map((e) => e.id)
+    const ids = evenements.filter((e) => !isInfo(e) && !estReunion(e) && (showPast || !isPast(e, today))).map((e) => e.id)
     Promise.all(ids.map((id) => getInscription(id, user.uid).then((i) => ({ id, inscrit: i !== null })).catch(() => null)))
       .then((r) => {
         if (!vivant) return
         // Une lecture ratée garde ce qu'on savait de cet évènement.
-        setInscrits((avant) => new Set(ids.filter((id, k) => r[k]?.inscrit ?? avant.has(id))))
+        setInscrits((avant) => new Set([...[...avant].filter((id) => !ids.includes(id)), ...ids.filter((id, k) => r[k]?.inscrit ?? avant.has(id))]))
       })
     return () => { vivant = false }
-  }, [user, evenements])
-
-  // Le jour de Paris, comme les inscriptions (`nowIsoParis`) : la bascule (U9) tombe à minuit de
-  // Paris sur tous les appareils.
-  const today = jourDeParis()
+  }, [user, evenements, showPast, today])
 
   // Lot U9, B2 : jusqu'au 31/12/2026, les entrées du Sheet (trois derniers mois compris, pour les
   // passés). À partir du 01/01/2027, aucune requête ; ni sur une fiche en un volet (pas d'agenda).

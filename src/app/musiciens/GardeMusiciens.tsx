@@ -24,7 +24,7 @@ export function GardeMusiciens({ children }: { children: React.ReactNode }) {
   // La page Connexion de l'app (`/musiciens/connexion`) s'affiche sans session ni contrôle d'accès.
   const surConnexion = useSelectedLayoutSegments()[0] === "connexion";
   const { user, loading, echec } = useProfile();
-  const acces = useAccesHarmonie();
+  const acces = useAccesHarmonie({ relireSiNon: true });
   const { chargement } = acces;
   const horsLigne = echec || (typeof navigator !== "undefined" && !navigator.onLine);
   // Lancement (docs/spec-corrections-app-installee.md, A2) : le compte reconnu entre sans attendre le planning (un

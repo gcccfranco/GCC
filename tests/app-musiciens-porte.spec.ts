@@ -154,14 +154,21 @@ test.describe("app Musiciens : la porte", () => {
     await expect(page.getByText("Réservé aux musiciens")).toHaveCount(0);
   });
 
-  test("lancement : une première visite sur l'appareil attend le planning", async ({ page }) => {
+  test("lancement : une première visite sur l'appareil attend le planning pour qui n'est pas musicien à l'organigramme", async ({ page }) => {
     const planning = await retenirPlanning(page);
-    await signInAs(page, MUSICIEN, docs, "/musiciens");
+    await signInAs(page, NON_MUSICIEN, docs, "/musiciens");
     await expect.poll(planning.demandes, { timeout: 30_000 }).toBeGreaterThan(0);
     await expect(page.locator("[data-garde-musiciens]").getByText("Chargement…")).toBeVisible();
     await expect(panneauSetlists(page)).toHaveCount(0);
     planning.lacher();
+    await expect(page.getByText("Réservé aux musiciens")).toBeVisible({ timeout: 30_000 });
+  });
+
+  test("lancement : un musicien de l'organigramme n'attend pas le planning, même à sa première visite (audit, lot 5, n° 90)", async ({ page }) => {
+    const planning = await retenirPlanning(page);
+    await signInAs(page, MUSICIEN, docs, "/musiciens");
     await expect(panneauSetlists(page)).toBeVisible({ timeout: 30_000 });
+    planning.lacher();
   });
 
   test("lancement : un compte reconnu qui n'est plus musicien entre, puis ressort une fois le planning lu", async ({ page }) => {
