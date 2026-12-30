@@ -138,6 +138,9 @@ test("n° 8 : quitter par un lien pendant « Publier » garde la setlist", async
   lacher();
   await expect.poll(() => db.doc(chemin)?.isDraft, { timeout: 10_000 }).toBe(false);
   expect(setlistsEcrites(db).filter((w) => w.method === "DELETE")).toEqual([]);
+  // La fin de la publication ne ramène pas de force sur la setlist : on est parti.
+  await page.waitForTimeout(2_000);
+  expect(new URL(page.url()).pathname.replace(/\/$/, "")).toBe("/setlists");
 });
 
 test.describe("n° 9 : « Terminé » quand le changement n'est pas enregistré", () => {

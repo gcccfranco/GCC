@@ -185,12 +185,16 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
   // juste avant repasserait la setlist publiée en brouillon (invisible).
   const draftChainRef = useRef<Promise<void>>(Promise.resolve());
   const publishingRef = useRef(false);
+  // La page a été quittée : la fin de « Publier » n'emmène plus personne sur la setlist.
+  const quitteeRef = useRef(false);
 
   // Nettoyage au démontage : supprime le brouillon d'autosave s'il a été abandonné
   // (l'utilisateur quitte sans valider) ou si « Créer » a publié un autre document
   // (course). Évite l'accumulation de drafts orphelins invisibles en base.
   useEffect(() => {
+    quitteeRef.current = false;
     return () => {
+      quitteeRef.current = true;
       const draftId = autoSaveIdRef.current;
       // « Publier » en route : c'est ce document qui devient la setlist, il ne se supprime pas.
       if (!isEdit && draftId && draftId !== committedIdRef.current && !publishingRef.current) {
@@ -645,7 +649,7 @@ export function SetlistForm({ mode, setlistId, songs, initial, prefill, contexte
       // une seule fois. Ne bloque pas la navigation. Une setlist privée ne prévient
       // que son équipe choisie (PS13), jamais l'équipe du planning.
       if (notifierSetlistPrete({ isPrivate, editeurs })) void notifySetlistReady(savedId);
-      router.push(`/setlists/${savedId}`);
+      if (!quitteeRef.current) router.push(`/setlists/${savedId}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("setlists.form.errorDefault"));
       setSaving(false);
