@@ -547,6 +547,15 @@ const RACCOURCIS_APP: Record<string, BoutonIlot> = { c: "chants", s: "sections",
 /** Le bouton Affichage de la barre : le focus lui revient à la fermeture de la marge. */
 const RETOUR_AFFICHAGE = { get current() { return document.querySelector<HTMLElement>('[data-menu-declencheur="affichage"]'); } };
 
+/** Capos de l'appareil (chant → frettes) ; `null` : stockage illisible. */
+function lireCapos(): Record<string, number> | null {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem("perf-capos") ?? "{}");
+    if (typeof raw !== "object" || raw === null) return {};
+    return Object.fromEntries(Object.entries(raw).filter(([, v]) => typeof v === "number" && v >= 1 && v <= 11));
+  } catch { return null; }
+}
+
 export function PerformanceMode({
   uid,
   items,
@@ -618,17 +627,7 @@ export function PerformanceMode({
   };
   // Capo par chant (slug → frets), mémorisé sur l'appareil. Appliqué aux
   // accords uniquement quand le preset Guitariste est actif.
-  const [capos, setCapos] = useState<Record<string, number>>(() => {
-    try {
-      const raw: unknown = JSON.parse(localStorage.getItem("perf-capos") ?? "{}");
-      if (typeof raw !== "object" || raw === null) return {};
-      return Object.fromEntries(
-        Object.entries(raw).filter(([, v]) => typeof v === "number" && v >= 1 && v <= 11),
-      ) as Record<string, number>;
-    } catch {
-      return {};
-    }
-  });
+  const [capos, setCapos] = useState<Record<string, number>>(() => lireCapos() ?? {});
   // « Crayon » (ex-« Annoter ») : l'état garde son nom, il porte les traits accrochés au texte (MP-5).
   const [annotateMode, setAnnotateMode] = useState(false);
   // Lot BC : outil de retouche pris dans la barre du Crayon (Accord ou Paroles) ; `null` : on trace.
@@ -927,7 +926,8 @@ export function PerformanceMode({
   const setCapo = useCallback((slug: string, frets: number) => {
     compter("cmd.chant.capo");
     setCapos((prev) => {
-      const next = { ...prev };
+      // Relu : le compte a pu poser les capos d'un autre appareil depuis l'ouverture du lecteur.
+      const next = { ...(lireCapos() ?? prev) };
       if (frets <= 0) delete next[slug];
       else next[slug] = Math.min(frets, 11);
       try { localStorage.setItem("perf-capos", JSON.stringify(next)); } catch { /* ignore */ }
@@ -1802,7 +1802,9 @@ export function PerformanceMode({
   const peutRecopier = !!onTraitsChange && !!cleLue && showAnnotations && (annotations?.strokes.length ?? 0) > 0 && chantsCharges?.[slugAnnote ?? ""] !== false;
   const slugsPage = [...new Set(currentPageIndices.map((i) => { const b = blocks[i]; return b && "songSlug" in b ? b.songSlug : undefined; }).filter((x): x is string => !!x))];
   // Le chant visé : celui où l'on a tracé en dernier s'il est sur la page affichée (deux chants à l'écran), sinon celui de la page.
-  const slugVise = dernierSlugTrace && slugsPage.includes(dernierSlugTrace) ? dernierSlugTrace : slugAnnote;
+  const slugVise = dernierSlugTrace && slugsPage.includes(dernierSlugTrace) ? dernierSlugTrace : slugAnnote ?? slugsPage[0];
+  // Les chants que le Crayon écrit sur cette page : celui de l'en-tête, ou ceux de l'enchaînement affichés.
+  const slugsCrayon = slugAnnote ? [slugAnnote] : slugsPage;
   const defaireCrayon = (sens: "annuler" | "retablir") => {
     if (!slugVise) return;
     const miens = Object.fromEntries(Object.entries(traitsChantsRef.current).map(([slug, v]) => [slug, v.miens]));
@@ -1831,7 +1833,7 @@ export function PerformanceMode({
     setAnnotZoom(z);
     setAnnotPan(clampPan(z, { x: x - ((x - annotPan.x) / annotZoom) * z, y: y - ((y - annotPan.y) / annotZoom) * z }));
   };
-  const etatTraits = slugAnnote && chantsCharges?.[slugAnnote] === false ? "chargement" : traitsEnAttente ? "en-attente" : "enregistre";
+  const etatTraits = slugsCrayon.some((slug) => chantsCharges?.[slug] === false) ? "chargement" : traitsEnAttente ? "en-attente" : "enregistre";
   // Un seul bandeau : celui de la taille (il a un bouton qui règle le problème) passe avant.
   const alerteComposition = !!user && !annotateMode && showAnnotations && ancienneCompositionTraits && !alerteAnnotations;
   // S1 : l'ancienne annotation de la page vient d'un écran d'une autre taille. Dit barres affichées seulement : la
@@ -1840,9 +1842,9 @@ export function PerformanceMode({
 
   // L5 : à l'entrée en annotation, la taille mémorisée du chant revient avant qu'on dessine.
   const surAjout = !!currentEntry && !Number.isInteger(currentEntry.block.position);
-  const crayonPret = !surAjout && (!slugAnnote || chantsCharges?.[slugAnnote] !== false);
+  const crayonPret = !surAjout && slugsCrayon.every((slug) => chantsCharges?.[slug] !== false);
   // Lecture de ma partition en échec : le Crayon se montre désactivé et dit pourquoi au toucher (stylet et appui long ne font rien).
-  const crayonIndispo = !crayonPret && !surAjout && !!slugAnnote && !!partitionsEnEchec?.includes(slugAnnote);
+  const crayonIndispo = !crayonPret && !surAjout && slugsCrayon.some((slug) => partitionsEnEchec?.includes(slug));
   const basculerAnnotation = () => {
     setPopoverOuvert(null);
     // Annotations éteintes : ce qu'on trace disparaîtrait à « Terminé ».
@@ -2218,8 +2220,8 @@ export function PerformanceMode({
     );
 
   // Métronome visuel : tempo réglé sur l'appareil pour ce chant, sinon celui du fichier.
-  const tempoChantId = currentEntry?.block.songSlug;
-  const { tempoAppareil, tempoFichier, tempoLiseret, fixerTempo, effacerTempo, mesure: mesureBande, mesureTexte, changerMesure, accents, tournerAccent, subdivision, changerSubdivision, decompte, changerDecompte, sonType, changerSonType, volume, changerVolume } = useTempoChant(tempoChantId, currentSong?.tempo, currentSong?.time);
+  const tempoChantId = currentEntry?.block.songSlug ?? currentEntry?.block.cleTempo;
+  const { tempoAppareil, tempoFichier, tempoLiseret, fixerTempo, effacerTempo, mesure: mesureBande, mesureTexte, changerMesure, accents, tournerAccent, subdivision, changerSubdivision, decompte, changerDecompte, sonType, changerSonType, volume, changerVolume } = useTempoChant(tempoChantId, currentSong?.tempo ?? currentEntry?.block.tempo, currentSong?.time ?? currentEntry?.block.time);
   // Son du métronome (MT-3) : jamais retenu allumé ; se coupe seul (avis « Son coupé »), ne se rallume jamais seul.
   const [son, setSon] = useState(false);
   const [avisSon, setAvisSon] = useState(false);

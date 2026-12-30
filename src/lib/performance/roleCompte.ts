@@ -77,8 +77,8 @@ export function roleDemande(uid: string | null): boolean {
 export function setRole(uid: string | null, id: RolePreset | null) {
   migrer(uid);
   try {
-    if (id) localStorage.setItem(clePreset(uid), id);
-    else localStorage.removeItem(clePreset(uid));
+    // « Aucun » s'écrit : une clé effacée laisserait l'ancien rôle sur le compte (reglagesCompte.ts), qui reviendrait.
+    localStorage.setItem(clePreset(uid), id ?? "aucun");
     localStorage.setItem(cleAsked(uid), "1");
   } catch { /* stockage indisponible */ }
 }

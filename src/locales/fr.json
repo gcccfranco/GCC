@@ -3440,7 +3440,8 @@
       "bouton": "Jouer dans l'app Musiciens",
       "court": "Jouer",
       "feuilleTitre": "Ouvre GCC Louange depuis ton écran d'accueil",
-      "feuilleTexte": "L'app s'ouvrira sur cette setlist."
+      "feuilleTexte": "L'app s'ouvrira sur cette setlist.",
+      "feuilleEchec": "Pas de réseau : ouvre cette setlist depuis « Setlists » dans l'app."
     }
   },
   "musiciens": {

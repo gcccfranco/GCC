@@ -3398,7 +3398,8 @@
       "bouton": "在乐手应用中演奏",
       "court": "演奏",
       "feuilleTitre": "请从主屏幕打开 GCC Louange",
-      "feuilleTexte": "应用将直接打开这份歌单。"
+      "feuilleTexte": "应用将直接打开这份歌单。",
+      "feuilleEchec": "没有网络：请在应用的「歌单」里打开这份歌单。"
     }
   },
   "musiciens": {

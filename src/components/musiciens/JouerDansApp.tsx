@@ -27,13 +27,16 @@ export function useJouerDansApp(setlistId: string) {
   const { user } = useAuth();
   const { musicien } = useAccesHarmonie();
   const [feuille, setFeuille] = useState(false);
+  // La setlist est-elle retenue pour l'app ? `null` : écriture en cours, la feuille ne promet encore rien.
+  const [retenue, setRetenue] = useState<boolean | null>(null);
   if (!RETRAIT_LOUANGE) return null;
   const href = `/musiciens/setlists/${encodeURIComponent(setlistId)}/`;
   /** `chant` : rang du chant (1-based) sur lequel ouvrir ; le lien correspondant est `adresseChant(chant)`. */
   const surClic = (e: MouseEvent, chant = 1) => {
     if (appleInstallee()) {
       e.preventDefault();
-      if (user) void noterSurCompte(user.uid, "musiciens-dernier", JSON.stringify({ setlistId, chant }));
+      setRetenue(null);
+      if (user) void noterSurCompte(user.uid, "musiciens-dernier", JSON.stringify({ setlistId, chant })).then(setRetenue);
       setFeuille(true);
       return;
     }
@@ -54,7 +57,7 @@ export function useJouerDansApp(setlistId: string) {
           <div className="flex flex-col items-center gap-3 px-5 pb-8 pt-4 text-center">
             <span className="grid h-14 w-14 place-items-center rounded-2xl border border-border bg-white"><Image src="/logo.png" alt="" width={40} height={40} className="h-10 w-10 object-contain" /></span>
             <DrawerTitle className="text-lg font-semibold text-foreground">{t("appMusiciens.jouer.feuilleTitre")}</DrawerTitle>
-            <DrawerDescription className="text-sm text-muted-foreground">{t("appMusiciens.jouer.feuilleTexte")}</DrawerDescription>
+            <DrawerDescription className="text-sm text-muted-foreground"><span role="status">{retenue === null ? "\u00a0" : t(retenue ? "appMusiciens.jouer.feuilleTexte" : "appMusiciens.jouer.feuilleEchec")}</span></DrawerDescription>
             <button type="button" onClick={() => setFeuille(false)} className="mt-1 h-11 w-full max-w-xs rounded-full bg-primary text-sm font-semibold text-primary-foreground">
               {t("appMusiciens.ok")}
             </button>

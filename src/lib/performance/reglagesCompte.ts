@@ -72,9 +72,32 @@ export async function ecrireCompte(uid: string, r: Reglages): Promise<void> {
   if (!res.ok) throw new Error(`reglages : HTTP ${res.status}`);
 }
 
-/** Pose une seule valeur sur le compte, sans toucher aux autres. Échec silencieux (hors ligne, règle). */
-export async function noterSurCompte(uid: string, cle: (typeof CLES_REGLAGES)[number], valeur: string) {
-  try { await ecrireCompte(uid, { ...((await lireCompte(uid)) ?? {}), [cle]: valeur }); } catch { /* rien de plus à faire */ }
+/** Pose une seule valeur sur le compte, sans toucher aux autres ; rend faux si l'écriture a échoué (hors ligne, règle).
+ *  Compte encore sans réglages : ceux de l'appareil partent avec elle, sinon `envoyerDepuisGcc` croirait que c'est fait. */
+export async function noterSurCompte(uid: string, cle: (typeof CLES_REGLAGES)[number], valeur: string): Promise<boolean> {
+  try { await ecrireCompte(uid, { ...((await lireCompte(uid)) ?? instantane(uid)), [cle]: valeur }); return true; } catch { return false; }
+}
+
+/** Réglages rangés par chant (« capo », tonalité, pages marquées) : réunis chant par chant, deux appareils ne s'effacent pas. */
+const TABLES = new Set(["perf-capos", "perf-personal-keys", "perf-pages-marquees"]);
+type Table = Record<string, unknown>;
+const table = (v: unknown): Table | null => (v && typeof v === "object" && !Array.isArray(v) ? v as Table : null);
+/** Ce qui a changé de `avant` à `apres`, reposé sur `cible`. */
+function reunir(avant: Table, apres: Table, cible: Table): Table {
+  const r = { ...cible };
+  for (const k of new Set([...Object.keys(avant), ...Object.keys(apres)])) {
+    if (JSON.stringify(avant[k]) === JSON.stringify(apres[k])) continue;
+    const [a, b, c] = [table(avant[k]), table(apres[k]), table(cible[k])];
+    const v = b && (a || c) ? reunir(a ?? {}, b, c ?? {}) : apres[k];
+    if (v === undefined) delete r[k]; else r[k] = v;
+  }
+  return r;
+}
+/** La valeur d'une clé une fois le changement `avant` → `apres` reposé sur `cible` : entière, sauf pour une table. */
+function reposer(cle: string, avant: string | undefined, apres: string, cible: string | undefined): string {
+  if (!TABLES.has(cle)) return apres;
+  const lire = (s: string | undefined) => { try { return table(JSON.parse(s ?? "{}")) ?? {}; } catch { return {}; } };
+  return JSON.stringify(reunir(lire(avant), lire(apres), lire(cible)));
 }
 
 const ENVOYES = "reglages-compte-envoyes";
@@ -90,6 +113,21 @@ function lireConnues(uid: string): Reglages | null {
 }
 function garderConnues(uid: string, r: Reglages) {
   try { localStorage.setItem(`${CONNUES}-${uid}`, JSON.stringify(r)); } catch { /* stockage indisponible */ }
+}
+/** Dernier compte dont les réglages ont été posés sur cet appareil : les clés sans suffixe sont les siennes. */
+const DERNIER_COMPTE = "reglages-compte-dernier";
+/** Un autre compte s'est servi de l'appareil depuis (marque absente, avant le 30/12/2026 : dès qu'un autre compte y est connu). */
+function autreCompte(uid: string): boolean {
+  try {
+    const dernier = localStorage.getItem(DERNIER_COMPTE);
+    if (dernier !== null) return dernier !== uid;
+    return Object.keys(localStorage).some((k) => k.startsWith(`${CONNUES}-`) && k !== `${CONNUES}-${uid}`);
+  } catch { return false; }
+}
+/** Retire les réglages sans suffixe de l'autre compte : son compte les a déjà.
+ *  shortcut: un réglage qu'il a fait hors ligne juste avant de se déconnecter part avec eux, à reprendre si on s'en plaint. */
+function oublierAutreCompte() {
+  try { for (const k of CLES_REGLAGES) localStorage.removeItem(k); } catch { /* stockage indisponible */ }
 }
 /** Délai avant un nouvel essai après un envoi en échec (pas d'essai toutes les 3 s hors ligne). */
 const REESSAI_MS = 30_000;
@@ -112,7 +150,9 @@ export function synchroniser(uid: string, pret: () => void): () => void {
   // compte relu, pour ne pas écraser ce qu'un autre appareil a réglé entre-temps (le dernier qui écrit une clé gagne).
   // Elle n'avance qu'après un envoi réussi : un envoi en échec repart au prochain passage.
   const depart = instantane(uid);
-  let base: Reglages = lireConnues(uid) ?? depart;
+  // Appareil laissé par un autre compte : ses réglages ne sont pas des changements de celui-ci.
+  const autre = autreCompte(uid);
+  let base: Reglages = (autre ? null : lireConnues(uid)) ?? depart;
   let enEnvoi = false;
   let pasAvant = 0;
   let minuterie: ReturnType<typeof setInterval> | undefined;
@@ -122,8 +162,16 @@ export function synchroniser(uid: string, pret: () => void): () => void {
     const change = Object.fromEntries(Object.entries(r).filter(([k, v]) => base[k] !== v));
     if (!Object.keys(change).length) return;
     enEnvoi = true;
-    void lireCompte(uid).then((c) => ecrireCompte(uid, { ...(c ?? {}), ...change }))
-      .then(() => { base = { ...base, ...change }; garderConnues(uid, base); pasAvant = 0; })
+    void lireCompte(uid).then(async (c) => {
+      const pose = Object.fromEntries(Object.entries(change).map(([k, v]) => [k, reposer(k, base[k], v, c?.[k])]));
+      await ecrireCompte(uid, { ...(c ?? {}), ...pose });
+      // Une table revient avec les chants réglés sur l'autre appareil, sous ce qui a été réglé ici pendant l'envoi.
+      const ici = instantane(uid);
+      appliquer(uid, Object.fromEntries(Object.keys(pose).filter((k) => TABLES.has(k)).map((k) => [k, reposer(k, change[k], ici[k] ?? "{}", pose[k])])));
+      base = { ...base, ...pose };
+      garderConnues(uid, base);
+      pasAvant = 0;
+    })
       // Échec (hors ligne, règle) : nouvel essai dans 30 s au plus tôt, ou au passage en arrière-plan.
       .catch(() => { pasAvant = Date.now() + REESSAI_MS; })
       .finally(() => { enEnvoi = false; });
@@ -132,12 +180,15 @@ export function synchroniser(uid: string, pret: () => void): () => void {
   void lireCompte(uid)
     .then((r) => {
       if (arrete) return;
+      if (autre) { oublierAutreCompte(); base = instantane(uid); }
+      try { localStorage.setItem(DERNIER_COMPTE, uid); } catch { /* stockage indisponible */ }
       if (!r) { base = {}; return; } // compte sans réglages : l'appareil les donne (premier passage de la minuterie)
       // Le compte l'emporte, sauf sur ce que cet appareil a réglé sans avoir pu l'envoyer : depuis les dernières
       // valeurs connues (lancement précédent hors ligne) ou depuis ce lancement (compte lu après les 4 s d'attente).
       const ici = instantane(uid);
       const enAttente = new Set(Object.keys(ici).filter((k) => ici[k] !== base[k]));
-      appliquer(uid, Object.fromEntries(Object.entries(r).filter(([k]) => !enAttente.has(k))));
+      appliquer(uid, Object.fromEntries(Object.entries(r).flatMap(([k, v]) => (
+        !enAttente.has(k) ? [[k, v]] : TABLES.has(k) ? [[k, reposer(k, base[k], ici[k], v)]] : []))));
       // La base : l'appareil une fois le compte posé ; pour une clé en attente, la valeur du compte (elle diffère
       // de l'appareil, donc elle partira).
       base = instantane(uid);

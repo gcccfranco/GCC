@@ -31,6 +31,8 @@ export type SongHeaderBlock = {
   time?: string;
   /** Slug du chant (absent pour les fusions) — cible du réglage capo */
   songSlug?: string;
+  /** Fusion : à quoi se rattachent les réglages du métronome (le chant, ou les chants réunis d'une structure mixte). */
+  cleTempo?: string;
   /** Capo appliqué (frets) : les accords des sections sont déjà transposés */
   capo?: number;
   /** Tonalité de la setlist, quand une autre a été choisie sur cet appareil
@@ -242,6 +244,7 @@ export function buildPerformanceBlocks(
             songKey: fusionMeta.map((m) => m.key).join(" / "),
             position: item.position,
             fusionSongs: fusionMeta,
+            cleTempo: item.fusionSongs.map((fs) => fs.songSlug).join("+"),
             steps: passages.map(({ ms, section, fs, msKeyChange, occId }) => ({
               // StructureStrip ne se sert de l'uid que pour les cercles ; le bloc
               // section garde le sien (clé des annotations, computePageKey).
@@ -299,6 +302,7 @@ export function buildPerformanceBlocks(
             language: ast.metadata.language,
             tempo: ast.metadata.tempo ?? undefined,
             time: ast.metadata.time ?? undefined,
+            cleTempo: fs.songSlug,
             steps: bandeau(occurrences, fusionKey),
           });
           const shown = unique
@@ -310,7 +314,7 @@ export function buildPerformanceBlocks(
             blocks.push({
               kind: "section",
               uid: uid(),
-              songSlug: item.songSlug,
+              songSlug: fs.songSlug,
               section: secKeyChange
                 ? transposeSection(sec, semitonesTo(fusionKey, secKeyChange), secKeyChange)
                 : sec,

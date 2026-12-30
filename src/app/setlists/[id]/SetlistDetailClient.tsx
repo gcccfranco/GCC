@@ -382,8 +382,9 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   // (défaut, comme avant le lot 9) ou ce seul passage (docs/spec-harmonie.md).
   const [repeatScope, setRepeatScope] = useState<"all" | "one">("one");
   // Ma partition (docs/spec-ma-partition.md) : mes partitions, celles qu'on m'a partagées, mon choix « Je lis ».
+  // Un enchaînement (fusion) n'a pas de partition à moi, mais ses chants gardent mes traits du Crayon.
   const slugsPartitions = useMemo(
-    () => (setlist?.items ?? []).filter((i) => i.songSlug && i.type !== "fusion").map((i) => i.songSlug),
+    () => [...new Set((setlist?.items ?? []).flatMap((i) => (i.type === "fusion" ? (i.fusionSongs ?? []).map((f) => f.songSlug) : [i.songSlug])).filter(Boolean))],
     [setlist],
   );
   const mesPartitions = useMesPartitions(user?.uid, slugsPartitions);
@@ -1231,7 +1232,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     return withChosen(item).contentOverride ?? contents[item.songSlug]?.source ?? null;
   }
   /** La couche du culte : les retouches de la setlist, sinon le .cho. */
-  function sourceDuCulte(item: SetlistItem): string | null {
+  function sourceDuCulte(item: Pick<SetlistItem, "songSlug" | "contentOverride">): string | null {
     return item.contentOverride ?? contents[item.songSlug]?.source ?? null;
   }
   /** Structure du corps du chant telle que je la lis (la mienne si je lis ma partition). */
@@ -1476,17 +1477,18 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   }
   useInsertionEffect(() => { envoyerTraitsRef.current = envoyerTraits; });
   async function enregistrerTraits(slug: string, traits: ElementTrait[]): Promise<boolean> {
-    const item = setlist?.items.find((i) => i.songSlug === slug);
-    if (!user || !item) return false;
-    // Lecture de ma partition pas aboutie : on ne réécrit rien (le document existant perdrait son texte et son partage).
-    if (!mesPartitions.charges[slug]) { flashFeedback(t("maPartition.erreurEnregistrement")); setEchecTraits((n) => n + 1); return false; }
+    if (!user) return false;
+    const chant = setlist?.items.find((i) => i.songSlug === slug) ?? setlist?.items.flatMap((i) => i.fusionSongs ?? []).find((f) => f.songSlug === slug);
+    // Chant introuvable, ou lecture de ma partition pas aboutie : on ne réécrit rien (le document existant perdrait son
+    // texte et son partage), et on le dit.
+    if (!chant || !mesPartitions.charges[slug]) { flashFeedback(t("maPartition.erreurEnregistrement")); setEchecTraits((n) => n + 1); return false; }
     const prev = mesPartitions.lireLocale(slug);
     try {
       await mesPartitions.enregistrer({
         slug,
         ownerUid: user.uid,
         ownerName: prev?.ownerName ?? historyAuthor(profile)?.name ?? "",
-        base: prev?.base ?? sourceDuCulte(item),
+        base: prev?.base ?? sourceDuCulte(chant),
         content: prev?.content ?? null,
         structure: prev?.structure ?? null,
         sectionOrigins: prev?.sectionOrigins,
