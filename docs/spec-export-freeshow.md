@@ -6,14 +6,18 @@ format **`.project`**, chants chinois en **caractères + pinyin** ; bouton **pou
 **vide** (la régie y pose son image) ; **pas de traduction** des chants chinois (la régie l'ajoute à la main) ;
 police **Century Gothic** par défaut. Lot **FS**. **Go le 01/11/2026, codé le même jour** (voir « Avancement »).
 
-## Ce que montrent les fichiers de la régie (7 projets, 13/09 → 01/11/2026)
+**Reprise du 30/12/2026** (Timothée, en joignant 12 projets : « ça c'est tous les fichiers .project qu'on a fait jusqu'à
+maintenant, analyse les pour améliorer l'exportation freeshow ») : analyse au § « Ce que montrent les 12 projets »,
+décisions FS2 et FS5 à FS8 mises à jour, chiffres avant et après au § « Avancement ».
+
+## Ce que montrent les fichiers de la régie (7 projets, 13/09 → 01/11/2026 ; analyse du 01/11)
 
 Lus dans le `data.json` de chaque archive (un `.project` est un zip : `data.json` + images), comparés à nos `.cho`
 sur 22 chants (828 diapos).
 
 - **Projet** : `project` (nom = date « 01/11/26 », `parent: "/"`, `created`/`modified` en **millisecondes**),
   `project.shows[]` = `{ id, index }` dans l'ordre du culte ; `shows` (un show par chant) ; `categories`
-  (`presentation` = « Chants ») ; `files` (chemins des images, sur `E:\Eglise ppt\Freeshow\…`). La régie ajoute
+  (`presentation` = « Chants ») ; `files` (chemins des images, sur le poste de la régie). La régie ajoute
   elle-même annonces et bienvenue (shows d'images).
 - **Show d'un chant** : `category: "presentation"`, `settings.activeLayout`, `template: null`, `meta` vide, une
   layout « Par défaut » qui liste les **groupes dans l'ordre chanté** ; une reprise réutilise le même groupe (même id).
@@ -37,18 +41,50 @@ sur 22 chants (828 diapos).
 - **Découpe (chinois, Interfranco 25/10)** : une **demi-phrase par diapo** (coupée à `，`), caractères (KaiTi 150 px)
   puis pinyin (Corbel 80 px) ; la traduction française en seconde zone est ajoutée à la main (hors export).
 
+## Ce que montrent les 12 projets (13/09 → 20/12/2026)
+
+Les 7 de la première analyse, plus le Baptême (04/10), la Sainte-cène, l'Intergroupe (29/11), Noël et le 18/10. 63 chants
+projetés, lus par script **dans l'ordre joué seulement** : un show garde aussi, hors de cet ordre, des diapos laissées
+par l'import PowerPoint (`font-size: 100px` seul, sans police), qui faussent les comptes si on les prend.
+
+- **Fichier** : la régie enregistre un zip (`data.json` + images). FreeShow lit **les deux formes** : il reconnaît un zip à
+  ses premiers octets, sinon il lit le fichier comme du JSON (`src/electron/data/import.ts`, dépôt public ChurchApps/FreeShow,
+  branche principale, lu le 30/12). Le JSON brut reste donc bon. Son sélecteur accepte `.project`, `.shows`, `.json`, `.zip`.
+- **Taille du texte** : dès qu'une zone porte `textFit`, FreeShow donne **une seule taille à toute la zone** : `autoFontSize` si
+  le fichier la porte, sinon une taille calculée (`TextboxLines.svelte`, `Textbox.svelte`). Nos diapos chinoises, à
+  `autoFontSize: 100`, sortaient donc à 100 px pour les caractères **et** le pinyin, au lieu de 150 et 80. La régie
+  n'ajuste pas ces diapos (`textFit` absent ou `none`).
+- **Style** : blanc `#FFFFFF` dans 9 projets, dont les deux derniers ; `#f3f4f7` dans 2 (01/11, Sainte-cène) ; brun `#6d5a3c` pour
+  Interfranco seulement. Century Gothic 100 px depuis octobre (Corbel en septembre et au Baptême). Chinois : KaiTi
+  150 px et pinyin Corbel **en majuscules**, 80 px (100 px au Baptême).
+- **Groupes** : les groupes ajoutés par la régie à son FreeShow ont **le même identifiant dans tous les projets** (Couplet 2 =
+  `52d1c2a2225`, Dp = `fc59f43ee44`…). Une diapo qui le porte suit le nom, la couleur et le raccourci réglés chez elle. Relevés
+  en plus : Refrain 3 `#3D9970`, Final `#FFDC00`, Tag `#563f3e`, Pré-refrain = `pre_chorus`. Titre du chant : « . » 54 fois,
+  « Titre » 4 fois.
+- **Découpe (français)** : 479 diapos de deux lignes, 145 d'une, 1 de trois. Une ligne ne finit presque jamais sur un petit mot
+  (« C'est une promesse / et pas une récompense »). Les lignes très longues de nos `.cho` font plusieurs diapos.
+- **Découpe (chinois)** : les demi-phrases courtes partagent une diapo, séparées par une espace (« 奇异恩典 何等甘甜 »,
+  « 圣哉 圣哉 圣哉 »), le pinyin par deux ; les plus longues restent seules. Pinyin **syllabe par syllabe** à l'Intergroupe
+  (sauf « 日日夜夜 ») et à Noël : la question 1 du 01/11 est réglée dans notre sens.
+- **Deux langues** : 232 diapos avec du chinois sur 505 ont une seconde zone. 94 viennent de chants chinois traduits en français
+  (Interfranco, Intergroupe), 138 de chants **français traduits en chinois** (un à l'Intergroupe, huit à Noël), en KaiTi
+  120 px sans pinyin.
+- **Rare ou propre à un jour, non repris** : « Rien » au milieu d'un chant (5 chants sur 63), « Refrain 1.2 », « Refrain 1.5 »,
+  « Dp R2 », « Couplet 1 moitié », sections de projet, shows à plusieurs layouts, image de bienvenue.
+- **Nom** : la date pour un culte ; « Interfranco 25/10/26 » et « Intergroupe 29/11/26 » pour les rencontres.
+
 ## Décisions
 
 | # | Décision |
 | --- | --- |
 | FS1 | Entrée **« Exporter pour FreeShow »** du menu **« ⋯ »** de la page d'une setlist (déplacée depuis un bouton en tête de page, dimanche-16, 03/11/2026 : choix produit validé, la régie doit savoir que c'est dans « ⋯ »), **pour la régie seulement** : même drapeau `regie` que le lien de présentation (`SetlistDetailClient.tsx`, `peutChangerPresentation`) — setlist de fête : TEAM RÉGIE (`estRegieDeFete`) ; back-office ouvert : `lieuxRegie` ∋ catégorie ; coupé : rôle `regie` dans la catégorie. Les **admins** le voient aussi (Timothée, 01/11/2026, après la mise en ligne) ; « peut modifier » seul ne suffit pas. Setlist privée : pas de bouton. Hors ligne : l'entrée reste (rien n'est écrit). |
-| FS2 | **Toute la setlist d'un coup**, un fichier `.project` en JSON (pas de zip : aucune image), nommé `JJMMAA.project` d'après la date de la setlist (comme ceux de la régie) ; nom du projet `JJ/MM/AA`. Fabriqué **dans le navigateur** avec les chants déjà chargés : pas de route API, rien dans `firestore.rules`. |
+| FS2 | **Toute la setlist d'un coup**, un fichier `.project` en JSON (pas de zip : aucune image), nommé `JJMMAA.project` d'après la date de la setlist (comme ceux de la régie) ; nom du projet `JJ/MM/AA`. Interfranco et Intergroupe : le nom devant la date (décision déléguée, 30/12 : 2 projets sur 2). Type du fichier `application/octet-stream` : avec `application/json`, Safari sur iPad le nommait `030127.project.json` (audit, n° 417). Fabriqué **dans le navigateur** avec les chants déjà chargés : pas de route API, rien dans `firestore.rules`. |
 | FS3 | Un **show par chant** dans l'ordre de la setlist (transitions exclues ; une fusion = un show, sections dans l'ordre de la fusion), `category: "presentation"`, catégorie « Chants » déclarée dans `categories`. Sections et ordre : `playedSections` (reprises comprises), la **version de la présidence** — même texte que « Copier les paroles ». |
 | FS4 | Chaque show : diapo de **titre** (`group: "."`) ; un **groupe par section** (diapo de tête + filles), une reprise réutilise le même groupe ; diapo **vide de fin** `Rien`, sans image (la régie pose la sienne). Sections sans paroles (intro, instrumental) : aucune diapo. |
-| FS5 | **Noms et couleurs des groupes** comme la régie : Couplet N, Refrain N, Pré-refrain, Pont (N), Post-refrain, Fin, Dp (dernière phrase, `LAST_PHRASE`) ; couleurs de la table ci-dessus, `globalGroup` `verse` / `chorus` / `bridge` pour le premier de chaque sorte. Les noms suivent la section (`type`, `number`) et non son libellé libre (`主歌/Couplet (x2)` → Couplet 1). Sortes sans couleur relevée : gris `#AAAAAA`. |
-| FS6 | **Style** : celui relevé ci-dessus, **Century Gothic** 100 px, gras, majuscules, blanc `#f3f4f7`, centré, réduit si ça déborde. Chinois : caractères en **KaiTi 150 px**, pinyin en **Corbel 80 px** comme dans le projet Interfranco de la régie (correction du 01/11 : Century Gothic n'a sans doute pas les voyelles à tons ǎ ǐ ǒ ǔ ǚ). |
-| FS7 | **Découpe en français** : paroles sans accords ni espaces parasites (règles de `lyricsText`), ponctuation de fin retirée. Ligne > 30 caractères → une diapo de deux lignes, coupée à la virgule la plus proche du milieu si elle tombe entre 35 % et 65 % de la ligne, sinon à l'espace le plus proche du milieu (la virgule de coupe disparaît). Ligne ≤ 30 → réunie avec la suivante de la même section si celle-ci fait aussi ≤ 30, sinon seule. Jamais deux sections sur une diapo. Les seuils sont des constantes nommées, à régler après l'essai. |
-| FS8 | **Découpe en chinois** : une diapo par demi-phrase, coupée à `，`、`；`、`。` (ponctuation retirée), caractères puis pinyin de la même demi-phrase (pinyin de la ligne réparti selon le nombre de caractères chinois de chaque morceau). Pinyin syllabe par syllabe, comme nos `.cho`. Pas de traduction. |
+| FS5 | **Noms et couleurs des groupes** comme la régie : Couplet N, Refrain N, Pré-refrain, Pont (N), Post-refrain, Final, Tag, Dp (dernière phrase, `LAST_PHRASE`) ; couleurs relevées, `globalGroup` de la régie pour chacun (30/12, `GROUPES_GLOBAUX`) ; dans un autre FreeShow, un identifiant inconnu est ignoré et nos nom et couleur restent. Les noms suivent la section (`type`, `number`) et non son libellé libre (`主歌/Couplet (x2)` → Couplet 1). Sortes sans couleur relevée : gris `#AAAAAA`. |
+| FS6 | **Style** : celui relevé ci-dessus, **Century Gothic** 100 px, gras, majuscules, blanc `#FFFFFF` (30/12, `#f3f4f7` avant), centré, à une taille fixe de 100 px (`autoFontSize`, comme la régie : FreeShow la prend sans mesurer). Chinois : caractères en **KaiTi 150 px**, pinyin en **Corbel 80 px** comme dans le projet Interfranco de la régie (correction du 01/11 : Century Gothic n'a sans doute pas les voyelles à tons ǎ ǐ ǒ ǔ ǚ), pinyin en majuscules, **sans ajustement automatique** (30/12 : il mettait tout à la même taille). Titre : ajusté, sans taille écrite, FreeShow la calcule. |
+| FS7 | **Découpe en français** (refaite le 30/12) : paroles sans accords ni espaces parasites (règles de `lyricsText`), marques de reprise (« (x2) », « X2 », « (bis) ») et ponctuation de bord retirées. Une phrase finie (`.` `!` `?` `…`) ferme sa diapo, sauf une interjection d'un mot (« Oh ! Je T'adore »). Ligne > 30 caractères → une diapo de deux lignes, coupée à l'espace le plus proche du milieu ; une virgule ou un écho entre parenthèses vaut 20 % de la ligne d'avance, un petit mot en fin de ligne 20 % de retard. Ligne > 50 → coupée d'abord en deux de la même façon, chaque morceau suivant ensuite les règles d'une ligne ; il ne se réunit qu'avec un morceau de la même ligne. Ligne ≤ 30 → réunie avec la suivante de la même section si celle-ci fait aussi ≤ 30, sinon seule. Jamais deux sections sur une diapo. |
+| FS8 | **Découpe en chinois** (refaite le 30/12) : une diapo par demi-phrase, coupée à `，` `、` `；` `：` `。` `！` `？` (ponctuation retirée), caractères puis pinyin. Après `，` ou `、`, les demi-phrases partagent la diapo tant que celles d'avant ont 4 caractères au plus et le tout 11 au plus : une espace entre les caractères, deux dans le pinyin. Une phrase de plus de 12 caractères sans ponctuation (elle dépasse l'écran à 150 px) se coupe entre deux mots, près du milieu, jamais après 在, 使, 给… ni avant 了, 的, 中… ; une lettre latine compte pour un demi-caractère. Pinyin syllabe par syllabe, comme nos `.cho`. Pas de traduction. |
 | FS9 | La régie retouche ce qu'elle veut dans FreeShow : l'export donne un point de départ, pas un résultat figé. Aucune annonce, bienvenue ni image n'est générée. |
 
 ## Vérification
@@ -75,14 +111,50 @@ sur 22 chants (828 diapos).
   appareils + serveur coupé).
 - **Exemple pour l'essai** : `docs/freeshow/011126.project` (Gloire à son nom, 主的喜乐是我力量, Abba Père ; ordre
   par défaut des chants, sans structure de présidence).
-- **Choix faits en codant** (à revoir à l'essai si besoin) : une reprise se reconnaît à l'`id` de la section et à
-  ses paroles (les occurrences n'ont pas le même `uid`) ; titre d'un chant chinois en KaiTi 150 px ; la découpe
+- **Choix faits en codant** (à revoir à l'essai si besoin) : une reprise se reconnaît au nom du groupe et à
+  ses paroles (30/12 ; à l'`id` de la section avant) ; titre d'un chant chinois en KaiTi 150 px ; la découpe
   chinoise coupe aussi à `、`, `：`, `！`, `？` ; une ligne chinoise sans pinyin donne une diapo sans pinyin ;
   intro → « Intro », autre → « Autre » (gris) ; la route `/api/setlist/presentation` garde son propre calcul (elle
   croise le planning du jour), seul le client partage le drapeau.
 
+### 30/12/2026 : d'après les 12 projets
+
+Comparaison des projets avec l'export de nos `.cho`, groupe par groupe, sans compter titres, Dp et diapos vides. « Identique » :
+mêmes mots et même coupure de ligne, sans tenir compte des accents, des majuscules ni de la ponctuation. Le reste vient
+surtout de paroles différentes et de choix que la régie fait à l'oreille.
+
+| | Avant | Après |
+| --- | --- | --- |
+| Français (38 chants, 663 diapos de la régie) : diapos identiques | 309 (47 %) | 402 (61 %) |
+| Français : même texte sur la diapo, coupure de ligne à part | 453 (68 %) | 501 (76 %) |
+| Français : nombre de diapos (régie 663) | 629 | 658 |
+| Chinois (13 chants, 242 diapos de la régie) : diapos identiques | 147 (61 %) | 194 (80 %) |
+| Chinois : nombre de diapos (régie 242) | 266 | 237 |
+| Groupe global de la régie (220 groupes) | 135 (61 %) | 201 (91 %) |
+
+- Français : seuils réglés sur une moitié des chants et contrôlés sur l'autre, gain des deux côtés. Chinois (13 chants
+  seulement) : seuils choisis sur l'ensemble, le gain vient presque tout d'une moitié. Essayé et laissé : ne pas réunir une
+  ligne qui revient dans la section (mieux sur une moitié, moins bien sur l'autre).
+- Perdu au passage : trois chants chinois où la régie sépare des demi-phrases courtes que l'export réunit (« 我要赞美，跳舞赞美 » à
+  l'Interfranco, « 道成为人，释放我们 » à Noël) ; en français, quelques chants perdent une ou deux diapos.
+- Relecture (trois relecteurs, chacun contredit par un autre) : 14 constats confirmés, tous corrigés (diapo faite d'un
+  guillemet ou d'un « Oh » seul, fin de ligne longue mêlée à la suivante, particule chinoise en tête de diapo, refrain
+  réécrit compté comme un nouveau groupe, erreurs de cette spec). Laissé : le nom de groupe suit le type de la section
+  et non son libellé (FS5), d'où un « Post-Refrain » nommé « Refrain 1 » dans `gloire-a-dieu.cho`.
+- Recueil entier (385 chants) : aucune parole perdue, aucune diapo sans lettre, pinyin toujours aligné.
+- Exemple régénéré : `docs/freeshow/011126.project` (Gloire à son nom, 主的喜乐是我力量, Abba Père, 日日夜夜).
+- **À revérifier sur le Mac** : le nom du fichier dans Safari, iPhone et iPad (simulateur) ; l'ouverture de l'exemple dans
+  FreeShow, la taille des caractères et du pinyin, les couleurs de groupes sur le poste de la régie.
+
 ## Questions ouvertes
 
-1. Pinyin syllabe par syllabe (« xǐ lè ») au lieu de la forme groupée par mot de la régie (« xǐlè ») : accepté par
-   défaut (FS8), à confirmer à l'essai.
-2. Fichier d'essai fait à la main avant le code (setlist du 01/11) : proposé, pas encore demandé.
+1. **Traduction** dans une seconde zone pour Interfranco, Intergroupe et Noël (contre « pas de traduction », 01/11) : français
+   sous le chinois, ou chinois sous le français. Nos `.cho` n'ont pas de traduction. Recommandation : pas de traduction
+   automatique, mais une zone vide déjà placée sous les paroles, pour ces trois rencontres.
+2. **Section marquée « (x2) »** dans le chant (« 主歌/Couplet (x2) ») : la jouer deux fois dans l'ordre, comme la régie l'a fait
+   pour 主的喜乐是我力量 ? Recommandation : oui, sauf si la présidence l'a déjà mise deux fois de suite.
+3. **Diapo « Rien » au milieu** quand la présidence place un instrumental : 5 chants sur 63. Recommandation : non.
+4. **Images** (bienvenue, fond de titre, annonces) dans le fichier. Recommandation : non, elles changent chaque semaine et sont
+   sur le poste de la régie.
+5. **Réimporter la même setlist** : FreeShow ajoute « 2 » au nom des chants déjà présents. Leur garder le même identifiant
+   remplacerait l'ancienne version, retouches comprises. Recommandation : laisser ainsi.

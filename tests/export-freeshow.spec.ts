@@ -65,6 +65,14 @@ const menu = async (page: Page) => {
 };
 
 test("la régie exporte : fichier 011126.project, deux chants dans l'ordre, chinois et pinyin", async ({ page }, testInfo) => {
+  // Safari sur iPhone et iPad ajoute l'extension du type au nom du fichier : le type doit rester neutre (n° 417).
+  await page.addInitScript(() => {
+    const creer = URL.createObjectURL;
+    URL.createObjectURL = (o) => {
+      (window as unknown as { typeExporte?: string }).typeExporte = (o as Blob).type;
+      return creer.call(URL, o);
+    };
+  });
   await ouvrir(page, REGIE);
   const bouton = await menu(page);
   await expect(bouton).toBeVisible();
@@ -74,6 +82,7 @@ test("la régie exporte : fichier 011126.project, deux chants dans l'ordre, chin
 
   const [download] = await Promise.all([page.waitForEvent("download"), bouton.click()]);
   expect(download.suggestedFilename()).toBe("011126.project");
+  expect(await page.evaluate(() => (window as unknown as { typeExporte?: string }).typeExporte)).toBe("application/octet-stream");
   const projet = JSON.parse(readFileSync((await download.path())!, "utf8"));
 
   expect(projet.project.name).toBe("01/11/26");
