@@ -49,7 +49,10 @@ function docData(raw: RawDoc): { id: string; data: Record<string, unknown> } {
 
 async function liste(slug: string, collectionId: string): Promise<RawDoc[]> {
   // Un chant sans document `harmonie/{slug}` répond vide : c'est le cas normal.
-  return (await lireRequete(`harmonie/${encodeURIComponent(slug)}`, { from: [{ collectionId }] })) ?? [];
+  // Une lecture refusée lève : des idées non lues ne sont pas « aucune idée ».
+  const docs = await lireRequete(`harmonie/${encodeURIComponent(slug)}`, { from: [{ collectionId }] });
+  if (!docs) throw new Error("Idées non lues");
+  return docs;
 }
 
 async function remove(path: string): Promise<void> {

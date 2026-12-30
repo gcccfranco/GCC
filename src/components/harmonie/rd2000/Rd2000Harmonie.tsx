@@ -23,6 +23,7 @@ import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie";
 import { etoiles, pourChercher, useRd2000, type Rd2000, type Son } from "@/lib/harmonie/rd2000";
 import { cn } from "@/lib/utils";
 import { AvisLangue, useTerme } from "@/components/harmonie/AvisLangue";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { ImpasseHarmonie } from "@/components/harmonie/ImpasseHarmonie";
 import { useCheminSansPrefixe, usePrefixeMusiciens } from "@/lib/musiciens/prefixe";
 
@@ -53,7 +54,7 @@ function sonDeLAdresse(chemin: string): string | undefined {
 export function Rd2000Harmonie({ children }: { children: React.ReactNode }) {
   const prefixe = usePrefixeMusiciens();
   const acces = useAccesHarmonie();
-  const { donnees, chargement } = useRd2000();
+  const { donnees, chargement, echec, relire } = useRd2000();
   const [vue, setVue] = useState<Vue>("moment");
   const [filtres, setFiltres] = useState<FiltresSons>({ recherche: "", louange: "3", categorie: null });
   const parN = useMemo(() => new Map((donnees?.sons ?? []).map((s) => [s.n, s])), [donnees]);
@@ -62,7 +63,10 @@ export function Rd2000Harmonie({ children }: { children: React.ReactNode }) {
 
   if (acces.chargement || chargement) return null;
   if (!acces.piano) {
-    return <ImpasseHarmonie />;
+    return <ImpasseHarmonie acces={acces} />;
+  }
+  if (echec) {
+    return <EchecLecture reessayer={relire} className="justify-center px-[var(--marge-page)] py-16" />;
   }
   if (!donnees || !valeur) return null;
 

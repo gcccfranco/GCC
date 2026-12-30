@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSelectedLayoutSegments } from "next/navigation";
 import { useTranslation } from "react-i18next";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { useProfile } from "@/lib/firebase/users";
 import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie";
 import { useEffect, useState } from "react";
@@ -75,6 +76,8 @@ export function GardeMusiciens({ children }: { children: React.ReactNode }) {
       <Link href={`/musiciens/connexion?from=${encodeURIComponent(window.location.pathname + window.location.search)}`} className="inline-flex min-h-11 items-center rounded-full bg-foreground px-6 text-[15px] font-semibold text-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">{t("common.header.login")}</Link>
     </div>,
   );
+  // Profil non lu, compte jamais reconnu ici : on ne sait pas encore ; ce n'est pas un refus.
+  if (!musicien && acces.echec) return ecran(<div className="flex min-h-full items-center justify-center px-4"><EchecLecture reessayer={acces.relire} /></div>);
   if (!musicien) return ecran(message(t("appMusiciens.reserve"), { href: adresseGcc(), label: t("appMusiciens.ouvrirGcc") }));
   return ecran(children);
 }

@@ -40,6 +40,7 @@ import { ParagrapheFiche, TON_DES_FICHES } from "@/components/harmonie/TexteFich
 import { oublierDonneesDuChant } from "@/components/accords/LigneIci";
 import { AccordTouchable } from "@/components/accords/AccordTouchable";
 import { useOuvrirAccord } from "@/components/accords/AccordsProvider";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { useNotationDuCompte } from "@/components/song/NotationAccordsProvider";
 import { NotationAccordsContext } from "@/lib/notationAccords";
 import { BoutonEcouter } from "@/components/harmonie/BoutonEcouter";
@@ -368,7 +369,7 @@ function Contenu({ slug, titre, sections, tonalite, tonaliteOrigine, instrument,
   const prefixe = usePrefixeMusiciens();
   const texteFiche = useTexteFiche();
   const { user, profile } = useProfile();
-  const { fiches, chargement } = useCatalogue();
+  const { fiches, chargement, echec: catalogueNonLu, relire: relireCatalogue } = useCatalogue();
   const notation = useNotationDuCompte();
   const notationCtx = useMemo(() => ({ notation, tonalite }), [notation, tonalite]);
   // Nombre de réponses (réussies ou non) de getRejets et getIdees : 2 = tout est là.
@@ -378,12 +379,16 @@ function Contenu({ slug, titre, sections, tonalite, tonaliteOrigine, instrument,
   // Les passages dont « Voir plus » est ouvert.
   const [deplies, setDeplies] = useState<string[]>([]);
 
+  // Une lecture refusée ne dit pas « aucune idée » : elle se dit, et se relit.
+  const [nonLu, setNonLu] = useState(false);
+  const [essai, setEssai] = useState(0);
   useEffect(() => {
     let vivant = true;
-    getRejets(slug).then((r) => vivant && setRejets(r)).catch(() => { /* rien d'écarté */ }).finally(() => vivant && setRecus((n) => n + 1));
-    getIdees(slug).then((i) => vivant && setIdees(i)).catch(() => { /* aucune idée */ }).finally(() => vivant && setRecus((n) => n + 1));
+    const rate = () => { if (vivant) setNonLu(true); };
+    getRejets(slug).then((r) => vivant && setRejets(r)).catch(rate).finally(() => vivant && setRecus((n) => n + 1));
+    getIdees(slug).then((i) => vivant && setIdees(i)).catch(rate).finally(() => vivant && setRecus((n) => n + 1));
     return () => { vivant = false; };
-  }, [slug]);
+  }, [slug, essai]);
 
   const { passages, sansPassage } = useMemo(
     () => harmonieDuChant(sections, tonalite, fiches, suggestionsEcartees(rejets), idees, sansFormes),
@@ -555,6 +560,9 @@ function Contenu({ slug, titre, sections, tonalite, tonaliteOrigine, instrument,
     <div className={`min-h-0 overflow-y-auto overscroll-contain px-4 ${passage?.miHauteur && disposition !== "colonne" ? "pb-[calc(50dvh+0.75rem+env(safe-area-inset-bottom))] transition-[padding] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-data-[plein]/feuille:pb-[calc(2rem+env(safe-area-inset-bottom))] motion-reduce:transition-none" : "pb-8"}`}>
       {/* Collé en haut de la zone qui défile : le geste raté a pu se faire loin dans la liste. */}
       {geste.echec && <p role="alert" className="sticky top-0 z-10 mb-3 rounded-xl bg-card px-3 py-2 text-sm text-destructive">{t("harmonie.nonEnregistre")}</p>}
+      {(nonLu || catalogueNonLu) && (
+        <EchecLecture className="mb-3" reessayer={() => { if (nonLu) { setNonLu(false); setEssai((n) => n + 1); } if (catalogueNonLu) relireCatalogue(); }} />
+      )}
       {!sansTitre && <p className="mb-3 text-sm text-muted-foreground">{titre}</p>}
       {blocs.some((b) => b.idees.length > 0) && (
         <p className="-mt-1 mb-3">
@@ -706,7 +714,7 @@ function Contenu({ slug, titre, sections, tonalite, tonaliteOrigine, instrument,
 
       <section className="mt-5">
         <h3 className="mb-1.5 text-sm font-semibold text-muted-foreground">{t("harmonie.idee.titre")}</h3>
-        {sansPassage.length === 0 && !equipe.ouvert && (
+        {sansPassage.length === 0 && !equipe.ouvert && !nonLu && (
           <p className="rounded-xl bg-card px-3 py-2.5 text-sm text-muted-foreground">{t("harmonie.idee.aucune")}</p>
         )}
         <ul className="space-y-2">
@@ -804,8 +812,9 @@ function useGeste(slug: string) {
       oublierDonneesDuChant(slug);
       await relire().catch(() => { /* la prochaine lecture le montrera */ });
     } catch {
-      oublierDonneesDuChant(slug); // une partie a pu passer
+      oublierDonneesDuChant(slug);
       setEchec(true);
+      await relire().catch(() => {}); // une partie a pu passer : l'écran montre ce que la base dit
     } finally {
       verrou.current = false;
       setEnCours(false);
@@ -816,6 +825,12 @@ function useGeste(slug: string) {
 type Geste = ReturnType<typeof useGeste>;
 
 type Equipe = ReturnType<typeof useEquipe>;
+
+/** Ce qui est tapé dans le formulaire, gardé tant que l'app reste ouverte : toucher la partition ou Échap ferme le volet,
+ *  la saisie revient à la réouverture. Par compte, chant et tonalité lue (les accords s'y écrivent). */
+type Brouillon = { edite: string | null; texte: string; avant: string; apres: string; fiche: string; passage: string };
+const VIDE: Brouillon = { edite: null, texte: "", avant: "", apres: "", fiche: "", passage: "" };
+const brouillons = new Map<string, Brouillon>();
 
 /** L'état des idées de l'équipe (H3) : la liste vit dans les passages, le
  *  formulaire en bas ; les deux partagent cet état. */
@@ -832,6 +847,7 @@ function useEquipe({
   recharger: () => Promise<void>;
   geste: Geste;
 }) {
+  const cleBrouillon = `${moi?.uid ?? ""}|${slug}|${tonalite}`;
   const [ouvert, setOuvert] = useState(false);
   const [edite, setEdite] = useState<string | null>(null);
   const [texte, setTexte] = useState("");
@@ -839,6 +855,16 @@ function useEquipe({
   const [apres, setApres] = useState("");
   const [fiche, setFiche] = useState("");
   const [passage, setPassage] = useState("");
+  const poser = (b: Brouillon) => {
+    setOuvert(true); setEdite(b.edite); setTexte(b.texte); setAvant(b.avant); setApres(b.apres); setFiche(b.fiche); setPassage(b.passage);
+  };
+  // Le compte arrive après le premier rendu : le brouillon se reprend quand sa clé est connue.
+  const [cleReprise, setCleReprise] = useState<string | null>(null);
+  if (moi && cleReprise !== cleBrouillon) {
+    setCleReprise(cleBrouillon);
+    const garde = brouillons.get(cleBrouillon);
+    if (garde) poser(garde);
+  }
   // Les accords s'écrivent dans la tonalité qu'on lit, et se rangent dans
   // celle du chant : l'idée reste juste pour qui le lit autrement.
   const versOrigine = semitonesTo(tonalite, tonaliteOrigine);
@@ -846,20 +872,33 @@ function useEquipe({
   const lire = (accords?: string) =>
     accords && versLue ? transposeLabel(accords, versLue, tonalite) : accords ?? "";
 
-  // « nouveau » tant qu'on ne les a pas vues sur cet appareil.
+  // Le formulaire tel que l'idée modifiée (ou un ajout vide) le remplit : différent, c'est une saisie à garder.
+  const remplir = (i: Idee): Brouillon => ({ edite: i.id, texte: i.texte, avant: lire(i.avant), apres: lire(i.apres), fiche: i.ficheId ?? "", passage: i.passage ?? "" });
+  const source = edite ? idees.find((i) => i.id === edite) : undefined;
+  const depart = source ? remplir(source) : VIDE;
+  const enCours = ouvert && [texte !== depart.texte, avant !== depart.avant, apres !== depart.apres, fiche !== depart.fiche, passage !== depart.passage].some(Boolean);
+  useEffect(() => {
+    if (enCours) brouillons.set(cleBrouillon, { edite, texte, avant, apres, fiche, passage });
+    // Idées pas encore relues : le brouillon d'une modification attend la sienne.
+    else if (!edite || source) brouillons.delete(cleBrouillon);
+  }, [cleBrouillon, enCours, source, edite, texte, avant, apres, fiche, passage]);
+  const modifier = (i: Idee) => poser(remplir(i));
+
+  // « nouveau » tant que ce compte ne les a pas vues sur cet appareil.
+  const cleVues = `harmonie-vues-${moi?.uid ?? ""}`;
   const [vues, setVues] = useState<string[]>([]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- lu une fois après le montage et figé : l'effet suivant réécrit le stockage
-    try { setVues(JSON.parse(localStorage.getItem("harmonie-vues") ?? "[]") as string[]); } catch { /* ignore */ }
-  }, []);
+    try { setVues(JSON.parse(localStorage.getItem(cleVues) ?? "[]") as string[]); } catch { /* ignore */ }
+  }, [cleVues]);
   useEffect(() => {
     if (!idees.length) return;
     // En plus de celles des autres chants, déjà vues.
     try {
-      const deja = JSON.parse(localStorage.getItem("harmonie-vues") ?? "[]") as string[];
-      localStorage.setItem("harmonie-vues", JSON.stringify([...new Set([...deja, ...idees.map((i) => i.id)])]));
+      const deja = JSON.parse(localStorage.getItem(cleVues) ?? "[]") as string[];
+      localStorage.setItem(cleVues, JSON.stringify([...new Set([...deja, ...idees.map((i) => i.id)])]));
     } catch { /* ignore */ }
-  }, [idees]);
+  }, [idees, cleVues]);
 
   function reinitialiser() {
     setOuvert(false); setEdite(null); setTexte(""); setAvant(""); setApres(""); setFiche(""); setPassage("");
@@ -867,12 +906,13 @@ function useEquipe({
 
   async function enregistrer(passages: { uid: string; nom: string }[]) {
     if (!moi || !texte.trim()) return;
-    const range = (accords: string) =>
-      accords.trim() && versOrigine ? transposeLabel(accords.trim(), versOrigine, tonaliteOrigine) : accords.trim();
+    // Accords laissés tels qu'ils s'affichaient : l'idée garde son écriture (« Db7 »), sans aller et retour de transposition.
+    const range = (accords: string, origine?: string) =>
+      origine && accords === lire(origine) ? origine : accords.trim() && versOrigine ? transposeLabel(accords.trim(), versOrigine, tonaliteOrigine) : accords.trim();
     // L'uid d'origine reste si le choix n'a pas changé (une reprise repliée garde le sien).
     const choisi = passage ? passages.find((p) => p.uid === passage || idDeSection(p.uid) === idDeSection(passage)) : undefined;
     const values = {
-      texte: texte.trim(), avant: range(avant), apres: range(apres), ficheId: fiche,
+      texte: texte.trim(), avant: range(avant, source?.avant), apres: range(apres, source?.apres), ficheId: fiche,
       passage: choisi ? passage : "", passageNom: choisi?.nom ?? "",
     };
     await geste.lancer(
@@ -884,7 +924,7 @@ function useEquipe({
 
   return {
     slug, moi, admin, recharger, geste, ouvert, setOuvert, edite, setEdite, texte, setTexte, avant, setAvant, apres, setApres,
-    fiche, setFiche, passage, setPassage, vues, lire, reinitialiser, enregistrer,
+    fiche, setFiche, passage, setPassage, vues, lire, reinitialiser, enregistrer, enCours, modifier,
   };
 }
 
@@ -894,6 +934,8 @@ function CarteIdee({ i, fiches, eq }: { i: Idee; fiches: Fiche[]; eq: Equipe }) 
   const prefixe = usePrefixeMusiciens();
   const texteFiche = useTexteFiche();
   const { moi, lire } = eq;
+  // Une idée à moitié écrite ne se remplace pas sans le dire.
+  const [confirme, setConfirme] = useState(false);
   return (
     <li className="rounded-xl bg-card p-3" data-idee={i.id}>
       <p className="text-base">{i.texte}</p>
@@ -922,10 +964,7 @@ function CarteIdee({ i, fiches, eq }: { i: Idee; fiches: Fiche[]; eq: Equipe }) 
             <button
               type="button"
               className="underline underline-offset-4"
-              onClick={() => {
-                eq.setEdite(i.id); eq.setOuvert(true); eq.setTexte(i.texte);
-                eq.setAvant(lire(i.avant)); eq.setApres(lire(i.apres)); eq.setFiche(i.ficheId ?? ""); eq.setPassage(i.passage ?? "");
-              }}
+              onClick={() => { if (eq.enCours) setConfirme(true); else eq.modifier(i); }}
             >
               {t("harmonie.idee.modifier")}
             </button>
@@ -938,6 +977,15 @@ function CarteIdee({ i, fiches, eq }: { i: Idee; fiches: Fiche[]; eq: Equipe }) 
           >
             {t("harmonie.idee.supprimer")}
           </button>
+        </div>
+      )}
+      {confirme && eq.enCours && (
+        <div role="alert" className="mt-2 rounded-lg bg-secondary px-3 py-2 text-sm">
+          <p>{t("harmonie.idee.remplacerSaisie")}</p>
+          <div className="mt-1 flex flex-wrap gap-x-4">
+            <button type="button" className="min-h-11 font-semibold underline underline-offset-4" onClick={() => setConfirme(false)}>{t("harmonie.idee.garderSaisie")}</button>
+            <button type="button" className="min-h-11 text-destructive underline underline-offset-4" onClick={() => { setConfirme(false); eq.modifier(i); }}>{t("harmonie.idee.remplacer")}</button>
+          </div>
         </div>
       )}
     </li>

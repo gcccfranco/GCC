@@ -17,6 +17,7 @@ import { useAuth } from "@/lib/firebase/auth";
 import { getProgresDeLEquipe, type Progres } from "@/lib/firebase/coursProgres";
 import { listProfiles } from "@/lib/firebase/users";
 import { leconsDansLOrdre } from "@/lib/harmonie/useCours";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { cn } from "@/lib/utils";
 import type { ChapitreResume } from "@/types/cours";
 import { usePrefixeMusiciens } from "@/lib/musiciens/prefixe";
@@ -97,7 +98,8 @@ function LigneChapitre({ chapitre, fini, ouvert, surLien }: { chapitre: Chapitre
 /** C4 : qui a fini quoi, par niveau. Les admins seulement (règles comprises). */
 function ProgresDeLEquipe({ lecons }: { lecons: ChapitreResume[] }) {
   const { t } = useTranslation();
-  const [lignes, setLignes] = useState<{ nom: string; parNiveau: number[]; total: number }[] | null>(null);
+  const [lignes, setLignes] = useState<{ nom: string; parNiveau: number[]; total: number }[] | null | "echec">(null);
+  const [essai, setEssai] = useState(0);
 
   useEffect(() => {
     let vivant = true;
@@ -117,14 +119,16 @@ function ProgresDeLEquipe({ lecons }: { lecons: ChapitreResume[] }) {
           .sort((a, b) => b.total - a.total || a.nom.localeCompare(b.nom, "fr"));
         if (vivant) setLignes(suite);
       })
-      .catch(() => { if (vivant) setLignes([]); });
+      .catch(() => { if (vivant) setLignes("echec"); });
     return () => { vivant = false; };
-  }, [lecons]);
+  }, [lecons, essai]);
 
   if (lignes === null) return null;
   return (
     <Group title={t("harmonie.cours.equipe")}>
-      {lignes.length === 0 ? (
+      {lignes === "echec" ? (
+        <EchecLecture reessayer={() => { setLignes(null); setEssai((n) => n + 1); }} />
+      ) : lignes.length === 0 ? (
         <p className="py-2 text-base text-muted-foreground">{t("harmonie.cours.equipeVide")}</p>
       ) : (
         <div className="overflow-x-auto" data-cours-equipe>
@@ -189,7 +193,7 @@ export function SommaireCours({
             <span className="block text-sm text-muted-foreground">{t("harmonie.cours.prochain")}</span>
             <span className="block font-medium" data-prochain>{prochain.numero}. {prochain.titre}</span>
           </GroupRow>
-        ) : (
+        ) : lecons.length > 0 && (
           <p className="py-2 text-base">{t("harmonie.cours.tousFinis")}</p>
         )}
         {modeEmploi && (

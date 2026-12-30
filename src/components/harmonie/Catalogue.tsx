@@ -26,6 +26,7 @@ import { compter } from "@/lib/usage";
 import { getSetlists } from "@/lib/firebase/setlists";
 import { cn } from "@/lib/utils";
 import { RESSENTIS, USAGES, type Fiche, type HarmonieIndex, type Instrument, type Ressenti, type Usage } from "@/types/harmonie";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { ImpasseHarmonie } from "@/components/harmonie/ImpasseHarmonie";
 import { useCheminSansPrefixe, usePrefixeMusiciens } from "@/lib/musiciens/prefixe";
 
@@ -43,7 +44,7 @@ function ficheDeLAdresse(chemin: string): string | null {
 export function HarmonieCatalogue({ children }: { children: React.ReactNode }) {
   const prefixe = usePrefixeMusiciens();
   const acces = useAccesHarmonie();
-  const { fiches, parcours, chargement } = useCatalogue();
+  const { fiches, parcours, chargement, echec, relire } = useCatalogue();
   const [instrument, setInstrument] = useInstrument(acces);
   const [filtres, setFiltres] = useState<Filtres>(SANS_FILTRE);
   // Une rafale de réglages se compte une fois (3 s depuis le dernier compte), comme `modifierLigne` des setlists ;
@@ -97,7 +98,10 @@ export function HarmonieCatalogue({ children }: { children: React.ReactNode }) {
   if (acces.chargement || chargement) return null;
   // Sans droit, une phrase, une seule fois : ni liste ni fiche.
   if (!acces.peut) {
-    return <ImpasseHarmonie />;
+    return <ImpasseHarmonie acces={acces} />;
+  }
+  if (echec) {
+    return <EchecLecture reessayer={relire} className="justify-center px-[var(--marge-page)] py-16" />;
   }
 
   return (

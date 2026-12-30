@@ -4,25 +4,17 @@
 // chapitres et un chapitre, construits au build dans `public/harmonie-cours/`.
 
 import { useCallback, useEffect, useState } from "react";
+import { useLectureJson } from "@/lib/harmonie/useLectureJson";
 import { useAuth } from "@/lib/firebase/auth";
 import { compter } from "@/lib/usage";
 import { getCoursProgres, marquerChapitre, type Progres } from "@/lib/firebase/coursProgres";
 import type { Chapitre, ChapitreResume, CoursIndex } from "@/types/cours";
 
-export function useCoursIndex(): { chapitres: ChapitreResume[]; chargement: boolean } {
-  const [index, setIndex] = useState<CoursIndex | null>(null);
-  const [chargement, setChargement] = useState(true);
-  useEffect(() => {
-    let vivant = true;
-    fetch("/harmonie-cours/index.json")
-      .then((r) => r.json())
-      .then((d: CoursIndex) => { if (vivant) setIndex(d); })
-      .catch(() => { /* pas de cours : la page le dit */ })
-      .finally(() => { if (vivant) setChargement(false); });
-    return () => { vivant = false; };
-  }, []);
-  return { chapitres: index?.chapitres ?? [], chargement };
+export function useCoursIndex(): { chapitres: ChapitreResume[]; chargement: boolean; echec: boolean; relire: () => void } {
+  const { donnees, chargement, echec, relire } = useLectureJson<CoursIndex>("/harmonie-cours/index.json");
+  return { chapitres: donnees?.chapitres ?? AUCUN, chargement, echec, relire };
 }
+const AUCUN: ChapitreResume[] = [];
 
 export function useChapitre(id: string): { chapitre: Chapitre | null; chargement: boolean } {
   const [chapitre, setChapitre] = useState<Chapitre | null>(null);

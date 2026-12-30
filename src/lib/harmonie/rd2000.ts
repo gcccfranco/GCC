@@ -5,7 +5,7 @@
 // `public/rd2000.json`. Des noms, des numéros et des réglages : rien n'est joué
 // (« aucun son », décision du 17/09/2026).
 
-import { useEffect, useState } from "react";
+import { useLectureJson } from "@/lib/harmonie/useLectureJson";
 
 export type Son = {
   /** « S01 », « 0017 », « 2005 » : le numéro à taper au clavier. */
@@ -43,20 +43,8 @@ export type Rd2000 = {
 };
 
 /** `actif` faux : rien n'est chargé (la ligne d'Harmonie, pour qui n'est pas pianiste). */
-export function useRd2000(actif = true): { donnees: Rd2000 | null; chargement: boolean } {
-  const [donnees, setDonnees] = useState<Rd2000 | null>(null);
-  const [chargement, setChargement] = useState(true);
-  useEffect(() => {
-    if (!actif) return;
-    let vivant = true;
-    fetch("/rd2000.json")
-      .then((r) => r.json())
-      .then((d: Rd2000) => { if (vivant) setDonnees(d); })
-      .catch(() => { /* catalogue absent : la page le dit */ })
-      .finally(() => { if (vivant) setChargement(false); });
-    return () => { vivant = false; };
-  }, [actif]);
-  return { donnees, chargement };
+export function useRd2000(actif = true) {
+  return useLectureJson<Rd2000>("/rd2000.json", actif);
 }
 
 export const etoiles = (n: number) => (n > 0 ? "★".repeat(n) : "—");

@@ -71,12 +71,12 @@ test("39 · « Ne marche pas sur ce chant » refusé par la base : l'idée reste
 });
 
 test("122 · ouvrir les idées d'un chant n'oublie pas celles déjà vues ailleurs", async ({ page }) => {
-  await page.addInitScript(() => { if (!localStorage.getItem("harmonie-vues")) localStorage.setItem("harmonie-vues", JSON.stringify(["vue-ailleurs"])); });
+  await page.addInitScript(() => { if (!localStorage.getItem("harmonie-vues-u-odile")) localStorage.setItem("harmonie-vues-u-odile", JSON.stringify(["vue-ailleurs"])); });
   await ouvrirIdeesApp(page, MEMBRE, "hosanna", {
     "harmonie/hosanna/idees/i1": { texte: "Tenir le 4", avant: "", apres: "", section: "", uid: "u-autre", auteur: "Ilan P.", instrument: "piano", creeLe: "2026-10-01T10:00:00Z" },
   });
   await expect(page.getByText("Tenir le 4")).toBeVisible();
-  await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem("harmonie-vues") ?? "[]") as string[]).sort())).toEqual(["i1", "vue-ailleurs"]);
+  await expect.poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem("harmonie-vues-u-odile") ?? "[]") as string[]).sort())).toEqual(["i1", "vue-ailleurs"]);
 });
 
 // ── 120, 121 ────────────────────────────────────────────────────────────────

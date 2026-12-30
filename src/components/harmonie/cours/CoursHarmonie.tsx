@@ -13,6 +13,7 @@ import { useDeuxVolets } from "@/hooks/useDeuxVolets";
 import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie";
 import { useCoursIndex, useCoursProgres } from "@/lib/harmonie/useCours";
 import { cn } from "@/lib/utils";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { ImpasseHarmonie } from "@/components/harmonie/ImpasseHarmonie";
 import { useCheminSansPrefixe, usePrefixeMusiciens } from "@/lib/musiciens/prefixe";
 
@@ -27,7 +28,7 @@ export function CoursHarmonie({ children }: { children: React.ReactNode }) {
   const acces = useAccesHarmonie();
   const deuxVolets = useDeuxVolets();
   const chemin = useCheminSansPrefixe() ?? "/harmonie/cours";
-  const { chapitres, chargement } = useCoursIndex();
+  const { chapitres, chargement, echec, relire } = useCoursIndex();
   const { fini, chargement: progresEnCours, marquer } = useCoursProgres();
   const valeur = useMemo(() => ({ chapitres, fini, marquer }), [chapitres, fini, marquer]);
 
@@ -39,7 +40,10 @@ export function CoursHarmonie({ children }: { children: React.ReactNode }) {
 
   if (!pret) return null;
   if (!acces.peut) {
-    return <ImpasseHarmonie />;
+    return <ImpasseHarmonie acces={acces} />;
+  }
+  if (echec) {
+    return <EchecLecture reessayer={relire} className="justify-center px-[var(--marge-page)] py-16" />;
   }
 
   const enCours = chapitres.find((c) => c.id === depart?.id) ?? calcule;
