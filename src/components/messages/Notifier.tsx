@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Trans, useTranslation } from "react-i18next";
 import { Send, Lock } from "lucide-react";
 import { ChampSelect } from "@/components/ui/champ-select";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { ChampRecherche } from "@/components/layout/ChampRecherche";
 import { useProfile, listProfiles } from "@/lib/firebase/users";
 import { isAdminUser } from "@/lib/access";
@@ -80,6 +81,8 @@ export function Notifier({ backOffice = false, titre }: { backOffice?: boolean; 
   const [mode, setMode] = useState<"notif" | "publish">("notif");
   const [audience, setAudience] = useState("");
   const [profiles, setProfiles] = useState<UserProfile[] | null>(null);
+  /** Comptes non lus : « Réessayer », jamais « aucun membre ». */
+  const [illisible, setIllisible] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [peopleQuery, setPeopleQuery] = useState("");
   const [title, setTitle] = useState("");
@@ -108,10 +111,10 @@ export function Notifier({ backOffice = false, titre }: { backOffice?: boolean; 
 
   // Charge les profils dès qu'une audience est choisie.
   useEffect(() => {
-    if (audience && profiles === null) {
-      listProfiles().then(setProfiles).catch(() => setProfiles([]));
+    if (audience && profiles === null && !illisible) {
+      listProfiles().then(setProfiles).catch(() => setIllisible(true));
     }
-  }, [audience, profiles]);
+  }, [audience, profiles, illisible]);
 
   // Au changement d'audience (ou au chargement des profils), tout sélectionner.
   const [selectionPour, setSelectionPour] = useState({ audience, profiles });
@@ -278,7 +281,9 @@ export function Notifier({ backOffice = false, titre }: { backOffice?: boolean; 
             label={t("notifier.filtrerLabel")}
           />
           <div className="max-h-64 overflow-y-auto rounded-xl bg-card divide-y divide-border">
-            {profiles === null ? (
+            {illisible ? (
+              <EchecLecture reessayer={() => setIllisible(false)} className="justify-center py-4" />
+            ) : profiles === null ? (
               <p className="text-sm text-muted-foreground text-center py-6">{t("common.loading")}</p>
             ) : shownPool.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-6">{t("notifier.aucunMembre")}</p>

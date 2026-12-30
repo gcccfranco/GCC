@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import { Bell, CalendarDays, ChevronLeft, ChevronRight, KeyRound, Link2, Pencil, PenLine, ShieldCheck, UserRound, Users } from "lucide-react";
 import { EnTetePage } from "@/components/layout/EnTetePage";
 import { DeuxVolets } from "@/components/layout/DeuxVolets";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { useDisposition } from "@/hooks/useDisposition";
 import { isAdminUser } from "@/lib/access";
 import { useConfirmer } from "@/components/layout/Confirmer";
@@ -93,14 +94,14 @@ export function PersonnesVolets() {
   const { stats } = d;
   // Le nombre de noms du planning sans compte (le même calcul que la page « Sans compte ») ; pas de rangée tant qu'il n'est pas connu.
   const sansCompte = useMemo(
-    () => (d.planningData && !d.loadingProfiles && d.groupes ? nomsSansCompte(d.planningNames, d.profiles, titulairesSansCompte(d.groupes)).length : null),
-    [d.planningData, d.loadingProfiles, d.groupes, d.planningNames, d.profiles],
+    () => (d.planningData && !d.loadingProfiles && !d.illisible && d.groupes ? nomsSansCompte(d.planningNames, d.profiles, titulairesSansCompte(d.groupes)).length : null),
+    [d.planningData, d.loadingProfiles, d.illisible, d.groupes, d.planningNames, d.profiles],
   );
   const ouvertHorsGrand = !grand && uid ? d.profiles.find((p) => p.uid === uid) ?? null : null;
   const entete = (
     <EnTetePage
       titre={t("backOffice.entrees.equipes")}
-      sousTitre={d.loadingProfiles ? undefined : t("groupes.personnes.inscritsDontSansGroupe", { count: d.profiles.length, sans: nombreSansGroupe(d.profiles) })}
+      sousTitre={d.loadingProfiles || d.illisible ? undefined : t("groupes.personnes.inscritsDontSansGroupe", { count: d.profiles.length, sans: nombreSansGroupe(d.profiles) })}
       onglets={<RailEquipes />}
       apres={<InscriptionsComptes court nouveaux={stats.nouveaux} onVoir={voirNouveaux} />}
     />
@@ -157,6 +158,8 @@ export function PersonnesVolets() {
       <FiltresPersonnes f={f} />
       {d.loadingProfiles ? (
         <p className="py-6 text-center text-sm text-muted-foreground">{t("common.loading")}</p>
+      ) : d.illisible ? (
+        <EchecLecture reessayer={d.reessayer} className="justify-center py-6" />
       ) : f.displayed.length === 0 ? (
         <div className="space-y-3 py-6 text-center">
           <p className="text-sm text-muted-foreground">{texteListeVide(t, d.profiles.length, f)}</p>
@@ -247,7 +250,7 @@ function FicheDuMembre({
   planning: PlanningData | null;
   groupes: OrganigrammeGroupe[] | null;
   admin: boolean;
-  relire: () => void;
+  relire: (repli?: UserProfile) => void;
   onModifier: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -277,7 +280,7 @@ function FicheDuMembre({
     setEnCours(true);
     try {
       await changerGroupeDe(p.uid, vers);
-      relire();
+      relire({ ...p, groupe: vers as UserProfile["groupe"] });
     } catch {
       setErreur(t("groupes.personnes.changerErreur"));
     } finally {

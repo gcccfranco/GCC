@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { getRegistrationOpen, signUp, saveProfile } from "@/lib/firebase/users";
 import { BACK_OFFICE } from "@/lib/backOffice";
 import { NAVIGATION_2 } from "@/lib/navigation2";
@@ -45,13 +46,15 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false);
   const compte = useRef<Awaited<ReturnType<typeof signUp>> | null>(null);
   const [regOpen, setRegOpen] = useState<boolean | null>(null);
+  const [regIllisible, setRegIllisible] = useState(false);
+  const lireInscriptions = () => { getRegistrationOpen().then(setRegOpen).catch(() => setRegIllisible(true)); };
 
   useEffect(() => {
     loadPlanningData().then((d) => {
       setPlanningData(d);
       setPlanningNames(collectPlanningNames(d));
     });
-    getRegistrationOpen().then(setRegOpen);
+    lireInscriptions();
   }, []);
 
   // Lot AO (AO-F) : au Back-Office, les accès viennent de l'organigramme — plus de rôles de service à déclarer
@@ -59,6 +62,14 @@ export default function SignupPage() {
   const deriveFromPlanning = !BACK_OFFICE && planningData
     ? (name: string) => deriveServiceRolesFromPlanning(planningData, name)
     : undefined;
+
+  if (regIllisible) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center px-4">
+        <EchecLecture reessayer={() => { setRegIllisible(false); lireInscriptions(); }} />
+      </div>
+    );
+  }
 
   if (regOpen === null) {
     return <Squelette />;

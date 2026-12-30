@@ -5,13 +5,14 @@
 // Agencement v18 (B9 de docs/spec-agencement-v18.md) : en tête de Back-Office › Équipes ›
 // Personnes, la version courte (`court`) : un interrupteur, l'état, les comptes de la semaine et
 // « Voir les n » ; l'ancienne administration garde la carte d'avant.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TOUCHER_44 } from "@/lib/toucher44";
 import { getRegistrationOpen, setRegistrationOpen } from "@/lib/firebase/users";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 
 export function InscriptionsComptes({
   court = false,
@@ -29,9 +30,12 @@ export function InscriptionsComptes({
   const [togglingReg, setTogglingReg] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    getRegistrationOpen().then(setRegOpen);
+  const [illisible, setIllisible] = useState(false);
+  const lire = useCallback(() => {
+    getRegistrationOpen().then(setRegOpen).catch(() => setIllisible(true));
   }, []);
+  useEffect(() => { lire(); }, [lire]);
+  const reessayer = () => { setIllisible(false); lire(); };
 
   async function toggleRegistration() {
     if (regOpen === null) return;
@@ -47,6 +51,14 @@ export function InscriptionsComptes({
     }
   }
 
+  if (court && illisible) {
+    return (
+      <section aria-label={t("admin.inscriptions")} className="carte-groupe rounded-2xl px-4 py-3 sm:px-5">
+        <p className="text-base font-semibold text-foreground">{t("admin.inscriptions")}</p>
+        <EchecLecture reessayer={reessayer} />
+      </section>
+    );
+  }
   if (court) {
     return (
       <section aria-label={t("admin.inscriptions")} className="carte-groupe rounded-2xl px-4 py-3 sm:px-5">
@@ -100,6 +112,7 @@ export function InscriptionsComptes({
       <h2 className="text-sm font-semibold text-muted-foreground">
         {t("admin.inscriptions")}
       </h2>
+      {illisible ? <EchecLecture reessayer={reessayer} /> : (
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span
@@ -124,6 +137,7 @@ export function InscriptionsComptes({
           {togglingReg ? "…" : regOpen ? t("admin.inscr.fermer") : t("admin.inscr.ouvrir")}
         </Button>
       </div>
+      )}
     </div>
     </div>
   );

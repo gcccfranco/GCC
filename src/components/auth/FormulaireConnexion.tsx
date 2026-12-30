@@ -69,7 +69,12 @@ export function FormulaireConnexion({ app = false }: { app?: boolean }) {
       envoi.current = false;
       // Erreur réseau ≠ identifiants invalides : ne pas accuser l'utilisateur à tort
       const code = (err as { code?: string })?.code;
-      setError(code === "auth/network-request-failed" ? t("login.errorNetwork") : t("login.errorInvalid"));
+      setError(t(
+        code === "auth/network-request-failed" ? "login.errorNetwork"
+        : code === "auth/too-many-requests" ? "login.errorTooMany"
+        : code === "auth/user-disabled" ? "login.errorDisabled"
+        : "login.errorInvalid"
+      ));
     } finally {
       setLoading(false);
     }

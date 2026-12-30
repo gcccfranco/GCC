@@ -40,6 +40,7 @@ import { OngletsRail, Pilules } from "@/components/layout/Onglets";
 import { Menu, type GroupeMenu } from "@/components/ui/menu";
 import { Pill } from "./commun";
 import { libelleAudience, libelleRole, libelleService } from "./libelles";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { EtatVide } from "@/components/layout/EtatVide"
 
 function profileToForm(p: UserProfile): ProfileFormValue {
@@ -64,25 +65,35 @@ export function isRecent(d?: Date): boolean {
 export function useDonneesPersonnes() {
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
   const [loadingProfiles, setLoadingProfiles] = useState(true);
+  /** Les comptes n'ont jamais pu être lus : l'écran le dit, au lieu d'annoncer zéro inscrit. */
+  const [illisible, setIllisible] = useState(false);
   const [planningNames, setPlanningNames] = useState<string[]>([]);
   const [planningData, setPlanningData] = useState<PlanningData | null>(null);
   /** Les organigrammes des groupes (interrupteur ouvert) ; `null` = pas lus (ou lecture en échec) : l'écran s'en passe. */
   const [groupes, setGroupes] = useState<OrganigrammeGroupe[] | null>(null);
 
   /** Relit comptes et groupes après « Changer de groupe » ; la liste reste affichée pendant ce temps. */
-  const relire = useCallback(() => {
-    listProfiles().then(setProfiles).catch(() => {});
+  const relire = useCallback((repli?: UserProfile) => {
+    // Comptes illisibles : la liste d'avant reste, avec le changement qu'on vient de faire.
+    listProfiles().then(setProfiles).catch(() => {
+      if (repli) setProfiles((avant) => avant.map((p) => (p.uid === repli.uid ? repli : p)));
+    });
     if (BACK_OFFICE) listGroupes().then((l) => setGroupes(l.map((x) => x.groupe))).catch(() => setGroupes(null));
   }, []);
 
+  const lire = useCallback(() => {
+    listProfiles().then(setProfiles).catch(() => setIllisible(true)).finally(() => setLoadingProfiles(false));
+  }, []);
+  const reessayer = () => { setIllisible(false); setLoadingProfiles(true); lire(); };
+
   useEffect(() => {
-    listProfiles().then(setProfiles).finally(() => setLoadingProfiles(false));
+    lire();
     if (BACK_OFFICE) listGroupes().then((l) => setGroupes(l.map((x) => x.groupe))).catch(() => setGroupes(null));
     loadPlanningData().then((d) => {
       setPlanningData(d);
       setPlanningNames(collectPlanningNames(d));
     });
-  }, []);
+  }, [lire]);
 
   const stats = useMemo(() => {
     const allRoles = (p: UserProfile): ServiceRole[] => Object.values(p.serviceRoles).flat();
@@ -93,7 +104,7 @@ export function useDonneesPersonnes() {
     return { musiciens, chanteurs, presidences, nouveaux };
   }, [profiles]);
 
-  return { profiles, setProfiles, loadingProfiles, planningNames, planningData, stats, groupes, relire };
+  return { profiles, setProfiles, loadingProfiles, illisible, reessayer, planningNames, planningData, stats, groupes, relire };
 }
 
 /** Recherche, filtre et tri de la liste. */
@@ -469,7 +480,7 @@ export function Personnes({ onCompte }: { onCompte?: (n: number) => void }) {
           {t("admin.membres")}
         </h2>
         <span className="text-xs text-muted-foreground">
-          {t("admin.membre.compte", { inscrits: profiles.length, musiciens: stats.musiciens, chanteurs: stats.chanteurs, presidences: stats.presidences })}
+          {!d.illisible && t("admin.membre.compte", { inscrits: profiles.length, musiciens: stats.musiciens, chanteurs: stats.chanteurs, presidences: stats.presidences })}
         </span>
       </div>
 
@@ -495,6 +506,7 @@ export function ListePersonnes({
   const { profiles, loadingProfiles } = d;
   const maj = (u: UserProfile) => d.setProfiles((prev) => prev.map((x) => (x.uid === u.uid ? u : x)));
   if (loadingProfiles) return <p className="text-sm text-muted-foreground py-6 text-center">{t("common.loading")}</p>;
+  if (d.illisible) return <EchecLecture reessayer={d.reessayer} className="justify-center py-6" />;
   if (f.displayed.length === 0)
     return (
       <EtatVide compact action={<RetirerFiltreSansEquipe f={f} />}>{texteListeVide(t, profiles.length, f)}</EtatVide>

@@ -15,18 +15,21 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { ShieldCheck } from "lucide-react";
 import { useProfile } from "@/lib/firebase/users";
-import { droitsDesPages, entreesBackOffice } from "@/lib/access";
+import { droitsDesPages, entreesBackOffice, isAdminUser } from "@/lib/access";
 import { Squelette } from "@/components/layout/Squelette";
+import { EcranProfilIllisible } from "@/app/setlists/_components/EcransAccesListe";
 
 export function EspaceBackOffice({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
   const router = useRouter();
   const pathname = usePathname() || "/back-office";
-  const { user, profile, loading } = useProfile();
+  const { user, profile, loading, echec, relire } = useProfile();
   const entrees = entreesBackOffice(user, profile);
-  const reunionId = !loading && user && !droitsDesPages(user, profile).reunions
+  // Profil non lu : on ne sait pas encore ce que la personne peut ouvrir, donc ni refus ni renvoi vers l'App.
+  const illisible = !!user && !profile && echec && !isAdminUser(user);
+  const reunionId = !loading && !illisible && user && !droitsDesPages(user, profile).reunions
     ? /^\/back-office\/reunions\/([\w-]+)\/?$/.exec(pathname)?.[1] : undefined;
-  const equipe = !loading && user && entrees.length === 0
+  const equipe = !loading && !illisible && user && entrees.length === 0
     ? /^\/back-office\/(equipes|taches)\/([\w-]+)(?:\/([\w-]+))?\/?$/.exec(pathname) : null;
   // La fiche d'une tâche a sa page dans l'App (`/taches/<équipe>/<id>`) ; le reste mène à l'équipe.
   const tacheId = equipe?.[1] === "taches" && equipe[3] && equipe[3] !== "nouvelle" ? equipe[3] : null;
@@ -39,6 +42,7 @@ export function EspaceBackOffice({ children }: { children: React.ReactNode }) {
   if (loading) {
     return <Squelette />;
   }
+  if (illisible) return <EcranProfilIllisible onReessayer={relire} />;
   if (versApp) return null;
   if (entrees.length === 0) {
     return (

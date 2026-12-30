@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createUserWithEmailAndPassword, type User } from "firebase/auth";
 import { auth } from "./config";
 import {
@@ -149,21 +149,22 @@ async function lireProfils(): Promise<UserProfile[] | null> {
     );
 }
 
-/** Tous les profils, triés par nom — gardés 10 min en mémoire (lot LF). `strict` : une lecture refusée lève. */
-export async function listProfiles({ strict = false } = {}): Promise<UserProfile[]> {
+/** Tous les profils, triés par nom — gardés 10 min en mémoire (lot LF). Une lecture refusée lève : « aucun compte »
+ *  ne se dit jamais d'une liste qui n'a pas été lue. */
+export async function listProfiles(): Promise<UserProfile[]> {
   const uid = auth.currentUser?.uid ?? null;
   const c = cacheProfils;
   if (c && c.uid === uid && Date.now() - c.at < CACHE_PROFILS_MS) {
     const memoire = await c.promesse;
-    if (!memoire && strict) throw new Error("Profils illisibles");
-    return memoire ? [...memoire] : [];
+    if (!memoire) throw new Error("Comptes non lus");
+    return [...memoire];
   }
   const entree = { uid, at: Date.now(), promesse: lireProfils() };
   cacheProfils = entree;
   const clear = () => { if (cacheProfils === entree) cacheProfils = null; };
   try {
     const liste = await entree.promesse;
-    if (!liste) { clear(); if (strict) throw new Error("Profils illisibles"); return []; }
+    if (!liste) throw new Error("Comptes non lus");
     return [...liste]; // une copie par appelant : un tri sur place ne touche pas les autres
   } catch (e) {
     clear();
@@ -176,7 +177,8 @@ export async function listProfiles({ strict = false } = {}): Promise<UserProfile
 export async function getRegistrationOpen(): Promise<boolean> {
   // Lecture publique : la page d'inscription est consultée sans compte
   const res = await fetch(`${FS_BASE}/config/app`);
-  if (!res.ok) return true; // doc absent → inscriptions ouvertes
+  if (res.status === 404) return true; // doc absent → inscriptions ouvertes
+  await checkRest(res);
   const raw = (await res.json()) as RawDoc;
   const v = raw.fields?.registrationOpen;
   return v ? fromFsValue(v) !== false : true;
@@ -219,6 +221,9 @@ function lireProfil(uid: string): Promise<UserProfile | null> {
 /** Évènement de la fenêtre : « relis le profil » (le bouton Réessayer du bandeau de copie hors ligne). */
 export const RELIRE_PROFIL = "gcc:relire-profil";
 
+/** Relit le profil partout où il manque (la page, les barres), pas seulement dans le composant qui le demande. */
+const relire = () => { window.dispatchEvent(new Event(RELIRE_PROFIL)); };
+
 export function useProfile() {
   const { user, loading: authLoading } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -228,6 +233,9 @@ export function useProfile() {
   const [tentative, setTentative] = useState(0);
   // Lecture en échec (réseau, quota, 5xx) : ≠ profil absent (404), qui reste `profile = null` sans `echec`.
   const [echec, setEchec] = useState(false);
+  // Compte dont la dernière lecture a échoué : sa relecture (retour dans l'app, réseau, Réessayer) se fait sans
+  // repasser par `loading`, sinon un squelette remplace la page et vide un formulaire à moitié rempli.
+  const echecPour = useRef<string | null>(null);
   const manque = !!user && !profile && !profileLoading;
   useEffect(() => {
     if (!manque) return;
@@ -245,26 +253,28 @@ export function useProfile() {
 
   useEffect(() => {
     if (authLoading) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement : l'état suit la requête lancée ici
-    setEchec(false);
+    const relecture = !!user && echecPour.current === user.uid;
+    if (!relecture) setEchec(false);
     if (!user) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement : l'état suit la requête lancée ici
       setProfile(null);
       setProfileLoading(false);
       return;
     }
     if (profileCache.has(user.uid)) {
       setProfile(profileCache.get(user.uid) ?? null);
+      setEchec(false);
+      echecPour.current = null;
       setProfileLoading(false);
       return;
     }
-    setProfileLoading(true);
+    if (!relecture) setProfileLoading(true);
     lireProfil(user.uid)
-      .then(setProfile)
+      .then((p) => { setProfile(p); setEchec(false); echecPour.current = null; })
       // Hors ligne (A3) : pas de profil, rien en cache ; la prochaine lecture réessaie.
-      .catch(() => { setProfile(null); setEchec(true); })
+      .catch(() => { setProfile(null); setEchec(true); echecPour.current = user.uid; })
       .finally(() => setProfileLoading(false));
   }, [user, authLoading, tentative]);
 
-  const relire = () => setTentative((n) => n + 1);
   return { user, profile, loading: authLoading || profileLoading, echec, relire };
 }

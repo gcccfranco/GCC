@@ -7,11 +7,12 @@
 // quand la partie a des notes), à droite la partie choisie (la première d'office, en état local),
 // une carte par question ; « Par personne » et « Voir la page du questionnaire » en pied de liste.
 // Un volet : les parties dépliables d'avant, la première ouverte. Bilingue depuis B5b.
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronRight, ChevronUp, Star, Trash2 } from "lucide-react";
 import { DeuxVolets } from "@/components/layout/DeuxVolets";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { useConfirmer } from "@/components/layout/Confirmer";
 import { useDisposition } from "@/hooks/useDisposition";
 import { getSurveyResponses, deleteSurveyResponse } from "@/lib/firebase/survey";
@@ -184,6 +185,9 @@ export function SurveyResults({ backOffice = false }: { backOffice?: boolean }) 
   const [partie, setPartie] = useState<string>(SURVEY_SECTIONS[0].id);
   const [all, setAll] = useState<SurveyResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [illisible, setIllisible] = useState(false);
+  /** L'uid de la réponse dont la suppression a échoué. */
+  const [echecSuppression, setEchecSuppression] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [showPeople, setShowPeople] = useState(false);
@@ -192,11 +196,13 @@ export function SurveyResults({ backOffice = false }: { backOffice?: boolean }) 
   const [includeDrafts, setIncludeDrafts] = useState(true);
   const [openSection, setOpenSection] = useState<string | null>(backOffice ? SURVEY_SECTIONS[0].id : "general");
 
-  useEffect(() => {
+  const lire = useCallback(() => {
     getSurveyResponses()
       .then(setAll)
+      .catch(() => setIllisible(true))
       .finally(() => setLoading(false));
   }, []);
+  useEffect(() => { lire(); }, [lire]);
 
   const drafts = all.filter((r) => !r.submitted).length;
   const responses = useMemo(
@@ -217,9 +223,12 @@ export function SurveyResults({ backOffice = false }: { backOffice?: boolean }) 
       destructif: true,
     }))) return;
     setBusy(r.uid);
+    setEchecSuppression(null);
     try {
       await deleteSurveyResponse(r.uid);
       setAll((prev) => prev.filter((x) => x.uid !== r.uid));
+    } catch {
+      setEchecSuppression(r.uid);
     } finally {
       setBusy(null);
     }
@@ -272,7 +281,10 @@ export function SurveyResults({ backOffice = false }: { backOffice?: boolean }) 
                             </p>
                           </div>
                         ))}
-                        <div className="flex justify-end pt-1">
+                        <div className="flex items-center justify-end gap-3 pt-1">
+                          {echecSuppression === r.uid && (
+                            <p role="alert" className="min-w-0 flex-1 text-sm text-destructive">{t("admin.questionnaire.suppressionRatee")}</p>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleDelete(r)}
@@ -290,6 +302,10 @@ export function SurveyResults({ backOffice = false }: { backOffice?: boolean }) 
               })}
     </>
   );
+
+  if (illisible) {
+    return <EchecLecture reessayer={() => { setIllisible(false); setLoading(true); lire(); }} className="px-[var(--marge-page)] py-4" />;
+  }
 
   if (grand) {
     const derniere = all.reduce<Date | null>((d, r) => (r.updatedAt && (!d || r.updatedAt > d) ? r.updatedAt : d), null);

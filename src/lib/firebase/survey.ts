@@ -35,13 +35,14 @@ export async function getMySurveyResponse(uid: string): Promise<SurveyResponse |
   return fromFsResponse((await res.json()) as RawDoc);
 }
 
-/** Toutes les réponses, les plus récentes d'abord (lecture réservée aux admins). */
+/** Toutes les réponses, les plus récentes d'abord (lecture réservée aux admins). Une lecture refusée lève. */
 export async function getSurveyResponses(): Promise<SurveyResponse[]> {
   const docs = await lireRequete("", {
     from: [{ collectionId: "surveyResponses" }],
     orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }],
   });
-  return (docs ?? []).map(fromFsResponse);
+  if (!docs) throw new Error("Réponses non lues");
+  return docs.map(fromFsResponse);
 }
 
 /** Enregistre (ou met à jour) la réponse d'un membre — l'id du document est son uid.

@@ -9,6 +9,7 @@ import { listProfiles } from "@/lib/firebase/users";
 import { listGroupes } from "@/lib/firebase/groupes";
 import { libellePoste, nomsSansCompte, titulairesSansCompte, type TitulaireSansCompte } from "@/lib/groupes/personnes";
 import { ChampRecherche } from "@/components/layout/ChampRecherche";
+import { EchecLecture } from "@/components/layout/EchecLecture";
 import { groupeDef } from "@/lib/groupes/table";
 import { categoryColor } from "@/lib/serviceColors";
 import { BACK_OFFICE } from "@/lib/backOffice";
@@ -42,7 +43,9 @@ export function nomsParRepere(noms: readonly string[]): { repere: string; noms: 
  *  le titre de la page (BO-G, 7 : un seul titre, avec le compte) ; sinon « Planning sans compte (N) ». */
 export function SansCompte({ onCompte, titreDePage = false }: { onCompte?: (n: number) => void; titreDePage?: boolean }) {
   const { t } = useTranslation();
-  const [profiles, setProfiles] = useState<UserProfile[]>([]);
+  const [profiles, setProfiles] = useState<UserProfile[] | null>(null);
+  const [illisible, setIllisible] = useState(false);
+  const lireComptes = () => { listProfiles().then(setProfiles).catch(() => setIllisible(true)); };
   const [planningNames, setPlanningNames] = useState<string[]>([]);
   const [planningData, setPlanningData] = useState<PlanningData | null>(null);
   // Titulaires écrits sans compte dans les organigrammes (OG32, interrupteur ouvert) ; échec de lecture : le bloc se tait.
@@ -51,7 +54,7 @@ export function SansCompte({ onCompte, titreDePage = false }: { onCompte?: (n: n
 
   useEffect(() => {
     if (BACK_OFFICE) listGroupes().then((l) => setTitulaires(titulairesSansCompte(l.map((x) => x.groupe)))).catch(() => setTitulaires([]));
-    listProfiles().then(setProfiles);
+    lireComptes();
     loadPlanningData().then((d) => {
       setPlanningData(d);
       setPlanningNames(collectPlanningNames(d));
@@ -61,7 +64,7 @@ export function SansCompte({ onCompte, titreDePage = false }: { onCompte?: (n: n
   // Noms présents dans les plannings mais liés à aucun compte (planningName) : ces personnes échappent aux rappels et aux
   // notifs « setlist prête » (ciblage par nom de planning, cf. src/lib/push/recipients.ts). Visibilité pour l'admin.
   const unlinkedNames = useMemo(
-    () => nomsSansCompte(planningNames, profiles, titulaires),
+    () => (profiles ? nomsSansCompte(planningNames, profiles, titulaires) : []),
     [planningNames, profiles, titulaires],
   );
   const filtres = useMemo(() => {
@@ -77,12 +80,14 @@ export function SansCompte({ onCompte, titreDePage = false }: { onCompte?: (n: n
     <div className="space-y-4">
     <div className="carte-groupe p-5 space-y-3">
       <h2 id={titreDePage ? "personnes-sans-compte" : undefined} className={titreDePage ? "text-lg font-semibold text-foreground" : "text-sm font-semibold text-muted-foreground"}>
-        {titreDePage ? t("backOffice.equipe.sansCompteAvecCompte", { count: unlinkedNames.length }) : t("admin.sansCompte.titre", { count: unlinkedNames.length })}
+        {!planningData || !profiles ? t("backOffice.equipe.sansCompte") : titreDePage ? t("backOffice.equipe.sansCompteAvecCompte", { count: unlinkedNames.length }) : t("admin.sansCompte.titre", { count: unlinkedNames.length })}
       </h2>
       <p className={titreDePage ? "text-sm leading-[18px] text-muted-foreground" : "text-xs text-muted-foreground"}>
         {titreDePage ? t("backOffice.equipe.sansCompteAide") : t("admin.sansCompte.aide")}
       </p>
-      {planningData == null ? (
+      {illisible ? (
+        <EchecLecture reessayer={() => { setIllisible(false); lireComptes(); }} />
+      ) : planningData == null || !profiles ? (
         <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
       ) : unlinkedNames.length === 0 ? (
         <p className="text-sm text-foreground">
