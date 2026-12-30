@@ -87,6 +87,16 @@ export function lignesDeLAnnee(def: DefinitionGrille, annee: number, rows: strin
   return [...parDate.values()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
 }
 
+/** Les lignes d'un planning après l'écriture de cases d'une date (`valeurs` : clé de colonne → texte) : la page garde
+ *  ainsi ce que la grille vient d'écrire, même grille démontée. Une date absente s'ajoute, à sa place. */
+export function avecCases(def: Pick<DefinitionGrille, "colonnes">, rows: string[][], date: string, valeurs: Readonly<Record<string, string>>): string[][] {
+  const largeur = Math.max(...def.colonnes.map((c) => c.index)) + 1
+  const avant = rows.find((r) => r[0] === date)
+  const apres = Array.from({ length: Math.max(largeur, avant?.length ?? 0) }, (_, i) => (i ? avant?.[i] ?? "" : date))
+  for (const c of def.colonnes) if (c.cle in valeurs) apres[c.index] = valeurs[c.cle]
+  return avant ? rows.map((r) => (r === avant ? apres : r)) : [...rows, apres].sort((a, b) => (a[0] < b[0] ? -1 : 1))
+}
+
 const col = (cle: string, i18n: string, index: number, optionnelle = false): ColonneGrille => ({
   cle, i18n: `planning.roles.${i18n}`, index, ...(optionnelle ? { optionnelle: true } : {}),
 })

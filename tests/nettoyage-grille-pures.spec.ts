@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { ErreurFirestore } from "../src/lib/firebase/setlists";
 import { colonneDe, doitSemer, motifDuRefus, phraseHistorique, sansCompteDe, styleCase } from "../src/lib/planning/grilleAffichage";
 import { fdShort, jourCourtL } from "../src/lib/planning/utils";
 import { jourCourt } from "../src/lib/stats/chantsJoues";
@@ -30,15 +31,19 @@ test.describe("motifDuRefus", () => {
   const poserNavigator = (valeur: unknown) =>
     Object.defineProperty(g, "navigator", { value: valeur, configurable: true, writable: true });
 
-  test("hors ligne, en ligne, sans navigator", () => {
+  test("hors ligne ; 401 et 403 : le droit ; toute autre erreur, ou aucune réponse : une panne (audit 64)", () => {
+    const refuse = new ErreurFirestore("PERMISSION_DENIED", 403);
     poserNavigator({ onLine: false });
-    expect(motifDuRefus()).toBe("horsLigne");
+    expect(motifDuRefus(refuse)).toBe("horsLigne");
     poserNavigator({ onLine: true });
-    expect(motifDuRefus()).toBe("droitRetire");
+    expect(motifDuRefus(refuse)).toBe("droitRetire");
+    expect(motifDuRefus(new ErreurFirestore("UNAUTHENTICATED", 401))).toBe("droitRetire");
+    expect(motifDuRefus(new ErreurFirestore("UNAVAILABLE", 503))).toBe("panne");
+    expect(motifDuRefus(new TypeError("Failed to fetch"))).toBe("panne");
     poserNavigator(undefined);
-    expect(motifDuRefus()).toBe("droitRetire");
+    expect(motifDuRefus(refuse)).toBe("droitRetire");
     delete g.navigator;
-    expect(motifDuRefus()).toBe("droitRetire");
+    expect(motifDuRefus(undefined)).toBe("panne");
   });
 });
 

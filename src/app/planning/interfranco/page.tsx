@@ -2,7 +2,7 @@
 
 import { PageDatesChoisies } from "@/components/planning/PageDatesChoisies"
 import { fetchInterfranco, fetchIntergroupe } from "@/lib/planning/sheets"
-import { GRILLE_INTERFRANCO } from "@/lib/planning/grilles"
+import { GRILLE_INTERFRANCO, GRILLE_INTERGROUPE } from "@/lib/planning/grilles"
 import { BACK_OFFICE } from "@/lib/backOffice"
 import { AncienTableau } from "./AncienTableau"
 
@@ -11,7 +11,7 @@ import { AncienTableau } from "./AncienTableau"
 // les dimanches se posent dans l'app, jamais un dimanche de l'Intergroupe (lot U2).
 
 function InterfrancoPage() {
-  return <PageDatesChoisies definition={GRILLE_INTERFRANCO} lire={fetchInterfranco} lireAutre={fetchIntergroupe} />
+  return <PageDatesChoisies definition={GRILLE_INTERFRANCO} autre={GRILLE_INTERGROUPE} lire={fetchInterfranco} lireAutre={fetchIntergroupe} />
 }
 
 // Back-office coupé (lot 18) : le tableau d'avant, lu dans le Sheet seul.

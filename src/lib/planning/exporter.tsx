@@ -8,6 +8,7 @@
 // exporte (responsables du planning, admins — Q13) : rien à filtrer de plus.
 
 import { fetchGrille } from "./grille"
+import { nbEchecs } from "./lectures"
 import { fusionnerLignes } from "./grilles"
 import { fetchFidelite, fetchTable, lireSheetDe } from "./sheets"
 import { grillesAExporter, nomFichierExport, pagesExport, type Portee } from "./modeles"
@@ -15,13 +16,16 @@ import { grillesAExporter, nomFichierExport, pagesExport, type Portee } from "./
 /** Côté du logo dans le fichier, en pixels (Q12 : 1 024 px, 1,16 Mo à l'origine). */
 const COTE_LOGO = 300
 
+/** Une lecture ratée (onglet, grille, petit déj) est une erreur : jamais un fichier incomplet donné pour bon. */
 async function lignesDe(keys: string[]): Promise<Record<string, string[][]>> {
+  const avant = nbEchecs()
   const paires = await Promise.all(
     // Table : la case Petit déj porte les inscriptions, comme la page (lot U3, Q12) ; Fidélité,
     // ses guitares et batteries reprises du planning des musiciens (lot F, D25).
     keys.map(async (k) => [k, k === "table" ? await fetchTable() : k === "fidelite" ? await fetchFidelite()
       : fusionnerLignes(await fetchGrille(k), await lireSheetDe(k))] as const),
   )
+  if (nbEchecs() > avant) throw new Error("Planning illisible : export abandonné")
   return Object.fromEntries(paires)
 }
 

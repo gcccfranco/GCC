@@ -128,12 +128,18 @@ function fromFsDoc(raw: RawDoc): FSSetlist {
   };
 }
 
+/** Une réponse d'erreur de Firestore ; `statut` distingue un refus (401, 403) d'une panne. */
+export class ErreurFirestore extends Error {
+  constructor(message: string, readonly statut: number) { super(message); }
+}
+
 export async function checkRest(res: Response): Promise<void> {
   if (!res.ok) {
     const json = await res.json().catch(() => ({}));
-    throw new Error(
+    throw new ErreurFirestore(
       (json as { error?: { message?: string } }).error?.message ??
-        `Erreur Firestore (HTTP ${res.status})`
+        `Erreur Firestore (HTTP ${res.status})`,
+      res.status,
     );
   }
 }

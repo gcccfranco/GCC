@@ -1,7 +1,8 @@
 import { delaiMax } from "@/lib/delaiMax";
 import type { EddDataStructure, EddPeriode, CampusSeance } from "./utils"
 import { EDD_CLASSES, EDD_PERIODES, getMois } from "./utils"
-import { fetchCasesEcrites, fetchGrille } from "./grille"
+import { fetchCasesEcrites, fetchGrille, fetchGrilleStricte } from "./grille"
+import { lecturesDuPassage, noterEchec, noterLecture, reinitialiserPassage, relireSources } from "./lectures"
 import { BACK_OFFICE } from "@/lib/backOffice"
 import { lireCSV } from "@/lib/csv"
 import { CLES_EDD, completerMusiciensFidelite, fusionnerLignes } from "./grilles"
@@ -10,7 +11,8 @@ import { avecPetitDej, lirePetitDej, rangeesPetitDej } from "@/lib/petitdej/lign
 /** Les dimanches écrits dans l'app. Back-office coupé (lot 18) : aucun — le site
  *  en ligne lit le Google Sheet seul. Local et en ligne partagent le même
  *  Firestore : sans cela, un dimanche saisi en local masquerait le Sheet en ligne. */
-const grilleDeLApp = (key: string) => (BACK_OFFICE ? fetchGrille(key) : Promise.resolve([] as string[][]))
+const grilleDeLApp = (key: string, strict = false) =>
+  (BACK_OFFICE ? (strict ? fetchGrilleStricte : fetchGrille)(key) : Promise.resolve([] as string[][]))
 
 
 const SHEET_ID = "1khxUvrKSnrqtkkdCsmXiCjW3TjWcSV38otYOGMO5klU"
@@ -66,24 +68,15 @@ const SHEET_TTL_MS = 5 * 60_000
 const SHEET_DELAI_MS = 8_000
 const sheetCache = new Map<string, { at: number; rows: string[][] }>()
 
-// Lectures réseau tentées et ratées depuis la dernière remise à zéro : le cron du matin les compte
-// (une panne du Sheet n'y doit pas passer pour un planning vide).
-let tentativesSheet = 0
-let echecsSheet: string[] = []
 // Lectures ratées dont la dernière copie en mémoire a été resservie : le navigateur (useSheet) compare ce
 // compteur avant et après une lecture pour savoir que les lignes reçues peuvent être périmées.
 let copiesServies = 0
 
-/** Remet à zéro le décompte des lectures (début du cron). */
-export function reinitialiserLecturesSheet(): void {
-  tentativesSheet = 0
-  echecsSheet = []
-}
+/** Remet à zéro le décompte des lectures (début du cron) ; le journal est commun à toutes les sources (`lectures.ts`). */
+export const reinitialiserLecturesSheet = reinitialiserPassage
 
-/** Lectures réseau tentées et onglets dont la lecture a échoué (copie en mémoire resservie ou non). */
-export function lecturesSheet(): { tentatives: number; echecs: string[] } {
-  return { tentatives: tentativesSheet, echecs: [...echecsSheet] }
-}
+/** Lectures réseau tentées et sources dont la lecture a échoué (copie en mémoire resservie ou non). */
+export const lecturesSheet = lecturesDuPassage
 
 /** Nombre de fois où une lecture ratée a été remplacée par la copie en mémoire (jamais remis à zéro). */
 export function copiesServiesSheet(): number {
@@ -119,7 +112,7 @@ export function enTeteAttendu(sheet: string, rows: string[][]): boolean {
 export async function fetchSheet(sheet: string): Promise<string[][]> {
   const hit = sheetCache.get(sheet)
   if (hit && Date.now() - hit.at < SHEET_TTL_MS) return hit.rows
-  tentativesSheet++
+  noterLecture()
   try {
     const res = await fetch(csvUrl(sheet), { cache: "no-store", signal: delaiMax(SHEET_DELAI_MS) })
     if (!res.ok) throw new Error(`Sheet « ${sheet} » : réponse ${res.status}`)
@@ -135,19 +128,14 @@ export async function fetchSheet(sheet: string): Promise<string[][]> {
   } catch {
     // Un échec ne remplace JAMAIS la copie en mémoire : on réutilise la dernière si on en a une,
     // sinon vide (loadPlanningData basculera alors sur les données de secours statiques).
-    echecsSheet.push(sheet)
+    noterEchec(sheet, () => fetchSheet(sheet))
     if (hit) copiesServies++
     return hit?.rows ?? []
   }
 }
 
 /** Relit une fois les onglets dont la lecture a échoué. Rend ceux qui échouent encore (chacun une fois). */
-export async function relireOnglets(noms: readonly string[]): Promise<string[]> {
-  const uniques = [...new Set(noms)]
-  echecsSheet = echecsSheet.filter((n) => !uniques.includes(n))
-  await Promise.all(uniques.map((n) => fetchSheet(n)))
-  return uniques.filter((n) => echecsSheet.includes(n))
-}
+export const relireOnglets = relireSources
 
 // ─── Lecture brute du Sheet, grille par grille ────────────────────────────────
 //
@@ -276,17 +264,17 @@ export async function fetchPaix(): Promise<string[][]> {
 /** Fidélité, sept cases (lot F, D25 et D27) : Présidence, Guitariste et Batterie vides sont repris
  *  du planning des musiciens — sa grille de l'app, puis l'onglet `Fidélité_Musicien` du Sheet (seul
  *  lu quand le back-office est coupé) — sauf une case vidée dans l'app, qui reste vide. */
-export async function fetchFidelite(): Promise<string[][]> {
+export async function fetchFidelite({ strict = false }: { strict?: boolean } = {}): Promise<string[][]> {
   const [groupe, musiciens, ecrites] = await Promise.all([
-    Promise.all([grilleDeLApp("fidelite"), lireFideliteSheet()]).then(([g, s]) => fusionnerLignes(g, s)),
-    fetchFideliteMusic(),
+    Promise.all([grilleDeLApp("fidelite", strict), lireFideliteSheet()]).then(([g, s]) => fusionnerLignes(g, s)),
+    fetchFideliteMusic(strict),
     BACK_OFFICE ? fetchCasesEcrites("fidelite") : new Set<string>(),
   ])
   return completerMusiciensFidelite(groupe, musiciens, ecrites)
 }
 
-async function fetchFideliteMusic(): Promise<string[][]> {
-  return fusionnerLignes(await grilleDeLApp("fideliteMusiciens"), await lireFideliteMusiciensSheet())
+async function fetchFideliteMusic(strict: boolean): Promise<string[][]> {
+  return fusionnerLignes(await grilleDeLApp("fideliteMusiciens", strict), await lireFideliteMusiciensSheet())
 }
 
 export async function fetchBonte(): Promise<string[][]> {
@@ -370,6 +358,24 @@ async function lireCampusSheet(moment: "Matin" | "Soir"): Promise<string[][]> {
   })
 }
 
+/** La date d'une répétition : « JJ/MM » sans année prend celle de la séance (en décembre pour une séance de
+ *  janvier : l'année d'avant). "" si ce n'est pas une vraie date. */
+function dateDeRepetition(texte: string, seance: string): string {
+  const court = texte.match(/^(\d{1,2})\/(\d{1,2})$/)
+  let date = parseDate(texte) ?? ""
+  if (court) {
+    const [jour, mois] = [court[1].padStart(2, "0"), court[2].padStart(2, "0")]
+    const annee = Number(seance.slice(0, 4))
+    date = `${mois === "12" && seance.slice(5, 7) === "01" ? annee - 1 : annee}-${mois}-${jour}`
+  }
+  const d = new Date(`${date}T12:00:00Z`)
+  return date && !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === date ? date : ""
+}
+
+/** Le texte d'une case Répétition commence-t-il par une date que les cartes et les rappels savent lire ? */
+export const repetitionReconnue = (texte: string, seance: string): boolean =>
+  !texte.trim() || !!dateDeRepetition(texte.trim().split(/\s+/)[0], seance)
+
 /** Une séance du Campus à partir d'une ligne de grille (pur, partagé avec les tests). */
 export function seanceCampus(row: string[], moment: "Matin" | "Soir"): CampusSeance {
   const [, mm, dd] = row[0].split("-")
@@ -383,7 +389,7 @@ export function seanceCampus(row: string[], moment: "Matin" | "Soir"): CampusSea
   let ent = "", entTime = "", entLieu = ""
   if (rawEnt) {
     const toks = rawEnt.split(/\s+/)
-    ent = parseDate(toks[0]) || ""
+    ent = dateDeRepetition(toks[0], row[0])
     const rest = toks.slice(1)
     if (rest[0] && /^\d{1,2}[:hH]\d{2}$/.test(rest[0])) {
       entTime = rest.shift()!.replace(/[hH]/, ":")

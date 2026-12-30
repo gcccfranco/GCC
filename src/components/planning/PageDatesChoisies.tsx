@@ -1,10 +1,14 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { PlanningGrille } from "@/components/planning/PlanningGrille"
 import { AnneeSelecteur } from "@/components/planning/AnneeSelecteur"
-import { AjouterDate } from "@/components/planning/AjouterDate"
+import { AjouterDate, DateDejaPrise } from "@/components/planning/AjouterDate"
+import { StaleBanner } from "@/components/planning/StaleBanner"
+import { oublierGrille } from "@/lib/planning/grille"
+import { nbEchecs, nomGrille } from "@/lib/planning/lectures"
+import { useLectures } from "@/lib/planning/useLectures"
 import { BarreDeGrille, FiltreDeNom, compterCasesVides, useFiltreNom } from "@/components/planning/BarreDeGrille"
 import { PREMIERE_ANNEE_APP, anneesDuPlanning, dimanchesDe, lignesDeLAnnee, lignesSimples, type DefinitionGrille } from "@/lib/planning/grilles"
 import { useGrilleApp } from "@/lib/planning/useGrilleApp"
@@ -21,11 +25,12 @@ import { useGestionPlanning } from "@/lib/planning/gestion"
 // dimanche que l'autre service a déjà pris (Q5) — et peut en retirer un posé
 // par erreur (Q10). Avant 2027, le Sheet porte les dates.
 
-export function PageDatesChoisies({ definition, lire, lireAutre }: {
+export function PageDatesChoisies({ definition, autre: definitionAutre, lire, lireAutre }: {
   definition: DefinitionGrille
   /** Le planning : grille de l'app et Sheet réunis (`fetchInterfranco`…). */
   lire: () => Promise<string[][]>
   /** L'autre service : un dimanche qu'il tient n'est pas proposé. */
+  autre: DefinitionGrille
   lireAutre: () => Promise<string[][]>
 }) {
   const { t } = useTranslation()
@@ -37,13 +42,17 @@ export function PageDatesChoisies({ definition, lire, lireAutre }: {
   const gestion = useGestionPlanning()
   const filtre = useFiltreNom()
   const peutModifier = gestion && canEditPlanning(user, profile, definition.key)
-  const { datesDansLApp, comptes, absenceDe } = useGrilleApp(definition.key, peutModifier)
+  const app = useGrilleApp(definition.key, peutModifier)
+  const { datesDansLApp, comptes, absenceDe } = app
+  const { suivre, lue: lues, illisible } = useLectures()
+  const lue = lues(definition.key) && app.lue
 
-  const recharger = () => lire().then(setRows).catch(() => { /* lignes d'avant gardées */ })
+  const recharger = useCallback(() => suivre([definition.key], () => lire().then(setRows)), [suivre, definition, lire])
+  const chargerAutre = useCallback(() => suivre([definitionAutre.key], () => lireAutre().then(setAutre)), [suivre, definitionAutre, lireAutre])
   useEffect(() => {
-    lire().then(setRows).catch(() => {}).finally(() => setLoading(false))
-    lireAutre().then(setAutre).catch(() => {})
-  }, [lire, lireAutre])
+    void recharger().finally(() => setLoading(false))
+    void chargerAutre()
+  }, [recharger, chargerAutre])
 
   // Q4 : sans publication, l'année suivante se voit dès sa première date posée ;
   // le responsable la voit d'office, pour y poser ses dimanches.
@@ -59,6 +68,13 @@ export function PageDatesChoisies({ definition, lire, lireAutre }: {
   const proposes = dimanchesDe(effAnnee).filter((d) => !pris.has(d))
 
   async function ajouter(date: string) {
+    // L'autre service a pu prendre ce dimanche depuis l'ouverture de la page : ses dates se relisent juste avant.
+    const avant = nbEchecs(nomGrille(definitionAutre.key))
+    oublierGrille(definitionAutre.key)
+    const aJour = await lireAutre()
+    if (nbEchecs(nomGrille(definitionAutre.key)) > avant) throw new Error("Dates de l'autre service illisibles")
+    setAutre(aJour)
+    if (aJour.some((r) => r[0] === date)) throw new DateDejaPrise(t(definitionAutre.i18nTitre))
     const auteur = historyAuthor(profile)
     await poserDate(definition, date, auteur?.name ?? "")
     if (auteur) await noterChangement(definition.key, auteur, { kind: "dimanche", date, retire: false })
@@ -73,14 +89,20 @@ export function PageDatesChoisies({ definition, lire, lireAutre }: {
         couleur={definition.couleur}
         detail={periode}
         // Le nom du planning est dans la pastille active de la rangée : pas de second nom en sous-titre.
-        sousTitreBO={t("planning.barre.casesVidesAnnee", { count: compterCasesVides(definition, lignesSimples(lignes)) })}
+        sousTitreBO={lue ? t("planning.barre.casesVidesAnnee", { count: compterCasesVides(definition, lignesSimples(lignes)) }) : undefined}
         chargement={loading}
       >
         <AnneeSelecteur annees={annees} annee={effAnnee} onChange={setAnnee} />
         <FiltreDeNom filtre={filtre} couleur={definition.couleur} />
       </BarreDeGrille>
 
-      {peutModifier && dansLApp && <AjouterDate annee={effAnnee} dimanches={proposes} onAjouter={ajouter} />}
+      <StaleBanner
+        show={false}
+        illisible={illisible(definition.key, ...(peutModifier ? [definitionAutre.key] : [])) || app.illisible}
+        onReessayer={() => { void recharger(); void chargerAutre(); app.relire() }}
+      />
+      {/* Les dimanches libres ne se connaissent qu'une fois les deux services lus. */}
+      {peutModifier && dansLApp && lue && lues(definitionAutre.key) && <AjouterDate annee={effAnnee} dimanches={proposes} onAjouter={ajouter} />}
 
       <PlanningGrille
         definition={definition}
@@ -89,6 +111,7 @@ export function PageDatesChoisies({ definition, lire, lireAutre }: {
         filtre={filtre}
         lignes={lignesSimples(lignes)}
         peutModifier={peutModifier}
+        lue={lue}
         datesDansLApp={datesDansLApp}
         comptes={comptes}
         absenceDe={absenceDe}

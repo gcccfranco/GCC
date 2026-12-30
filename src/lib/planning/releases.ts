@@ -15,6 +15,8 @@ import { NOTIFY_ALL } from "@/lib/push/audiences"
 import { BACK_OFFICE } from "@/lib/backOffice"
 import { previentPlanning, publiePlanning, type ProfilOrganigramme } from "@/lib/acces/organigramme"
 import type { EtatAnnonce } from "@/types/planning"
+import { delaiMax } from "@/lib/delaiMax"
+import { noterEchec, noterLecture, nomPublication } from "./lectures"
 import { TRI_ORDER, triRank, triVisibilities, triVisibilitiesAnnee } from "./trimestres"
 
 // Les trimestres vivent dans `trimestres.ts` (module feuille, voir son en-tête) ; réexportés pour les pages.
@@ -97,15 +99,17 @@ export function droitsDePrevenir(
 
 // ─── Lecture publique de l'état de publication (REST Firestore, sans auth) ─────
 // Les pages planning sont consultées sans compte → lecture publique du doc
-// planningReleases/{key}_{year}. Doc absent / erreur réseau = rien de publié.
+// planningReleases/{key}_{year}. Doc absent = rien de publié ; erreur réseau aussi, mais notée au journal des lectures.
 
 const FS_DOCS =
   "https://firestore.googleapis.com/v1/projects/gcclouange/databases/(default)/documents"
 
 export async function getPublishedQuarters(key: string, year: number): Promise<string[]> {
+  noterLecture()
   try {
-    const res = await fetch(`${FS_DOCS}/planningReleases/${key}_${year}`, { cache: "no-store" })
-    if (!res.ok) return []
+    const res = await fetch(`${FS_DOCS}/planningReleases/${key}_${year}`, { cache: "no-store", signal: delaiMax(8_000) })
+    if (res.status === 404) return []
+    if (!res.ok) throw new Error(`Publication ${key} ${year} : réponse ${res.status}`)
     const raw = (await res.json()) as {
       fields?: { published?: { arrayValue?: { values?: { stringValue?: string }[] } } }
     }
@@ -113,6 +117,7 @@ export async function getPublishedQuarters(key: string, year: number): Promise<s
       .map((v) => v.stringValue ?? "")
       .filter(Boolean)
   } catch {
+    noterEchec(nomPublication(key, year), () => getPublishedQuarters(key, year))
     return []
   }
 }

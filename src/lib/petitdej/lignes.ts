@@ -7,6 +7,8 @@
 // le SDK client n'a rien à faire. Les écritures, avec jeton :
 // src/lib/firebase/petitDej.ts. Le reste du module est pur.
 
+import { delaiMax } from "@/lib/delaiMax"
+import { noterEchec, noterLecture } from "@/lib/planning/lectures"
 import type { LignePetitDej } from "@/types/petitDej"
 import type { ReminderService } from "@/types/rappels"
 
@@ -35,7 +37,8 @@ const parOrdre = (a: LignePetitDej, b: LignePetitDej) =>
 export function lirePetitDej(): Promise<LignePetitDej[]> {
   if (cache && Date.now() - cache.at < TTL_MS) return Promise.resolve(cache.lignes)
   if (!enVol) {
-    const promesse = lire(generation).finally(() => { if (enVol === promesse) enVol = null })
+    noterLecture()
+    const promesse = lire(generation).catch((e) => { noterEchec("petit déj", lirePetitDej); throw e }).finally(() => { if (enVol === promesse) enVol = null })
     enVol = promesse
   }
   return enVol
@@ -46,6 +49,7 @@ async function lire(gen: number): Promise<LignePetitDej[]> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     cache: "no-store",
+    signal: delaiMax(8_000),
     body: JSON.stringify({
       structuredQuery: {
         from: [{ collectionId: "petitDej" }],

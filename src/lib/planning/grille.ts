@@ -6,7 +6,9 @@
 // `src/lib/firebase/*` ici : ce module est appelé par `sheets.ts`, donc aussi
 // par le cron (runtime Node), où le SDK client n'a rien à faire.
 
+import { delaiMax } from "@/lib/delaiMax"
 import { GRILLES, grilleDe, type DefinitionGrille } from "./grilles"
+import { noterEchec, noterLecture, nomGrille } from "./lectures"
 
 /** Plannings dont la source est l’app (D2) : tous depuis le 19/09/2026
  *  (« pouvoir modifier tous les plannings sur le site »). */
@@ -18,42 +20,62 @@ const FS_DOCS =
 // Même cache court que `fetchSheet` (sheets.ts l. 64-83) : les pages planning
 // sont des composants client, sans quoi chaque montage relit la grille.
 const TTL_MS = 5 * 60_000
-/** `ecrites` : les cases présentes dans les documents, `date|clé` (voir `fetchCasesEcrites`). */
+/** Une requête qui pend est abandonnée au bout de 8 secondes, comme celle du Sheet. */
+const DELAI_MS = 8_000
+
+export type LectureGrille = {
+  /** Les dimanches écrits dans l'app, dans la forme de `fetchCulte` (date ISO puis les cases à l'index de leur
+   *  colonne), triés. */
+  rows: string[][]
+  /** Les cases présentes dans les documents, `date|clé` : une case vidée dans l'app y est, un champ jamais écrit non. */
+  ecrites: Set<string>
+  /** La base a répondu. Sinon `rows` est la dernière copie en mémoire, ou vide : ne rien écrire d'après elle. */
+  lue: boolean
+  /** Lecture ratée remplacée par une copie en mémoire. */
+  copie: boolean
+}
 type EnCache = { at: number; rows: string[][]; ecrites: Set<string> }
 const cache = new Map<string, EnCache>()
-// La page appelle `fetchGrille` deux fois au montage (par `fetchCulte` et pour
-// savoir quels dimanches existent déjà) : une seule requête part.
-const enVol = new Map<string, Promise<string[][]>>()
+// La page lit la grille deux fois au montage (par `fetchCulte` et par `useGrilleApp`) : une seule requête part.
+const enVol = new Map<string, Promise<LectureGrille>>()
+// Une lecture partie AVANT une écriture ne doit pas remettre en cache l'état d'avant.
+const generations = new Map<string, number>()
 
 type Doc = { fields?: Record<string, { stringValue?: string }> }
 
-/**
- * Les dimanches écrits dans l'app, dans la forme de `fetchCulte` (date ISO puis
- * les cases à l'index de leur colonne), triés. Erreur réseau : dernier cache,
- * sinon vide — la grille vide laisse simplement le Google Sheet parler.
- */
-export function fetchGrille(key: string): Promise<string[][]> {
+/** La grille d'un planning, et si elle a vraiment été lue. */
+export function lireGrille(key: string): Promise<LectureGrille> {
   const def = grilleDe(key)
-  if (!def) return Promise.resolve([])
+  if (!def) return Promise.resolve({ rows: [], ecrites: new Set(), lue: true, copie: false })
   const hit = cache.get(key)
-  if (hit && Date.now() - hit.at < TTL_MS) return Promise.resolve(hit.rows)
+  if (hit && Date.now() - hit.at < TTL_MS) return Promise.resolve({ rows: hit.rows, ecrites: hit.ecrites, lue: true, copie: false })
   const enCours = enVol.get(key)
   if (enCours) return enCours
-  const promesse = lireGrille(key, def, hit).finally(() => enVol.delete(key))
+  const promesse = lireEnLigne(key, def, hit).finally(() => { if (enVol.get(key) === promesse) enVol.delete(key) })
   enVol.set(key, promesse)
   return promesse
 }
 
-async function lireGrille(
-  key: string,
-  def: DefinitionGrille,
-  hit: EnCache | undefined
-): Promise<string[][]> {
+/** Les lignes de la grille. Lecture ratée : dernière copie, sinon vide — la grille vide laisse simplement le Google
+ *  Sheet parler ; l'échec est au journal (`lectures.ts`). */
+export const fetchGrille = (key: string): Promise<string[][]> => lireGrille(key).then((l) => l.rows)
+
+/** Comme `fetchGrille`, mais une lecture ratée sans copie en mémoire est une erreur, jamais « tout est vide ». */
+export async function fetchGrilleStricte(key: string): Promise<string[][]> {
+  const l = await lireGrille(key)
+  if (!l.lue && !l.copie) throw new Error(`Grille « ${key} » illisible`)
+  return l.rows
+}
+
+async function lireEnLigne(key: string, def: DefinitionGrille, hit: EnCache | undefined): Promise<LectureGrille> {
+  const generation = generations.get(key) ?? 0
+  noterLecture()
   try {
     const res = await fetch(`${FS_DOCS}/plannings/${key}:runQuery`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       cache: "no-store",
+      signal: delaiMax(DELAI_MS),
       body: JSON.stringify({
         structuredQuery: {
           from: [{ collectionId: "dimanches" }],
@@ -61,7 +83,7 @@ async function lireGrille(
         },
       }),
     })
-    if (!res.ok) return hit?.rows ?? []
+    if (!res.ok) throw new Error(`Grille « ${key} » : réponse ${res.status}`)
     const largeur = Math.max(...def.colonnes.map((c) => c.index)) + 1
     const ecrites = new Set<string>()
     const rows = ((await res.json()) as { document?: Doc }[]).flatMap(({ document }) => {
@@ -76,10 +98,11 @@ async function lireGrille(
       }
       return [row]
     })
-    cache.set(key, { at: Date.now(), rows, ecrites })
-    return rows
+    if ((generations.get(key) ?? 0) === generation) cache.set(key, { at: Date.now(), rows, ecrites })
+    return { rows, ecrites, lue: true, copie: false }
   } catch {
-    return hit?.rows ?? []
+    noterEchec(nomGrille(key), () => lireGrille(key))
+    return { rows: hit?.rows ?? [], ecrites: hit?.ecrites ?? new Set(), lue: false, copie: !!hit }
   }
 }
 
@@ -89,13 +112,12 @@ async function lireGrille(
  * être repris d'un autre planning (lot F, `completerMusiciensFidelite`), sans quoi une case vidée
  * reviendrait à la relecture. Même lecture et même cache que `fetchGrille`.
  */
-export async function fetchCasesEcrites(key: string): Promise<Set<string>> {
-  await fetchGrille(key)
-  return cache.get(key)?.ecrites ?? new Set()
-}
+export const fetchCasesEcrites = (key: string): Promise<Set<string>> => lireGrille(key).then((l) => l.ecrites)
 
 /** Oublie le cache d'un planning — après une écriture, pour que la page relue
  *  reparte de la grille et non d'un instantané d'il y a cinq minutes. */
 export function oublierGrille(key: string): void {
+  generations.set(key, (generations.get(key) ?? 0) + 1)
   cache.delete(key)
+  enVol.delete(key)
 }

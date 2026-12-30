@@ -16,6 +16,7 @@ import { useProfile } from "@/lib/firebase/users"
 import { lirePetitDej } from "@/lib/petitdej/lignes"
 import { PLANNING_COLORS } from "@/lib/serviceColors"
 import { compter } from "@/lib/usage"
+import { enComposition } from "@/lib/enComposition"
 import type { LignePetitDej } from "@/types/petitDej"
 
 const COULEUR = PLANNING_COLORS.table
@@ -79,12 +80,18 @@ export function usePetitDejGrille(actif: boolean, onLignes: (lignes: LignePetitD
     }
   }
 
-  /** Une ligne par nom, en séquence et dans l'ordre tapé ; rien n'est écrit si tout est ignoré. */
-  async function ajouter(dimanche: string, texte: string) {
-    if (!user || !Array.isArray(lignes)) return
+  /** Une ligne par nom, en séquence et dans l'ordre tapé ; rien n'est écrit si tout est ignoré. Rend les noms qui n'ont
+   *  pas pu l'être, pour les reproposer. */
+  async function ajouter(dimanche: string, texte: string): Promise<string[]> {
+    if (!user || !Array.isArray(lignes)) return []
     const noms = nomsAAjouter(texte, lignes.filter((l) => l.dimanche === dimanche).map((l) => l.nom))
-    if (!noms.length) return
-    await ecrire(dimanche, async () => { for (const nom of noms) await ajouterLigne(dimanche, nom, user.uid); compter("cmd.planning.petitDej") })
+    if (!noms.length) return []
+    const restants = [...noms]
+    await ecrire(dimanche, async () => {
+      for (const nom of noms) { await ajouterLigne(dimanche, nom, user.uid); restants.shift() }
+      compter("cmd.planning.petitDej")
+    })
+    return restants
   }
 
   async function renommer(l: LignePetitDej, nom: string) {
@@ -105,9 +112,10 @@ const BORD = "min-h-8 rounded-md border border-dashed px-1.5 py-1 text-sm hover:
 const CHAMP = "w-full min-w-0 rounded-md border bg-background px-2 py-1 text-[16px] sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20"
 
 /** Le champ d'ajout : plusieurs noms. Entrée valide (Maj+Entrée : retour à la ligne), Échap annule,
- *  la sortie du champ valide. */
-function ChampAjout({ label, placeholder, onFini }: { label: string; placeholder: string; onFini: (texte: string | null) => void }) {
-  const [valeur, setValeur] = useState("")
+ *  la sortie du champ valide. `depart` : des noms refusés, à renvoyer ; le champ ne prend alors pas le focus, sans quoi en
+ *  sortir les renverrait aussitôt. */
+function ChampAjout({ label, placeholder, depart, onFini }: { label: string; placeholder: string; depart: string; onFini: (texte: string | null) => void }) {
+  const [valeur, setValeur] = useState(depart)
   // Entrée puis la sortie du champ (démonté) : une seule fin de saisie.
   const fini = useRef(false)
   function terminer(enregistrer: boolean) {
@@ -117,13 +125,14 @@ function ChampAjout({ label, placeholder, onFini }: { label: string; placeholder
   }
   return (
     <textarea
-      autoFocus
+      autoFocus={!depart}
       rows={2}
       aria-label={label}
       placeholder={placeholder}
       value={valeur}
       onChange={(e) => setValeur(e.target.value)}
       onKeyDown={(e) => {
+        if (enComposition(e)) return
         if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); terminer(true) }
         if (e.key === "Escape") { e.preventDefault(); terminer(false) }
       }}
@@ -152,6 +161,7 @@ function ChampNom({ label, depart, onFini }: { label: string; depart: string; on
       value={valeur}
       onChange={(e) => setValeur(e.target.value)}
       onKeyDown={(e) => {
+        if (enComposition(e)) return
         if (e.key === "Enter") { e.preventDefault(); terminer(true) }
         if (e.key === "Escape") { e.preventDefault(); terminer(false) }
       }}
@@ -167,6 +177,7 @@ export function CasePetitDej({ etat, dimanche }: { etat: EtatPetitDejGrille; dim
   const { t } = useTranslation()
   const { lignes, annonce, enCours } = etat
   const [ajout, setAjout] = useState(false)
+  const [refuses, setRefuses] = useState("")
   const [renom, setRenom] = useState<string | null>(null)
   const siennes = Array.isArray(lignes) ? lignes.filter((l) => l.dimanche === dimanche) : []
   const bord = { borderColor: `${COULEUR}55` }
@@ -208,9 +219,13 @@ export function CasePetitDej({ etat, dimanche }: { etat: EtatPetitDejGrille; dim
         <ChampAjout
           label={libelleAjout}
           placeholder={t("planning.petitDej.nomsSepares")}
+          depart={refuses}
           onFini={(texte) => {
             setAjout(false)
-            if (texte) void etat.ajouter(dimanche, texte)
+            setRefuses("")
+            if (texte) void etat.ajouter(dimanche, texte).then((restants) => {
+              if (restants.length) { setRefuses(restants.join(", ")); setAjout(true) }
+            })
           }}
         />
       ) : (

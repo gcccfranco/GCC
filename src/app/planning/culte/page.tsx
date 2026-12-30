@@ -7,6 +7,7 @@ import { StaleBanner } from "@/components/planning/StaleBanner"
 import { AnneeSelecteur } from "@/components/planning/AnneeSelecteur"
 import { BandeauAnnee } from "@/components/planning/BandeauAnnee"
 import { BoutonPublication } from "@/components/planning/BoutonPublication"
+import { idTrimestre, type Publication } from "@/components/planning/PrevenirChangements"
 import { getCurrentTri, isFirstSundayOfMonth, getAnnee, getTri } from "@/lib/planning/utils"
 import { useSheet } from "@/lib/planning/useSheet"
 import { fetchCulte } from "@/lib/planning/sheets"
@@ -45,7 +46,7 @@ const CULTE = PUBLISHABLE_PLANNINGS.find(p => p.key === "culte")!
 function CultePage() {
   const { t } = useTranslation()
   const { user, profile } = useProfile()
-  const { rows, status } = useSheet<string[]>(fetchCulte, [])
+  const { rows, status, lue: lignesLues, illisible, relire } = useSheet<string[]>(fetchCulte, [], "culte")
   const [tri, setTri] = useState(getCurrentTri())
   const anneeCourante = new Date().getFullYear()
   const [annee, setAnnee] = useState(anneeCourante)
@@ -65,8 +66,10 @@ function CultePage() {
   const peutModifier = gestion && canEditPlanning(user, profile, "culte")
   // Lot 3 (PG35) : qui publie ou notifie ce planning prévient des changements, même sans remplir la grille.
   const peutPrev = gestion && droitsDePrevenir(CULTE, isAdminUser(user), profile)
-  const { datesDansLApp, comptes, ecrites, absenceDe } = useGrilleApp("culte", peutModifier || peutPrev)
-  const [publications, setPublications] = useState(0)
+  const app = useGrilleApp("culte", peutModifier || peutPrev)
+  const { datesDansLApp, comptes, ecrites, absenceDe } = app
+  const lue = lignesLues && app.lue
+  const [publication, setPublication] = useState<Publication | null>(null)
 
   useEffect(() => {
     const year = new Date().getFullYear()
@@ -97,14 +100,15 @@ function CultePage() {
         couleur={GRILLE_CULTE.couleur}
         detail={[t("planning.horaires.culte"), effTri && trimestre(effTri, effAnnee)].filter(Boolean).join(" · ")}
         sousTitreBO={[t("planning.pages.culte"), t("planning.horaires.culte"),
-          t("planning.barre.casesVidesTrimestre", { count: compterCasesVides(GRILLE_CULTE, lignes) })].join(" · ")}
+          lue && t("planning.barre.casesVidesTrimestre", { count: compterCasesVides(GRILLE_CULTE, lignes) })].filter(Boolean).join(" · ")}
         chargement={status === "loading"}
       >
         <AnneeSelecteur annees={annees} annee={effAnnee} onChange={changerAnnee} />
         {visibleTris.length > 0 && (
           <OngletsRail etiquette={t("planning.barre.trimestre")} onglets={ongletsDePeriode(visibleTris, unpublishedTris)} actif={effTri} choisir={setTri} />
         )}
-        {canPublish && effTri && aVenir && (
+        {/* Un planning non lu ne se publie pas : l'état annoncé ne pourrait pas partir avec. */}
+        {canPublish && effTri && aVenir && (lue || !unpublishedTris.includes(effTri)) && (
           <BoutonPublication
             key={`${CULTE.key}_${effAnnee}_${effTri}`}
             planningKey={CULTE.key}
@@ -115,14 +119,14 @@ function CultePage() {
             onChange={(p, notified) => {
               setPublished((prev) => ({ ...prev, [effAnnee]: p }))
               // L'état annoncé de départ ne s'écrit que si la publication vient d'être notifiée (dejaAnnonce : rien).
-              if (p.includes(effTri) && notified) setPublications((n) => n + 1)
+              if (p.includes(effTri) && notified) setPublication((avant) => ({ id: idTrimestre(CULTE.key, effAnnee, effTri), n: (avant?.n ?? 0) + 1 }))
             }}
           />
         )}
         <FiltreDeNom filtre={filtre} couleur={GRILLE_CULTE.couleur} />
       </BarreDeGrille>
 
-      <StaleBanner show={status === "stale"} />
+      <StaleBanner show={status === "stale"} illisible={illisible || app.illisible} onReessayer={() => { relire(); app.relire() }} />
       <BandeauAnnee annee={effAnnee} brouillon={brouillon} dimanches={brouillon ? dimanchesDe(effAnnee).length : null} />
 
       <PlanningGrille
@@ -132,13 +136,14 @@ function CultePage() {
         filtre={filtre}
         lignes={lignes}
         peutModifier={peutModifier}
+        lue={lue}
         datesDansLApp={datesDansLApp}
         comptes={comptes}
         absenceDe={absenceDe}
         casesEcrites={ecrites}
         // PG34 : un trimestre que les membres voient (publié, en cours ou passé) ; jamais un brouillon.
         prevenir={peutPrev && status !== "loading" && effTri && triVisibilitiesAnnee(effAnnee, anneeCourante, published[effAnnee] ?? [], getCurrentTri(), false).some((v) => v.tri === effTri && v.visible)
-          ? { planning: CULTE, annee: effAnnee, tri: effTri, trimestre: trimestre(effTri, effAnnee), publications }
+          ? { planning: CULTE, annee: effAnnee, tri: effTri, trimestre: trimestre(effTri, effAnnee), publication }
           : undefined}
         // P7 : les responsables du planning et les admins exportent (Q13).
         exporter={voitBrouillon ? { annee: effAnnee, rang: Number(effTri.slice(1)) || 1, tout: isAdminUser(user) } : undefined}

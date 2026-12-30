@@ -46,7 +46,7 @@ const REPLI = DEJEUNER_FALLBACK.map((r) => [r[0], r[1], ""])
 function TablePage() {
   const { t } = useTranslation()
   const { user, profile } = useProfile()
-  const { rows: lues, status } = useSheet<string[]>(fetchTable, REPLI)
+  const { rows: lues, status, lue: lignesLues, illisible, relire } = useSheet<string[]>(fetchTable, REPLI, GRILLE_TABLE.key)
   // Les inscriptions lues par la carte, après chacune de ses écritures : la case
   // Petit déj de la grille les suit sans attendre un rechargement.
   const [inscriptions, setInscriptions] = useState<LignePetitDej[] | null>(null)
@@ -57,7 +57,9 @@ function TablePage() {
   const trimestre = useTrimestreEnLettres()
   const peutModifier = gestion && canEditPlanning(user, profile, GRILLE_TABLE.key)
   // Les comptes : « Choisir » de la grille (Back-Office).
-  const { datesDansLApp, comptes, absenceDe } = useGrilleApp(GRILLE_TABLE.key, canGererPetitDej(user, profile))
+  const app = useGrilleApp(GRILLE_TABLE.key, canGererPetitDej(user, profile))
+  const { datesDansLApp, comptes, absenceDe } = app
+  const lue = lignesLues && app.lue
   // La case Petit déj de la grille (Back-Office) : lignes à part, `petitDej/{id}`.
   const peutGererPetitDej = gestion && canGererPetitDej(user, profile)
   const petitDej = usePetitDejGrille(peutGererPetitDej, setInscriptions)
@@ -84,7 +86,7 @@ function TablePage() {
         titre={t("planning.pages.table")}
         couleur={GRILLE_TABLE.couleur}
         detail={trimestre(tri, effAnnee)}
-        sousTitreBO={[t("planning.pages.table"), t("planning.barre.casesVidesTrimestre", { count: compterCasesVides(GRILLE_TABLE, lignes) })].join(" · ")}
+        sousTitreBO={[t("planning.pages.table"), lue && t("planning.barre.casesVidesTrimestre", { count: compterCasesVides(GRILLE_TABLE, lignes) })].filter(Boolean).join(" · ")}
         chargement={status === "loading"}
       >
         <AnneeSelecteur
@@ -96,7 +98,7 @@ function TablePage() {
         {gestion && <FiltreDeNom filtre={filtre} couleur={GRILLE_TABLE.couleur} />}
       </BarreDeGrille>
 
-      <StaleBanner show={status === "stale"} />
+      <StaleBanner show={status === "stale"} illisible={illisible || app.illisible} onReessayer={() => { relire(); app.relire() }} />
       <BandeauAnnee annee={effAnnee} brouillon={false} dimanches={suivante ? dimanchesDe(effAnnee).length : null} />
 
       {!gestion && <PetitDejEtTable rows={rows} annee={effAnnee} tri={tri} onLignes={setInscriptions} />}
@@ -108,6 +110,7 @@ function TablePage() {
         filtre={filtre}
         lignes={lignes}
         peutModifier={peutModifier}
+        lue={lue}
         datesDansLApp={datesDansLApp}
         comptes={comptes}
         absenceDe={absenceDe}

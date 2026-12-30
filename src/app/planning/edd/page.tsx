@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { PlanningGrille } from "@/components/planning/PlanningGrille"
 import { getCurrentEddPeriode, EDD_PERIODES, EDD_CLASSES } from "@/lib/planning/utils"
@@ -10,7 +10,11 @@ import { BarreDeGrille, FiltreDeNom, compterCasesVides, useFiltreNom } from "@/c
 import { BandeauAnnee } from "@/components/planning/BandeauAnnee"
 import { EDD_FALLBACK } from "@/lib/planning/data"
 import { fetchEDD, periodeEdd } from "@/lib/planning/sheets"
-import { GRILLES_EDD, anneeRemplie, anneesDuPlanning, dimanchesDe, lignesDeLAnnee, lignesSimples } from "@/lib/planning/grilles"
+import { CLES_EDD, GRILLES_EDD, anneeRemplie, avecCases, anneesDuPlanning, dimanchesDe, lignesDeLAnnee, lignesSimples } from "@/lib/planning/grilles"
+import { StaleBanner } from "@/components/planning/StaleBanner"
+import { RefusDeGrille } from "@/components/planning/RefusDeGrille"
+import type { MotifDuRefus } from "@/lib/planning/grilleAffichage"
+import { useLectures } from "@/lib/planning/useLectures"
 import { useGrilleApp } from "@/lib/planning/useGrilleApp"
 import { useProfile } from "@/lib/firebase/users"
 import { canEditPlanning, isAdminUser } from "@/lib/access"
@@ -35,15 +39,20 @@ function EddPage() {
   const [classe, setClasse] = useState<EddClasse>("中班")
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    fetchEDD().then(d => setEddData(d)).finally(() => setLoading(false))
-  }, [])
+  const { suivre, lue: lues, illisible } = useLectures()
+  const charger = useCallback(() => {
+    void suivre(Object.values(CLES_EDD), () => fetchEDD().then(d => setEddData(d))).finally(() => setLoading(false))
+  }, [suivre])
+  useEffect(() => { charger() }, [charger])
 
   const definition = GRILLES_EDD.find((g) => g.sousTitre === classe) ?? GRILLES_EDD[0]
   const gestion = useGestionPlanning()
   const filtre = useFiltreNom()
   const peutModifier = gestion && canEditPlanning(user, profile, definition.key)
-  const { datesDansLApp, comptes, absenceDe } = useGrilleApp(definition.key, peutModifier)
+  const app = useGrilleApp(definition.key, peutModifier)
+  const { datesDansLApp, comptes, absenceDe } = app
+  const lue = lues(definition.key) && app.lue
+  const [refusTardif, setRefusTardif] = useState<{ motif: MotifDuRefus; planning: string } | null>(null)
   // Lot U2 : `fetchEDD` range par période sans regarder l'année ; la page
   // reprend toutes les lignes de la classe et garde l'année choisie.
   const anneeCourante = new Date().getFullYear()
@@ -56,6 +65,13 @@ function EddPage() {
   const lignes = lignesSimples(rows)
   const libellePeriode = `${t(`planning.edd.${PERIODE_KEYS[EDD_PERIODES.indexOf(periode)]}`)} ${effAnnee}`
 
+  /** Les cases écrites restent dans les lignes de leur classe quand on passe à une autre et qu'on revient. */
+  const garder = (date: string, valeurs: Readonly<Record<string, string>>) => setEddData((d) => {
+    const p = periodeEdd(date)
+    const avant = d[p] ?? { label: p, classes: {} }
+    return { ...d, [p]: { ...avant, classes: { ...avant.classes, [classe]: avecCases(definition, avant.classes[classe] ?? [], date, valeurs) } } }
+  })
+
   return (
     <div className="max-w-full space-y-4 mx-auto">
       {/* Agencement v18 (B7, R4) : la classe (une vue) et la période en rail, dans la rangée. */}
@@ -63,7 +79,7 @@ function EddPage() {
         titre={t("planning.pages.edd")}
         couleur={COLOR}
         detail={libellePeriode}
-        sousTitreBO={[t("planning.pages.edd"), classe, t("planning.barre.casesVidesPeriode", { count: compterCasesVides(definition, lignes) })].join(" · ")}
+        sousTitreBO={[t("planning.pages.edd"), classe, lue && t("planning.barre.casesVidesPeriode", { count: compterCasesVides(definition, lignes) })].filter(Boolean).join(" · ")}
         chargement={loading}
         vues={
           <OngletsRail etiquette={t("planning.barre.classe")} onglets={EDD_CLASSES.map((c) => ({ id: c, label: c }))} actif={classe} choisir={(c) => setClasse(c as EddClasse)} />
@@ -83,6 +99,8 @@ function EddPage() {
         <FiltreDeNom filtre={filtre} couleur={COLOR} />
       </BarreDeGrille>
 
+      <StaleBanner show={false} illisible={illisible(definition.key) || app.illisible} onReessayer={() => { charger(); app.relire() }} />
+      {refusTardif && <RefusDeGrille motif={refusTardif.motif} planning={refusTardif.planning} />}
       <BandeauAnnee annee={effAnnee} brouillon={false} dimanches={suivante ? dimanchesDe(effAnnee).length : null} />
 
       <PlanningGrille
@@ -93,6 +111,9 @@ function EddPage() {
         filtre={filtre}
         lignes={lignes}
         peutModifier={peutModifier}
+        lue={lue}
+        onEcrit={garder}
+        onRefusTardif={(motif) => setRefusTardif({ motif, planning: definition.label })}
         datesDansLApp={datesDansLApp}
         comptes={comptes}
         absenceDe={absenceDe}

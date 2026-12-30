@@ -2,7 +2,7 @@
 
 import { PageDatesChoisies } from "@/components/planning/PageDatesChoisies"
 import { fetchInterfranco, fetchIntergroupe } from "@/lib/planning/sheets"
-import { GRILLE_INTERGROUPE } from "@/lib/planning/grilles"
+import { GRILLE_INTERFRANCO, GRILLE_INTERGROUPE } from "@/lib/planning/grilles"
 import { BACK_OFFICE } from "@/lib/backOffice"
 import { AncienTableau } from "./AncienTableau"
 
@@ -13,7 +13,7 @@ import { AncienTableau } from "./AncienTableau"
 // l'Interfranco (lot U2).
 
 function IntergroupePage() {
-  return <PageDatesChoisies definition={GRILLE_INTERGROUPE} lire={fetchIntergroupe} lireAutre={fetchInterfranco} />
+  return <PageDatesChoisies definition={GRILLE_INTERGROUPE} autre={GRILLE_INTERFRANCO} lire={fetchIntergroupe} lireAutre={fetchInterfranco} />
 }
 
 // Back-office coupé (lot 18) : le tableau d'avant, lu dans le Sheet seul.

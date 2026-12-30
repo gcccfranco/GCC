@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { copiesServiesSheet } from "./sheets";
+import { useLectures } from "./useLectures";
 
 type SheetStatus = "loading" | "fresh" | "stale";
 
@@ -14,20 +15,29 @@ type SheetStatus = "loading" | "fresh" | "stale";
  *   par une copie en mémoire (`copiesServiesSheet` a avancé pendant la lecture). À signaler à l'utilisateur (cf. StaleBanner) pour qu'il ne
  *   lise pas un planning faux sans le savoir.
  *
- * `fetcher` est supposé stable (fonction module-level) ; il n'est appelé
- * qu'au montage.
+ * `grille` : la grille de l'app dont ces lignes viennent aussi ; `lue` dit si elle a répondu. Le Google Sheet seul
+ * suffirait sinon à dire « fresh », et une grille en panne passerait pour vide.
+ *
+ * `fetcher` est supposé stable (fonction module-level) ; il est appelé au montage
+ * et par `relire`.
  */
-export function useSheet<T>(fetcher: () => Promise<T[]>, fallback: T[]): {
+export function useSheet<T>(fetcher: () => Promise<T[]>, fallback: T[], grille?: string): {
   rows: T[];
   status: SheetStatus;
+  lue: boolean;
+  illisible: boolean;
+  relire: () => void;
 } {
   const [rows, setRows] = useState<T[]>(fallback);
   const [status, setStatus] = useState<SheetStatus>("loading");
+  const [essai, setEssai] = useState(0);
+  const relire = useCallback(() => setEssai((n) => n + 1), []);
+  const { suivre, lue, illisible } = useLectures();
 
   useEffect(() => {
     let alive = true;
     const copiesAvant = copiesServiesSheet();
-    fetcher()
+    void suivre(grille ? [grille] : [], () => fetcher()
       .then((d) => {
         if (!alive) return;
         if (d.length) {
@@ -39,12 +49,13 @@ export function useSheet<T>(fetcher: () => Promise<T[]>, fallback: T[]): {
       })
       .catch(() => {
         if (alive) setStatus("stale");
-      });
+      }));
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [essai]);
 
-  return { rows, status };
+  const cles = grille ? [grille] : [];
+  return { rows, status: illisible(...cles) ? "stale" : status, lue: lue(...cles), illisible: illisible(...cles), relire };
 }

@@ -3,7 +3,7 @@
 // testé sans navigateur.
 
 import type { FSSetlist } from "@/types/setList"
-import { normalizeName, serviceCategory, type ServiceEntry } from "./names"
+import { normalizeName, serviceCategory, splitNames, type ServiceEntry } from "./names"
 import { grouperServices } from "./mesServices"
 
 /** Un service d'une personne, ses rôles réunis (« Piano », « Présidence »…). */
@@ -87,5 +87,5 @@ export function joursAvant(date: string, aujourdhui: string): number {
 export function porteLeNom(cellule: string, nom: string): boolean {
   if (!nom.trim()) return false
   const voulu = normalizeName(nom)
-  return cellule.split(/[,，]/).some((n) => normalizeName(n.trim()) === voulu)
+  return splitNames(cellule).some((n) => normalizeName(n) === voulu)
 }

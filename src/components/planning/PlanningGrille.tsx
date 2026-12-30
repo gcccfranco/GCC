@@ -8,7 +8,9 @@ import { useConfirmer } from "@/components/layout/Confirmer"
 import { MenuActions } from "@/components/layout/MenuActions"
 import { currentSundayStr, fdFullL, fdShort, getAnnee, getMois, moisName } from "@/lib/planning/utils"
 import { PREMIERE_ANNEE_APP, type ColonneGrille, type DefinitionGrille, type LigneGrille } from "@/lib/planning/grilles"
-import { colonneDe, doitSemer, motifDuRefus, sansCompteDe, styleCase } from "@/lib/planning/grilleAffichage"
+import { colonneDe, doitSemer, motifDuRefus, sansCompteDe, styleCase, type MotifDuRefus } from "@/lib/planning/grilleAffichage"
+import { enFile } from "@/lib/planning/file"
+import { repetitionReconnue } from "@/lib/planning/sheets"
 import { ecrireCases, retirerDate } from "@/lib/firebase/planningGrille"
 import { noterChangements } from "@/lib/firebase/planningHistorique"
 import { historyAuthor } from "@/lib/firebase/setlistHistory"
@@ -36,9 +38,11 @@ import { useFonduLateral } from "@/hooks/useFonduLateral"
 import { compter } from "@/lib/usage"
 import { EtatVide } from "@/components/layout/EtatVide"
 import { TOUCHER_44 } from "@/lib/toucher44"
+import { enComposition } from "@/lib/enComposition"
 import { GrilleEnTete } from "./GrilleEnTete"
 import { GrilleCelluleDate } from "./GrilleCelluleDate"
 import { GrilleHistorique } from "./GrilleHistorique"
+import { RefusDeGrille } from "./RefusDeGrille"
 import { CarteDimanche, LigneDeCarte, ZONE_CASE, ouvrirLaCase } from "./GrilleCarte"
 
 // Grille d'un planning rempli dans l'app (lot 17, docs/spec-planning-grille.md).
@@ -60,6 +64,9 @@ interface PlanningGrilleProps {
   /** La personne peut-elle remplir les cases ? (canEditPlanning, au Back-Office seulement :
    *  lot U6, B2, Q14). Si oui, la grille s'ouvre directement en modification. */
   peutModifier: boolean
+  /** La grille de l'app a répondu, pour les lignes affichées comme pour `datesDansLApp` (`useSheet`, `useLectures`,
+   *  `useGrilleApp`). Sinon elle se lit mais ne se modifie pas : une case vide à l'écran porte peut-être un nom. */
+  lue: boolean
   /** Dimanches déjà écrits dans la grille de l'app — les autres viennent du Sheet. */
   datesDansLApp: readonly string[]
   /** Les comptes, pour « Choisir » (lot U2, P9 ; remplace l'autocomplétion D12). */
@@ -92,6 +99,10 @@ interface PlanningGrilleProps {
    *  Campus). En modification, une date de l'année de l'app se retire, après
    *  confirmation (canRetirerDate) ; la page relit alors ses lignes. */
   retrait?: { libelle: string; onRetire: () => void }
+  /** Des cases écrites pour de bon : la page met à jour ses lignes, gardées quand la grille est démontée (Groupes, EDD). */
+  onEcrit?: (date: string, valeurs: Readonly<Record<string, string>>) => void
+  /** Un refus arrivé après le démontage de la grille : la page le dit. */
+  onRefusTardif?: (motif: MotifDuRefus) => void
   /** Lot 3 (PG10) : toutes les lignes du planning, toutes années, d'où se tire « le dimanche
    *  précédent » ; absent : les seules lignes affichées. */
   lignesDuPlanning?: readonly string[][]
@@ -127,7 +138,8 @@ const rondDefilement =
 export function PlanningGrille({
   definition,
   lignes,
-  peutModifier,
+  peutModifier: peutRemplir,
+  lue,
   datesDansLApp,
   comptes,
   absenceDe,
@@ -140,8 +152,10 @@ export function PlanningGrille({
   exporter,
   vide,
   retrait,
+  onEcrit,
+  onRefusTardif,
   lignesDuPlanning,
-  prevenir,
+  prevenir: prevenirDemande,
   casesEcrites,
   casesAPart,
 }: PlanningGrilleProps) {
@@ -156,16 +170,25 @@ export function PlanningGrille({
 
   // Lot U6, B2 (Q14, question 5 de U2) : plus de bouton « Modifier » ; qui peut remplir
   // la grille (au Back-Office) l'a directement en modification, les cases « Choisir ».
+  const peutModifier = peutRemplir && lue
+  // Une grille non lue n'a pas de « changements » : elle les compterait contre des cases vides.
+  const prevenir = lue ? prevenirDemande : undefined
   const mode: "lecture" | "edition" = peutModifier ? "edition" : "lecture"
   const [modifs, setModifs] = useState<Record<string, string>>({})
   const [edition, setEdition] = useState<{ date: string; cle: string; valeur: string } | null>(null)
   // « Choisir » ouvert sur une case de personne (P9) ; la case cliquée pose le menu.
   const [choix, setChoix] = useState<{ l: LigneGrille; c: ColonneGrille; ancre: DOMRect } | null>(null)
-  const [refus, setRefus] = useState<"" | "droitRetire" | "horsLigne">("")
+  const [refus, setRefus] = useState<"" | MotifDuRefus>("")
   const [enregistre, setEnregistre] = useState(false)
   const { histoOuvert, setHistoOuvert, entrees, rechargerHistorique } = useHistoriqueGrille(definition)
   // Dimanches semés pendant la séance : leur document n'existait pas encore.
   const semes = useRef(new Set<string>())
+  // Ce que le serveur a confirmé pendant la séance, par case : ce qui se remet à l'écran après un refus.
+  const confirmees = useRef(new Map<string, string>())
+  // La dernière valeur demandée par case : le refus d'une écriture déjà remplacée ne se dit pas, la suivante tranchera.
+  const voulues = useRef(new Map<string, string>())
+  const monte = useRef(false)
+  useEffect(() => { monte.current = true; return () => { monte.current = false } }, [])
   const [geste, setGeste] = useState<DernierGeste | null>(null)
   // Une écriture de geste est en cours : la grille est inerte (pastille, ⋯, Choisir, clavier) jusqu'à la fin.
   const [enCours, setEnCours] = useState(false)
@@ -207,11 +230,11 @@ export function PlanningGrille({
     return row
   }
 
-  /** La ligne à recopier (« semer ») : l'affichée, sauf une présidence imposée,
-   *  qui reste celle du groupe — la marque n'entre jamais dans son document. */
+  /** La ligne à recopier (« semer ») : les valeurs confirmées, sans saisie en attente ni présidence imposée,
+   *  dont la marque n'entre jamais dans le document du groupe. */
   const ligneASemer = (l: LigneGrille) => {
-    const row = ligneAffichee(l)
-    for (const c of definition.colonnes) if (imposee(l.row[0], c)) row[c.index] = l.row[c.index] ?? ""
+    const row = [...l.row]
+    for (const c of definition.colonnes) row[c.index] = auServeur(l.row[0], c.cle)
     return row
   }
 
@@ -261,7 +284,7 @@ export function PlanningGrille({
   const affichees = filtreActif ? mesLignes : lignes
   /** Navigation 2.0 (E2) : une case à remplir d'un dimanche à venir (ni optionnelle, ni remplie ailleurs) se dit en rouge. */
   const aRemplir = (date: string, c: ColonneGrille, row: string[]) =>
-    nav2 && mode === "lecture" && date >= sun && !c.optionnelle && !c.lectureSeule && !valeur(date, c, row).trim()
+    nav2 && lue && mode === "lecture" && date >= sun && !c.optionnelle && !c.lectureSeule && !valeur(date, c, row).trim()
   const toutes = lignes.map((l) => l.row)
 
   // Une colonne optionnelle (Sainte cène) ne s'affiche que si une case de la
@@ -486,18 +509,53 @@ export function PlanningGrille({
     setEdition({ date: l.row[0], cle: c.cle, valeur: valeur(l.row[0], c, l.row) })
   }
 
-  /** Enregistre la case : la valeur s'affiche tout de suite, le serveur tranche. */
+  /** La valeur que le serveur a : la dernière confirmée, sinon celle de la ligne lue. */
+  const auServeur = (date: string, cle: string) =>
+    confirmees.current.get(`${date}|${cle}`) ?? lignesParDate.get(date)?.[colonneDe(definition, cle)?.index ?? -1] ?? ""
+
+  /** Les cases d'une date écrites pour de bon. */
+  function noterEcrites(date: string, valeurs: Readonly<Record<string, string>>) {
+    semes.current.add(date)
+    for (const [cle, v] of Object.entries(valeurs)) confirmees.current.set(`${date}|${cle}`, v)
+    onEcrit?.(date, valeurs)
+  }
+
+  /** Après un refus, chaque case reprend la valeur du serveur, sauf si une saisie plus récente l'a remplacée. */
+  function remettre(cases: readonly { date: string; cle: string; apres: string }[]) {
+    setModifs((m) => {
+      const n = { ...m }
+      for (const c of cases) {
+        const cle = `${c.date}|${c.cle}`
+        if (n[cle] !== c.apres) continue
+        const connue = confirmees.current.get(cle)
+        if (connue === undefined) delete n[cle]
+        else n[cle] = connue
+      }
+      return n
+    })
+  }
+
+  function direRefus(e: unknown) {
+    const motif = motifDuRefus(e)
+    if (monte.current) setRefus(motif)
+    else onRefusTardif?.(motif)
+  }
+
+  /** Enregistre la case : la valeur s'affiche tout de suite, le serveur tranche. Une à la fois, dans l'ordre. */
   async function enregistrer(l: LigneGrille, c: ColonneGrille, apres: string) {
     const date = l.row[0]
     const avant = valeur(date, c, l.row)
     if (avant === apres || enCoursRef.current) return
     const cle = `${date}|${c.cle}`
+    voulues.current.set(cle, apres)
     setModifs((m) => ({ ...m, [cle]: apres }))
     setRefus("")
     setGeste(null)
     const auteur = historyAuthor(profile)
+    // La valeur remplacée se lit au moment d'écrire : une écriture d'avant, dans la file, a pu échouer.
+    let from = avant
     try {
-      await ecrireCases({
+      await enFile(definition.key, () => { from = auServeur(date, c.cle); return ecrireCases({
         definition,
         date,
         valeurs: { [c.cle]: apres },
@@ -506,22 +564,19 @@ export function PlanningGrille({
         // les recopie une fois, sans quoi la fusion les perdrait. Dès 2027 (lot
         // U2, Q2), rien à recopier : la case n'écrit qu'elle.
         semer: doitSemer(date, datesDansLApp, semes.current) ? ligneASemer(l) : undefined,
-      })
-      semes.current.add(date)
+      }) })
+      noterEcrites(date, { [c.cle]: apres })
       setEnregistre(true)
       if (auteur) {
-        await noterChangements(definition.key, auteur, [{ kind: "case", date, colonne: c.cle, from: avant, to: apres }])
+        await noterChangements(definition.key, auteur, [{ kind: "case", date, colonne: c.cle, from, to: apres }])
         if (histoOuvert) await rechargerHistorique()
       }
-    } catch {
+    } catch (e) {
       // Droit retiré en cours de saisie (D6) : le refus du serveur est
       // l'information — la case revient à sa valeur, et l'écran le dit.
-      setModifs((m) => {
-        const n = { ...m }
-        delete n[cle]
-        return n
-      })
-      setRefus(motifDuRefus())
+      if (voulues.current.get(cle) !== apres) return
+      remettre([{ date, cle: c.cle, apres }])
+      direRefus(e)
     }
   }
 
@@ -548,6 +603,7 @@ export function PlanningGrille({
     setEnregistre(false)
     setGeste(null)
     setAvis([])
+    for (const c of cases) voulues.current.set(`${c.date}|${c.cle}`, c.apres)
     setModifs((m) => {
       const n = { ...m }
       for (const c of cases) n[`${c.date}|${c.cle}`] = c.apres
@@ -559,26 +615,18 @@ export function PlanningGrille({
       const duDimanche = cases.filter((c) => c.date === groupe.date)
       const l = lignes.find((x) => x.row[0] === groupe.date)
       try {
-        await ecrireCases({
+        await enFile(definition.key, () => ecrireCases({
           definition,
           date: groupe.date,
           valeurs: groupe.champs,
           auteur: auteur?.name ?? "",
           semer: l && doitSemer(groupe.date, datesDansLApp, semes.current) ? ligneASemer(l) : undefined,
-        })
-        semes.current.add(groupe.date)
+        }))
+        noterEcrites(groupe.date, groupe.champs)
         ecrites.push(...duDimanche)
-      } catch {
-        const restantes = cases.filter((c) => !ecrites.includes(c))
-        setModifs((m) => {
-          const n = { ...m }
-          for (const c of restantes) {
-            if (c.avant) n[`${c.date}|${c.cle}`] = c.avant
-            else delete n[`${c.date}|${c.cle}`]
-          }
-          return n
-        })
-        setRefus(motifDuRefus())
+      } catch (e) {
+        remettre(cases.filter((c) => !ecrites.includes(c)))
+        direRefus(e)
         break
       }
     }
@@ -702,8 +750,13 @@ export function PlanningGrille({
   /** Annuler (PG6) : réécrit les valeurs d'avant le geste, telles que la grille les avait. */
   async function annulerGeste() {
     if (!geste) return
-    const cases = geste.cases.map((c) => ({ ...c, avant: c.apres, apres: c.avant }))
-    await appliquer(cases, null)
+    // Un champ de texte ouvert se ferme sans s'enregistrer : l'écrire ferait d'abord disparaître ce geste.
+    if (edition) { fini.current = true; setEdition(null) }
+    const annule = geste
+    const ecrites = await appliquer(annule.cases.map((c) => ({ ...c, avant: c.apres, apres: c.avant })), null)
+    // Une coupure en route : ce qui n'est pas annulé garde son « Annuler ».
+    const restantes = annule.cases.filter((c) => !ecrites.some((x) => x.date === c.date && x.cle === c.cle))
+    if (restantes.length) setGeste({ ...annule, cases: restantes })
   }
 
   /** Une date posée par erreur (Q10) : seulement en modification, dès l'année de l'app. */
@@ -715,11 +768,20 @@ export function PlanningGrille({
       texte: t("planning.annee.confirmerRetraitTexte"), action: t("common.buttons.remove"), destructif: true }))) return
     setRefus("")
     try {
-      await retirerDate(definition, date)
-    } catch {
-      setRefus(motifDuRefus())
+      await enFile(definition.key, () => retirerDate(definition, date))
+    } catch (e) {
+      setRefus(motifDuRefus(e))
       return
     }
+    // La date n'existe plus : ni valeur gardée à l'écran si elle est reposée, ni « Annuler » qui la recréerait.
+    const deLaDate = (cle: string) => cle.startsWith(`${date}|`)
+    for (const cle of [...confirmees.current.keys()]) if (deLaDate(cle)) confirmees.current.delete(cle)
+    semes.current.delete(date)
+    setModifs((m) => Object.fromEntries(Object.entries(m).filter(([cle]) => !deLaDate(cle))))
+    setGeste((g) => {
+      const cases = g?.cases.filter((c) => c.date !== date) ?? []
+      return g && cases.length ? { ...g, cases } : null
+    })
     const auteur = historyAuthor(profile)
     if (auteur) {
       await noterChangements(definition.key, auteur, [{ kind: "dimanche", date, retire: true }])
@@ -759,6 +821,7 @@ export function PlanningGrille({
         value={edition?.valeur ?? ""}
         onChange={(e) => setEdition((ed) => (ed ? { ...ed, valeur: e.target.value } : ed))}
         onKeyDown={(e) => {
+          if (enComposition(e)) return
           if (e.key === "Enter") { e.preventDefault(); terminer(l, c, true) }
           if (e.key === "Escape") { e.preventDefault(); terminer(l, c, false) }
         }}
@@ -825,7 +888,10 @@ export function PlanningGrille({
       )
     }
     if (modifiable) {
+      // Une répétition mal écrite ne va ni dans les cartes ni dans les rappels : la case le dit.
+      const illisible = c.cle === "repetition" && !repetitionReconnue(val, l.row[0])
       return (
+        <>
         <button
           type="button"
           onClick={() => commencer(l, c)}
@@ -837,6 +903,8 @@ export function PlanningGrille({
         >
           {val || <span className="text-muted-foreground">+</span>}
         </button>
+        {illisible && <span data-repetition-illisible="" className="mt-0.5 block text-xs text-amber-700 dark:text-amber-400">{t("planning.campus.repetitionIllisible")}</span>}
+        </>
       )
     }
     // La couleur du service reste aux dates (A2) : son nom se repère en encre.
@@ -878,12 +946,7 @@ export function PlanningGrille({
       {legende && <h3 className="text-base font-bold text-foreground">{legende}</h3>}
 
       {refus && (
-        <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-foreground">
-          {t(`planning.grille.${refus}`)}{" "}
-          <button onClick={() => window.location.reload()} className="font-semibold underline underline-offset-2">
-            {t("planning.grille.recharger")}
-          </button>
-        </p>
+        <RefusDeGrille motif={refus} />
       )}
 
 

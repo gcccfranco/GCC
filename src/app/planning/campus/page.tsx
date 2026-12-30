@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { CAMP_LOUANGE_FALLBACK, CAMP_ENT_FALLBACK } from "@/lib/planning/data"
 import { fetchCampus, fetchCampusGrilles } from "@/lib/planning/sheets"
@@ -13,6 +13,8 @@ import { OngletsRail } from "@/components/layout/Onglets"
 import { BarreDeGrille, FiltreDeNom, compterCasesVides, useFiltreNom } from "@/components/planning/BarreDeGrille"
 import { AjouterDate } from "@/components/planning/AjouterDate"
 import { GRILLE_CAMPUS_MATIN, GRILLE_CAMPUS_SOIR, PREMIERE_ANNEE_APP, anneesDuPlanning, lignesDeLAnnee, lignesSimples } from "@/lib/planning/grilles"
+import { StaleBanner } from "@/components/planning/StaleBanner"
+import { useLectures } from "@/lib/planning/useLectures"
 import { useGrilleApp } from "@/lib/planning/useGrilleApp"
 import { poserDate } from "@/lib/firebase/planningGrille"
 import { noterChangement } from "@/lib/firebase/planningHistorique"
@@ -59,16 +61,21 @@ function CampusPage() {
       if (e.length) setEntrainement(e)
     })
 
+  const { suivre, lue: lues, illisible } = useLectures()
+  const chargerGrilles = useCallback(
+    () => suivre([GRILLE_CAMPUS_MATIN.key, GRILLE_CAMPUS_SOIR.key], () => fetchCampusGrilles().then(setGrilles)),
+    [suivre],
+  )
   useEffect(() => {
     chargerCartes().finally(() => setLoading(false))
-    fetchCampusGrilles().then(setGrilles)
-  }, [])
+    void chargerGrilles()
+  }, [chargerGrilles])
 
   // Au changement de volet, on relit : une case écrite dans la grille doit se
   // voir dans les cartes (le cache de la grille est déjà vidé par l'écriture).
   function changerVolet(s: CampusSub) {
     setSub(s)
-    if (s === "grille") void fetchCampusGrilles().then(setGrilles)
+    if (s === "grille") void chargerGrilles()
     else void chargerCartes()
   }
 
@@ -85,10 +92,12 @@ function CampusPage() {
   const annee = t("planning.grille.periodeAnnee", { annee: effAnnee })
   const exporter = { annee: effAnnee, rang: 1, tout: isAdminUser(user) }
   const vide = dansLApp ? t("planning.annee.aucun", { annee: effAnnee }) : undefined
-  const relire = () => void fetchCampusGrilles().then(setGrilles)
+  const relire = () => void chargerGrilles()
   const retrait = { libelle: t("planning.annee.retirerSeance"), onRetire: relire }
   const lignesMatin = lignesSimples(lignesDeLAnnee(GRILLE_CAMPUS_MATIN, effAnnee, grilles.matin))
   const lignesSoir = lignesSimples(lignesDeLAnnee(GRILLE_CAMPUS_SOIR, effAnnee, grilles.soir))
+  const matinLu = lues(GRILLE_CAMPUS_MATIN.key) && matinApp.lue
+  const soirLu = lues(GRILLE_CAMPUS_SOIR.key) && soirApp.lue
   const vides = compterCasesVides(GRILLE_CAMPUS_MATIN, lignesMatin) + compterCasesVides(GRILLE_CAMPUS_SOIR, lignesSoir)
   const moments = [
     ...(peutMatin ? [{ valeur: "matin", libelle: t("planning.campus.morning") }] : []),
@@ -103,7 +112,7 @@ function CampusPage() {
       await poserDate(definition, date, auteur?.name ?? "")
       if (auteur) await noterChangement(definition.key, auteur, { kind: "dimanche", date, retire: false })
     }
-    setGrilles(await fetchCampusGrilles())
+    await chargerGrilles()
   }
 
   return (
@@ -114,7 +123,7 @@ function CampusPage() {
         titre={t("planning.pages.campus")}
         couleur={COLOR}
         detail={annee}
-        sousTitreBO={[t("planning.pages.campus"), t("planning.barre.casesVidesAnnee", { count: vides })].join(" · ")}
+        sousTitreBO={[t("planning.pages.campus"), matinLu && soirLu && t("planning.barre.casesVidesAnnee", { count: vides })].filter(Boolean).join(" · ")}
         chargement={loading}
         vues={
           <OngletsRail
@@ -132,9 +141,14 @@ function CampusPage() {
         {sub === "grille" && <FiltreDeNom filtre={filtre} couleur={COLOR} />}
       </BarreDeGrille>
 
+      <StaleBanner
+        show={false}
+        illisible={illisible(GRILLE_CAMPUS_MATIN.key, GRILLE_CAMPUS_SOIR.key) || matinApp.illisible || soirApp.illisible}
+        onReessayer={() => { void chargerGrilles(); void chargerCartes(); matinApp.relire(); soirApp.relire() }}
+      />
       {sub === "grille" && (
         <div className="space-y-6">
-          {moments.length > 0 && dansLApp && <AjouterDate annee={effAnnee} moments={moments} onAjouter={ajouterSeance} />}
+          {moments.length > 0 && dansLApp && matinLu && soirLu && <AjouterDate annee={effAnnee} moments={moments} onAjouter={ajouterSeance} />}
           <PlanningGrille
             definition={GRILLE_CAMPUS_MATIN}
             lignesDuPlanning={grilles.matin}
@@ -143,6 +157,7 @@ function CampusPage() {
             legende={t("planning.campus.morning")}
             lignes={lignesMatin}
             peutModifier={peutMatin}
+            lue={matinLu}
             datesDansLApp={matinApp.datesDansLApp}
             comptes={matinApp.comptes}
             absenceDe={matinApp.absenceDe}
@@ -158,6 +173,7 @@ function CampusPage() {
             legende={t("planning.campus.evening")}
             lignes={lignesSoir}
             peutModifier={peutSoir}
+            lue={soirLu}
             datesDansLApp={soirApp.datesDansLApp}
             comptes={soirApp.comptes}
             absenceDe={soirApp.absenceDe}

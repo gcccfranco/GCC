@@ -6,11 +6,15 @@ import { Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { ChampSelect } from "@/components/ui/champ-select"
 import { fdFullL } from "@/lib/planning/utils"
+import { motifDuRefus } from "@/lib/planning/grilleAffichage"
 
 // Lot U2 (Q3, docs/spec-planning-2027.md) : poser une date sur un planning à
 // dates choisies. Interfranco et Intergroupe : un dimanche de l'année, parmi
 // ceux que ni ce planning ni l'autre service n'ont pris (`dimanches`). Campus :
 // une séance, un jour quelconque de l'année, et son moment (`moments`).
+
+/** L'autre service a pris ce dimanche entre-temps (`message` : son nom). */
+export class DateDejaPrise extends Error {}
 
 type Moment = { valeur: string; libelle: string }
 
@@ -26,7 +30,7 @@ export function AjouterDate({ annee, dimanches, moments, onAjouter }: {
   const [date, setDate] = useState("")
   const [moment, setMoment] = useState("")
   const [enCours, setEnCours] = useState(false)
-  const [echec, setEchec] = useState(false)
+  const [echec, setEchec] = useState("")
 
   // Un dimanche choisi qui n'est plus proposé (posé entre-temps) : le premier de la liste.
   const choisie = dimanches ? (dimanches.includes(date) ? date : (dimanches[0] ?? "")) : date
@@ -36,13 +40,13 @@ export function AjouterDate({ annee, dimanches, moments, onAjouter }: {
   async function ajouter() {
     if (!choisie) return
     setEnCours(true)
-    setEchec(false)
+    setEchec("")
     try {
       await onAjouter(choisie, moments ? leMoment : undefined)
       compter("cmd.planning.grille.ajouterDate")
       if (!dimanches) setDate("")
-    } catch {
-      setEchec(true)
+    } catch (e) {
+      setEchec(e instanceof DateDejaPrise ? t("planning.annee.dejaPrise", { service: e.message }) : t(`planning.grille.${motifDuRefus(e)}`))
     } finally {
       setEnCours(false)
     }
@@ -83,7 +87,7 @@ export function AjouterDate({ annee, dimanches, moments, onAjouter }: {
         <Plus className="h-3.5 w-3.5" aria-hidden />
         {t(dimanches ? "planning.annee.ajouter" : "planning.annee.ajouterSeance")}
       </button>
-      {echec && <span role="alert" className="text-xs text-destructive">{t("planning.grille.droitRetire")}</span>}
+      {echec && <span role="alert" className="text-xs text-destructive">{echec}</span>}
     </div>
   )
 }

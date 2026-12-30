@@ -1,5 +1,6 @@
 import { FS_BASE, authHeader, checkRest, fromFsValue, toFsFields, type RawDoc } from "./setlists";
 import { fusionnerChangements, type ChangementGrille } from "@/lib/planning/historique";
+import { enFile } from "@/lib/planning/file";
 import type { HistoryAuthor } from "./setlistHistory";
 
 // Historique nommé d'un planning (lot 17) : plannings/{key}/history/{entryId},
@@ -65,9 +66,18 @@ async function ecrireEntree(key: string, entryId: string, author: HistoryAuthor,
 /**
  * Note des cases modifiées en UN passage (lot 3, PG5) : elles rejoignent l'entrée en cours si la
  * même personne a écrit il y a moins de 15 minutes, sinon elles en ouvrent une. Une lecture, une
- * écriture, quel que soit leur nombre. Ne lève jamais — les cases, elles, sont écrites.
+ * écriture, quel que soit leur nombre. Ne lève jamais — les cases, elles, sont écrites. En file par planning : deux
+ * passages rapprochés liraient sinon la même entrée, et le second effacerait les lignes du premier.
  */
-export async function noterChangements(
+export function noterChangements(
+  key: string,
+  author: HistoryAuthor,
+  changements: ChangementGrille[]
+): Promise<void> {
+  return enFile(`historique ${key}`, () => noter(key, author, changements));
+}
+
+async function noter(
   key: string,
   author: HistoryAuthor,
   changements: ChangementGrille[]

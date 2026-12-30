@@ -11,9 +11,14 @@ import { normalizeName, splitNames } from "./names"
 import { fdLongL, getAnnee } from "./utils"
 import type { CaseGeste } from "./gestes"
 
-/** Pourquoi le serveur a refusé une écriture : hors ligne, sinon un droit retiré en cours de saisie (D6). */
-export function motifDuRefus(): "horsLigne" | "droitRetire" {
-  return typeof navigator !== "undefined" && navigator.onLine === false ? "horsLigne" : "droitRetire"
+export type MotifDuRefus = "horsLigne" | "droitRetire" | "panne"
+
+/** Pourquoi une écriture n'est pas passée : hors ligne, un droit retiré en cours de saisie (D6 : le serveur répond 401 ou
+ *  403), sinon une panne (autre réponse, ou aucune). `erreur` : ce que l'écriture a levé (`ErreurFirestore.statut`). */
+export function motifDuRefus(erreur: unknown): MotifDuRefus {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return "horsLigne"
+  const statut = (erreur as { statut?: number } | null)?.statut
+  return statut === 401 || statut === 403 ? "droitRetire" : "panne"
 }
 
 /** Faut-il recopier la ligne du Sheet (« semer ») avant la première écriture d'un dimanche ?

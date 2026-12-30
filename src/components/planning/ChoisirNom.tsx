@@ -4,6 +4,7 @@ import { Fragment, useId, useState, useSyncExternalStore } from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { Search } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { enComposition } from "@/lib/enComposition"
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
 import { Button } from "@/components/ui/button"
 import { useStandaloneScrollLock } from "@/hooks/useStandaloneScrollLock"
@@ -232,6 +233,7 @@ function Menu({
           value={recherche}
           onChange={(e) => { setRecherche(e.target.value); setActif(0) }}
           onKeyDown={(e) => {
+            if (enComposition(e)) return
             if (e.key === "ArrowDown") { e.preventDefault(); setActif((i) => Math.min(i + 1, noms.length - 1)) }
             if (e.key === "ArrowUp") { e.preventDefault(); setActif((i) => Math.max(i - 1, 0)) }
             if (e.key === "Enter") {

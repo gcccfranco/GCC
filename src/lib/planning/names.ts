@@ -11,6 +11,7 @@ import {
 } from "./sheets"
 import { PREMIERE_ANNEE_APP, completerMusiciensFidelite, marquerDimanchesSpeciaux } from "./grilles"
 import { PUBLISHABLE_PLANNINGS, getPublishedQuarters, triRank } from "./releases"
+import { nbEchecs, nbEchecsDeLApp, nomPublication } from "./lectures"
 import { BACK_OFFICE } from "@/lib/backOffice"
 import type { ServiceRole } from "@/types/user"
 import type { DateServie } from "@/types/planning"
@@ -28,6 +29,8 @@ export interface PlanningData {
   campus: CampusSeance[]
   intergroupe: string[][]
   interfranco: string[][]
+  /** Une grille de l'app ou l'état de publication n'a pas pu être lu : « rien » n'y veut pas dire « aucun service ». */
+  incomplet?: true
 }
 
 /** Audit perf P2 (n° 2) : dans le navigateur, les appels simultanés (le cadre commun monte `useAccesHarmonie`
@@ -49,6 +52,7 @@ export function loadPlanningData(): Promise<PlanningData> {
 }
 
 async function lirePlanningData(): Promise<PlanningData> {
+  const echecsAvant = nbEchecsDeLApp()
   const [culte, dejeuner, petitDej, paix, fidelite, bonte, edd, campus, intergroupe, interfranco] =
     await Promise.all([
       fetchCulte(), fetchDejeuner(), fetchPetitDej(), fetchPaix(), fetchFidelite(),
@@ -74,7 +78,8 @@ async function lirePlanningData(): Promise<PlanningData> {
   if (!BACK_OFFICE) return data
   const an = new Date().getFullYear()
   const [courante, suivante] = await Promise.all([trimestresPublies(an), trimestresPublies(an + 1)])
-  return avecDimanchesSpeciaux(sansBrouillon(data, an, getCurrentTri(), { [an]: courante, [an + 1]: suivante }))
+  const lu = avecDimanchesSpeciaux(sansBrouillon(data, an, getCurrentTri(), { [an]: courante, [an + 1]: suivante }))
+  return nbEchecsDeLApp() > echecsAvant ? { ...lu, incomplet: true } : lu
 }
 
 /** Lot U2 (Q4) : dès 2027, un trimestre à venir non publié est un brouillon,
@@ -115,10 +120,15 @@ const publiesEnCache = new Map<number, { at: number; val: Promise<Record<string,
 export function trimestresPublies(annee: number): Promise<Record<string, string[]>> {
   const enCache = publiesEnCache.get(annee)
   if (enCache && Date.now() - enCache.at < TTL_PUBLIES_MS) return enCache.val
+  const sources = PUBLISHABLE_PLANNINGS.map(({ key }) => nomPublication(key, annee))
+  const avant = nbEchecs(...sources)
   const val = Promise.all(
     PUBLISHABLE_PLANNINGS.map(async ({ key }) => [key, await getPublishedQuarters(key, annee)] as const),
   ).then((paires) => Object.fromEntries(paires))
-  publiesEnCache.set(annee, { at: Date.now(), val })
+  const entree = { at: Date.now(), val }
+  publiesEnCache.set(annee, entree)
+  // Une lecture ratée ne se garde pas : la suivante relit.
+  void val.then(() => { if (nbEchecs(...sources) > avant && publiesEnCache.get(annee) === entree) publiesEnCache.delete(annee) })
   return val
 }
 

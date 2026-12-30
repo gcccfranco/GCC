@@ -31,6 +31,9 @@ import { changementPlanningMessage, changementPlanningParDefaut } from "@/lib/pu
 // personnes ont été prévenues d'avoir, chaque case changée porte un point, et une feuille envoie à
 // chacun sa ligne. L'état annoncé est lu dans planningReleases et écrit par la route serveur seule.
 
+export type Publication = { id: string; n: number }
+export const idTrimestre = (key: string, annee: number, tri: string) => `${key}_${annee}_${tri}`
+
 /** Ce que la page donne à la grille quand le trimestre affiché est publié et que la personne peut prévenir. */
 export type PrevenirProp = {
   planning: PublishablePlanning
@@ -38,8 +41,9 @@ export type PrevenirProp = {
   tri: string
   /** « 4e trimestre 2026 », pour l'en-tête de la feuille. */
   trimestre: string
-  /** Compteur : monte quand un « Publier le T… » réussit (la grille envoie alors l'état, PG37 a). */
-  publications: number
+  /** Le dernier « Publier le T… » réussi : quel trimestre (`idTrimestre`), et un compteur qui monte (la grille de CE
+   *  trimestre envoie alors l'état, PG37 a ; une autre, ouverte entre-temps, n'envoie rien). */
+  publication: Publication | null
 }
 
 type Corps = Record<string, unknown>
@@ -81,12 +85,14 @@ export function usePrevenir({ prevenir, definition, rows, speciaux, ecrites, com
   const base = { key: prevenir?.planning.key, annee: prevenir?.annee, tri: prevenir?.tri }
 
   // (PG37 a) Un trimestre vient d'être publié : l'état annoncé de départ, et la date de publication.
-  const publis = prevenir?.publications ?? 0
+  const mien = prevenir ? idTrimestre(prevenir.planning.key, prevenir.annee, prevenir.tri) : ""
+  const publis = prevenir?.publication?.id === mien ? prevenir.publication.n : 0
   const dejaVu = useRef(publis)
   useEffect(() => {
     // Un trimestre masqué (brouillon) n'a pas de `prevenir` : le compteur lu y vaut 0 sans que rien n'ait changé,
     // `dejaVu` ne le suit pas — une republication déjà annoncée n'envoie donc aucune référence.
-    if (!prevenir || publis === dejaVu.current) return
+    // Un autre trimestre que celui publié : `publis` y vaut 0 aussi ; revenu sur le bon, son état part.
+    if (!prevenir || !publis || publis === dejaVu.current) return
     dejaVu.current = publis
     void appeler({ action: "reference", key: prevenir.planning.key, annee: prevenir.annee, tri: prevenir.tri, cases: casesRef.current, apresPublication: true })
       .then((r) => { if (r.ok) void relire() })
@@ -96,7 +102,7 @@ export function usePrevenir({ prevenir, definition, rows, speciaux, ecrites, com
   const amorces = useRef(new Set<string>())
   useEffect(() => {
     if (!actif || !prevenir || etats === null || etat) return
-    const id = `${prevenir.planning.key}_${prevenir.annee}_${prevenir.tri}`
+    const id = idTrimestre(prevenir.planning.key, prevenir.annee, prevenir.tri)
     if (amorces.current.has(id)) return
     amorces.current.add(id)
     void appeler({ action: "reference", key: prevenir.planning.key, annee: prevenir.annee, tri: prevenir.tri, cases: casesRef.current, siAbsent: true })
@@ -135,7 +141,7 @@ export function PrevenirChangements({ prev, prevenir, definition }: { prev: Prev
   const { t } = useTranslation()
   const confirmer = useConfirmer()
   // Un autre trimestre ou planning : la feuille et le dernier résultat n'y sont plus (ils portent leur identifiant).
-  const id = prevenir ? `${prevenir.planning.key}_${prevenir.annee}_${prevenir.tri}` : ""
+  const id = prevenir ? idTrimestre(prevenir.planning.key, prevenir.annee, prevenir.tri) : ""
   const [ouvertPour, setOuvert] = useState<string | null>(null)
   const [dernier, setResultat] = useState<{ id: string; texte: string } | null>(null)
   const ouvert = ouvertPour === id

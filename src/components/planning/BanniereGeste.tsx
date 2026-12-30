@@ -25,7 +25,8 @@ export function BanniereGeste({ texte, notes, onAnnuler, onFermer }: {
           {notes?.map((n) => <p key={n} className="text-xs text-muted-foreground">{n}</p>)}
         </div>
         {onAnnuler && (
-          <button type="button" onClick={onAnnuler} className="shrink-0 font-semibold underline underline-offset-2">
+          // Appuyer ne prend pas le focus : le champ de texte ouvert s'enregistrerait avant le clic.
+          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onAnnuler} className="shrink-0 font-semibold underline underline-offset-2">
             {t("planning.gestes.annuler")}
           </button>
         )}

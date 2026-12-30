@@ -264,9 +264,9 @@ test("petit déj : un refus 403 dit les droits sous la case, une autre erreur so
   await expect(message).toContainText("tu n’as plus le droit de modifier ce planning");
   await expect(le20.getByRole("button", { name: "Léo Aubry", exact: true })).toHaveCount(0);
 
+  // Le nom refusé reste dans le champ rouvert, prêt à renvoyer.
   statut = 500;
-  await le20.getByRole("button", { name: "Ajouter au petit déj" }).click();
-  await le20.getByRole("textbox").fill("Léo Aubry");
+  await expect(le20.getByRole("textbox")).toHaveValue("Léo Aubry");
   await le20.getByRole("textbox").press("Enter");
   await expect(le20.getByRole("status")).toHaveText("Enregistrement impossible, réessaie.");
 });

@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, useEffect, useState } from "react"
+import { Suspense, useCallback, useEffect, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useTranslation } from "react-i18next"
 import { OngletsRail } from "@/components/layout/Onglets"
@@ -10,10 +10,14 @@ import { StaleBanner } from "@/components/planning/StaleBanner"
 import { getCurrentTri, getAnnee, getTri } from "@/lib/planning/utils"
 import { PAIX_FALLBACK, FIDELITE_FALLBACK, FIDELITE_MUSIC_FALLBACK, BONTE_FALLBACK } from "@/lib/planning/data"
 import { fetchPaix, fetchFidelite, fetchBonte, fetchInterfranco, fetchIntergroupe, copiesServiesSheet } from "@/lib/planning/sheets"
-import { GRILLE_BONTE, GRILLE_FIDELITE, GRILLE_PAIX, completerMusiciensFidelite, dimanchesDe, dimanchesSpeciaux, vueTrimestrielle } from "@/lib/planning/grilles"
+import { GRILLE_BONTE, GRILLE_FIDELITE, GRILLE_PAIX, avecCases, completerMusiciensFidelite, dimanchesDe, dimanchesSpeciaux, vueTrimestrielle } from "@/lib/planning/grilles"
 import { AnneeSelecteur } from "@/components/planning/AnneeSelecteur"
 import { BandeauAnnee } from "@/components/planning/BandeauAnnee"
 import { BoutonPublication } from "@/components/planning/BoutonPublication"
+import { idTrimestre, type Publication } from "@/components/planning/PrevenirChangements"
+import { RefusDeGrille } from "@/components/planning/RefusDeGrille"
+import type { MotifDuRefus } from "@/lib/planning/grilleAffichage"
+import { useLectures } from "@/lib/planning/useLectures"
 import { useGrilleApp } from "@/lib/planning/useGrilleApp"
 import { useProfile } from "@/lib/firebase/users"
 import { canEditPlanning, isAdminUser } from "@/lib/access"
@@ -76,19 +80,22 @@ function GroupesPage() {
   }
   const [pubByGrp, setPubByGrp] = useState<Record<string, string[]>>({})
 
-  useEffect(() => {
+  const { suivre, lue: lues, illisible } = useLectures()
+  const charger = useCallback(() => {
     const copiesAvant = copiesServiesSheet()
-    Promise.allSettled([
-      fetchPaix().then(d => { if (d.length) setPaix(d) }),
-      fetchFidelite().then(d => { if (d.length) setFid(d) }),
-      fetchBonte().then(d => { if (d.length) setBonte(d) }),
-      fetchInterfranco().then(setInterfranco),
-      fetchIntergroupe().then(setIntergroupe),
-    ]).then(results => {
+    void suivre(["paix", "fidelite", "fideliteMusiciens", "bonte", "interfranco", "intergroupe"], async () => {
+      const results = await Promise.allSettled([
+        fetchPaix().then(d => { if (d.length) setPaix(d) }),
+        fetchFidelite().then(d => { if (d.length) setFid(d) }),
+        fetchBonte().then(d => { if (d.length) setBonte(d) }),
+        fetchInterfranco().then(setInterfranco),
+        fetchIntergroupe().then(setIntergroupe),
+      ])
       setStale(results.some(r => r.status === "rejected") || copiesServiesSheet() > copiesAvant)
       setLoading(false)
     })
-  }, [])
+  }, [suivre])
+  useEffect(() => { charger() }, [charger])
 
   useEffect(() => {
     const year = new Date().getFullYear()
@@ -108,8 +115,14 @@ function GroupesPage() {
   const planning = PUBLISHABLE_PLANNINGS.find(p => p.key === grp)!
   // Lot 3 (PG35) : qui publie ou notifie ce planning prévient des changements, même sans remplir la grille.
   const peutPrev = gestion && droitsDePrevenir(planning, isAdminUser(user), profile)
-  const { datesDansLApp, comptes, ecrites, groupe, absenceDe } = useGrilleApp(definition.key, peutModifier || peutPrev, gestion)
-  const [publications, setPublications] = useState(0)
+  const app = useGrilleApp(definition.key, peutModifier || peutPrev, gestion)
+  const { datesDansLApp, comptes, ecrites, groupe, absenceDe } = app
+  // La présidence affichée vient aussi d'Interfranco et d'Intergroupe ; les guitares et batteries de Fidélité, du planning des musiciens.
+  const sources = [definition.key, "interfranco", "intergroupe", ...(grp === "fidelite" ? ["fideliteMusiciens"] : [])]
+  const lue = lues(...sources) && app.lue
+  const [refusTardif, setRefusTardif] = useState<{ motif: MotifDuRefus; planning: string } | null>(null)
+  const setRows = grp === "paix" ? setPaix : grp === "bonte" ? setBonte : setFid
+  const [publication, setPublication] = useState<Publication | null>(null)
   const canPublish = gestion && droitsDePublication(planning, isAdminUser(user), profile)
   // Q4 (lot U2) : le brouillon se montre à qui remplit ou publie ce planning, et aux admins.
   const voitBrouillon = canPublish || peutModifier
@@ -136,7 +149,7 @@ function GroupesPage() {
         couleur={color}
         detail={[horaire, effTri && trimestre(effTri, effAnnee)].filter(Boolean).join(" · ")}
         sousTitreBO={[t(definition.i18nTitre), horaire,
-          t("planning.barre.casesVidesTrimestre", { count: compterCasesVides(definition, lignes) })].filter(Boolean).join(" · ")}
+          lue && t("planning.barre.casesVidesTrimestre", { count: compterCasesVides(definition, lignes) })].filter(Boolean).join(" · ")}
         chargement={loading}
         vues={
           <OngletsRail
@@ -151,7 +164,8 @@ function GroupesPage() {
         {visibleTris.length > 0 && (
           <OngletsRail etiquette={t("planning.barre.trimestre")} onglets={ongletsDePeriode(visibleTris, unpublishedTris)} actif={effTri} choisir={setTri} />
         )}
-        {canPublish && effTri && aVenir && (
+        {/* Un planning non lu ne se publie pas : l'état annoncé ne pourrait pas partir avec. */}
+        {canPublish && effTri && aVenir && (lue || !unpublishedTris.includes(effTri)) && (
           <BoutonPublication
             key={`${planning.key}_${effAnnee}_${effTri}`}
             planningKey={planning.key}
@@ -161,14 +175,15 @@ function GroupesPage() {
             publie={!unpublishedTris.includes(effTri)}
             onChange={(published, notified) => {
               setPubByGrp((prev) => ({ ...prev, [`${grp}_${effAnnee}`]: published }))
-              if (published.includes(effTri) && notified) setPublications((n) => n + 1)
+              if (published.includes(effTri) && notified) setPublication((avant) => ({ id: idTrimestre(planning.key, effAnnee, effTri), n: (avant?.n ?? 0) + 1 }))
             }}
           />
         )}
         <FiltreDeNom filtre={filtre} couleur={color} />
       </BarreDeGrille>
 
-      <StaleBanner show={stale} />
+      <StaleBanner show={stale} illisible={illisible(...sources) || app.illisible} onReessayer={() => { charger(); app.relire() }} />
+      {refusTardif && <RefusDeGrille motif={refusTardif.motif} planning={refusTardif.planning} />}
       <BandeauAnnee
         annee={effAnnee}
         brouillon={brouillon}
@@ -183,6 +198,10 @@ function GroupesPage() {
         filtre={filtre}
         lignes={lignes}
         peutModifier={peutModifier}
+        lue={lue}
+        // Écrites dans ce groupe : ses lignes les gardent quand on passe à un autre et qu'on revient.
+        onEcrit={(date, valeurs) => setRows((r) => avecCases(definition, r, date, valeurs))}
+        onRefusTardif={(motif) => setRefusTardif({ motif, planning: planning.label })}
         datesDansLApp={datesDansLApp}
         comptes={comptes}
         absenceDe={absenceDe}
@@ -190,7 +209,7 @@ function GroupesPage() {
         casesEcrites={ecrites}
         // PG34 : un trimestre que les membres voient (publié, en cours ou passé) ; jamais un brouillon.
         prevenir={peutPrev && !loading && effTri && triVisibilitiesAnnee(effAnnee, anneeCourante, pubByGrp[`${grp}_${effAnnee}`] ?? [], getCurrentTri(), false).some((v) => v.tri === effTri && v.visible)
-          ? { planning, annee: effAnnee, tri: effTri, trimestre: trimestre(effTri, effAnnee), publications }
+          ? { planning, annee: effAnnee, tri: effTri, trimestre: trimestre(effTri, effAnnee), publication }
           : undefined}
         dimanchesSpeciaux={dimanchesSpeciaux(interfranco, intergroupe)}
         // P7 : les responsables du planning et les admins exportent (Q13).

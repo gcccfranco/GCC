@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { fetchCasesEcrites, fetchGrille } from "./grille"
+import { lireGrille } from "./grille"
 import { lireAnnonces } from "./releases"
 import type { EtatAnnonce } from "@/types/planning"
 import { listProfiles, useProfile } from "@/lib/firebase/users"
@@ -17,6 +17,8 @@ import type { Absence } from "@/types/absence"
 import type { OrganigrammeGroupe } from "@/types/groupe"
 import { absenceLe, type CompteDuPlanning } from "./choisir"
 
+const AUCUNE: ReadonlySet<string> = new Set()
+
 /**
  * Ce qu'une page de planning donne à `PlanningGrille` en plus des lignes :
  * les dimanches déjà écrits dans l'app (les autres viennent encore du Sheet,
@@ -25,10 +27,11 @@ import { absenceLe, type CompteDuPlanning } from "./choisir"
  * « Prévenir des changements » relie aux noms (lot 3, PG-E : `avecComptes` vaut aussi pour qui publie
  * sans remplir). `ecrites` : les cases présentes dans les documents de l'app, `date|clé`.
  * Même code pour les onze grilles (19/09/2026).
+ * `lue` : la grille de CE planning a répondu ; sinon les dates et les cases écrites manquent, et rien ne s'écrit.
  */
 export function useGrilleApp(key: string, avecComptes: boolean, avecGroupe = false) {
-  const [datesDansLApp, setDatesDansLApp] = useState<string[]>([])
-  const [ecrites, setEcrites] = useState<ReadonlySet<string>>(new Set())
+  const [grille, setGrille] = useState<{ key: string; dates: string[]; ecrites: ReadonlySet<string>; lue: boolean } | null>(null)
+  const [essai, setEssai] = useState(0)
   const [comptes, setComptes] = useState<CompteDuPlanning[]>([])
   const [comptesLus, setComptesLus] = useState(false)
   // SC3.4 : les absences de tous, pour qui fait les plannings (« Choisir » les range à part).
@@ -41,10 +44,11 @@ export function useGrilleApp(key: string, avecComptes: boolean, avecGroupe = fal
 
   useEffect(() => {
     let vivant = true
-    fetchGrille(key).then((g) => { if (vivant) setDatesDansLApp(g.map((r) => r[0])) })
-    fetchCasesEcrites(key).then((e) => { if (vivant) setEcrites(e) })
+    lireGrille(key).then((g) => { if (vivant) setGrille({ key, dates: g.rows.map((r) => r[0]), ecrites: g.ecrites, lue: g.lue }) })
     return () => { vivant = false }
-  }, [key])
+  }, [key, essai])
+  const relire = useCallback(() => setEssai((n) => n + 1), [])
+  const deCePlanning = grille?.key === key ? grille : null
 
   useEffect(() => {
     if (!avecComptes) return
@@ -96,7 +100,16 @@ export function useGrilleApp(key: string, avecComptes: boolean, avecGroupe = fal
   }, [key, avecGroupe])
 
   // Sans les comptes, les titulaires avec compte manqueraient : « Choisir » reste celui d'avant.
-  return { datesDansLApp, comptes, ecrites, groupe: comptesLus ? groupe : undefined, absenceDe }
+  return {
+    datesDansLApp: deCePlanning?.dates ?? [],
+    ecrites: deCePlanning?.ecrites ?? AUCUNE,
+    lue: deCePlanning?.lue === true,
+    illisible: deCePlanning?.lue === false,
+    relire,
+    comptes,
+    groupe: comptesLus ? groupe : undefined,
+    absenceDe,
+  }
 }
 
 /**
