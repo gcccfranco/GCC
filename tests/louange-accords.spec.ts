@@ -281,3 +281,25 @@ test("scan 简谱 : Chiffres dans la marge chiffre le calque, Lettres le rend", 
   await marge.locator('[data-notation="lettres"]').click();
   await expect.poll(async () => (await etiquettes()).some((t) => /^[A-G]/.test(t))).toBe(true);
 });
+
+test("accord sans doigté : « Signaler » s'ouvre au-dessus du lecteur et se remplit (docs/spec-corrections-audit-lot-1.md, n° 25)", async ({ page }, info) => {
+  const doc = setlist("a-jamais-tu-es-saint", "A", false);
+  const contenu = "{title: À jamais Tu es saint}\n{key: A}\n{language: fr}\n\n{start_of_verse: Couplet 1}\n[Adim9]Voici la première ligne du chant\n[A]Voici la seconde ligne du chant\n{end_of_verse}\n";
+  await page.addInitScript(() => { localStorage.setItem("perf-role-preset", "pianiste"); localStorage.setItem("accords-aide-vue", "1"); });
+  await signInAs(page, SANS_ACCES, { [`setlists/${SETLIST_ID}`]: { ...doc, items: [{ ...doc.items[0], keyOverride: null, contentOverride: contenu }] } }, `/setlists/${SETLIST_ID}`);
+  await page.getByRole("button", { name: /Mode Louange/ }).first().click();
+  await attendreMiseEnPage(page);
+  await accords(page, false).filter({ hasText: "Adim9" }).first().click();
+  await panneau(page).getByRole("radio", { name: "Guitare" }).click();
+  await expect(panneau(page).getByText("Pas encore de doigté").first()).toBeVisible();
+  await panneau(page).getByRole("button", { name: "Signaler" }).first().click();
+  const fenetre = page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: /Signaler|Signalement/i }) });
+  await expect(fenetre).toBeVisible();
+  // `toBeVisible` ne voit pas ce qui recouvre, et un toucher traverse le lecteur (inerte sous une fenêtre) : on compare les étages.
+  const etage = (l: Locator) => l.evaluate((el) => Number(getComputedStyle(el).zIndex));
+  expect(await etage(fenetre)).toBeGreaterThan(await etage(page.locator("[data-performance-mode]")));
+  const champ = fenetre.getByRole("textbox").first();
+  await champ.fill("Adim9 sans doigté");
+  await expect(champ).toHaveValue("Adim9 sans doigté");
+  await page.screenshot({ path: `test-results/n25-${info.project.name}.png` });
+});

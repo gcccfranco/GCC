@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { parseChordPro } from "../src/lib/chordpro/parser";
 import { memeEcran } from "../src/lib/annotations/strokes";
 import { signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
-import { attendreMiseEnPage, ouvrirJeJoue, toucherCentre } from "./helpers/louange";
+import { attendreMiseEnPage, basculerAnnoter, ouvrirJeJoue, toucherCentre } from "./helpers/louange";
 import { ouvrirPartitions } from "./helpers/setlist";
 
 // Ma partition, tranche MP-6 (docs/spec-ma-partition.md, « Questions ouvertes ») : reprise de l'existant. Les anciennes
@@ -180,7 +180,7 @@ test("S1, mode louange : à quelques pixels près (même écran), l'ancienne ann
   db.set(`annotations/${LISE.uid}__${SL}__${cle}`, { strokes: JSON.stringify({ w: W, h: H, strokes }), updatedAt: new Date() });
   await page.reload();
   await entrer();
-  await expect.poll(async () => (await boitesTraits(page)).length).toBe(1);
+  await expect.poll(async () => (await boitesTraits(page)).length, { timeout: 15_000 }).toBe(1);
   const menu = await ouvrirJeJoue(page);
   await expect(menu.getByRole("button", { name: "Recopier mes anciennes annotations dans ma partition" })).toBeVisible();
   await expect(page.locator("[data-alerte-autre-ecran]")).toHaveCount(0);
@@ -227,4 +227,40 @@ test("mode louange : si l'écriture de ma partition est refusée, l'ancien docum
   expect(db.doc(ancien), "l'ancien document existe toujours").toBeDefined();
   expect(db.writes.some((x) => x.method === "DELETE")).toBe(false);
   await expect(menu.getByRole("button", { name: "Recopier mes anciennes annotations dans ma partition" }), "l'ancien calque reste").toBeVisible();
+});
+
+test("« Annuler » du Crayon ne retire pas les anciennes annotations recopiées (docs/spec-corrections-audit-lot-1.md, n° 61)", async ({ page }) => {
+  test.setTimeout(60_000);
+  const doc = `partitions/${LISE.uid}__abba-pere`;
+  const db: FakeDb = await ouvrir(page, LISE, { [doc]: partition("abba-pere") });
+  const traits = () => (db.doc(doc)?.traits as unknown[] | undefined) ?? [];
+  const entrer = async () => {
+    await page.getByRole("button", { name: /Mode Louange/ }).click();
+    await attendreMiseEnPage(page);
+  };
+  await entrer();
+  const cle = (await page.locator("[data-performance-mode]").getAttribute("data-cle-page"))!;
+  const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+  const ancien = `annotations/${LISE.uid}__${SL}__${cle}`;
+  db.set(ancien, { strokes: JSON.stringify({ w, h, strokes: [{ tool: "pen", size: 3.5, color: "#dc2626", points: [[w * 0.3, h * 0.4], [w * 0.6, h * 0.4]] }] }), updatedAt: new Date() });
+  await page.reload();
+  await entrer();
+  await expect.poll(async () => (await boitesTraits(page)).length, { timeout: 15_000 }).toBe(1);
+  const crayon = page.locator("[data-performance-mode] [data-crayon-barre=haut], [data-performance-mode] [data-crayon-barre-bas]");
+  await basculerAnnoter(page);
+  await page.mouse.move(w * 0.3, h * 0.55);
+  await page.mouse.down();
+  await page.mouse.move(w * 0.5, h * 0.55, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(() => traits().length, { timeout: 10_000 }).toBe(1);
+  await expect(crayon.getByRole("button", { name: "Annuler", exact: true })).toBeEnabled();
+  await crayon.getByRole("button", { name: "Terminé", exact: true }).click();
+  const menu = await ouvrirJeJoue(page);
+  await menu.getByRole("button", { name: "Recopier mes anciennes annotations dans ma partition" }).click();
+  await expect.poll(() => db.doc(ancien)).toBeUndefined();
+  await page.keyboard.press("Escape");
+  await basculerAnnoter(page);
+  await expect(crayon.getByRole("button", { name: "Annuler", exact: true })).toBeDisabled();
+  await expect(crayon.getByRole("button", { name: "Rétablir", exact: true })).toBeDisabled();
+  expect(traits()).toHaveLength(2);
 });

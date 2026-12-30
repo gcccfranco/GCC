@@ -271,6 +271,20 @@ test("accepter : vue Batteur appliquée et retenue ; « Annuler » rétablit Pia
   await expect(dialogue.getByRole("radio", { name: "Tout le chant" })).toHaveAttribute("aria-checked", "true");
 });
 
+test("« Annuler » rend aussi les accords cachés d'avant (docs/spec-corrections-audit-lot-1.md, n° 60)", async ({ page }) => {
+  await preparer(page, { role: "pianiste", init: { [`perf-show-chords-${UID}`]: "0" } });
+  await ouvrirMode(page, { feuilles: culte({ batterie: NOM }) });
+  const p = pastille(page);
+  const accord = page.locator("[data-performance-mode]").getByText("C#m7", { exact: true }).locator("visible=true");
+  await expect(accord).toHaveCount(0);
+  await p.getByRole("button", { name: /Passer en vue Batteur/ }).click();
+  await expect.poll(() => lire(page, `partition-layout-${UID}`)).toBe("structure");
+  await p.getByRole("button", { name: "Annuler" }).click();
+  await expect.poll(() => lire(page, `partition-layout-${UID}`)).toBe("played");
+  await expect(page.locator("[data-performance-mode]").getByText("Dans la ville de David").first()).toBeVisible();
+  await expect(accord).toHaveCount(0);
+});
+
 test("accepter : « Annuler » reste 6 s puis la pastille disparaît, la vue Batteur reste", async ({ page }) => {
   await preparer(page, { role: "pianiste" });
   await ouvrirMode(page, { feuilles: culte({ batterie: NOM }) });

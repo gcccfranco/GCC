@@ -23,6 +23,12 @@ export function noter(h: Historique, changements: Record<string, ElementTrait[]>
   return { annuler, retablir: {}, suivant: h.suivant + 1 };
 }
 
+/** Oublie les actions de ces chants : leurs états d'avant ne doivent plus revenir. */
+export function oublier(h: Historique, slugs: string[]): Historique {
+  const sans = (piles: Record<string, Entree[]>) => Object.fromEntries(Object.entries(piles).filter(([slug]) => !slugs.includes(slug)));
+  return { ...h, annuler: sans(h.annuler), retablir: sans(h.retablir) };
+}
+
 /** Dépile le sommet de `de` pour `slug` et, avec lui, les entrées du même groupe en tête des autres chants ; elles
  *  passent dans `vers` avec l'état actuel du chant. Rend les états à appliquer, ou null s'il n'y a rien à défaire. */
 function defaire(h: Historique, de: "annuler" | "retablir", slug: string, actuels: Record<string, ElementTrait[]>) {

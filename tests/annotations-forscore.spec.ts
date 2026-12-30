@@ -10,7 +10,7 @@ import { boiteSigne, strokeHitTest, styleTrait } from "../src/lib/annotations/st
 import { ancrerSigne, decouper, estSigne, estTrait, projeterSigne, traitsAplatis, traitsValides } from "../src/lib/annotations/ancres";
 import { cercle, fleche, glyphesTampon, pointOrgue, polylignes, respiration, soufflet, texteTampon, SIGNES, CODES_MUSIQUE } from "../src/lib/annotations/tampons";
 import { INDICES_TELEPHONE, PREREGLAGES_DEFAUT, lirePrereglages } from "../src/lib/annotations/prereglages";
-import { annuler, historiqueVide, MAX_ETATS, noter, peutAnnuler, peutRetablir, retablir } from "../src/lib/annotations/historique";
+import { annuler, historiqueVide, MAX_ETATS, noter, oublier, peutAnnuler, peutRetablir, retablir } from "../src/lib/annotations/historique";
 import type { Trait } from "../src/types/partition";
 import { accrocheSuivante, lirePosition, normaliser, placerBarre, poserBarre, type Zone } from "../src/lib/performance/barreAnnotation";
 
@@ -93,6 +93,13 @@ test.describe("historique des traits : fonctions pures (sans page)", () => {
     expect(noter(r3.h, { x: c }).retablir).toEqual({});
   });
 
+  test("oublier : ni Annuler ni Rétablir ne rendent un état de ce chant ; un autre chant reste à lui", () => {
+    const h = noter(noter(historiqueVide(), { x: a, y: b }), { x: b });
+    const r = annuler(h, "x", { x: c, y: c })!;
+    const o = oublier(r.h, ["x"]);
+    expect([peutAnnuler(o, "x"), peutRetablir(o, "x"), peutAnnuler(o, "y")]).toEqual([false, false, true]);
+  });
+
   test(`${MAX_ETATS} états au plus par chant : le plus ancien tombe`, () => {
     let h = historiqueVide();
     for (let i = 0; i < MAX_ETATS + 5; i++) h = noter(h, { x: [unTrait(i)] });
@@ -169,7 +176,7 @@ test("(d) Tout effacer demande confirmation ; refus : traits gardés ; accord : 
   const ecritures = db.writes.length;
   await bouton(page, "Plus").click();
   await page.getByRole("button", { name: /^Tout effacer/ }).click();
-  const dialogue = page.getByRole("alertdialog", { name: "Effacer mes traits de cette page ?" });
+  const dialogue = page.getByRole("alertdialog", { name: "Effacer mes traits de ce chant, toutes ses pages ?" });
   await expect(dialogue).toBeVisible();
   await dialogue.getByRole("button", { name: "Annuler", exact: true }).click();
   await expect(dialogue).toBeHidden();
@@ -1147,4 +1154,74 @@ test("(af) en 中文, seul et tutti se disent 独 et 齐 dans le menu (sens 单�
   await expect.poll(() => (traitsEcrits(db) as { outil: string; genre?: string }[]).filter((t) => t.outil === "stamp").map((t) => t.genre), { timeout: 10_000 }).toEqual(["seul", "tutti"]);
   await expect.poll(() => signesAffiches(page)).toEqual(expect.arrayContaining(["独", "齐"]));
   expect(ailleursQuePartitions(db)).toEqual([]);
+});
+
+// Corrections de l'audit, lot 1 (docs/spec-corrections-audit-lot-1.md), n° 62, 145 et 146.
+/** Entre au Crayon par un premier trait au stylet. */
+async function entrerAuStylet(page: Page) {
+  await expect(async () => {
+    await traitStylet(page);
+    await expect(barre(page)).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+}
+
+test("(ag) entré au stylet : l'aller-retour par « Modifier accords et paroles » n'invente ni trait ni gomme, et un autre contact dessine encore", async ({ page }) => {
+  // « Modifier accords et paroles » n'existe que dans GCC Louange.
+  await page.addInitScript(() => { localStorage.setItem("accords-aide-vue", "1"); localStorage.setItem("perf-theme", "light"); localStorage.setItem("perf-retouche-aide-vue", "1"); });
+  await page.route(/docs\.google\.com\/spreadsheets/, (route) => route.fulfill({ status: 200, contentType: "text/csv", body: "" }));
+  const db = await ouvrirApp(page, { ...ODILE, ...musicien("piano") }, DOCS, `/musiciens/setlists/${SL}?chant=1`);
+  await entrerAuStylet(page);
+  await expect.poll(() => traitsEcrits(db).length, { timeout: 10_000 }).toBe(1);
+  await page.getByRole("button", { name: /^Gomme/ }).click();
+  await bouton(page, "Modifier accords et paroles").click();
+  await bouton(page, "Revenir aux traits").click();
+  await page.waitForTimeout(1_200); // plus que le délai de regroupement des écritures (800 ms)
+  expect(traitsEcrits(db), "la gomme n'a touché à rien").toHaveLength(1);
+  // Un préréglage repris, un stylet au nouvel identifiant : le trait se pose.
+  await dansBarres(page).locator("[data-prereglage]").first().click();
+  await traitAutreStylet(page, 8);
+  await expect.poll(() => traitsEcrits(db).length, { timeout: 10_000 }).toBe(2);
+});
+
+/** Un trait au stylet sous un autre identifiant de pointeur. */
+async function traitAutreStylet(page: Page, id: number) {
+  const ligne = (await onStage(page, "[data-trait-section]").first().boundingBox())!;
+  const y = ligne.y + ligne.height / 2 + 6;
+  await page.evaluate(([x0, y0, pid]) => {
+    const envoyer = (type: string, x: number) => document.elementFromPoint(x, y0)?.dispatchEvent(new PointerEvent(type, {
+      pointerType: "pen", pointerId: pid, isPrimary: true, button: 0, buttons: type === "pointerup" ? 0 : 1, clientX: x, clientY: y0, bubbles: true, cancelable: true,
+    }));
+    envoyer("pointerdown", x0);
+    for (let i = 1; i <= 8; i++) envoyer("pointermove", x0 + i * 12);
+    envoyer("pointerup", x0 + 96);
+  }, [ligne.x + ligne.width * 0.3, y, id]);
+}
+
+test("(ah) entré au stylet : pas de sortie à 8 s pendant qu'un texte s'écrit", async ({ page }) => {
+  test.setTimeout(60_000);
+  const db = await ouvrirLouange(page);
+  await entrerAuStylet(page);
+  await bouton(page, "Plus").click();
+  await page.getByRole("switch", { name: "Le doigt ne dessine pas" }).click();
+  await page.keyboard.press("Escape");
+  const mot = (await boiteMotAN5(page, "univers"))!;
+  await prendreSigne(page, "texte");
+  await page.mouse.click(mot.left + 4, (mot.top + mot.bottom) / 2);
+  await page.getByLabel("Texte à poser").fill("Doucement");
+  await page.waitForTimeout(9_500);
+  await expect(page.getByLabel("Texte à poser")).toHaveValue("Doucement");
+  await page.getByLabel("Texte à poser").press("Enter");
+  await expect.poll(() => traitsEcrits(db).some((e) => (e as { texte?: string }).texte === "Doucement"), { timeout: 10_000 }).toBe(true);
+  // Le champ fermé, la sortie automatique reprend.
+  await expect(barre(page)).toHaveCount(0, { timeout: 12_000 });
+});
+
+test("(ai) « Voir mes annotations » éteint : entrer au Crayon les rallume, le trait reste à l'écran après « Terminé »", async ({ page }) => {
+  await page.addInitScript((k) => { if (!sessionStorage.getItem("pw-annot")) { localStorage.setItem(k, "0"); sessionStorage.setItem("pw-annot", "1"); } }, `perf-show-annotations-${ODILE.uid}`);
+  const db = await ouvrirLouange(page);
+  await basculerAnnoter(page);
+  await tracer(page);
+  await bouton(page, "Terminé").click();
+  await expect.poll(() => traitsEcrits(db).length, { timeout: 10_000 }).toBe(1);
+  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-performance-mode] > canvas[data-strokes-boites]")].flatMap((c) => JSON.parse(c.getAttribute("data-strokes-boites")!) as unknown[]).length)).toBe(1);
 });

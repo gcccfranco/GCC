@@ -507,6 +507,7 @@ export function AnnotationCanvas({ data, onChange, zoom, pan, onZoomPanChange, c
       {champ && (
         <input
           ref={champEl}
+          data-champ-crayon
           autoFocus
           defaultValue={champ.texte}
           maxLength={LONGUEUR_MAX_TEXTE}

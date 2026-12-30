@@ -24,12 +24,12 @@ function RetenirFocus({ avantRef }: { avantRef: React.MutableRefObject<Element |
  *  l'élément qui l'avait à l'ouverture. */
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, onCloseAutoFocus, ...props }, ref) => {
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { overlayClassName?: string }
+>(({ className, overlayClassName, children, onCloseAutoFocus, ...props }, ref) => {
   const avant = React.useRef<Element | null>(null)
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/35" />
+      <DialogPrimitive.Overlay className={cn("fixed inset-0 z-50 bg-black/35", overlayClassName)} />
       <DialogPrimitive.Content
         ref={ref}
         aria-modal="true"

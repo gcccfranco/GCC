@@ -61,7 +61,7 @@ import { ANCIEN_RAPPEL, type AnnotationData, type Stroke } from "@/lib/annotatio
 import { INDICES_TELEPHONE, ecrirePrereglages, lirePrereglages, type Prereglage } from "@/lib/annotations/prereglages";
 import { estSigne, estTrait } from "@/lib/annotations/ancres";
 import { SIGNES } from "@/lib/annotations/tampons";
-import { annuler as annulerHistorique, historiqueVide, noter, peutAnnuler, peutRetablir, retablir as retablirHistorique, type Historique } from "@/lib/annotations/historique";
+import { annuler as annulerHistorique, historiqueVide, noter, oublier, peutAnnuler, peutRetablir, retablir as retablirHistorique, type Historique } from "@/lib/annotations/historique";
 import { useConfirmer } from "@/components/layout/Confirmer";
 import { libelleLecture } from "@/components/partition/MenuJeLis";
 import type { Lecture, Marques } from "@/lib/partition/lecture";
@@ -823,7 +823,7 @@ export function PerformanceMode({
   const [rolePlanningOuverture] = useState<RolePreset | null>(rolePlanning);
   // Pastille « Planning : … » : proposée, puis acceptée (« Annuler » pendant 6 s), puis finie (croix, tour de page, délai).
   const [etatPastille, setEtatPastille] = useState<"propose" | "accepte" | "fini">("propose");
-  const [avantPlanning, setAvantPlanning] = useState<{ role: RolePreset | null; affichage: PartitionLayout; disposition: Disposition } | null>(null);
+  const [avantPlanning, setAvantPlanning] = useState<{ role: RolePreset | null; affichage: PartitionLayout; disposition: Disposition; accords: boolean; sansParoles: boolean } | null>(null);
   const [pageDePastille, setPageDePastille] = useState<number | null>(null);
   const pastilleProposee =
     // Comparée au rôle retenu à l'ouverture (figé) : un choix fait ensuite dans Je joue ne la fait jamais surgir.
@@ -854,7 +854,7 @@ export function PerformanceMode({
   }, [etatPastille]);
   const accepterRolePlanning = () => {
     if (!rolePlanning) return;
-    setAvantPlanning({ role: rolePreset, affichage, disposition });
+    setAvantPlanning({ role: rolePreset, affichage, disposition, accords: showChords, sansParoles: hideLyrics });
     applyRolePreset(rolePlanning);
     compterRole(rolePlanning);
     setEtatPastille("accepte");
@@ -863,9 +863,11 @@ export function PerformanceMode({
     if (avantPlanning) {
       if (avantPlanning.role) applyRolePreset(avantPlanning.role);
       else clearRolePreset();
-      if (avantPlanning.affichage !== affichage) onAffichageChange(avantPlanning.affichage);
-      // Sans comparer : rappeler le rôle d'avant vient de reposer sa disposition.
+      // Sans comparer : rappeler le rôle d'avant vient de reposer son ordre, sa disposition, ses accords et ses paroles.
+      onAffichageChange(avantPlanning.affichage);
       changeDisposition(avantPlanning.disposition);
+      setShowChords(avantPlanning.accords);
+      toggleHideLyrics(avantPlanning.sansParoles);
     }
     setEtatPastille("fini");
   };
@@ -1782,6 +1784,8 @@ export function PerformanceMode({
     // Ma partition pas encore lue : l'écriture écraserait le document existant (comme le Crayon).
     if (!slugs.length || slugs.some((slug) => chantsCharges?.[slug] === false)) return;
     recopieEnCours.current = true;
+    // L'ancien document va partir : ni Annuler ni Rétablir ne doivent rendre un état d'avant la recopie, ces annotations y manquent.
+    poserHistorique(oublier(historiqueRef.current, slugs));
     try {
       const ecrit = await appliquerTraits(Object.fromEntries(slugs.map((slug) => [slug, [...(traitsChantsRef.current[slug]?.miens ?? []), ...elements.filter((e) => e.slug === slug).map((e) => e.trait)]])), true);
       // Écriture refusée : rien n'est supprimé, l'ancien calque reste (le parent a dit l'échec).
@@ -1809,8 +1813,9 @@ export function PerformanceMode({
   };
   const toutEffacer = async () => {
     const avecTraits = (slugs: string[]) => slugs.filter((slug) => (traitsChantsRef.current[slug]?.miens.filter((e) => estTrait(e) || estSigne(e)).length ?? 0) > 0);
-    if (!avecTraits(slugsPage).length) return;
-    if (!(await confirmer({ titre: t("performance.tools.clearConfirmTitle"), texte: t("performance.tools.clearConfirmBody"), action: t("performance.tools.clearAll"), destructif: true }))) return;
+    const vises = avecTraits(slugsPage);
+    if (!vises.length) return;
+    if (!(await confirmer({ titre: vises.length > 1 ? t("performance.tools.clearConfirmTitlePlusieurs", { nombre: vises.length }) : t("performance.tools.clearConfirmTitle"), texte: t("performance.tools.clearConfirmBody"), action: t("performance.tools.clearAll"), destructif: true }))) return;
     const concernes = avecTraits(slugsPage);
     if (!concernes.length) return;
     poserHistorique(noter(historiqueRef.current, Object.fromEntries(concernes.map((slug) => [slug, traitsChantsRef.current[slug].miens]))));
@@ -1840,6 +1845,8 @@ export function PerformanceMode({
   const crayonIndispo = !crayonPret && !surAjout && !!slugAnnote && !!partitionsEnEchec?.includes(slugAnnote);
   const basculerAnnotation = () => {
     setPopoverOuvert(null);
+    // Annotations éteintes : ce qu'on trace disparaîtrait à « Terminé ».
+    if (!annotateMode && !showAnnotations) setShowAnnotations(true);
     if (!annotateMode) { setPrereglagesDe({ uid, liste: lirePrereglages(uid) }); setPrereglageActif(0); setSigneCle(null); }
     if (!annotateMode && slugAnnote) {
       const memo = getTailleAnnotee(uid, setlistId, slugAnnote);
@@ -1861,6 +1868,8 @@ export function PerformanceMode({
       if (o && !localStorage.getItem(CLE_AIDE_RETOUCHE)) { localStorage.setItem(CLE_AIDE_RETOUCHE, "1"); setAideRetouche(true); }
     } catch { /* stockage refusé : pas d'aide */ }
     if (!o) setAideRetouche(false);
+    // Le trait d'entrée du stylet est fait : le canvas, remonté au retour, ne doit pas le reprendre.
+    setContactInitial(null);
     setOutilRetouche(o);
   };
   // AN-2 : entrée par le stylet (premier trait repris par le canvas, sortie automatique), réglage « le doigt ne dessine pas »
@@ -1894,10 +1903,10 @@ export function PerformanceMode({
   useEffect(() => {
     // Lot BC : pas de sortie pendant une retouche (la feuille d'une ligne s'ouvre hors du lecteur).
     if (!annotateMode || !entreeStylet || outilRetouche) return;
-    // Pas de sortie tant qu'un pointeur est posé (trait en cours) ni qu'une boîte de confirmation est ouverte.
+    // Pas de sortie tant qu'un pointeur est posé (trait en cours) ni qu'une boîte de confirmation ou le champ de texte est ouvert.
     let t: ReturnType<typeof setTimeout> | undefined;
     const poses = new Set<number>();
-    const bloque = () => poses.size > 0 || !!document.querySelector("[role=alertdialog]");
+    const bloque = () => poses.size > 0 || !!document.querySelector("[role=alertdialog], [data-champ-crayon]");
     const armer = () => { clearTimeout(t); t = undefined; if (!bloque()) t = setTimeout(() => { t = undefined; sortieAuto(); }, 8000); };
     const evt = (e: Event) => {
       if (e instanceof PointerEvent) { if (e.type === "pointerdown") poses.add(e.pointerId); else if (e.type !== "pointermove") poses.delete(e.pointerId); }

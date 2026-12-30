@@ -296,6 +296,7 @@ export function AccordsProvider({
         />
       )}
       <ReportDialog
+        surLecteur={louange}
         open={!!signalement}
         onClose={() => setSignalement(null)}
         kind={signalement?.chant ? "song" : "site"}

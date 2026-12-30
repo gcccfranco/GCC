@@ -121,7 +121,7 @@ test.describe("app Musiciens : transitions", () => {
     } else await expect(panneau(page, "setlists")).toHaveCount(0);
   });
 
-  test("réordonner la setlist jouée : le lecteur la relit sans recharger la page", async ({ page }, info) => {
+  test("réordonner la setlist jouée : le lecteur la relit sans recharger la page et reste sur son chant", async ({ page }, info) => {
     const miens = { [`setlists/${SETLIST_ID}`]: { ...docs[`setlists/${SETLIST_ID}`], ownerId: MUSICIEN.uid } };
     await ouvrirApp(page, MUSICIEN, miens, `/musiciens/setlists/${SETLIST_ID}`);
     await page.locator('[data-ilot-bouton="setlists"]').click();
@@ -129,8 +129,12 @@ test.describe("app Musiciens : transitions", () => {
     await p.locator('[data-action="ordre"]').click();
     const arreter = await relever(page);
     await p.locator("[data-descendre]").first().click();
-    await expect(page.locator("[data-ilot-titre]").first()).toContainText("一切歌颂赞美", { timeout: 30_000 });
+    // Le lecteur suit le chant lu à sa nouvelle place (docs/spec-corrections-audit-lot-1.md, n° 20), au lieu de repartir du premier.
+    await expect.poll(() => new URL(page.url()).searchParams.get("chant"), { timeout: 30_000 }).toBe("2");
+    await expect(p.locator('[data-chant-setlist][aria-current="true"]')).toHaveAttribute("data-chant-setlist", "a-jamais-tu-es-saint");
+    await page.waitForTimeout(800);
     await expect(page.locator("[data-performance-mode]")).toHaveCount(1);
+    await expect(page.locator("[data-ilot-titre]").first()).toContainText("À jamais Tu es saint");
     const r = await arreter();
     expect(r, JSON.stringify(r)).toMatchObject({ sansLecteur: 0, attente: 0, barresDuSite: 0, sansPanneau: 0 });
     // App relancée : épinglé, le panneau revient avec le lecteur, sur la setlist jouée.

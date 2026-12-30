@@ -21,13 +21,15 @@ interface ReportDialogProps {
   /** Résumé et détails pré-remplis (ex. un doigté manquant du dictionnaire d'accords). */
   titreInitial?: string;
   descriptionInitiale?: string;
+  /** Au-dessus du mode louange (z-9999), comme `PartagerMaPartition`. */
+  surLecteur?: boolean;
 }
 
 /**
  * Modal de signalement partagé (problème chant ou site). Réservé aux membres
  * connectés : enregistre le signalement (→ inbox /admin) et notifie les admins.
  */
-export function ReportDialog({ open, onClose, kind, songSlug, songTitle, titreInitial, descriptionInitiale }: ReportDialogProps) {
+export function ReportDialog({ open, onClose, kind, songSlug, songTitle, titreInitial, descriptionInitiale, surLecteur }: ReportDialogProps) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
@@ -67,7 +69,8 @@ export function ReportDialog({ open, onClose, kind, songSlug, songTitle, titreIn
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent
         aria-describedby={undefined}
-        className="left-1/2 top-1/2 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 bg-card rounded-xl [box-shadow:var(--shadow-flottant)] flex flex-col"
+        overlayClassName={surLecteur ? "z-[10011]" : undefined}
+        className={`left-1/2 top-1/2 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 bg-card rounded-xl [box-shadow:var(--shadow-flottant)] flex flex-col ${surLecteur ? "z-[10011]" : ""}`}
       >
         {/* Header */}
         <div className="flex items-center justify-between pl-4 pr-1 py-1 border-b border-border">
