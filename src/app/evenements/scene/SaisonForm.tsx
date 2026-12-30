@@ -109,8 +109,8 @@ function DatePastille({ prefixe, label, value, max, avecAnnee = false, onChange 
 export function SaisonForm({ programme, onSave, jourJCalcule, autre, onErreur, seul, ref }: {
   programme: Programme
   /** Écrit les champs changés (updateMask), puis recharge la page ; ne rejette
-   *  jamais (un échec d'écriture s'affiche en haut de l'écran de la saison). */
-  onSave: (patch: SaisonPatch) => Promise<void>
+   *  jamais (un échec d'écriture s'affiche en haut de l'écran de la saison) : `false`, rien n'est écrit. */
+  onSave: (patch: SaisonPatch) => Promise<boolean>
   /** Le jour J calculé pour la fête (Q3) et son nom : l'aide « Calculé pour Pâques ; modifiable. ». */
   jourJCalcule?: { date: string; fete: string }
   autre?: AutreFete
@@ -133,6 +133,12 @@ export function SaisonForm({ programme, onSave, jourJCalcule, autre, onErreur, s
   // Le jour J montré : celui du programme, sauf le temps d'une erreur ou d'une écriture.
   const [jourJLocal, setJourJLocal] = useState<string | null>(null)
   const jourJ = jourJLocal ?? programme.jourJ
+  // Deux réglages rapprochés : le second se compare à ce qui vient d'être envoyé, pas au programme lu avant (revenir en
+  // arrière doit s'écrire), et part après le premier.
+  const envoye = useRef<SaisonPatch>({})
+  const file = useRef<Promise<unknown>>(Promise.resolve())
+  const enVol = useRef(0)
+  const tour = useRef(0)
 
   useEffect(() => { onErreur?.(erreur !== null) }, [erreur, onErreur])
 
@@ -142,31 +148,54 @@ export function SaisonForm({ programme, onSave, jourJCalcule, autre, onErreur, s
   const verifier = (next: Saison, jj = jourJ) => erreursSaison(next, jj, autre).map((c) =>
     t(`planning.saison.erreurs.${c}`, autre ? { edition: autre.titre, date: jourEnLettres(autre.fin, lang) } : {}))
 
-  /** Le jour J : vérifié avec la saison qu'il donne (la fermeture par défaut le suit), écrit seul. */
+  /** Le jour J : vérifié avec la saison qu'il donne (la fermeture par défaut le suit). */
   function changerJourJ(v: string) {
-    setJourJLocal(v)
-    if (!DATE.test(v)) return
-    const textes = verifier(saisonDe({ ...programme, jourJ: v }), v)
-    setErreur(textes.length > 0 ? { champ: "jourJ", textes } : null)
-    if (textes.length > 0 || v === programme.jourJ) { if (v === programme.jourJ) setJourJLocal(null); return }
-    onSave({ jourJ: v }).then(() => setJourJLocal((l) => (l === v ? null : l)))
+    if (!DATE.test(v)) { tour.current++; setJourJLocal(v); return }
+    soumettre(local, v, "jourJ")
   }
 
   /** Affiche `next` ; s'il est valable, écrit ce qui a changé, sinon montre l'erreur sous le champ. */
   function appliquer(next: Saison, champ: Champ) {
+    soumettre(next, null, champ)
+  }
+
+  /** La saison et le jour J montrés se vérifient et s'écrivent ensemble : un réglage refusé plus tôt, redevenu valable
+   *  avec celui-ci, part avec lui. `saison` nulle : celle du programme ; `v` nul : le jour J ne change pas. */
+  function soumettre(saison: Saison | null, v: string | null, champ: Champ) {
+    const moi = ++tour.current
+    const base = { ...programme, ...envoye.current }
+    const jourJMontre = DATE.test(jourJ) ? jourJ : base.jourJ
+    const jj = v ?? jourJMontre
+    // Une fermeture laissée par défaut suit le jour J.
+    const finSuit = saison && base.fin === undefined && saison.fin === saisonDe({ ...base, jourJ: jourJMontre }).fin
+    const defaut = saisonDe({ ...base, jourJ: jj })
+    const next = !saison ? defaut : finSuit ? { ...saison, fin: defaut.fin } : saison
     setLocal(next)
-    const textes = verifier(next)
-    setErreur(textes.length > 0 ? { champ, textes } : null)
-    if (textes.length > 0) return
-    const patch = difference(saisonDe(programme), next)
-    if (Object.keys(patch).length === 0) { setLocal(null); return }
-    // Écrit puis relu (un échec se dit en haut de l'écran) : on revient au
-    // programme, sauf si un autre réglage a suivi entre-temps.
-    onSave(patch).then(() => setLocal((l) => (l === next ? null : l)))
+    if (v !== null) setJourJLocal(v)
+    const textes = verifier(next, jj)
+    if (textes.length > 0) {
+      // La même erreur qu'avant reste sous le champ qui l'a causée.
+      setErreur((e) => (e && e.textes.join() === textes.join() ? e : { champ, textes }))
+      return
+    }
+    setErreur(null)
+    const patch: SaisonPatch = { ...difference(defaut, next), ...(jj !== base.jourJ && { jourJ: jj }) }
+    // On revient au programme, sauf si un autre réglage a suivi entre-temps.
+    const revenir = () => { if (tour.current === moi) { setLocal(null); setJourJLocal(null) } }
+    if (Object.keys(patch).length === 0) { if (enVol.current === 0) revenir(); return }
+    envoye.current = { ...envoye.current, ...patch }
+    enVol.current++
+    // Écrit puis relu (un échec se dit en haut de l'écran).
+    file.current = file.current.then(() => onSave(patch)).then((ecrit) => {
+      if (--enVol.current === 0 || !ecrit) envoye.current = {}
+      revenir()
+    })
   }
 
   /** Cocher un jour lui donne une plage (celle du jour coché avant) ; décocher retire ses plages. */
   function basculerJour(j: number) {
+    // Les plages changent de rang : une plage en cours de modification n'est plus la même.
+    if (editeur?.index != null) setEditeur(null)
     if (s.jours.includes(j)) {
       appliquer({ ...s, jours: s.jours.filter((x) => x !== j), plages: s.plages.filter((p) => p.jour !== j) }, "jours")
       return
@@ -182,7 +211,8 @@ export function SaisonForm({ programme, onSave, jourJCalcule, autre, onErreur, s
       ? [...s.plages, editeur.plage]
       : s.plages.map((p, i) => (i === editeur.index ? editeur.plage : p)))
     const next = { ...s, plages, jours: joursDes(plages) }
-    const textes = verifier(next)
+    const dejaLa = verifier(s)
+    const textes = verifier(next).filter((x) => !dejaLa.includes(x))
     // Plage refusée : l'éditeur reste ouvert sur elle, rien ne bouge.
     if (textes.length > 0) { setErreur({ champ: "plages", textes }); return false }
     setEditeur(null)

@@ -70,12 +70,15 @@ const CHAMPS_LISTE = {
   quiAutorises: 1, ouvert: 1, fermees: 1, fete: 1, annee: 1, modifiePar: 1, aImage: 1,
 } satisfies Record<Exclude<keyof Programme, "id" | "version" | "image">, 1>
 
+/** Lecture refusée ou en panne : une erreur, jamais « vide » (audit, lot 2). */
 async function runQuery(parent: string, collectionId: string, orderBy: string, champs?: string[]): Promise<RawDoc[]> {
-  return (await lireRequete(parent, {
+  const docs = await lireRequete(parent, {
     from: [{ collectionId }],
     ...(champs && { select: { fields: champs.map((fieldPath) => ({ fieldPath })) } }),
     orderBy: [{ field: { fieldPath: orderBy }, direction: "ASCENDING" }],
-  })) ?? [];
+  });
+  if (!docs) throw new Error("Programmes illisibles");
+  return docs;
 }
 
 async function post(path: string, data: Record<string, unknown>): Promise<string> {
@@ -125,7 +128,7 @@ function changed(): void {
 
 // ─── Programmes ──────────────────────────────────────────────────────────────
 
-/** Tous les programmes, masqués compris, par jour J croissant. */
+/** Tous les programmes, masqués compris, par jour J croissant. Lecture en échec : une erreur. */
 export async function listProgrammes(): Promise<Programme[]> {
   return (await runQuery("", "programmes", "jourJ", Object.keys(CHAMPS_LISTE))).map(fromFsProgramme);
 }
@@ -142,11 +145,18 @@ export async function lireImageEdition(id: string): Promise<string | null> {
 /** Sans `image` (lue par les setlists de fête) : `lireImageEdition` la lit seule. */
 const MASQUE_SANS_IMAGE = Object.keys(CHAMPS_LISTE).map((k) => `mask.fieldPaths=${k}`).join("&");
 
+/** `null` si l'édition n'existe pas (404) ; autre erreur : rejet. */
 export async function getProgramme(id: string): Promise<Programme | null> {
   const headers = await authHeader();
   const res = await fetch(`${FS_BASE}/programmes/${id}?${MASQUE_SANS_IMAGE}`, { headers });
-  if (!res.ok) return null;
+  if (res.status === 404) return null;
+  await checkRest(res);
   return fromFsProgramme((await res.json()) as RawDoc);
+}
+
+/** Qui a modifié l'édition en dernier, pour `ModifieEntreTemps` ; vide si on ne peut pas le lire. */
+async function modifiePar(id: string): Promise<string> {
+  return (await getProgramme(id).catch(() => null))?.modifiePar ?? "";
 }
 
 /** Crée l'édition `{fete}-{annee}` (Q6) à la première action de la coordination : `data`
@@ -171,7 +181,7 @@ export async function creerEdition(
   });
   viderGardesTableau(); // lot LF, docs/spec-lectures-firestore.md
   if (res.status === 409) {
-    if (protege) throw new ModifieEntreTemps((await getProgramme(id))?.modifiePar ?? "");
+    if (protege) throw new ModifieEntreTemps(await modifiePar(id));
     if (Object.keys(changement).length) await updateProgramme(id, changement);
     return id;
   }
@@ -188,7 +198,7 @@ export async function updateProgramme(
   version?: string,
 ): Promise<void> {
   const ecrit = await patch(`programmes/${id}`, { ...data, updatedAt: new Date().toISOString() }, version);
-  if (!ecrit) throw new ModifieEntreTemps((await getProgramme(id))?.modifiePar ?? "");
+  if (!ecrit) throw new ModifieEntreTemps(await modifiePar(id));
   changed();
 }
 
@@ -218,9 +228,9 @@ function versReservation(data: Partial<Omit<Creneau, "id">>): Record<string, unk
   return { ...reste, ...(dimanche !== undefined && { date: dimanche }), ...(data.qui && { pour: pourDe(data.qui) }) };
 }
 
-/** Créneaux d'un programme, par dimanche puis heure. Lecture en échec : aucun créneau, comme avant. */
+/** Créneaux d'un programme, par dimanche puis heure. Lecture en échec : une erreur. */
 export async function listCreneaux(programmeId: string): Promise<Creneau[]> {
-  return (await listReservationsDeFete(programmeId).catch(() => [])).map(creneauDeReservation);
+  return (await listReservationsDeFete(programmeId)).map(creneauDeReservation);
 }
 
 export async function createCreneau(programmeId: string, data: Omit<Creneau, "id">): Promise<string> {

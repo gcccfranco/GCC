@@ -31,7 +31,7 @@ import { useProfile } from "@/lib/firebase/users"
 import { isCoordination } from "@/lib/access"
 import { getSetlistsDeFete, mettreALaCorbeilleGroupe, updateSetlist } from "@/lib/firebase/setlists"
 import { ecartsSetlistsFete } from "@/lib/fetes/suiviSetlists"
-import { creerEdition, lireImageEdition, listCreneaux, listProgrammes, ModifieEntreTemps, PROGRAMMES_CHANGED, updateProgramme } from "@/lib/firebase/programmes"
+import { creerEdition, getProgramme, lireImageEdition, listCreneaux, listProgrammes, ModifieEntreTemps, PROGRAMMES_CHANGED, updateProgramme } from "@/lib/firebase/programmes"
 import { compressImage } from "@/lib/utils/compressImage"
 import { archiveDate, todayIso } from "@/lib/scene/dimanches"
 import {
@@ -74,6 +74,9 @@ function editionMontree(fete: Fete, programmes: Programme[], today: string, anne
   return p ? { fete, annee, programme: p } : courante
 }
 
+/** Les réservations d'une édition ; `null` si elles n'ont pas pu être lues. */
+const creneauxOuNull = (id: string): Promise<Creneau[] | null> => listCreneaux(id).catch(() => null)
+
 const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 export function FeteGestion({ fete }: { fete: Fete }) {
@@ -94,6 +97,10 @@ export function FeteGestion({ fete }: { fete: Fete }) {
   const [erreur, setErreur] = useState("")
   // La lecture a échoué (réseau coupé) : un message et « Réessayer » plutôt qu'un chargement sans fin.
   const [echec, setEchec] = useState(false)
+  // Les réservations de la fête n'ont pas pu être lues : le reste s'affiche, celles déjà lues restent.
+  const [echecCreneaux, setEchecCreneaux] = useState(false)
+  // Le programme est écrit, mais ses setlists n'ont pas suivi : ce qui a raté, et de quoi le relancer seul.
+  const [suivi, setSuivi] = useState<{ pour: string; cause: "lecture" | "ecriture"; retires: boolean } | null>(null)
   // Nos écritures (`ecrire`) relisent elles-mêmes, après coup : l'événement qu'elles émettent ne
   // relance pas une seconde lecture de tous les programmes et créneaux.
   const ecritures = useRef(0)
@@ -103,35 +110,44 @@ export function FeteGestion({ fete }: { fete: Fete }) {
   const demandes = useRef(0)
 
   // L'image de l'édition montrée, lue seule (`listProgrammes` ne la ramène pas) et relue à chaque rechargement des programmes.
-  const [imageDe, setImageDe] = useState<{ pour: string; image: string | null } | null>(null)
+  // `echec` : la lecture a raté ; ce qu'on avait déjà lu de cette édition reste montré.
+  const [imageDe, setImageDe] = useState<{ pour: string; image: string | null; echec: boolean } | null>(null)
+  const [essaiImage, setEssaiImage] = useState(0)
   const [imageEnCours, setImageEnCours] = useState(false)
   useEffect(() => {
     const id = programmes && editionMontree(fete, programmes, todayIso(), anneeVoulue).programme?.id
     if (!id) return
     let actuel = true
-    lireImageEdition(id).then((image) => { if (actuel) setImageDe({ pour: id, image }) }, () => {})
+    lireImageEdition(id).then((image) => { if (actuel) setImageDe({ pour: id, image, echec: false }) },
+      () => { if (actuel) setImageDe((i) => ({ pour: id, image: i?.pour === id ? i.image : null, echec: true })) })
     return () => { actuel = false }
-  }, [programmes, fete, anneeVoulue])
+  }, [programmes, fete, anneeVoulue, essaiImage])
 
   const reload = useCallback(async () => {
     const n = ++demandes.current
     const tous = await listProgrammes()
     const p = editionMontree(fete, tous, todayIso(), anneeVoulue).programme
-    const creneaux = p ? await listCreneaux(p.id) : []
+    const creneaux = p ? await creneauxOuNull(p.id) : []
     if (n !== demandes.current) return
     setProgrammes(tous)
-    setCharge(p ? { pour: p.id, creneaux } : null)
+    setEchecCreneaux(creneaux === null)
+    if (!p) setCharge(null)
+    else if (creneaux) setCharge({ pour: p.id, creneaux })
   }, [fete, anneeVoulue])
+  // Une écriture relit après coup : par la dernière version de `reload`, l'année a pu changer entre-temps.
+  const dernierReload = useRef<(() => Promise<void>) | null>(null)
 
   const charger = useCallback(() => { reload().then(() => setEchec(false), () => setEchec(true)) }, [reload])
 
   useEffect(() => {
+    dernierReload.current = reload
     if (!user) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- l'état ne se pose qu'une fois les lectures revenues
     charger()
     const surChangement = () => { if (!ecritures.current) charger() }
     window.addEventListener(PROGRAMMES_CHANGED, surChangement)
     return () => window.removeEventListener(PROGRAMMES_CHANGED, surChangement)
-  }, [user, charger])
+  }, [user, reload, charger])
 
   const chargement = <Squelette enTete={false} />
   if (profileLoading || !user) return chargement
@@ -159,6 +175,7 @@ export function FeteGestion({ fete }: { fete: Fete }) {
   const saison = saisonDe(programme)
   const jours = joursReservables(saison, programme.jourJ)
   const lance = !!edition.programme && edition.programme.ouvert !== false
+  const creneauxLus = !edition.programme || charge?.pour === edition.programme.id
   const creneaux = edition.programme && charge?.pour === edition.programme.id ? charge.creneaux : []
   // Les semaines des membres, une fois lancée et jusqu'au jour J (Q18).
   const avecSemaines = lance && etat !== "passee"
@@ -214,21 +231,24 @@ export function FeteGestion({ fete }: { fete: Fete }) {
     }
     // R3 (parcours du 14/11/2026) : jour J ou ordre de passage changé, les setlists de l'édition suivent.
     if ("jourJ" in changement || "passages" in changement) {
-      await suivreSetlists({ jourJ: changement.jourJ ?? programme.jourJ, passages: changement.passages ?? programme.passages })
-        .catch(() => setErreur(t("planning.programmes.error")))
+      await suivreSetlists(programme.id, "passages" in changement)
     }
     // Écrit : une relecture qui échoue (réseau) ne le défait pas.
-    await reload().catch(() => setErreur(t("planning.programmes.error")))
+    await dernierReload.current!().catch(() => setErreur(t("planning.gestion.relectureRatee")))
     return true
   }
 
   const imageId = edition.programme?.id
-  const image = imageId && imageDe?.pour === imageId ? imageDe.image : null
+  const imageLue = imageId && imageDe?.pour === imageId ? imageDe : null
+  const image = imageLue?.image ?? null
+  // L'édition a une image, même si elle n'a pas pu être lue : « Remplacer » et « Retirer » restent offerts.
+  const aUneImage = !!image || edition.programme?.aImage === true
   async function choisirImage(fichier: File | undefined) {
     if (!fichier) return
     setErreur(""); setImageEnCours(true)
     try {
-      await ecrire({ image: await compressImage(fichier, IMAGE_LARGEUR_MAX, IMAGE_CARACTERES_MAX), aImage: true })
+      const choisie = await compressImage(fichier, IMAGE_LARGEUR_MAX, IMAGE_CARACTERES_MAX)
+      if (await ecrire({ image: choisie, aImage: true })) setImageDe({ pour: programme.id, image: choisie, echec: false })
     } catch (e) {
       // `compressImage` : « Image trop lourde… » ou « Image illisible » (HEIC sous Chrome, fichier abîmé).
       setErreur(t(e instanceof Error && e.message.startsWith("Image trop lourde") ? "planning.gestion.imageErreur" : "planning.gestion.imageIllisible"))
@@ -237,14 +257,33 @@ export function FeteGestion({ fete }: { fete: Fete }) {
     }
   }
 
-  /** Recale la date des setlists de l'édition sur le jour J et met à la corbeille celles des passages retirés. */
-  async function suivreSetlists(apres: { jourJ: string; passages: Passage[] }) {
-    const { recaler, corbeille } = ecartsSetlistsFete(apres, await getSetlistsDeFete(programme.id))
-    for (const id of recaler) await updateSetlist(id, { date: apres.jourJ })
-    if (corbeille.length && user) {
-      const { ko } = await mettreALaCorbeilleGroupe(corbeille, user.uid)
-      if (ko.length) throw new Error("corbeille")
+  async function retirerImage() {
+    if (await ecrire({ image: undefined, aImage: undefined })) setImageDe({ pour: programme.id, image: null, echec: false })
+  }
+
+  /** Recale la date des setlists de l'édition sur le jour J et, si l'ordre de passage a changé (`retires`), met à la
+   *  corbeille celles des passages retirés. Toujours d'après l'édition relue (les setlists d'abord : un passage ajouté
+   *  entre les deux lectures compte) ; une lecture qui échoue ne touche à rien. Un échec se dit et se relance seul. */
+  async function suivreSetlists(id: string, retires: boolean) {
+    setSuivi(null)
+    let ecarts: ReturnType<typeof ecartsSetlistsFete>, jourJ: string
+    try {
+      const setlists = await getSetlistsDeFete(id, true)
+      const relue = await getProgramme(id)
+      if (!relue) throw new Error("édition absente")
+      jourJ = relue.jourJ
+      ecarts = ecartsSetlistsFete(relue, setlists)
+    } catch {
+      setSuivi({ pour: id, cause: "lecture", retires })
+      return
     }
+    let rate = false
+    for (const s of ecarts.recaler) await updateSetlist(s, { date: jourJ }).catch(() => { rate = true })
+    if (retires && ecarts.corbeille.length && user) {
+      const { ko } = await mettreALaCorbeilleGroupe(ecarts.corbeille, user.uid).catch(() => ({ ko: ecarts.corbeille }))
+      if (ko.length) rate = true
+    }
+    if (rate) setSuivi({ pour: id, cause: "ecriture", retires })
   }
 
   /** Lance les réservations ; la saison reste à l'écran (« Fermer les réservations » à la place du bouton) au lieu de
@@ -320,16 +359,22 @@ export function FeteGestion({ fete }: { fete: Fete }) {
           // eslint-disable-next-line @next/next/no-img-element
           <img data-testid="fete-image-apercu" src={image} alt="" className="aspect-video w-full rounded-xl object-cover" />
         )}
+        {imageLue?.echec && !image && (
+          <div role="alert" data-testid="fete-image-echec" className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-xl bg-secondary px-4 text-center">
+            <p className="text-sm text-muted-foreground">{t("planning.gestion.imageNonLue")}</p>
+            <Button variant="outline" onClick={() => setEssaiImage((n) => n + 1)}>{t("common.retry")}</Button>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-secondary px-4 text-base font-semibold text-foreground transition-colors hover:bg-secondary/70 focus-within:ring-2 focus-within:ring-ring">
             <ImagePlus className="h-4 w-4" aria-hidden />
-            {imageEnCours ? t("common.loading") : t(image ? "planning.gestion.imageRemplacer" : "planning.gestion.imageChoisir")}
+            {imageEnCours ? t("common.loading") : t(aUneImage ? "planning.gestion.imageRemplacer" : "planning.gestion.imageChoisir")}
             <input data-testid="fete-image-choisir" type="file" accept="image/*" className="sr-only" disabled={imageEnCours}
               onChange={(e) => { void choisirImage(e.target.files?.[0]); e.target.value = "" }} />
           </label>
-          {image && (
+          {aUneImage && (
             <button type="button" data-testid="fete-image-retirer" disabled={imageEnCours}
-              onClick={() => { void ecrire({ image: undefined, aImage: undefined }) }}
+              onClick={() => { void retirerImage() }}
               className="inline-flex h-10 items-center rounded-full px-4 text-base font-semibold text-destructive transition-colors hover:bg-secondary disabled:opacity-45">
               {t("planning.gestion.imageRetirer")}
             </button>
@@ -346,10 +391,28 @@ export function FeteGestion({ fete }: { fete: Fete }) {
   const passees = editions.filter((p) => anneeDe(p)! < edition.annee && p.ouvert !== false)
 
   const sousReservations = !lance ? t("planning.gestion.apresLancement")
+    : !creneauxLus ? (echecCreneaux ? t("planning.gestion.reservationsNonLuesCourt") : t("common.loading"))
     : etat === "passee" ? t("planning.gestion.bilan", { reservations: t("planning.gestion.nReservations", { count: creneaux.length }), hors: hors.length })
       : t("planning.gestion.resume", { aVenir: aVenir.length, hors: hors.length })
 
-  const erreurEcriture = erreur && <p role="alert" className="text-sm text-destructive">{erreur}</p>
+  const erreurEcriture = (erreur || suivi?.pour === programme.id) && (
+    <div className="space-y-2">
+      {erreur && <p role="alert" className="text-sm text-destructive">{erreur}</p>}
+      {suivi?.pour === programme.id && (
+        <div role="alert" className="flex flex-col items-start gap-2">
+          <p className="text-sm text-destructive">{t(suivi.cause === "lecture" ? "planning.gestion.setlistsNonLues" : "planning.gestion.setlistsPasSuivi")}</p>
+          <Button variant="outline" onClick={() => void suivreSetlists(suivi.pour, suivi.retires)}>{t("common.retry")}</Button>
+        </div>
+      )}
+    </div>
+  )
+  // Réservations illisibles : l'alerte au-dessus de ce qu'on avait lu, ou seule si rien n'a jamais été lu.
+  const alerteCreneaux = echecCreneaux && (
+    <div role="alert" className="flex flex-col items-start gap-2">
+      <p className="text-sm text-destructive">{t(creneauxLus ? "planning.gestion.reservationsPasAJour" : "planning.gestion.reservationsNonLues")}</p>
+      <Button variant="outline" onClick={charger}>{t("common.retry")}</Button>
+    </div>
+  )
   const entrees = (
     <>
       <Entree
@@ -421,7 +484,7 @@ export function FeteGestion({ fete }: { fete: Fete }) {
 
   const proprietesSaison = {
     programme,
-    onSave: async (patch: SaisonPatch) => { await ecrire(patch) },
+    onSave: (patch: SaisonPatch) => ecrire(patch),
     jourJCalcule: { date: jourJParDefaut(fete, edition.annee), fete: t(`evenements.tabs.${fete}`) },
     autre,
     onErreur: setErreurSaison,
@@ -541,7 +604,12 @@ export function FeteGestion({ fete }: { fete: Fete }) {
   const droite = (m: MorceauxEntrainements | null): ReactNode => {
     if (vue === "ordre") return vueOrdre
     if (vue === "saison") return vueSaison
+    if (!creneauxLus && echecCreneaux) return alerteCreneaux
     if (!m) return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+    if (alerteCreneaux) return <div className="space-y-4">{alerteCreneaux}{reservations(m)}</div>
+    return reservations(m)
+  }
+  const reservations = (m: MorceauxEntrainements): ReactNode => {
     if (vue === "semaine") return m.semaine
     if (vue === "cetteSemaine") return <CetteSemaine programme={programme} creneaux={creneaux} menu={m.menu} erreur={m.erreur} />
     return (

@@ -367,8 +367,9 @@ export async function getSetlistsPartagees(uid: string): Promise<FSSetlist[]> {
 }
 
 /** Les setlists d'une édition de fête (`fete.programme`), brouillons écartés, refiltrées côté client
- *  (la requête n'est pas crue sur parole). Sans l'interrupteur du back-office : rien (CF24). */
-export async function getSetlistsDeFete(programme: string): Promise<FSSetlist[]> {
+ *  (la requête n'est pas crue sur parole). Sans l'interrupteur du back-office : rien (CF24).
+ *  `strict` : une lecture refusée lève au lieu de rendre une liste vide. */
+export async function getSetlistsDeFete(programme: string, strict = false): Promise<FSSetlist[]> {
   if (!BACK_OFFICE) return [];
   const docs = await lireRequete("", {
     from: [{ collectionId: "setlists" }],
@@ -376,6 +377,7 @@ export async function getSetlistsDeFete(programme: string): Promise<FSSetlist[]>
       fieldFilter: { field: { fieldPath: "fete.programme" }, op: "EQUAL", value: { stringValue: programme } },
     },
   });
+  if (!docs && strict) throw new Error("Setlists de la fête illisibles");
   return (docs ?? [])
     .map(fromFsDoc)
     .filter((s) => !s.isDraft && s.fete?.programme === programme && horsCorbeille(s));

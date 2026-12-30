@@ -6,7 +6,7 @@
 // confirmation du site (Pâques · Noël, P7 : plus de fenêtre du navigateur dans la scène).
 
 import { langueCourte } from "@/lib/utils/formatDate";
-import { useState, type FormEvent } from "react"
+import { useRef, useState, type FormEvent } from "react"
 import { useTranslation } from "react-i18next"
 import { DndContext, closestCenter, type DragEndEvent } from "@dnd-kit/core"
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
@@ -74,10 +74,13 @@ export function QuiChecklist({ value, onChange }: { value: string[]; onChange: (
   )
 }
 
-function PassageForm({ title, initial, onSubmit, onCancel }: {
+function PassageForm({ title, initial, occupe, onSubmit, onCancel }: {
   title: string
   initial: Passage
-  onSubmit: (p: Passage) => Promise<void>
+  /** Un autre enregistrement de l'ordre est en cours. */
+  occupe: boolean
+  /** Une chaîne : le message à montrer, la saisie reste. */
+  onSubmit: (p: Passage) => Promise<string | void>
   onCancel: () => void
 }) {
   const { t } = useTranslation()
@@ -89,7 +92,7 @@ function PassageForm({ title, initial, onSubmit, onCancel }: {
     e.preventDefault()
     if (v.qui.length === 0) { setError(t("planning.programme.needQui")); return }
     setBusy(true); setError("")
-    try { await onSubmit({ ...v, titre: v.titre.trim() }) } catch { setError(t("planning.programme.error")) } finally { setBusy(false) }
+    try { setError((await onSubmit({ ...v, titre: v.titre.trim() })) || "") } catch { setError(t("planning.programme.error")) } finally { setBusy(false) }
   }
 
   return (
@@ -108,19 +111,19 @@ function PassageForm({ title, initial, onSubmit, onCancel }: {
       </div>
       <QuiChecklist value={v.qui} onChange={(qui) => setV({ ...v, qui })} />
       <div className="flex gap-2">
-        <Button type="submit" disabled={busy} style={{ background: COLOR }}>{t("planning.programme.save")}</Button>
+        <Button type="submit" disabled={busy || occupe} style={{ background: COLOR }}>{t("planning.programme.save")}</Button>
         <Button type="button" variant="ghost" onClick={onCancel}>{t("planning.programme.cancel")}</Button>
       </div>
     </form>
   )
 }
 
-function Row({ id, index, passage, canEdit, detail, mien, onEdit, onRemove }: {
-  id: string; index: number; passage: Passage; canEdit: boolean; detail?: DetailFete; mien: boolean; onEdit: () => void; onRemove: () => void
+function Row({ id, index, passage, canEdit, occupe, detail, mien, onEdit, onRemove }: {
+  id: string; index: number; passage: Passage; canEdit: boolean; occupe: boolean; detail?: DetailFete; mien: boolean; onEdit: () => void; onRemove: () => void
 }) {
   const { t, i18n } = useTranslation()
   const langue = langueCourte(i18n.language)
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !canEdit })
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !canEdit || occupe })
   return (
     <li ref={setNodeRef} data-mien={mien ? "oui" : undefined}
       className={`px-4 py-3 grid grid-cols-[2rem_1fr_auto] gap-x-3 gap-y-2 ${canEdit ? "items-center" : "items-start"} bg-card ${isDragging ? "shadow-lg relative z-10" : ""} ${mien ? "border-l-4 shadow-md relative z-[1]" : ""}`}
@@ -139,10 +142,10 @@ function Row({ id, index, passage, canEdit, detail, mien, onEdit, onRemove }: {
       {detail && !canEdit && <div className="hidden md:block print:hidden"><PassageBoutons passage={passage} d={detail} /></div>}
       {canEdit && (
         <div className="flex items-center gap-1">
-          <Button size="sm" variant="ghost" onClick={onEdit}>{t("planning.programme.edit")}</Button>
-          <Button size="sm" variant="ghost" className="text-destructive" onClick={onRemove}>{t("planning.programme.remove")}</Button>
-          <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={t("planning.programme.move")}
-            className="p-2 rounded-md text-muted-foreground hover:text-foreground cursor-grab touch-none">
+          <Button size="sm" variant="ghost" disabled={occupe} onClick={onEdit}>{t("planning.programme.edit")}</Button>
+          <Button size="sm" variant="ghost" className="text-destructive" disabled={occupe} onClick={onRemove}>{t("planning.programme.remove")}</Button>
+          <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} disabled={occupe} aria-label={t("planning.programme.move")}
+            className="p-2 rounded-md text-muted-foreground hover:text-foreground cursor-grab touch-none disabled:opacity-45">
             <GripVertical className="h-4 w-4" />
           </button>
         </div>
@@ -150,6 +153,9 @@ function Row({ id, index, passage, canEdit, detail, mien, onEdit, onRemove }: {
     </li>
   )
 }
+
+/** Le même passage après une relecture : par son identifiant, à défaut (passages d'avant CF1) par son contenu. */
+const memePassage = (a: Passage, b: Passage) => (a.id || b.id ? a.id === b.id : JSON.stringify(a) === JSON.stringify(b))
 
 export function OrdrePassage({ passages, canEdit, onSave, detail, seulementMiens }: {
   passages: Passage[]
@@ -164,19 +170,39 @@ export function OrdrePassage({ passages, canEdit, onSave, detail, seulementMiens
   const { t } = useTranslation()
   const sensors = useDefaultSensors()
   const confirmer = useConfirmer()
-  const [editing, setEditing] = useState<number | "new" | null>(null)
+  // Le passage qu'on modifie, pas sa place : la liste peut changer pendant la saisie. `cle` : un formulaire neuf par ouverture.
+  const [editing, setEditing] = useState<{ passage: Passage | null; cle: number } | null>(null)
+  const ouvrir = (passage: Passage | null) => setEditing((e) => ({ passage, cle: (e?.cle ?? 0) + 1 }))
+  // Un seul enregistrement à la fois : un second partirait de l'ordre d'avant le premier.
+  const [occupe, setOccupe] = useState(false)
+  const enCours = useRef(false)
   const ids = passages.map((_, i) => `passage-${i}`)
 
   function handleDragEnd(e: DragEndEvent) {
     const { active, over } = e
     if (!over || active.id === over.id) return
-    onSave(arrayMove(passages, ids.indexOf(String(active.id)), ids.indexOf(String(over.id))))
+    void enregistrer(arrayMove(passages, ids.indexOf(String(active.id)), ids.indexOf(String(over.id))))
   }
 
-  async function submit(p: Passage) {
+  async function enregistrer(next: Passage[]): Promise<boolean> {
+    if (enCours.current) return false
+    enCours.current = true
+    setOccupe(true)
+    try {
+      return (await onSave(next)) !== false
+    } finally {
+      enCours.current = false
+      setOccupe(false)
+    }
+  }
+
+  async function submit(p: Passage): Promise<string | void> {
+    if (!editing) return
+    const { passage } = editing
+    if (passage && !passages.some((x) => memePassage(x, passage))) return t("planning.fete.passageRetire")
     // Un passage reçoit son identifiant à sa création (CF1) ; modifier garde l'identifiant et les médias.
-    const next = editing === "new" ? [...passages, { ...p, id: p.id ?? nouvelIdPassage() }] : passages.map((x, i) => (i === editing ? p : x))
-    if ((await onSave(next)) === false) return
+    const next = !passage ? [...passages, { ...p, id: p.id ?? nouvelIdPassage() }] : passages.map((x) => (memePassage(x, passage) ? p : x))
+    if (!(await enregistrer(next))) return
     setEditing(null)
   }
 
@@ -188,22 +214,22 @@ export function OrdrePassage({ passages, canEdit, onSave, detail, seulementMiens
       destructif: true,
     })
     if (!oui) return
-    await onSave(passages.filter((_, j) => j !== i))
+    if (await enregistrer(passages.filter((_, j) => j !== i))) setEditing((e) => (e?.passage && memePassage(e.passage, passages[i]) ? null : e))
   }
-
-  const initial: Passage = editing !== null && editing !== "new" ? passages[editing] : { quoi: "Chant", qui: [], titre: "" }
 
   return (
     <div className="space-y-4">
-      {canEdit && !editing && editing !== 0 && (
+      {canEdit && !editing && (
         <div className="flex justify-end">
-          <Button size="sm" style={{ background: COLOR }} onClick={() => setEditing("new")}>{t("planning.programme.addPassage")}</Button>
+          <Button size="sm" style={{ background: COLOR }} disabled={occupe} onClick={() => ouvrir(null)}>{t("planning.programme.addPassage")}</Button>
         </div>
       )}
-      {editing !== null && (
+      {editing && (
         <PassageForm
-          title={editing === "new" ? t("planning.programme.newPassage") : t("planning.programme.editPassage")}
-          initial={initial}
+          key={editing.cle}
+          title={!editing.passage ? t("planning.programme.newPassage") : t("planning.programme.editPassage")}
+          initial={editing.passage ?? { quoi: "Chant", qui: [], titre: "" }}
+          occupe={occupe}
           onSubmit={submit}
           onCancel={() => setEditing(null)}
         />
@@ -218,8 +244,8 @@ export function OrdrePassage({ passages, canEdit, onSave, detail, seulementMiens
                 const mien = !!detail?.droits?.find((d) => d.id === p.id)?.mien
                 if (seulementMiens && !mien) return null
                 return (
-                  <Row key={ids[i]} id={ids[i]} index={i} passage={p} canEdit={canEdit} detail={detail} mien={mien}
-                    onEdit={() => setEditing(i)} onRemove={() => remove(i)} />
+                  <Row key={ids[i]} id={ids[i]} index={i} passage={p} canEdit={canEdit} occupe={occupe} detail={detail} mien={mien}
+                    onEdit={() => ouvrir(p)} onRemove={() => remove(i)} />
                 )
               })}
             </ol>

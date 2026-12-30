@@ -22,7 +22,7 @@ import { heureCourte, jourCourt, semaineCourte } from "@/app/evenements/scene/li
 
 export function ResumeSaison({ programme, onSave, jourJCalcule, autre, onErreur }: {
   programme: Programme
-  onSave: (patch: SaisonPatch) => Promise<void>
+  onSave: (patch: SaisonPatch) => Promise<boolean>
   jourJCalcule?: { date: string; fete: string }
   autre?: AutreFete
   onErreur?: (erreur: boolean) => void
