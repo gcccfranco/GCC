@@ -77,7 +77,7 @@ par l'import PowerPoint (`font-size: 100px` seul, sans police), qui faussent les
 
 | # | Décision |
 | --- | --- |
-| FS1 | Entrée **« Exporter pour FreeShow »** du menu **« ⋯ »** de la page d'une setlist (déplacée depuis un bouton en tête de page, dimanche-16, 03/11/2026 : choix produit validé, la régie doit savoir que c'est dans « ⋯ »), **pour la régie seulement** : même drapeau `regie` que le lien de présentation (`SetlistDetailClient.tsx`, `peutChangerPresentation`) — setlist de fête : TEAM RÉGIE (`estRegieDeFete`) ; back-office ouvert : `lieuxRegie` ∋ catégorie ; coupé : rôle `regie` dans la catégorie. Les **admins** le voient aussi (Timothée, 01/11/2026, après la mise en ligne) ; « peut modifier » seul ne suffit pas. Setlist privée : pas de bouton. Hors ligne : l'entrée reste (rien n'est écrit). |
+| FS1 | Entrée **« Exporter pour FreeShow »** du menu **« ⋯ »** de la page d'une setlist (déplacée depuis un bouton en tête de page, dimanche-16, 03/11/2026 : choix produit validé, la régie doit savoir que c'est dans « ⋯ »), **pour la régie seulement**. Depuis le 30/12/2026, **toute l'équipe Régie** (`dansEquipes` ∋ `regie`), quel que soit le lieu coché, sur toute setlist non privée qu'elle peut déjà ouvrir : lieux, groupes, EDD, fêtes (Timothée : « Oui » à « Je montre le bouton d'export à toute la Régie, sur toute setlist non privée qu'elle peut ouvrir ? »). Back-office coupé : rôle `regie` du profil dans la catégorie. Le lien de présentation garde sa règle (`estRegieDeLaSetlist` : la Régie de ce lieu). Être inscrit au planning du jour sans être de l'équipe Régie ne suffit pas. Les **admins** le voient aussi (Timothée, 01/11/2026, après la mise en ligne) ; « peut modifier » seul ne suffit pas. Setlist privée : pas de bouton. Hors ligne : l'entrée reste (rien n'est écrit). |
 | FS2 | **Toute la setlist d'un coup**, un fichier `.project` en JSON (pas de zip : aucune image), nommé `JJMMAA.project` d'après la date de la setlist (comme ceux de la régie) ; nom du projet `JJ/MM/AA`. Interfranco et Intergroupe : le nom devant la date (décision déléguée, 30/12 : 2 projets sur 2). Type du fichier `application/octet-stream` : avec `application/json`, Safari sur iPad le nommait `030127.project.json` (audit, n° 417). Fabriqué **dans le navigateur** avec les chants déjà chargés : pas de route API, rien dans `firestore.rules`. |
 | FS3 | Un **show par chant** dans l'ordre de la setlist (transitions exclues ; une fusion = un show, sections dans l'ordre de la fusion), `category: "presentation"`, catégorie « Chants » déclarée dans `categories`. Sections et ordre : `playedSections` (reprises comprises), la **version de la présidence** — même texte que « Copier les paroles ». |
 | FS4 | Chaque show : diapo de **titre** (`group: "."`) ; un **groupe par section** (diapo de tête + filles), une reprise réutilise le même groupe ; diapo **vide de fin** `Rien`, sans image (la régie pose la sienne). Sections sans paroles (intro, instrumental) : aucune diapo. |
@@ -87,21 +87,21 @@ par l'import PowerPoint (`font-size: 100px` seul, sans police), qui faussent les
 | FS8 | **Découpe en chinois** (refaite le 30/12) : une diapo par demi-phrase, coupée à `，` `、` `；` `：` `。` `！` `？` (ponctuation retirée), caractères puis pinyin. Après `，` ou `、`, les demi-phrases partagent la diapo tant que celles d'avant ont 4 caractères au plus et le tout 11 au plus : une espace entre les caractères, deux dans le pinyin. Une phrase de plus de 12 caractères sans ponctuation (elle dépasse l'écran à 150 px) se coupe entre deux mots, près du milieu, jamais après 在, 使, 给… ni avant 了, 的, 中… ; une lettre latine compte pour un demi-caractère. Pinyin syllabe par syllabe, comme nos `.cho`. Pas de traduction. |
 | FS9 | La régie retouche ce qu'elle veut dans FreeShow : l'export donne un point de départ, pas un résultat figé. Aucune annonce, bienvenue ni image n'est générée. |
 
-### Qui voit la setlist, qui voit le bouton (relevé le 30/12/2026, back-office ouvert)
+### Qui voit la setlist, qui voit le bouton (30/12/2026, back-office ouvert)
 
 `canSeeSetlist` et `peutExporterFreeShow` (`src/lib/access.ts`), exécutés pour chaque catégorie, setlist non privée. Un
 membre de l'équipe Régie s'appelle ici « la régie » ; « son lieu » est un lieu coché pour lui à la Régie (`lieuxRegie`).
 
-| Setlist | La régie la voit si… | La régie voit le bouton si… |
-| --- | --- | --- |
-| Culte Francophone, Intergroupe, Interfranco, Campus | c'est son lieu ; ou il sert à Louange dans ce lieu ; ou son nom est au planning ce jour-là | c'est son lieu |
-| Groupe Paix, Fidélité, Bonté | c'est son groupe ; ou son nom est au planning ce jour-là | jamais |
-| 中班, 大班, 高班 | il est aussi de l'équipe EDD ; ou son nom est au planning ce jour-là | jamais |
-| Noël, Pâques | toujours (tout compte connecté) | toujours |
+| Setlist | La régie la voit si… | Bouton, avant le 30/12 | Bouton, depuis |
+| --- | --- | --- | --- |
+| Culte Francophone, Intergroupe, Interfranco, Campus | c'est son lieu ; ou il sert à Louange dans ce lieu ; ou son nom est au planning ce jour-là | c'est son lieu | dès qu'elle la voit |
+| Groupe Paix, Fidélité, Bonté | c'est son groupe ; ou son nom est au planning ce jour-là | jamais | dès qu'elle la voit |
+| 中班, 大班, 高班 | il est aussi de l'équipe EDD ; ou son nom est au planning ce jour-là | jamais | dès qu'elle la voit |
+| Noël, Pâques | toujours (tout compte connecté) | toujours | toujours |
 
 - Créateur, équipe de la setlist et gestionnaire du planning la voient aussi ; cela ne donne pas le bouton.
 - Admins : tout, bouton compris. Setlist privée : aucun bouton. Back-office coupé : rôle `regie` du profil dans la catégorie.
-- **Voir sans bouton** : la régie sans ce lieu coché, mais inscrite au planning du jour ou membre du groupe ou de l'EDD. C'est
+- **Voir sans bouton**, avant : la régie sans ce lieu coché, mais inscrite au planning du jour ou membre du groupe ou de l'EDD. C'est
   l'explication la plus probable de « on ne pouvait pas le faire partout ».
 - **Entrée grisée** : avant le 30/12, un chant retiré du recueil la laissait grisée pour toujours, et la raison était dans un
   `title`, invisible au toucher. La raison s'écrit maintenant dans l'entrée ; un chant disparu n'empêche plus l'export (son
@@ -178,5 +178,3 @@ surtout de paroles différentes et de choix que la régie fait à l'oreille.
    sur le poste de la régie.
 5. **Réimporter la même setlist** : FreeShow ajoute « 2 » au nom des chants déjà présents. Leur garder le même identifiant
    remplacerait l'ancienne version, retouches comprises. Recommandation : laisser ainsi.
-6. **Bouton pour toute la Régie**, sur toute setlist non privée qu'elle peut déjà ouvrir, quel que soit le lieu coché (tableau
-   ci-dessus). Recommandation : oui ; le bouton n'écrit rien. Le lien de présentation garderait sa règle.

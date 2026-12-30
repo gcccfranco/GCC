@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { parseChordPro } from "../src/lib/chordpro/parser";
+import { canSetPresentationLink, estRegieDeLaSetlist, peutExporterFreeShow } from "../src/lib/access";
 import type { SongContent } from "../src/lib/api/songs";
+import type { FSSetlist } from "../src/types/setList";
+import type { UserProfile } from "../src/types/user";
 import type { ChordProSection } from "../src/types/chordPro";
 import {
   decouperChinois,
@@ -232,4 +235,19 @@ test("projet complet : chant FR, chant ZH, transition exclue", () => {
     const ecrire = (id: string) => `[${show.slides[id].group}] ` + show.slides[id].items.map((i) => i.lines.map((l) => l.text[0].value).join(" / ")).join("");
     console.log(show.name + "\n" + ids.flatMap((id) => [id, ...(show.slides[id].children ?? [])]).map(ecrire).join("\n"));
   }
+});
+
+test("bouton d'export : toute la Régie, sans lieu coché ; lien de présentation inchangé", () => {
+  const u = { uid: "uid-regie", email: "regie@example.com" } as Parameters<typeof canSetPresentationLink>[0];
+  const profil = (dansEquipes: string[]) => ({ uid: "uid-regie", serviceRoles: {}, dansEquipes, lieuxRegie: [] }) as unknown as UserProfile;
+  const setlist = (category: string, isPrivate = false) => ({ id: "s", ownerId: "autre", category, isPrivate, items: [] }) as unknown as FSSetlist;
+  for (const categorie of ["Culte Francophone", "Groupe Paix", "中班"]) {
+    const s = setlist(categorie);
+    expect(peutExporterFreeShow(u, profil(["regie"]), s, true), categorie).toBe(true);
+    expect(peutExporterFreeShow(u, profil(["louange"]), s, true), categorie).toBe(false);
+    expect(peutExporterFreeShow(u, profil(["regie"]), setlist(categorie, true), true), `${categorie}, privée`).toBe(false);
+    expect(canSetPresentationLink(u, profil(["regie"]), s, estRegieDeLaSetlist(profil(["regie"]), s, true), true), categorie).toBe(false);
+  }
+  // Back-office coupé : le rôle `regie` du profil, seul.
+  expect(peutExporterFreeShow(u, profil(["regie"]), setlist("Groupe Paix"), false)).toBe(false);
 });

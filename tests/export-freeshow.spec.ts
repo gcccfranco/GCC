@@ -136,6 +136,13 @@ test("pas de bouton pour un musicien ; l'admin sans rôle régie le voit", async
   await expect(await menu(page)).toBeVisible();
 });
 
+test("un membre de la Régie sans lieu coché exporte la setlist de son groupe, sans toucher au lien", async ({ page }) => {
+  await ouvrir(page, { uid: "uid-regie-groupe", email: "regie.groupe@example.com", dansEquipes: ["regie"], groupe: "paix", serviceRoles: {} },
+    setlist({ category: "Groupe Paix" }));
+  await expect(await menu(page)).toBeEnabled();
+  await expect(page.getByRole("menuitem", { name: /lien de la présentation/ })).toHaveCount(0);
+});
+
 test("pas de bouton sur une setlist privée, même pour la régie", async ({ page }) => {
   await ouvrir(page, { ...REGIE, uid: "uid-owner" }, setlist({ isPrivate: true }));
   await expect(page.getByRole("heading", { name: "Culte du 1er novembre" })).toBeVisible();

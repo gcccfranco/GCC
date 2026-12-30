@@ -887,8 +887,8 @@ export function estRegieDeLaSetlist(
   return !!profile?.serviceRoles?.[setlist.category]?.includes("regie");
 }
 
-/** Entrée « Exporter pour FreeShow » du menu ⋯ (docs/spec-export-freeshow.md, FS1) : la régie de la setlist et les admins
- *  (Timothée, 01/11/2026), pas `canEditSetlist` ; setlist non privée. Affichage seulement : l'export se fabrique
+/** Entrée « Exporter pour FreeShow » du menu ⋯ (docs/spec-export-freeshow.md, FS1) : toute l'équipe Régie, quel que soit le lieu
+ *  coché, et les admins, pas `canEditSetlist` ; setlist non privée. Le lien de présentation garde `estRegieDeLaSetlist`. Affichage seulement : l'export se fabrique
  *  dans le navigateur et n'écrit rien, donc aucune règle Firestore. */
 export function peutExporterFreeShow(
   user: { email?: string | null } | null,
@@ -896,7 +896,8 @@ export function peutExporterFreeShow(
   setlist: FSSetlist,
   backOffice: boolean = BACK_OFFICE
 ): boolean {
-  return !setlist.isPrivate && (isAdminUser(user) || estRegieDeLaSetlist(profile, setlist, backOffice));
+  if (setlist.isPrivate) return false;
+  return isAdminUser(user) || estRegieDeLaSetlist(profile, setlist, backOffice) || (backOffice && !!profile?.dansEquipes?.includes("regie"));
 }
 
 // ─── Back-Office (lot U6, docs/spec-back-office.md) ──────────────────────────
