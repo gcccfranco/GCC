@@ -166,8 +166,10 @@ const PANNE_MS = 10000;
 async function lienDansLApp(event, url) {
   const reseau = fetch(event.request);
   reseau.catch(() => {});
-  const client = event.clientId ? await self.clients.get(event.clientId).catch(() => undefined) : undefined;
-  const surPlace = client && new URL(client.url).pathname === url.pathname;
+  // L'adresse de la page : `referrer` suit les liens de l'app ; `client.url` peut rester, sur l'iPhone, celle du lancement.
+  let ici = event.request.referrer;
+  if (!/^https?:/.test(ici || "")) ici = event.clientId ? (await self.clients.get(event.clientId).catch(() => undefined))?.url : undefined;
+  const surPlace = ici && new URL(ici).pathname === url.pathname;
   if (surPlace || !(await copieDeLaPage(url))) return reseau;
   const echec = () => {
     enPanne.set(url.pathname, Date.now());

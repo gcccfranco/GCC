@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
 
   if (equipeChoisie.length > EQUIPE_MAX) {
     if (auto) return NextResponse.json({ ok: true, skipped: "team-too-large" });
-    return NextResponse.json({ error: `L'équipe d'une setlist compte ${EQUIPE_MAX} personnes au plus.`, code: "equipeTropGrande" }, { status: 400 });
+    return NextResponse.json({ error: `L'équipe d'une setlist compte ${EQUIPE_MAX} personnes au plus.`, code: "equipeTropGrande", max: EQUIPE_MAX }, { status: 400 });
   }
 
   // Un service passé n'a plus personne à prévenir.
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
     // En auto, une setlist pas encore prête n'est pas une erreur : on l'ignore.
     if (auto) return NextResponse.json({ ok: true, skipped: "below-min" });
     return NextResponse.json(
-      { error: `La setlist doit contenir au moins ${MIN_SONGS} chants`, code: "tropPeuDeChants" },
+      { error: `La setlist doit contenir au moins ${MIN_SONGS} chants`, code: "tropPeuDeChants", min: MIN_SONGS },
       { status: 400 }
     );
   }

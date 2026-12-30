@@ -31,7 +31,7 @@ export function rendreFocus(el: Element | null) {
   if (!(el instanceof HTMLElement) || !el.isConnected || el === document.body) return
   const autre = document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')
   if (autre && !el.closest('[role="dialog"], [role="alertdialog"]')) return
-  el.focus()
+  el.focus({ preventScroll: true })
 }
 
 const DialogContent = React.forwardRef<

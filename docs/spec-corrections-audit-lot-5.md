@@ -83,6 +83,7 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
 - 55 : Outils › « Copier mes setlists pour le hors-ligne », puis mode avion.
 - 189, 362 : télécharger un PDF chinois depuis l'app installée (feuille de partage d'iOS), puis en mode avion.
 - 267 : ouvrir le fichier `.ics` d'une veillée qui finit après minuit.
+- 54, encore : app lancée sur l'Accueil, une setlist ouverte, réseau muet, toucher « Accueil » : la page vient en 3 s.
 - 12, 13, 99, 101 : VoiceOver sur une feuille, « Ordre de mes sections », la visite, les panneaux de GCC Louange ; le
   clavier de l'iPhone ne s'ouvre pas tout seul.
 - 172, 423 : une fenêtre et une feuille ouvertes sur l'iPad : le voile couvre aussi la bande de l'heure.
@@ -104,3 +105,7 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
   `harmonie-porte2`, `navigation-2-calendrier`.
 - **30/12/2026, apparence (109 à 113, 171 à 176, 179, 423)** : fait. `audit-lot-5-apparence` (nouvelle) ; captures avant et
   après de dix écrans, téléphone et tablette, Navigation 2.0.
+- **30/12/2026, relecture** : aucun bloquant, dix constats, tous traités : signes (↑ ♭ ①…) gardés dans les PDF chinois,
+  page courante lue dans le `referrer` par le service worker, focus rendu sans faire défiler, fin égale au début, « Inscrit »
+  vidé quand le compte change, nombres des refus donnés par le serveur, quatre tests renforcés. n° 193 vérifié sur un
+  build : les 385 chants identiques, noms chinois et adresse inconnue compris.

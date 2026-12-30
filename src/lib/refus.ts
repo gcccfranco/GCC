@@ -10,8 +10,8 @@ const enChinois = () => typeof document !== "undefined" && document.documentElem
 
 /** Le refus d'une route `/api/*` : son `code` (`refus.<code>`), sinon ses mots en français, sinon ce que dit le statut, sinon
  *  `repli` (déjà traduit). */
-export function messageDuRefus(t: TFunction, status: number, data: { error?: unknown; code?: unknown }, repli: string): string {
-  const parCode = typeof data.code === "string" ? t(`refus.${data.code}`, { defaultValue: "" }) : "";
+export function messageDuRefus(t: TFunction, status: number, data: { error?: unknown; code?: unknown; min?: unknown; max?: unknown }, repli: string): string {
+  const parCode = typeof data.code === "string" ? t(`refus.${data.code}`, { defaultValue: "", min: data.min, max: data.max }) : "";
   if (parCode) return parCode;
   if (!enChinois() && typeof data.error === "string" && data.error) return data.error;
   return status === 401 || status === 403 ? t("refus.droits") : repli;

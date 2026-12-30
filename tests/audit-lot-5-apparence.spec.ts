@@ -57,7 +57,8 @@ test("174 : tirer pour actualiser répond dès les premiers pixels, et l'anneau 
   await expect(page.locator("[data-tirer]")).toHaveCount(0);
 });
 
-test("175 : la barre du haut revient après 10 px vers le haut, pas au premier pixel", async ({ page }) => {
+test("175 : la barre du haut revient après 10 px vers le haut, pas au premier pixel (téléphone et tablette)", async ({ page }, info) => {
+  test.skip(!["telephone", "tablette"].includes(info.project.name), "pas de barre du haut sur la liste en grand");
   await sansReseau(page);
   await page.goto("/songs");
   await expect(page.locator('main a[href^="/songs/"]').first()).toBeVisible();
@@ -65,7 +66,7 @@ test("175 : la barre du haut revient après 10 px vers le haut, pas au premier p
   const cachee = async () => { const b = (await barre.boundingBox())!; return b.y + b.height <= 1; };
   const aller = async (y: number) => { await page.evaluate((v) => window.scrollTo(0, v), y); await page.waitForTimeout(500); };
   await aller(300); await aller(900);
-  test.skip(!(await cachee()), "la barre reste en place sur cette disposition");
+  expect(await cachee(), "descendre la range").toBe(true);
   await aller(896);
   expect(await cachee(), "4 px : le doigt a tremblé").toBe(true);
   await aller(885);
@@ -90,7 +91,10 @@ test("176 : revenir à la liste des setlists retrouve l'endroit quitté (télép
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("setlistsScrollPos"))).toBe("700");
   const milieu = await page.evaluate(() => [...document.querySelectorAll('main a[href^="/setlists/s"]')].find((a) => a.getBoundingClientRect().top > 200)!.getAttribute("href")!);
   const avant = (await haut(milieu))!;
-  await page.reload();
+  await page.locator(`main a[href="${milieu}"]`).click();
+  await expect(page).toHaveURL(new RegExp(`${milieu}/?$`));
+  await page.getByRole("link", { name: "Setlists", exact: true }).and(page.locator("main a, header a")).first().click();
+  await expect(page).toHaveURL(/\/setlists\/?(\?.*)?$/);
   await expect.poll(async () => Math.abs(((await haut(milieu)) ?? 9999) - avant)).toBeLessThan(12);
 });
 

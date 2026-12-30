@@ -66,7 +66,9 @@ def main() -> None:
     # PDF (audit du 30/12/2026, n° 189) : 22 Mo de polices entières pour un chant. La liste des caractères chinois portés
     # par LES DEUX polices part dans le code : un autre caractère fait revenir à la police entière.
     communs = set.intersection(*({chr(c) for c in TTFont(FONTS / f).getBestCmap()} for f in ("SourceHanSansCN-Light.ttf", "KaiTi.ttf")))
-    pdf = corps | latin() | LATIN_PDF
+    # Un texte libre qui contient du chinois s'écrit tout entier dans Source Han Sans : ses signes (↑ ♭ ① ●…) y sont tous.
+    signes = {chr(c) for f in ("SourceHanSansCN-Light.ttf", "KaiTi.ttf") for c in TTFont(FONTS / f).getBestCmap() if 0x20 <= c < 0x2E80}
+    pdf = corps | latin() | LATIN_PDF | signes
     pour_le_pdf(FONTS / "SourceHanSansCN-Light.ttf", FONTS / "SourceHanSansCN-Light-pdf.ttf", pdf)
     pour_le_pdf(FONTS / "KaiTi.ttf", FONTS / "KaiTi-pdf.ttf", pdf)
     chinois = "".join(sorted(c for c in pdf & communs if ord(c) >= 0x2E80))

@@ -40,6 +40,8 @@ test.describe("le fichier et le lien, sans navigateur", () => {
     const veillee = { ...KERMESSE, date: "2026-12-31", heure: "20:00", heureFin: "01:00" };
     expect(icsEvenement(veillee, STAMP)).toContain("DTEND;TZID=Europe/Paris:20270101T010000");
     expect(new URL(lienGoogle(veillee)).searchParams.get("dates")).toBe("20261231T200000/20270101T010000");
+    // Fin égale au début : pas vingt-quatre heures.
+    expect(new URL(lienGoogle({ ...veillee, heureFin: "20:00" })).searchParams.get("dates")).toBe("20261231T200000/20261231T200000");
     // Une date de fin écrite n'est pas repoussée.
     expect(icsEvenement({ ...veillee, dateFin: "2027-01-01" }, STAMP)).toContain("DTEND;TZID=Europe/Paris:20270101T010000");
   });

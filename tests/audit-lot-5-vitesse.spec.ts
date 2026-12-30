@@ -48,6 +48,17 @@ test("90 : un musicien de l'organigramme ne lit pas le planning pour le savoir",
   expect(lus).toEqual([]);
 });
 
+test("90 : à la porte de GCC Louange, un « pas musicien » gardé se revérifie : tout juste inscrit au piano, on entre", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-10T10:00:00"));
+  await page.route(/docs\.google\.com\/spreadsheets/, (route) => {
+    const franco = new URL(route.request().url()).searchParams.get("sheet") === "Franco_Louange";
+    return route.fulfill({ status: 200, contentType: "text/csv", body: franco ? `"DATE"\n"15/11","Quelqu'un","","","${CHORISTE.planningName}","",""` : "" });
+  });
+  await page.addInitScript(([cle, nom]) => localStorage.setItem(cle, JSON.stringify({ nom, roles: ["Choriste"], le: Date.now() })), [`gcc-roles-planning:${CHORISTE.uid}`, CHORISTE.planningName!]);
+  await signInAs(page, CHORISTE, {}, "/musiciens");
+  await expect(page.locator('[data-panneau-musiciens="panneau-setlists"]').getByRole("heading", { name: "À venir" })).toBeVisible({ timeout: 20_000 });
+});
+
 const evenement = (titre: string, date: string) => ({
   titre, type: "loisir", pour: "eglise", date, heure: "12:30", heureFin: "", dateFin: "", lieu: "", description: "", liens: [], images: [], placesMax: null,
   inscriptions: "ouvertes", inscriptionDebut: "", inscriptionFin: "", sansCompte: false, lienExterne: "", contact: "", organisateurUid: "uid-x", organisateurNom: "X.",

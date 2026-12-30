@@ -176,7 +176,7 @@ function monterSw(reseau: (url: string) => Rep | null | Promise<Rep | null>, pag
       const attentes: Promise<unknown>[] = [];
       gestionnaires.fetch({
         clientId: "c1",
-        request: { method: "GET", url: ORIGINE + chemin, mode, headers: new Headers(enTetes) },
+        request: { method: "GET", url: ORIGINE + chemin, mode, referrer: enTetes.Referer ?? "", headers: new Headers(enTetes) },
         respondWith: (p: Promise<Rep>) => { reponse = p; },
         waitUntil: (p: Promise<unknown>) => { attentes.push(p); },
       });
@@ -189,7 +189,7 @@ function monterSw(reseau: (url: string) => Rep | null | Promise<Rep | null>, pag
       let reponse: Promise<Rep> | undefined;
       gestionnaires.fetch({
         clientId: "c1", waitUntil: () => {}, respondWith: (p: Promise<Rep>) => { reponse = p; },
-        request: { method: "GET", url: ORIGINE + chemin, mode, headers: new Headers(enTetes) },
+        request: { method: "GET", url: ORIGINE + chemin, mode, referrer: enTetes.Referer ?? "", headers: new Headers(enTetes) },
       });
       return reponse;
     },
@@ -375,6 +375,9 @@ test("sw.js, lien touché dans l'app : réseau muet et copie sur l'appareil, il 
   const ici = monterSw(muet, "/setlists/s1/");
   await ici.cache.put("/setlists/s1/", rep("copie", "text/html"));
   expect(await attend(ici, "/setlists/s1/?chant=2&_rsc=a", RSC)).toBe("attend");
+  // iPhone : le client garde l'adresse du lancement ; la page courante est celle du `referrer`.
+  expect(await attend(ici, "/setlists/s1/?_rsc=a", { ...RSC, Referer: `${ORIGINE}/songs/` })).toBe("répond");
+  expect(await attend(sw, "/setlists/s1/?_rsc=a", { ...RSC, Referer: `${ORIGINE}/setlists/s1/` })).toBe("attend");
 });
 
 test("sw.js, lien touché dans l'app : le réseau qui répond passe tel quel (n° 54)", async () => {

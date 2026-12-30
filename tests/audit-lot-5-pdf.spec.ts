@@ -1,3 +1,6 @@
+// @ts-expect-error -- fontkit (celui de react-pdf) n'a pas de types
+import { openSync } from "fontkit";
+import { NUANCES } from "../src/lib/setlist/nuances";
 import { existsSync, readFileSync } from "node:fs";
 import { Font } from "@react-pdf/renderer";
 import { expect, test, type Page } from "@playwright/test";
@@ -92,6 +95,7 @@ test("265 · 143 : sur un scan 简谱, modulation, note et transition s'écriven
     setlist: setlist([item({
       songSlug: "一生爱你", position: 1, keyOverride: "F", structureOverride: [sections[0].id],
       sectionNotes: { [sections[0].id]: "Piano seul" }, sectionTransitions: { [sections[0].id]: "Montée" },
+      sectionKeys: { [sections[0].id]: "G" }, sectionNuances: { [sections[0].id]: { tags: [NUANCES[0].id], note: "" } },
     })]),
     contents, showChords: true, language,
     jianpuSheets: { "一生爱你": { pages: [{ file: "x.png", w: 1000, h: 1400 }] } }, jianpuImages: { "x.png": "data:image/png;base64,AA==" }, jianpuPref: "always",
@@ -99,9 +103,12 @@ test("265 · 143 : sur un scan 简谱, modulation, note et transition s'écriven
   const fr = texteDe(doc("fr"));
   expect(fr).toContain("Piano seul");
   expect(fr).toContain("→ Montée");
+  expect(fr).toContain("on monte en G");
+  expect(fr).toContain(NUANCES[0].label);
   expect(fr).toContain("Jouer en F");
   const zh = doc("zh-CN");
   expect(texteDe(zh)).toContain("以 F 调演奏");
+  expect(texteDe(zh)).toContain("升到 G");
   expect(texteDe(zh)).not.toContain("Jouer en");
   expect(malEcrits(zh)).toEqual([]);
 });
@@ -115,6 +122,9 @@ test("189 : les polices réduites portent tous les chants et pèsent moins de 2 
   expect(src()).toBe("/fonts/KaiTi-pdf.ttf");
   const poids = ["KaiTi-pdf", "SourceHanSansCN-Light-pdf"].reduce((n, f) => n + readFileSync(`public/fonts/${f}.ttf`).length, 0);
   expect(poids).toBeLessThan(2_000_000);
+  // Un texte chinois porte aussi des signes : « ①副歌 », « 升调↑ », « B♭ 开始 ».
+  const portee = openSync("public/fonts/SourceHanSansCN-Light-pdf.ttf") as unknown as { hasGlyphForCodePoint(c: number): boolean };
+  for (const c of "①⑤↑↓♭♯♪●■▲☆℃αβ") expect(portee.hasGlyphForCodePoint(c.codePointAt(0)!), c).toBe(true);
   preparerPolices([{ notes: "龘" }]);
   expect(src()).toBe("/fonts/KaiTi.ttf");
   expect(existsSync("public/fonts/KaiTi.ttf")).toBe(true);

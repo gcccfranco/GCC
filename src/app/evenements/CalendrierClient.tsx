@@ -85,7 +85,8 @@ export function CalendrierClient({ enTete, peutCreer, children }: {
 
   // Mes inscriptions (une lecture par évènement daté) : la carte affiche « Inscrit ». Les évènements passés ne se
   // demandent qu'une fois montrés (audit, lot 5, n° 188).
-  const [inscrits, setInscrits] = useState<Set<string>>(() => new Set())
+  const [lues, setLues] = useState<{ uid: string; ids: Set<string> }>({ uid: "", ids: new Set() })
+  const inscrits = useMemo(() => (user && lues.uid === user.uid ? lues.ids : new Set<string>()), [user, lues])
   useEffect(() => {
     if (!user || !evenements) return
     let vivant = true
@@ -94,7 +95,10 @@ export function CalendrierClient({ enTete, peutCreer, children }: {
       .then((r) => {
         if (!vivant) return
         // Une lecture ratée garde ce qu'on savait de cet évènement.
-        setInscrits((avant) => new Set([...[...avant].filter((id) => !ids.includes(id)), ...ids.filter((id, k) => r[k]?.inscrit ?? avant.has(id))]))
+        setLues((lu) => {
+          const avant = lu.uid === user.uid ? [...lu.ids] : [] // un autre compte : rien de lui ne reste
+          return { uid: user.uid, ids: new Set([...avant.filter((id) => !ids.includes(id)), ...ids.filter((id, k) => r[k]?.inscrit ?? avant.includes(id))]) }
+        })
       })
     return () => { vivant = false }
   }, [user, evenements, showPast, today])
@@ -180,7 +184,7 @@ export function CalendrierClient({ enTete, peutCreer, children }: {
               className={grandes.length > 1 ? `flex snap-x snap-mandatory gap-3 overflow-x-auto ${masque} ${deborde} ${grand ? "" : "md:contents"}` : "contents"}
             >
               {grandes.map((e) => (
-                <CarteEpingle key={e.id} evenement={e} today={today} inscrit={!!user && inscrits.has(e.id)} actif={grand && e.id === idActif}
+                <CarteEpingle key={e.id} evenement={e} today={today} inscrit={inscrits.has(e.id)} actif={grand && e.id === idActif}
                   className={grandes.length > 1 ? `w-[85%] shrink-0 snap-start ${grand ? "" : defile ? "md:w-[44%]" : "md:w-auto"}` : ""} />
               ))}
             </div>
@@ -203,13 +207,13 @@ export function CalendrierClient({ enTete, peutCreer, children }: {
           <h2 className="text-sm font-semibold text-muted-foreground px-1 first-letter:uppercase">{g.label}</h2>
           {grand ? (
             g.elements.map((x, i) => x.source === "app"
-              ? <EvenementCard key={x.evenement.id} evenement={x.evenement} actif={x.evenement.id === idActif} inscrit={!!user && inscrits.has(x.evenement.id)} />
+              ? <EvenementCard key={x.evenement.id} evenement={x.evenement} actif={x.evenement.id === idActif} inscrit={inscrits.has(x.evenement.id)} />
               : <EntreeSheetCarte key={`sheet-${i}`} entree={x.entree} />)
           ) : (
             // Tablette portrait : les cartes sur deux colonnes (planche `evenements-tablette`).
             <div className="space-y-3 md:grid md:grid-cols-2 md:items-start md:gap-4 md:space-y-0">
               {g.elements.map((x, i) => x.source === "app"
-                ? <EvenementCarte key={x.evenement.id} evenement={x.evenement} inscrit={!!user && inscrits.has(x.evenement.id)} />
+                ? <EvenementCarte key={x.evenement.id} evenement={x.evenement} inscrit={inscrits.has(x.evenement.id)} />
                 : <EntreeSheetCarte key={`sheet-${i}`} entree={x.entree} />)}
             </div>
           )}
