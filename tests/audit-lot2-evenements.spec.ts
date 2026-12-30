@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Request } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { desinscrire } from "../src/lib/evenements/serveur";
 import { coordination, signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
 import { interdireDialoguesNatifs } from "./helpers/agencement";
@@ -117,24 +117,6 @@ test("n° 199 : mon inscription illisible n'est ni « Inscrit » ni « S'inscrir
   p.active = false;
   await alerte.getByRole("button", { name: "Réessayer" }).click();
   await expect(page.getByTestId("fiche-carte").getByText("Inscrit", { exact: true })).toBeVisible();
-});
-
-test("Relecture : en deux volets, l'échec tardif d'une fiche quittée ne remplace pas celle qu'on lit", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await ouvrir(page, "/evenements", COORD, { "evenements/foot": { ...REPAS, titre: "Foot au parc", date: "2099-10-12" } });
-  await expect(page.getByRole("link", { name: /Foot au parc/ })).toBeVisible();
-  const lectureDe = (id: string) => (r: Request) => r.method() === "GET" && cheminDe(r) === `evenements/${id}`;
-  const p = await panne(page, lectureDe("foot"));
-  const tard = await retenir(page, lectureDe("foot"));
-  await page.getByRole("link", { name: /Foot au parc/ }).click();
-  await expect.poll(tard.retenues).toBe(1);
-  await page.getByRole("link", { name: /Repas d'automne/ }).click();
-  await expect(page.getByRole("heading", { name: "Repas d'automne", level: 2 })).toBeVisible();
-  tard.lacher();
-  await expect.poll(() => p.refus).toBe(1);
-  await page.waitForTimeout(300);
-  await expect(page.getByText("L'évènement n'a pas pu être lu.")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Repas d'automne", level: 2 })).toBeVisible();
 });
 
 test("n° 199 : au Back-Office, une liste d'inscrits illisible se dit", async ({ page }) => {

@@ -204,7 +204,7 @@ test("Relecture, n° 51 : un réglage qui échoue abandonne ceux qui le suivaien
   let lacher = () => {};
   const attente = new Promise<void>((r) => { lacher = r; });
   await page.route(/firestore\.googleapis\.com/, async (route) => {
-    if (patch(route.request()) && ++retenus === 1) { await attente; p.active = true; await route.fallback(); p.active = false; return; }
+    if (patch(route.request()) && ++retenus === 1) { await attente; p.active = true; }
     return route.fallback();
   });
   await s.getByLabel("Ouverture").fill("2026-09-06");
@@ -212,7 +212,8 @@ test("Relecture, n° 51 : un réglage qui échoue abandonne ceux qui le suivaien
   await s.getByLabel("Fermeture").fill("2026-09-20");
   lacher();
   await expect.poll(() => p.refus).toBe(1);
-  await expect(page.getByRole("alert").filter({ hasText: /\S/ }).first()).toBeVisible();
+  // Dit en haut de l'écran (sur téléphone, derrière la feuille du réglage).
+  await expect(page.getByRole("alert", { includeHidden: true }).filter({ hasText: /\S/ }).first()).toBeVisible();
   await page.waitForTimeout(500);
   expect(retenus).toBe(1);
   expect(db.doc("programmes/noel-2026")!.debut).toBe(avant.debut);
