@@ -157,7 +157,7 @@ function Salles({ enTete, children }: { enTete: React.ReactNode; children: React
   const [lecture, setLecture] = useState<{ sources: SourcesSalles; echec: boolean } | null>(null)
   const [ouverture, setOuverture] = useState<Ouverture | null>(null)
   const [aAnnuler, setAAnnuler] = useState<Reservation | null>(null)
-  const [suppressionRatee, setSuppressionRatee] = useState(false)
+  const [suppressionRatee, setSuppressionRatee] = useState<string | null>(null) // le jour où une suppression a échoué
   const retenue = useSyncExternalStore(suivreVue, vueRetenue, () => null)
   // Sur la journée d'une salle, le volet de gauche reste la Liste (la Grille ne tient pas dans un volet).
   const vue: Vue = !surLaListe ? "liste" : retenue ?? (grand ? "grille" : "liste")
@@ -190,14 +190,14 @@ function Salles({ enTete, children }: { enTete: React.ReactNode; children: React
     modifier: (r) => setOuverture({ reservation: r }),
     annule: (r) => canAnnulerReservation(user, profile, r),
     supprimer: async (r) => {
-      setSuppressionRatee(false)
+      setSuppressionRatee(null)
       if (canAnnulerReservation(user, profile, r)) { setAAnnuler(r); return }
       const oui = await confirmer({ titre: t("salles.supprimer.titre"), texte: t("salles.supprimer.texte", { quoi: r.quoi }), action: t("common.buttons.delete"), destructif: true })
       if (!oui) return
       try {
         await deleteReservation(r.id)
       } catch {
-        setSuppressionRatee(true)
+        setSuppressionRatee(date)
         return
       }
       await oterReservation(r.id)
@@ -223,7 +223,7 @@ function Salles({ enTete, children }: { enTete: React.ReactNode; children: React
     setRepere(d === today ? "maintenant" : "08:00")
   }
 
-  const alerte = suppressionRatee && <p role="alert" className="mb-3 px-1 text-sm text-destructive">{t("salles.supprimer.echec")}</p>
+  const alerte = suppressionRatee === date && <p role="alert" className="mb-3 px-1 text-sm text-destructive">{t("salles.supprimer.echec")}</p>
   const liste = !etat ? <Squelette enTete={false} className="p-0" /> : (
     <Liste etat={etat} vue={vue} surGris={!grand || vue === "grille"} choisirVue={surLaListe ? retenirVue : null} repere={repere} setRepere={setRepere} choisirJour={choisirJour} reserver={canReserverSalle(user) ? reserver : null} reserverCase={canReserverSalle(user) && date >= today ? reserverCase : null} echec={lecture!.echec} actif={surLaListe ? null : pathname.split("/")[3] ?? null} />
   )

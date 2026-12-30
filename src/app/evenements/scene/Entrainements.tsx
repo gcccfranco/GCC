@@ -46,6 +46,7 @@ import { BadgeHorsGrille, Fleche, TuileDate } from "./pieces"
 import { FeuilleReserver, type Ouverture } from "../salles/FeuilleReserver"
 import { FeuilleAnnuler } from "@/components/salles/FeuilleAnnuler"
 import { useReserver } from "../salles/useReserver"
+import { LectureImpossible } from "@/components/evenements/LectureImpossible"
 import { LigneJour } from "./LigneJour"
 import { bornesSemaine, jourCourt, jourEnLettres, joursCourts, semaineCourte, titreDuJour } from "./libelles"
 import { libelleQui } from "@/lib/fetes/qui"
@@ -144,8 +145,8 @@ export function Entrainements({ programme, creneaux, user, profile, onChanged, s
   // Une réservation ordinaire (« Non ») ou une annulation change aussi le reste de la Grande salle : tout se relit. Une
   // relecture ratée garde ce qu'on avait.
   const relireFete = () => onChanged().catch(() => setErreurRetrait(t("planning.gestion.relectureRatee")))
-  const toutRelire = async () => {
-    const [l] = await Promise.all([lireSources(), relireFete()])
+  const toutRelire = async (ecrit = true) => {
+    const [l] = await Promise.all([lireSources(), ecrit ? relireFete() : onChanged().catch(() => {})])
     if (l.echec) { setEchecSources(true); return }
     setSources(l.sources); setEchecSources(false)
   }
@@ -334,7 +335,7 @@ export function Entrainements({ programme, creneaux, user, profile, onChanged, s
   const erreur = (erreurRetrait || echecSources) && (
     <>
       {erreurRetrait && <p role="alert" className="text-sm text-destructive">{erreurRetrait}</p>}
-      {echecSources && <p role="status" className="text-sm text-muted-foreground">{t("salles.echec")}</p>}
+      {echecSources && <LectureImpossible texte={t("salles.echec")} reessayer={() => void toutRelire(false)} />}
     </>
   )
   const bornes = choisie && bornesSemaine(choisie.jours, lang)
@@ -433,7 +434,7 @@ export function Entrainements({ programme, creneaux, user, profile, onChanged, s
     <FeuilleReserver ouverture={ouverture} fermer={() => { setOuverture(null); oublier() }} today={today} langue={langue}
       occupationsDu={occupationsDuJour} etatJour={etatJour} lireJour={lireJour} feteDu={feteDu} nomFete={nomFete} enregistrer={enregistrer} />
   )
-  const feuilleAnnuler = <FeuilleAnnuler reservation={aAnnuler} fermer={() => setAAnnuler(null)} apres={toutRelire} />
+  const feuilleAnnuler = <FeuilleAnnuler reservation={aAnnuler} fermer={() => setAAnnuler(null)} apres={() => toutRelire()} />
 
   const morceaux: MorceauxEntrainements = {
     mes, semaines: listeSemaines, semaine, menu, erreur,

@@ -126,6 +126,7 @@ export function NouveauClient({ reunion = false }: { reunion?: boolean }) {
           // Réponse avant d'écrire quoi que ce soit : sans réunion créée, rien n'est repris.
           const laisses = reunion ? await lireSujetsAReprendre(values.pour, nowIsoParis()) : []
           const reprendre = laisses.length > 0 && await demanderReprise(laisses)
+          if (parti.current) return
           const now = new Date().toISOString()
           const id = await createEvenement({ ...values, reunion, organisateurUid: user.uid, organisateurNom: nom, inscrits: 0, createdAt: now, updatedAt: now })
           compter("cmd.evenement.creer")

@@ -434,7 +434,7 @@ export function Inscriptions({ evenement: e, user, organisateur, onInscrits }: {
               </span>
             )}
           </p>
-          {voitInscrits && liste === "erreur" && <p role="status" className="text-sm text-muted-foreground">{t("evenements.inscritsIllisibles")}</p>}
+          {voitInscrits && liste === "erreur" && <LectureImpossible texte={t("evenements.inscritsIllisibles")} reessayer={() => void relireListe()} />}
           {voitInscrits && Array.isArray(liste) && liste.length > 0 && (
             <>
               <Button size="sm" variant="ghost" onClick={() => setShowListe((v) => !v)}>
@@ -466,6 +466,7 @@ export function PanneauInscriptions({ evenement: e, relire, onInscrits, onMode, 
   const retrait = useRetraitGestion(e)
   const [liste, setListe] = useState<Inscription[] | null>(null)
   const [listeIllisible, setListeIllisible] = useState(false)
+  const [essaiListe, setEssaiListe] = useState(0)
   // Lot BA : les invités nommés de chaque membre (qui gère les lit, règle `invites/{uid}`) ; null tant qu'ils ne
   // sont pas lus (la liste montre alors le nombre seul), « erreur » si la lecture échoue.
   const [invites, setInvites] = useState<Map<string, Invite[]> | null | "erreur">(null)
@@ -476,7 +477,7 @@ export function PanneauInscriptions({ evenement: e, relire, onInscrits, onMode, 
   useEffect(() => {
     listInscriptions(e.id).then((l) => { setListe(l); setListeIllisible(false) }).catch(() => setListeIllisible(true))
     listInvites(e.id).then(setInvites).catch(() => setInvites("erreur"))
-  }, [e.id, relire])
+  }, [e.id, relire, essaiListe])
 
   // L'état se lit sans les places : « Complet » est une autre information, le compteur la porte.
   const refus = refusInscription({ ...e, placesMax: null }, 0, nowIsoParis())
@@ -511,7 +512,7 @@ export function PanneauInscriptions({ evenement: e, relire, onInscrits, onMode, 
             onChange={(m) => run(async () => { await updateEvenement(e.id, { inscriptions: m }); onMode(m) })} />
         </>
       )}
-      {listeIllisible && !externe && <p role="alert" className="text-sm text-destructive">{t("evenements.inscritsIllisibles")}</p>}
+      {listeIllisible && !externe && <LectureImpossible texte={t("evenements.inscritsIllisibles")} reessayer={() => setEssaiListe((n) => n + 1)} />}
       {liste && liste.length > 0 && (
         <Button size="sm" variant="ghost" onClick={() => setShowListe((v) => !v)}>
           {showListe ? t("evenements.masquerInscrits") : t("evenements.voirInscrits", { count: personnes(liste) })}

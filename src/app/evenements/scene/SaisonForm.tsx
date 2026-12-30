@@ -139,6 +139,8 @@ export function SaisonForm({ programme, onSave, jourJCalcule, autre, onErreur, s
   const file = useRef<Promise<unknown>>(Promise.resolve())
   const enVol = useRef(0)
   const tour = useRef(0)
+  // Un échec abandonne les réglages déjà en file : ils partaient de ce qui n'a pas été écrit.
+  const echecs = useRef(0)
 
   useEffect(() => { onErreur?.(erreur !== null) }, [erreur, onErreur])
 
@@ -185,9 +187,11 @@ export function SaisonForm({ programme, onSave, jourJCalcule, autre, onErreur, s
     if (Object.keys(patch).length === 0) { if (enVol.current === 0) revenir(); return }
     envoye.current = { ...envoye.current, ...patch }
     enVol.current++
+    const serie = echecs.current
     // Écrit puis relu (un échec se dit en haut de l'écran).
-    file.current = file.current.then(() => onSave(patch)).then((ecrit) => {
-      if (--enVol.current === 0 || !ecrit) envoye.current = {}
+    file.current = file.current.then(() => serie === echecs.current && onSave(patch).catch(() => false)).then((ecrit) => {
+      if (!ecrit && serie === echecs.current) { echecs.current++; envoye.current = {} }
+      if (--enVol.current === 0) envoye.current = {}
       revenir()
     })
   }

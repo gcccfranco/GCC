@@ -1,5 +1,5 @@
 import "./helpers/cleFirebase";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { estTelephone, interdireDialoguesNatifs, repondreDansLeSite } from "./helpers/agencement";
 import { fermerFeuille, reglageSaison } from "./helpers/saisonScene";
@@ -192,6 +192,31 @@ test("n° 51 : un réglage changé puis remis avant la fin de l'enregistrement r
   lacher();
   await expect.poll(() => db.writes.filter((w) => w.path === "programmes/noel-2026").length).toBe(2);
   expect(db.doc("programmes/noel-2026")!.quiAutorises).toEqual([]);
+});
+
+test("Relecture, n° 51 : un réglage qui échoue abandonne ceux qui le suivaient ; rien à moitié en base", async ({ page }) => {
+  const db = await ouvrir(page, "saison");
+  const avant = db.doc("programmes/noel-2026")!;
+  const s = await reglageSaison(page, estTelephone(test.info()) ? "Réservations" : "Jour J");
+  const patch = (r: Request) => r.method() === "PATCH" && cheminDe(r) === "programmes/noel-2026";
+  const p = await panne(page, patch, false);
+  let retenus = 0;
+  let lacher = () => {};
+  const attente = new Promise<void>((r) => { lacher = r; });
+  await page.route(/firestore\.googleapis\.com/, async (route) => {
+    if (patch(route.request()) && ++retenus === 1) { await attente; p.active = true; await route.fallback(); p.active = false; return; }
+    return route.fallback();
+  });
+  await s.getByLabel("Ouverture").fill("2026-09-06");
+  await expect.poll(() => retenus).toBe(1);
+  await s.getByLabel("Fermeture").fill("2026-09-20");
+  lacher();
+  await expect.poll(() => p.refus).toBe(1);
+  await expect(page.getByRole("alert").filter({ hasText: /\S/ }).first()).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(retenus).toBe(1);
+  expect(db.doc("programmes/noel-2026")!.debut).toBe(avant.debut);
+  expect(db.doc("programmes/noel-2026")!.fin).toBe(avant.fin);
 });
 
 test("n° 136 : décocher un jour pendant qu'une plage est ouverte ferme l'éditeur", async ({ page }) => {

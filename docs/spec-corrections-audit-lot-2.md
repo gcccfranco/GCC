@@ -34,6 +34,10 @@ seulement. Rien vers `main`. Les numéros sont ceux de la liste de l'audit (comm
 - **30/12, n° 27, 115 et 116** : un évènement se relit à l'ouverture de la confirmation et avant d'écrire ; une tâche et
   son état, avant d'écrire. Déplacé, terminé ou supprimé par un autre : on le dit, le calendrier se relit à la fermeture.
 
+- **30/12, n° 96, 118 et 161** : pendant un envoi, le formulaire ne se ferme pas, sans délai de garde. Raison : fermer avant
+  la réponse ferait croire à un abandon alors que l'écriture peut passer ; une requête perdue finit par échouer d'elle-même.
+- **30/12, relecture (fêtes)** : un réglage de saison qui échoue abandonne ceux déjà en file, calculés sur lui.
+
 ## Avancement
 
 - **30/12/2026, fêtes et scène** : n° 2, 3, 47, 49, 50, 51, 52, 53, 136, 138, 139, 140, 141 corrigés

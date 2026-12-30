@@ -133,7 +133,8 @@ export function EvenementClient({ espace = "app", id: idDonne }: { espace?: "app
   const { user, loading: authLoading } = useAuth()
   const { profile, loading: profileLoading } = useProfile()
   const [evenement, setEvenement] = useState<Evenement | null | undefined>(undefined)
-  const [illisible, setIllisible] = useState(false)
+  // La fiche dont la lecture a échoué : en deux volets, l'échec d'une autre ne remplace pas celle-ci.
+  const [illisible, setIllisible] = useState<string | null>(null)
   const [essai, setEssai] = useState(0)
   // L'organisateur a les deux cartes : sa place retirée dans le panneau fait
   // relire la fiche, son inscription dans la fiche fait relire le panneau.
@@ -143,7 +144,9 @@ export function EvenementClient({ espace = "app", id: idDonne }: { espace?: "app
 
   useEffect(() => {
     if (authLoading) return
-    getEvenement(id).then((e) => { setEvenement(e); setIllisible(false) }).catch(() => setIllisible(true))
+    let vivant = true
+    getEvenement(id).then((e) => { if (vivant) { setEvenement(e); setIllisible(null) } }).catch(() => { if (vivant) setIllisible(id) })
+    return () => { vivant = false }
   }, [id, authLoading, essai])
 
   // Lot U6 (R2) : les réunions de la même équipe (R4), pour
@@ -167,7 +170,7 @@ export function EvenementClient({ espace = "app", id: idDonne }: { espace?: "app
     && droitsDesPages(user, profile).reunions
   useEffect(() => { if (versReunions) router.replace(`/back-office/reunions/${id}`) }, [versReunions, id, router])
 
-  if (illisible && !authLoading) return <LectureImpossible texte={t("evenements.illisible")} reessayer={() => { setIllisible(false); setEssai((n) => n + 1) }} />
+  if (illisible === id && !authLoading) return <LectureImpossible texte={t("evenements.illisible")} reessayer={() => { setIllisible(null); setEssai((n) => n + 1) }} />
   if (authLoading || (user && profileLoading) || evenement === undefined) {
     return <Squelette />
   }

@@ -59,7 +59,7 @@ test.describe("CF-C · page de la fête : chants, musiques et danses dans l'ordr
     const un = ligne(page, 0);
     await expect(un).toContainText("Ouverture");
     await expect(un).toContainText("À jamais Tu es saint");
-    await expect(un.getByText("A", { exact: true })).toBeVisible(); // tonalité recommandée
+    await expect(un.getByText("C#", { exact: true })).toBeVisible(); // sans tonalité choisie, celle du chant, comme la setlist (lot 4 de l'audit)
     await expect(un).toContainText("Béni soit Ton Nom");
     await expect(un.getByText("B", { exact: true })).toBeVisible(); // keyOverride
     await expect(un).toContainText("Douce nuit");

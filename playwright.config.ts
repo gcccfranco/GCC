@@ -97,6 +97,8 @@ const SPECS_GRAND_ECRAN = [
   /harmonie-bibliotheque\.spec\.ts/,
   // Harmonie H5-1 : le panneau d'un accord enrichi (chiffre, Écouter, Ensuite) en feuille et en bulle.
   /harmonie-porte1\.spec\.ts/,
+  // Corrections de l'audit, lot 2 (docs/spec-corrections-audit-lot-2.md) : fêtes, salles, évènements, calendrier.
+  /audit-lot2-[a-z]+\.spec\.ts/,
   // Harmonie H7-1 : la bascule Lettres / Chiffres des accords (dans la marge « Affichage » de la page chant depuis RU-3).
   /notation-accords\.spec\.ts/,
   // Lot Pupitre, PU-2 (docs/spec-entree-musiciens.md) : « Mon prochain service » en tête de l'onglet Setlists (rangées, vignettes, volet de droite en deux volets).

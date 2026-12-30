@@ -264,7 +264,9 @@ export function FeteGestion({ fete }: { fete: Fete }) {
   /** Recale la date des setlists de l'édition sur le jour J et, si l'ordre de passage a changé (`retires`), met à la
    *  corbeille celles des passages retirés. Toujours d'après l'édition relue (les setlists d'abord : un passage ajouté
    *  entre les deux lectures compte) ; une lecture qui échoue ne touche à rien. Un échec se dit et se relance seul. */
-  async function suivreSetlists(id: string, retires: boolean) {
+  async function suivreSetlists(id: string, retraits: boolean) {
+    // Un retrait resté en attente (« Réessayer » non touché) se rattrape avec ce suivi.
+    const retires = retraits || (suivi?.pour === id && suivi.retires)
     setSuivi(null)
     let ecarts: ReturnType<typeof ecartsSetlistsFete>, jourJ: string
     try {

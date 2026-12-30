@@ -15,6 +15,7 @@ import { useProfile } from "@/lib/firebase/users"
 import { canEditEvenement, creatableEvenementPours, estReunion } from "@/lib/access"
 import { baseBackOffice } from "@/lib/navigation"
 import { deplacerEvenement, EvenementChange, getEvenement, updateEvenement } from "@/lib/firebase/evenements"
+import { memeValeur } from "@/lib/setlist/reprise"
 import { ANNONCE_SECTIONS } from "@/types/annonce"
 import type { Evenement } from "@/types/evenement"
 import { EvenementForm, type EvenementValues } from "@/components/evenements/EvenementForm"
@@ -30,8 +31,7 @@ const MOMENT = ["date", "heure", "heureFin", "dateFin", "salle"] as const
 /** Les champs changés seulement (audit, n° 97) : ce qu'un autre a modifié entre-temps, ou une inscription fermée depuis la
  *  fiche, n'est pas réécrit avec la copie de l'ouverture. */
 export function champsChanges(initial: EvenementValues, values: EvenementValues): Partial<EvenementValues> {
-  const texte = (x: unknown) => JSON.stringify(x ?? null)
-  return Object.fromEntries(Object.entries(values).filter(([k, x]) => texte(x) !== texte(initial[k as keyof EvenementValues])))
+  return Object.fromEntries(Object.entries(values).filter(([k, x]) => !memeValeur(x, initial[k as keyof EvenementValues])))
 }
 
 export function ModifierClient() {

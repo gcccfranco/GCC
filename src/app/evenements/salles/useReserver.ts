@@ -4,7 +4,7 @@ import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useAuth } from "@/lib/firebase/auth"
 import { useProfile } from "@/lib/firebase/users"
-import { createReservation, updateReservation } from "@/lib/firebase/reservations"
+import { createReservation, listReservations, updateReservation } from "@/lib/firebase/reservations"
 import { canReserverPour, canSeeEvenement, isCoordination } from "@/lib/access"
 import { autreQuiCroise, chevauchement } from "@/lib/salles/conflit"
 import { relireJour } from "@/lib/salles/charger"
@@ -20,8 +20,8 @@ export function useReserver({ sources, couvre, apres }: {
   sources: SourcesSalles | null
   /** La page a-t-elle lu ce jour, sans échec ? Sinon la feuille le lit elle-même (audit, n° 5). */
   couvre: (date: string) => boolean
-  /** Après l'écriture et le signalement d'un conflit, ou un refus : la page relit ce qu'elle montre. */
-  apres: () => Promise<void>
+  /** Après l'écriture et le signalement d'un conflit, ou un refus (`ecrit` faux) : la page relit ce qu'elle montre. */
+  apres: (ecrit: boolean) => Promise<void>
 }) {
   const { t, i18n } = useTranslation()
   const langue = i18n.language?.startsWith("zh") ? "zh" : "fr"
@@ -80,7 +80,7 @@ export function useReserver({ sources, couvre, apres }: {
     if (!user) throw new Error("session")
     const avant = await relire(saisie.date)
     if (chevauchement(occupationsDu(saisie.date, avant), saisie.salle, saisie, id)) {
-      void apres().catch(() => {})
+      void apres(false).catch(() => {})
       return "refus"
     }
     let ecrite = id
@@ -105,12 +105,12 @@ export function useReserver({ sources, couvre, apres }: {
     else ecrite = await createReservation({ ...champs, auteurUid: user.uid, auteurNom: (saisie.fete ? profile && `${profile.firstName} ${profile.lastName}`.trim() : profile?.firstName?.trim()) || user.email || "" })
     // Écrite : une relecture ou un rechargement manqués ne doivent pas faire croire à un échec (un réessai doublerait).
     try {
-      const lues = (await relire(saisie.date)).reservations!
+      const lues = await listReservations(saisie.date, saisie.date)
       const moi = lues.find((r) => r.id === ecrite)
       const autre = moi && autreQuiCroise(moi, lues)
       if (autre) void signalerConflit([moi.id, autre.id])
     } catch {}
-    await apres().catch(() => {})
+    await apres(true).catch(() => {})
     return "ok"
   }
 
