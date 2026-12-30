@@ -1,0 +1,47 @@
+name: Règles Firestore
+
+# Les règles d'accès et le code serveur du matin, dans l'émulateur Firestore. Aucun secret : projet de démonstration.
+on:
+  push:
+    branches: [main, sous-domaines]
+    paths: &chemins
+      - firestore.rules
+      - firebase.json
+      - package.json
+      - package-lock.json
+      - scripts/test-regles.ts
+      - scripts/test-serveur.ts
+      - src/app/api/cron/**
+      - src/lib/push/**
+      - src/lib/planning/**
+      - src/lib/taches/**
+      - .github/workflows/regles.yml
+  pull_request:
+    branches: [main]
+    paths: *chemins
+
+permissions:
+  contents: read
+
+jobs:
+  regles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Règles et code serveur dans l'émulateur
+        run: npm run test:regles

@@ -29,3 +29,9 @@ dépôt privé : sa décision). Rien vers `main`. Branche `sous-domaines`.
 
 ## Avancement
 - **30/12/2026, points 1 et 2** : règles modifiées, essayées dans l'émulateur (5 cas) ; phrase d'échec dans la feuille de partage (test ajouté, téléphone et tablette). **Règles à publier par Timothée.**
+- **30/12/2026, points 6, 8, 11, 12, 13** : faits. Le passage du matin tourne en entier dans l'émulateur
+  (`scripts/test-serveur.ts`) : une partie en panne, des clés rendues, un envoi raté. Un envoi raté fait toujours répondre
+  500 (visible dans Vercel), mais après tous les autres ; une partie annexe ratée répond 200, `ok: false`, `partiesRatees`.
+- **30/12/2026, point 5** : `.github/workflows/regles.yml` lance `npm run test:regles` à chaque poussée sur `main` et sur
+  `sous-domaines` qui touche aux règles ou au code serveur concerné (décision déléguée : la branche de travail aussi, pour
+  savoir avant de publier les règles à la main).
