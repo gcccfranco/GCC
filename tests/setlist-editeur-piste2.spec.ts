@@ -433,6 +433,32 @@ test("clavier (Q13) : la poignée d'un chant le déplace — espace, flèche bas
   await expect(listeCourte(page).locator("[data-element]").nth(1)).toContainText("Abba Père");
 });
 
+for (const { langue, chant, poignee: nom, mode, dits } of [
+  {
+    langue: "fr", chant: "Abba Père", poignee: "Réordonner Abba Père", mode: /^Pour déplacer une ligne/,
+    dits: ["« Abba Père » en position 1 sur 4.", "« Abba Père » en position 2 sur 4.", "« Abba Père » posé en position 2 sur 4."],
+  },
+  {
+    langue: "zh-CN", chant: "一生爱你", poignee: /一生爱你/, mode: /^移动一行/,
+    dits: ["「一生爱你」在位置 3 / 4。", "「一生爱你」在位置 4 / 4。", "「一生爱你」已放在位置 4 / 4。"],
+  },
+]) {
+  test(`lecteur d'écran : déplacer « ${chant} » au clavier s'annonce dans la langue de l'interface (${langue})`, async ({ page }) => {
+    await page.addInitScript((l) => localStorage.setItem("i18nextLng", l), langue);
+    await ouvrirT3(page);
+    const poignee = listeCourte(page).locator("[data-element]").filter({ hasText: chant }).getByRole("button", { name: nom }).and(page.locator("[aria-roledescription]"));
+    await expect(poignee).toHaveAccessibleDescription(mode);
+    await poignee.focus();
+    await page.keyboard.press("Space");
+    // « En position » de départ : dnd-kit a mesuré les lignes, la flèche sera prise.
+    await expect(page.getByText(dits[0], { exact: true })).toBeAttached();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByText(dits[1], { exact: true })).toBeAttached();
+    await page.keyboard.press("Space");
+    await expect(page.getByText(dits[2], { exact: true })).toBeAttached();
+  });
+}
+
 test("clavier (Q13) : flèches gauche et droite déplacent une pastille de structure, le focus la suit ; Entrée la choisit", async ({ page }) => {
   const db = await ouvrirT3(page);
   await reglerElement(page, "Abba Père");

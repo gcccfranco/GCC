@@ -90,3 +90,7 @@ Setlists seulement : n° 205, 274 à 286, 385 à 399, puis l'iPad (413, 415, 419
   fois de suite sur leurs appareils ; les six fichiers entiers : 379 réussis. Deux défauts du site signalés, pas corrigés :
   la liste de l'éditeur de setlist parle anglais au lecteur d'écran quand on déplace un chant (`ListeCourte.tsx`, sans
   `useAnnoncesTri`) ; sous charge, le mode louange affiche parfois une mise en page provisoire (0,5 à 0,9 s) avant la bonne.
+- **31/12/2026, annonces du lecteur d'écran** (« Oui » de Timothée) : la liste de l'éditeur de setlist parle français ou
+  chinois (`useAnnoncesTri` dans `ListeCourte.tsx`), deux tests vus rouges avant. Reste le mode d'emploi anglais de
+  dnd-kit sur les pastilles de structure (`Reglages.tsx`) et l'ordre de passage (`OrdrePassage.tsx`) : il y est faux aussi
+  (sur une pastille, Espace choisit), donc un texte à écrire, pas ce branchement.

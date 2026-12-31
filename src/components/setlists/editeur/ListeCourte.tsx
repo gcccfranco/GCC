@@ -8,6 +8,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { ChevronRight, CirclePlus, GripVertical, MessageSquare } from "lucide-react";
 import { isFormChant, isFormFusion, isFormInconnu, isFormProposition, isFormTransition, itemSections, type FormItem, type FormListItem } from "@/lib/setlist/formItems";
 import { KeyPill } from "@/components/ui/key-pill";
+import { useAnnoncesTri } from "@/lib/dnd/annonces";
 import { TOUCHER_44 } from "@/lib/toucher44";
 import { PastilleSection, dessinSection } from "@/components/setlists/editeur/Reglages";
 
@@ -239,9 +240,10 @@ export function ListeCourte({
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
+  const accessibility = useAnnoncesTri(items.map((i) => ({ uid: i.uid, nom: titreElement(i, t("setlists.form.transitionLabel")) })));
   const numeros = numerosDesElements(items);
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} accessibility={accessibility}>
       <SortableContext items={items.map((i) => i.uid)} strategy={verticalListSortingStrategy}>
         <ol data-liste-courte className="space-y-1.5">
           {items.map((item, i) => (
