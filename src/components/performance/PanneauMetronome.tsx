@@ -331,32 +331,35 @@ export function PanneauMetronome({
             <p className="text-xs text-muted-foreground">{t("panneauMetronome.legende", { fort: niveau("fort"), moyen: niveau("moyen"), faible: niveau("faible"), muet: niveau("muet") })}</p>
           </Groupe>
 
-          {/* (f) binaire / ternaire et subdivisions : la bande les joue, son allumé (subdivisions douces) */}
-          <Groupe titre={t("panneauMetronome.subdivision")} mention="">
-            <Segment
-              label={t("panneauMetronome.subdivision")}
-              valeurs={[{ id: "binaire", nom: t("panneauMetronome.binaire") }, { id: "ternaire", nom: t("panneauMetronome.ternaire") }]}
-              choisie={ternaire ? "ternaire" : "binaire"}
-              onChoix={(id) => changerSubdivision(id === "ternaire" ? "triolets" : "aucune")}
-            />
-            <div role="radiogroup" aria-label={t("panneauMetronome.subdivision")} data-panneau-subdivisions className="flex flex-wrap gap-1.5 py-1">
-              {(ternaire ? [{ id: "triolets" as Subdivision, note: "triolet" as TypeNote }] : BINAIRES).map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={subdivision === s.id}
-                  aria-label={t(`panneauMetronome.sub.${s.id}`)}
-                  title={t(`panneauMetronome.sub.${s.id}`)}
-                  data-subdivision={s.id}
-                  onClick={() => changerSubdivision(s.id)}
-                  className={`grid min-h-11 min-w-11 place-items-center rounded-xl border border-border px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${subdivision === s.id ? "bg-foreground text-background" : ""}`}
-                >
-                  <IconeNote note={s.note} />
-                </button>
-              ))}
-            </div>
-          </Groupe>
+          {/* (f) binaire / ternaire et subdivisions : la bande les joue, son allumé (subdivisions douces). Mesure composée (6/8, 9/8,
+              12/8) : chaque croche s'entend déjà, choisir ne changerait rien, le bloc est caché (n° 355, Timothée 31/12/2026). */}
+          {!mesure.compose && (
+            <Groupe titre={t("panneauMetronome.subdivision")} mention="">
+              <Segment
+                label={t("panneauMetronome.subdivision")}
+                valeurs={[{ id: "binaire", nom: t("panneauMetronome.binaire") }, { id: "ternaire", nom: t("panneauMetronome.ternaire") }]}
+                choisie={ternaire ? "ternaire" : "binaire"}
+                onChoix={(id) => changerSubdivision(id === "ternaire" ? "triolets" : "aucune")}
+              />
+              <div role="radiogroup" aria-label={t("panneauMetronome.subdivision")} data-panneau-subdivisions className="flex flex-wrap gap-1.5 py-1">
+                {(ternaire ? [{ id: "triolets" as Subdivision, note: "triolet" as TypeNote }] : BINAIRES).map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={subdivision === s.id}
+                    aria-label={t(`panneauMetronome.sub.${s.id}`)}
+                    title={t(`panneauMetronome.sub.${s.id}`)}
+                    data-subdivision={s.id}
+                    onClick={() => changerSubdivision(s.id)}
+                    className={`grid min-h-11 min-w-11 place-items-center rounded-xl border border-border px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${subdivision === s.id ? "bg-foreground text-background" : ""}`}
+                  >
+                    <IconeNote note={s.note} />
+                  </button>
+                ))}
+              </div>
+            </Groupe>
+          )}
 
           {/* (f2) son : jamais retenu allumé ; le son choisi et le volume le sont */}
           <Groupe titre={t("panneauMetronome.son")} mention="">

@@ -236,13 +236,13 @@ test("un autre chant garde les siens ; dans la setlist le chant suivant arrive a
   expect(await page.evaluate(() => [localStorage.getItem("perf-tempo-avec-nous"), localStorage.getItem("perf-metro-mesure-abba-pere")])).toEqual(["95", "6/8"]);
 });
 
-test("6/8 (为我而来) : ♩. / min, deux groupes de trois, triolets d'office ; « Revenir au tempo du chant » n'efface que le tempo", async ({ page }) => {
+test("6/8 (为我而来) : ♩. / min, deux groupes de trois, pas de « Subdivision » (n° 355) ; « Revenir au tempo du chant » n'efface que le tempo", async ({ page }) => {
   await ouvrir(page, ["为我而来"]);
   const p = await ouvrirParLaBande(page);
   await expect(p.locator("[data-panneau-unite] svg circle")).toHaveCount(1); // la noire pointée porte son point
   await expect(p.locator("[data-panneau-temps] > div")).toHaveCount(2);
-  await expect(p.getByRole("radio", { name: "Triolets", exact: true })).toHaveAttribute("aria-checked", "true");
-  await expect(p.getByRole("radio", { name: "Ternaire", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect(p.locator("[data-panneau-subdivisions]"), "elle ne change pas le son en 6/8").toHaveCount(0);
+  await expect(p.getByText("Subdivision", { exact: true })).toHaveCount(0);
   await expect(p.locator("[data-tempo-fichier]")).toHaveCount(0);
   await p.locator("[data-tempo-plus]").click();
   await p.locator('[data-panneau-temps] [data-temps="3"]').click();
@@ -251,10 +251,13 @@ test("6/8 (为我而来) : ♩. / min, deux groupes de trois, triolets d'office 
   await expect(p.locator("[data-tempo-fichier]")).toHaveCount(0);
   // Seul le tempo est effacé : la mesure et les accents du chant restent retenus.
   expect(await page.evaluate(() => [localStorage.getItem("perf-tempo-为我而来"), localStorage.getItem("perf-metro-accents-为我而来")])).toEqual([null, expect.any(String)]);
-  await p.getByRole("radio", { name: "Binaire", exact: true }).click();
+  // Une mesure simple la remet ; 12/8 la cache de nouveau.
+  await p.getByRole("radio", { name: "4/4", exact: true }).click();
   await expect(p.getByRole("radio", { name: "Croches", exact: true })).toBeVisible();
   await p.getByRole("radio", { name: "Doubles croches", exact: true }).click();
   await expect(p.locator("[data-subdivision] svg")).toHaveCount(4);
+  await p.getByRole("radio", { name: "12/8", exact: true }).click();
+  await expect(p.locator("[data-panneau-subdivisions]")).toHaveCount(0);
 });
 
 test("état annoncé (role=status) ; Marche / Arrêt et interrupteur « Métronome visuel »", async ({ page }) => {
@@ -293,9 +296,13 @@ test("zh à 390 px : aucun libellé coupé", async ({ page }) => {
   await expect(page.locator('[data-menu-louange="metronome"]').getByRole("heading", { name: "节拍器" })).toBeVisible();
   await expect(p.getByRole("button", { name: "第 1 拍，重" })).toBeVisible();
   const feuille = page.locator('[data-menu-louange="metronome"]'); // l'en-tête (titre, ×) est hors du panneau depuis CI-7
-  const coupes = await feuille.locator("h2, h3, button, [role=radio], p:not(.sr-only)").evaluateAll((els) =>
+  const coupes = () => feuille.locator("h2, h3, button, [role=radio], p:not(.sr-only)").evaluateAll((els) =>
     els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => `${e.getAttribute("aria-label") ?? e.textContent?.trim()} ${e.scrollWidth}>${e.clientWidth}`));
-  expect(coupes).toEqual([]);
+  expect(await coupes(), "6/8").toEqual([]);
+  // « 细分 » (Subdivision) n'existe pas en 6/8 (n° 355) : ses libellés se contrôlent en 4/4.
+  await p.getByRole("radio", { name: "4/4", exact: true }).click();
+  await expect(p.locator("[data-panneau-subdivisions]")).toBeVisible();
+  expect(await coupes(), "4/4").toEqual([]);
   for (const nom of ["节拍器", "拍号", "拍", "细分", "二分", "三分", "预备拍", "打拍", "开始", "其他", "本设备为此歌保存"]) {
     await expect(feuille.getByText(nom, { exact: true }).first()).toBeAttached();
   }

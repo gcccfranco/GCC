@@ -86,11 +86,11 @@ Décisions déléguées, 31/12 :
 - **311** (profil illisible : « Réservé aux musiciens ») : déjà corrigé, `acces.echec` montre « Réessayer ».
 - **357** (« Annuler » de la pastille rallume accords ou paroles) : déjà corrigé, l'état d'avant les retient.
 
-## En question, non codé
+## Tranché par Timothée (31/12)
 
-- **355** (en 6/8 et 12/8, choisir une subdivision ne change pas le son) : la correction proposée cache le bloc, mais
-  `spec-metronome.md` (piste A, go du 13/11/2026) le prévoit, « Ternaire d'office en 6/8 et 12/8 ». Recommandation : le
-  cacher dans ces mesures, puisqu'il ne fait rien entendre. À trancher par Timothée.
+- **355** (en 6/8 et 12/8, choisir une subdivision ne change pas le son) : « Oui » au bloc caché. Dans une mesure composée (6/8,
+  9/8, 12/8), le panneau Métronome ne montre plus « Subdivision » ; il revient dans une mesure simple, avec le choix retenu.
+  Remplace « Ternaire d'office en 6/8 et 12/8 » de `spec-metronome.md`. `metronome-panneau`.
 
 ## Reste ouvert
 
