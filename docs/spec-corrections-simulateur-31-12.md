@@ -28,7 +28,10 @@ revérifier (§ 3). `firestore.rules` ne change pas. Rien n'est en ligne.
   sommaire des cours d'harmonie, dont les voiles ont une autre teinte.
 - **N° 6** : sous 375 px (très petits iPhone), le mot garde deux lignes, sinon la rangée déborde.
 - **Hors lot** : garder les traits du Crayon pour jouer sans réseau (décision de Timothée). La première page d'« Abba Père »
-  en paysage, qui ne montre que l'intro : cause pas cherchée, mise en page inchangée.
+  en paysage, qui ne montre que l'intro : **cause trouvée le 31/12, rien changé**. iPhone couché seulement (l'iPad passe en
+  deux colonnes). Une section ne se coupe jamais (`paginateBlocks` et `pagesUneColonne`, `columns.ts`) : le couplet 1 (415 px)
+  dépasse à lui seul l'écran (402 à 440 px, dont 120 px de barres). Il part donc page 2, réduit à 55 % environ sur un écran de
+  402 px, et la page 1 garde l'en-tête et l'intro. Tout chant qui commence par une section courte puis une longue fait pareil.
 
 ## 3. À revérifier au simulateur, app installée
 
