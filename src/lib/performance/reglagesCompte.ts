@@ -78,7 +78,7 @@ export async function ecrireCompte(uid: string, r: Reglages): Promise<void> {
 /** Pose une seule valeur sur le compte, sans toucher aux autres ; rend faux si l'écriture a échoué (hors ligne, règle).
  *  Compte encore sans réglages : ceux de l'appareil partent avec elle, sinon `envoyerDepuisGcc` croirait que c'est fait. */
 export async function noterSurCompte(uid: string, cle: (typeof CLES_REGLAGES)[number], valeur: string): Promise<boolean> {
-  try { await ecrireCompte(uid, { ...((await lireCompte(uid)) ?? instantane(uid)), [cle]: valeur }); return true; } catch { return false; }
+  try { await ecrireCompte(uid, { ...((await lireCompte(uid)) ?? premiersReglages(uid)), [cle]: valeur }); return true; } catch { return false; }
 }
 
 /** Réglages rangés par chant (« capo », tonalité, pages marquées) : réunis chant par chant, deux appareils ne s'effacent pas. */
@@ -131,6 +131,12 @@ function autreCompte(uid: string): boolean {
     if (dernier !== null) return dernier !== uid;
     return Object.keys(localStorage).some((k) => k.startsWith(`${CONNUES}-`) && k !== `${CONNUES}-${uid}`);
   } catch { return false; }
+}
+/** Ce que l'appareil donne à un compte encore sans réglages : rien de ce qu'un autre compte y a laissé (clés sans suffixe). */
+export function premiersReglages(uid: string): Reglages {
+  const r = instantane(uid);
+  if (!autreCompte(uid)) return r;
+  return Object.fromEntries(Object.entries(r).filter(([k]) => localStorage.getItem(`${k}-${uid}`) !== null));
 }
 /** Retire les réglages sans suffixe de l'autre compte : son compte les a déjà.
  *  shortcut: un réglage qu'il a fait hors ligne juste avant de se déconnecter part avec eux, à reprendre si on s'en plaint. */

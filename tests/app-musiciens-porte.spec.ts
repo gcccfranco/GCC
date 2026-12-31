@@ -147,8 +147,8 @@ test.describe("app Musiciens : la porte", () => {
     const planning = await retenirPlanning(page);
     await page.reload();
     await expect(panneauSetlists(page)).toBeVisible({ timeout: 30_000 });
-    // Le planning n'a pas répondu : l'app est pourtant ouverte.
-    expect(planning.demandes()).toBeGreaterThan(0);
+    // Le planning n'a pas répondu : l'app est pourtant ouverte (la demande part parfois juste après).
+    await expect.poll(planning.demandes).toBeGreaterThan(0);
     planning.lacher();
     await expect(panneauSetlists(page)).toBeVisible();
     await expect(page.getByText("Réservé aux musiciens")).toHaveCount(0);

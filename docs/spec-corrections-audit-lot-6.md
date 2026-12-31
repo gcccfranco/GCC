@@ -107,3 +107,6 @@ suivent le nouveau comportement : `louange-je-joue` (« aucun » se retient) et 
   il garde maintenant son rang de page dans le chant (`pageDeRang`, test dans `app-musiciens-porte`). Six tests se
   prenaient de vitesse ou cherchaient des rôles retirés : adaptés. Instable d'avant le lot : « / » pressé à l'instant où
   le lecteur s'ouvre (`louange-tous-les-chants`, 1 fois sur 30 sur l'ancien code).
+- **31/12/2026, réunion avec « Je joue suit le compte »** : le premier envoi d'un compte sans réglages reprenait ceux laissés
+  sur l'appareil par un autre (201 revenu) ; `premiersReglages` sert aux deux envois. `audit-lot6-reglages`,
+  `app-musiciens-porte` (trois appareils) et `role-suit-le-compte` (téléphone, tablette) passent.

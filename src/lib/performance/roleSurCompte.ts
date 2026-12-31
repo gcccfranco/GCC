@@ -2,7 +2,7 @@
  *  `synchroniser` recopie déjà tous les réglages ; GCC n'échange que le rôle, dans le même document. Le choix le plus
  *  récent l'emporte (`perf-role-le`) ; à dates égales ou sans date (réglé avant le 31/12/2026, ou rôle appliqué sans geste
  *  dans GCC Louange), chaque côté garde le sien jusqu'au prochain choix. */
-import { ecrireCompte, instantane, lireCompte, type Reglages } from "@/lib/performance/reglagesCompte";
+import { ecrireCompte, lireCompte, premiersReglages, type Reglages } from "@/lib/performance/reglagesCompte";
 import { EVENEMENT_ROLE } from "@/lib/performance/roleCompte";
 
 const PRESET = "perf-role-preset", ASKED = "perf-role-asked", LE = "perf-role-le";
@@ -33,7 +33,7 @@ async function echanger(uid: string, recu: () => void): Promise<void> {
   } else if (ici) {
     const role: Reglages = { [PRESET]: ici.role, [ASKED]: "1", [LE]: String(ici.le) };
     // Compte encore sans réglages : ceux de l'appareil partent avec le rôle (comme `noterSurCompte`).
-    await ecrireCompte(uid, { ...(compte ?? instantane(uid)), ...role });
+    await ecrireCompte(uid, { ...(compte ?? premiersReglages(uid)), ...role });
   }
 }
 
