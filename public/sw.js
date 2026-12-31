@@ -424,6 +424,7 @@ self.addEventListener("fetch", (event) => {
   if (
     url.pathname.startsWith("/fonts/") ||
     url.pathname === "/songs-index.json" ||
+    url.pathname === "/paroles-index.json" ||
     url.pathname.startsWith("/api/song/") ||
     url.pathname.startsWith("/jianpu/") ||
     url.pathname.startsWith("/icon") ||

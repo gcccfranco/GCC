@@ -89,9 +89,13 @@
     }
   },
   "songs": {
+    "paroles": {
+      "groupe": "歌词中",
+      "echec": "无法搜索歌词，请检查网络连接。"
+    },
     "list": {
-      "searchPlaceholder": "诗歌或歌手…",
-      "searchLabel": "搜索诗歌或歌手",
+      "searchPlaceholder": "歌名、歌手或歌词…",
+      "searchLabel": "搜索诗歌、歌手或歌词",
       "clearSearch": "清除搜索",
       "filterLanguage": "语言",
       "filterTheme": "所有主题",
@@ -3402,7 +3406,7 @@
       "dejaIci": "「{{titre}}」已在此歌单中"
     },
     "recherche": {
-      "placeholder": "标题、作者、本首歌词",
+      "placeholder": "歌名、作者或歌词",
       "ceChant": "本首诗歌",
       "chants": "诗歌",
       "aucun": "没有找到诗歌。"

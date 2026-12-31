@@ -133,7 +133,7 @@ for (const theme of ["light", "dark"] as const) {
   test(`ChampRecherche sur /songs (${theme}) : fond visible, × qui vide le champ`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
     await page.goto("/songs");
-    await verifierChamp(page, "Rechercher un chant ou un artiste", theme);
+    await verifierChamp(page, "Rechercher un chant, un artiste ou des paroles", theme);
   });
 
   test(`ChampRecherche sur /setlists (${theme}) : fond visible, × qui vide le champ`, async ({ page }) => {

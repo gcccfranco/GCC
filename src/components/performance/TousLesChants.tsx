@@ -1,12 +1,14 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Fuse from "fuse.js";
 import { CloudOff, Search } from "lucide-react";
 import { useChantsHorsLigne } from "./useChantsHorsLigne";
 import { pinyin_font } from "@/components/song/pinyinFont";
 import { useSongsIndex } from "@/hooks/useSongsIndex";
+import { useRechercheParoles } from "@/hooks/useRechercheParoles";
+import { ExtraitParoles } from "@/components/songs/ExtraitParoles";
 import { useJianpuManifest } from "@/lib/jianpu/images";
 import { getJianpuAjout, setJianpuAjout } from "@/lib/jianpu/preference";
 import { OPTIONS_RECHERCHE_CHANTS } from "@/lib/setlist/bibliotheque";
@@ -93,7 +95,8 @@ export function ContenuTousLesChants({
   });
 
   const fuse = useMemo(() => new Fuse(songs ?? [], OPTIONS_RECHERCHE_CHANTS), [songs]);
-  const liste = useMemo(() => {
+  const { extraits, enCours: parolesEnCours, echec: parolesEnEchec } = useRechercheParoles(requete);
+  const titres = useMemo(() => {
     if (!songs) return [];
     const q = requete.trim();
     if (!q) return [...songs].sort((a, b) => cleDeTri(a).localeCompare(cleDeTri(b)) || a.slug.localeCompare(b.slug));
@@ -104,6 +107,11 @@ export function ContenuTousLesChants({
     const en_plus = colle ? songs.filter((s) => !vus.has(s.slug) && sansAccents(s.titlePinyin ?? "").includes(colle)) : [];
     return [...trouves, ...en_plus];
   }, [songs, fuse, requete]);
+  // Après les titres : les chants dont les paroles contiennent la recherche.
+  const liste = useMemo(() => {
+    const vus = new Set(titres.map((s) => s.slug));
+    return [...titres, ...(songs ?? []).filter((s) => extraits.has(s.slug) && !vus.has(s.slug))];
+  }, [songs, titres, extraits]);
 
   const lettres = useMemo(() => {
     if (requete.trim()) return [];
@@ -168,15 +176,18 @@ export function ContenuTousLesChants({
       {!songs ? (
         <p className="px-1 text-[13px] text-muted-foreground">{t(erreur ? "performance.songsError" : "performance.songsLoading")}</p>
       ) : liste.length === 0 ? (
-        <p className="px-1 text-[13px] text-muted-foreground">{t("performance.noSongFound")}</p>
+        <p className="px-1 text-[13px] text-muted-foreground">{t(parolesEnCours ? "performance.songsLoading" : "performance.noSongFound")}</p>
       ) : (
         <div className="flex items-start">
           <ul className="-mx-1 min-w-0 flex-1">
-            {liste.map((s) => {
+            {liste.map((s, i) => {
+              const extrait = i >= titres.length ? extraits.get(s.slug) : undefined;
               const sous = s.titlePinyin || s.artist;
               const indispo = !disponible(s.slug);
               return (
-                <li key={s.slug} id={`tlc-li-${s.slug}`} className="scroll-mt-14">
+                <Fragment key={s.slug}>
+                {extrait && i === titres.length && <li role="presentation" data-groupe-paroles className="px-2 pb-1 pt-3 text-[13px] font-semibold text-muted-foreground">{t("songs.paroles.groupe")}</li>}
+                <li id={`tlc-li-${s.slug}`} className="scroll-mt-14">
                   <button
                     type="button"
                     data-chant-slug={s.slug}
@@ -187,7 +198,7 @@ export function ContenuTousLesChants({
                   >
                     <span className="min-w-0 flex-1">
                       <span className={`block truncate text-base font-medium ${indispo ? "text-muted-foreground" : "text-foreground"}`}>{s.title}</span>
-                      {sous && <span className={`block truncate text-[13px] text-muted-foreground ${s.titlePinyin ? pinyin_font.className : ""}`}>{sous}</span>}
+                      {extrait ? <ExtraitParoles extrait={extrait} className="text-[13px] text-muted-foreground" /> : sous && <span className={`block truncate text-[13px] text-muted-foreground ${s.titlePinyin ? pinyin_font.className : ""}`}>{sous}</span>}
                       {indispo && <span className="inline-flex items-center gap-1 text-[13px] text-muted-foreground"><CloudOff aria-hidden="true" className="h-3.5 w-3.5" />{t("performance.pasSurAppareil")}</span>}
                       {slugsDansSetlist.has(s.slug) && <span className="block text-[12px] text-muted-foreground">{t("performance.inSetlist")}</span>}
                     </span>
@@ -195,6 +206,7 @@ export function ContenuTousLesChants({
                     <span className={`w-8 shrink-0 text-right text-[13px] font-semibold tabular-nums ${indispo ? "text-muted-foreground" : "text-foreground"}`}>{s.originalKey}</span>
                   </button>
                 </li>
+                </Fragment>
               );
             })}
           </ul>
@@ -224,6 +236,7 @@ export function ContenuTousLesChants({
           )}
         </div>
       )}
+      {songs && parolesEnEchec && <p role="status" className="px-1 py-2 text-[13px] text-muted-foreground">{t("songs.paroles.echec")}</p>}
     </div>
   );
 }

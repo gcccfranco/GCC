@@ -53,11 +53,33 @@ export const OPTIONS_RECHERCHE_CHANTS: IFuseOptions<SongIndexEntry> = {
 /** Chants à montrer : par pertinence s'il y a une recherche (mêmes clés et seuil
  *  que la page Chants), sinon dans l'ordre reçu ; sans limite de nombre. */
 export function chantsDeLaBibliotheque(songs: SongIndexEntry[], f: FiltresBibliotheque): SongIndexEntry[] {
+  return filtrerChants(rechercherChants(songs, f), f);
+}
+
+/** Ceux que le titre, le pinyin ou l'artiste ne trouvent pas, mais dont les paroles contiennent la recherche. */
+export function chantsParParoles(songs: SongIndexEntry[], f: FiltresBibliotheque, extraits: ReadonlyMap<string, unknown>): SongIndexEntry[] {
+  if (extraits.size === 0) return [];
+  const vus = new Set(rechercherChants(songs, f).map((s) => s.slug));
+  return filtrerChants(songs.filter((s) => extraits.has(s.slug) && !vus.has(s.slug)), f);
+}
+
+/** Un seul moteur de recherche par liste de chants : le construire à chaque lettre coûtait pour rien. */
+const moteurs = new WeakMap<SongIndexEntry[], Fuse<SongIndexEntry>>();
+function moteur(songs: SongIndexEntry[]): Fuse<SongIndexEntry> {
+  let f = moteurs.get(songs);
+  if (!f) moteurs.set(songs, (f = new Fuse(songs, OPTIONS_RECHERCHE_CHANTS)));
+  return f;
+}
+
+function rechercherChants(songs: SongIndexEntry[], f: FiltresBibliotheque): SongIndexEntry[] {
   const recherche = f.recherche.trim();
-  const trouves = recherche
-    ? new Fuse(songs, OPTIONS_RECHERCHE_CHANTS).search(recherche).map((r) => r.item)
+  return recherche
+    ? moteur(songs).search(recherche).map((r) => r.item)
     : songs;
-  return trouves.filter(
+}
+
+function filtrerChants(songs: SongIndexEntry[], f: FiltresBibliotheque): SongIndexEntry[] {
+  return songs.filter(
     (s) =>
       (f.langue === "tous" || s.language === f.langue) &&
       (!f.theme || s.themes.includes(f.theme)) &&

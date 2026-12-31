@@ -12,7 +12,7 @@ test("chants : liste, recherche, page d'un chant", async ({ page }) => {
   await page.locator('input[type="search"], input[placeholder*="Chant"]').first().waitFor({ timeout: 60_000 });
 
   await ouvrir(page, cdp, "Chants", "/songs/", () => page.locator('a[href*="/songs/"]').nth(5).waitFor());
-  const champ = page.locator('input[placeholder="Chant ou artiste…"]').filter({ visible: true }).first();
+  const champ = page.locator('input[placeholder="Titre, artiste ou paroles…"]').filter({ visible: true }).first();
   await mesure(page, cdp, "Chants", "recherche (taper « grace », 5 lettres)", () => champ.pressSequentially("grace", { delay: 60 }));
   await mesure(page, cdp, "Chants", "effacer la recherche", async () => { await champ.click(); await page.keyboard.press("Control+A"); await page.keyboard.press("Backspace"); });
   const filtre = await visible(page.getByRole("button", { name: /^(中文|Chinois|ZH)$/ }).or(page.getByRole("radio", { name: /^(中文|Chinois)$/ })).or(page.getByRole("tab", { name: "中文" })));

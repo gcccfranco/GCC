@@ -89,9 +89,13 @@
     }
   },
   "songs": {
+    "paroles": {
+      "groupe": "Dans les paroles",
+      "echec": "Les paroles n'ont pas pu être cherchées. Vérifie ta connexion."
+    },
     "list": {
-      "searchPlaceholder": "Chant ou artiste…",
-      "searchLabel": "Rechercher un chant ou un artiste",
+      "searchPlaceholder": "Titre, artiste ou paroles…",
+      "searchLabel": "Rechercher un chant, un artiste ou des paroles",
       "clearSearch": "Effacer la recherche",
       "filterLanguage": "Langue",
       "filterTheme": "Tous les thèmes",
@@ -3444,7 +3448,7 @@
       "dejaIci": "« {{titre}} » est dans cette setlist"
     },
     "recherche": {
-      "placeholder": "Titre, auteur, paroles de ce chant",
+      "placeholder": "Titre, auteur ou paroles",
       "ceChant": "Ce chant",
       "chants": "Chants",
       "aucun": "Aucun chant trouvé."

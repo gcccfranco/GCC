@@ -1,7 +1,7 @@
 "use client";
 
 import { Pilule } from "@/components/ui/pilule";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { useProfile } from "@/lib/firebase/users";
@@ -17,6 +17,8 @@ import { titreAffiche } from "@/lib/fetes/droits";
 import { depuisGcc } from "@/lib/musiciens/retrait";
 import { useLuAuNavigateur } from "@/hooks/useMonte";
 import { useSongsIndex } from "@/hooks/useSongsIndex";
+import { useRechercheParoles } from "@/hooks/useRechercheParoles";
+import { ExtraitParoles } from "@/components/songs/ExtraitParoles";
 import type { FSSetlist, SetlistItem } from "@/types/setList";
 import type { SongIndexEntry } from "@/types/song";
 import { useFocusModal } from "./focusModal";
@@ -369,6 +371,10 @@ function FeuilleAjout({ setlist, chants, onAjouter, onFermer, alerte }: { setlis
   const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const q = norm(requete.trim());
   const trouves = (songs ?? []).filter((s) => !q || norm(`${s.title} ${s.titlePinyin ?? ""} ${s.artist}`).includes(q)).slice(0, 80);
+  // Puis, comme dans Rechercher, les chants dont les paroles contiennent la recherche.
+  const { extraits, echec: parolesEnEchec } = useRechercheParoles(requete);
+  const parTitre = new Set(trouves.map((s) => s.slug));
+  const parParoles = (songs ?? []).filter((s) => extraits.has(s.slug) && !parTitre.has(s.slug));
   const listeSetlist = (
     <ol data-volet="setlist" className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
       {chants.map((c, i) => <li key={`${c.songSlug}-${c.position}`} className="flex gap-3 px-2 py-2 text-[14px]"><span className="w-5 text-right tabular-nums text-nuit-doux">{i + 1}</span><TitreChant slug={c.songSlug!} cle={c.keyOverride} /></li>)}
@@ -378,14 +384,18 @@ function FeuilleAjout({ setlist, chants, onAjouter, onFermer, alerte }: { setlis
     <div data-volet="chants" className="flex min-h-0 flex-1 flex-col">
       <input type="search" value={requete} onChange={(e) => setRequete(e.target.value)} placeholder={t("appMusiciens.setlists.chercher")} aria-label={t("appMusiciens.setlists.chercher")} className="mx-3 mb-2 rounded-lg bg-nuit-groupe px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-white/70" />
       <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        {trouves.map((s) => (
-          <li key={s.slug} data-ajout-chant={s.slug} className="flex items-center gap-2 px-2 py-1.5">
-            <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-medium">{s.title}</span><span className="block truncate text-xs text-nuit-doux">{s.artist}</span></span>
+        {[...trouves, ...parParoles].map((s, i) => (
+          <Fragment key={s.slug}>
+          {parParoles.length > 0 && i === trouves.length && <li role="presentation" data-groupe-paroles className="px-2 pb-1 pt-3 text-sm font-semibold text-nuit-doux">{t("songs.paroles.groupe")}</li>}
+          <li data-ajout-chant={s.slug} className="flex items-center gap-2 px-2 py-1.5">
+            <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-medium">{s.title}</span>{i >= trouves.length ? <ExtraitParoles extrait={extraits.get(s.slug)!} className="text-xs text-nuit-doux" /> : <span className="block truncate text-xs text-nuit-doux">{s.artist}</span>}</span>
             {dans.has(s.slug)
               ? <span className="text-xs text-nuit-doux">{t("appMusiciens.setlists.dejaDedans")}</span>
               : <button type="button" onClick={() => void onAjouter(s)} aria-label={t("appMusiciens.setlists.ajouterCe", { titre: s.title })} className="grid h-9 w-9 place-items-center rounded-full bg-nuit-groupe"><Icone nom="plus" taille={18} /></button>}
           </li>
+          </Fragment>
         ))}
+        {parolesEnEchec && <li role="presentation" className="px-2 py-2 text-sm text-nuit-doux">{t("songs.paroles.echec")}</li>}
       </ul>
     </div>
   );

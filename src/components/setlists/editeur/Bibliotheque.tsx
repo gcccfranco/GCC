@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, ChevronDown, ChevronUp, Plus } from "lucide-react";
 import { ChampRecherche } from "@/components/layout/ChampRecherche";
-import { chantsDeLaBibliotheque, premieresLignes, trierMoinsJouesIci, type FiltresBibliotheque, type Tempo } from "@/lib/setlist/bibliotheque";
+import { chantsDeLaBibliotheque, chantsParParoles, premieresLignes, trierMoinsJouesIci, type FiltresBibliotheque, type Tempo } from "@/lib/setlist/bibliotheque";
+import { useRechercheParoles } from "@/hooks/useRechercheParoles";
+import { ExtraitParoles } from "@/components/songs/ExtraitParoles";
 import { useAuth } from "@/lib/firebase/auth";
 import { canVoirStatistiques } from "@/lib/access";
 import { setlistsPourStats } from "@/lib/stats/setlistsPourStats";
@@ -220,14 +222,19 @@ export function Bibliotheque({
     [connecte, setlists, songs, service, date, setlistId, aujourdhui],
   );
   const triActif = moinsJoues && service !== null && stats !== null;
-  const resultats = useMemo(() => {
-    const trouves = chantsDeLaBibliotheque(songs, filtres);
-    return triActif ? trierMoinsJouesIci(trouves, stats) : trouves;
-  }, [songs, filtres, triActif, stats]);
+  const { extraits, enCours: parolesEnCours, echec: parolesEnEchec } = useRechercheParoles(filtres.recherche);
+  // Par titre, pinyin ou artiste ; puis, dans leur groupe, ceux dont les paroles contiennent la recherche.
+  const { resultats, parTitre } = useMemo(() => {
+    const ranger = (l: SongIndexEntry[]) => (triActif ? trierMoinsJouesIci(l, stats) : l);
+    const titres = ranger(chantsDeLaBibliotheque(songs, filtres));
+    return { resultats: [...titres, ...ranger(chantsParParoles(songs, filtres, extraits))], parTitre: titres.length };
+  }, [songs, filtres, triActif, stats, extraits]);
   // 中文 : le nom du service traduit ; sinon le nom court.
   const nom = (s: string) => (zh ? t("categories." + s, { defaultValue: serviceCourt(s) }) : serviceCourt(s));
   const jour = (j: string) => jourCourt(j, aujourdhui, zh);
   const nomService = service !== null ? nom(service) : "";
+  const proposable = !!proposer && !!filtres.recherche.trim() && parTitre === 0
+    && chantsDeLaBibliotheque(songs, { ...filtres, langue: "tous", theme: null, tempo: null }).length === 0;
   const changer = (f: Partial<FiltresBibliotheque>) => setFiltres((prev) => ({ ...prev, ...f }));
 
   // Thèmes portés par au moins un chant, comme la page Chants.
@@ -312,12 +319,14 @@ export function Bibliotheque({
 
       <p role="status" className="mt-4 text-sm text-muted-foreground">
         {t("setlists.editeur.nChants", { count: resultats.length })}
+        {parolesEnEchec && <span className="block">{t("songs.paroles.echec")}</span>}
       </p>
 
-      {resultats.length === 0 ? (
-        <div className="py-8 text-center">
-          <p className="text-sm text-muted-foreground">{t("setlists.editeur.aucunResultat")}</p>
-          {proposer && filtres.recherche.trim() && chantsDeLaBibliotheque(songs, { ...filtres, langue: "tous", theme: null, tempo: null }).length === 0 && (
+      {/* Aucun titre : « Proposer » reste offert, même si des paroles répondent. */}
+      {parTitre === 0 && (resultats.length === 0 || proposable) && (
+        <div className={resultats.length === 0 ? "py-8 text-center" : "pb-2 text-center"}>
+          {resultats.length === 0 && <p className="text-sm text-muted-foreground">{parolesEnCours ? t("common.loading") : t("setlists.editeur.aucunResultat")}</p>}
+          {proposer && proposable && (
             <div className="mt-4 space-y-2">
               <button
                 type="button"
@@ -331,7 +340,8 @@ export function Bibliotheque({
             </div>
           )}
         </div>
-      ) : (
+      )}
+      {resultats.length > 0 && (
         <>
         {stats && colonnes && (
           <div aria-hidden data-stats-entete className="mt-2 flex items-center gap-3 pl-1 text-xs font-semibold text-muted-foreground">
@@ -342,7 +352,8 @@ export function Bibliotheque({
           </div>
         )}
         <ul className="mt-2 flex-1 border-t border-border">
-          {resultats.map((song) => {
+          {resultats.map((song, i) => {
+            const extrait = i >= parTitre ? extraits.get(song.slug) : undefined;
             const dedans = pris.has(song.slug);
             // Ajouté puis retiré (la setlist a pu se vider, la bibliothèque revenir) : son « + » revient.
             const ajoute = dedans && ajoutes.has(song.slug);
@@ -350,7 +361,9 @@ export function Bibliotheque({
             const cle = song.recommendedKey ?? song.originalKey;
             const st = stats?.get(song.slug) ?? null;
             return (
-              <li key={song.slug} data-resultat className="border-b border-border">
+              <Fragment key={song.slug}>
+              {extrait && i === parTitre && <li role="presentation" data-groupe-paroles className="border-b border-border pb-2 pl-1 pt-4 text-sm font-semibold text-muted-foreground">{t("songs.paroles.groupe")}</li>}
+              <li data-resultat className="border-b border-border">
                 <div className="flex items-center gap-3 py-2.5 pl-1">
                   <button
                     type="button"
@@ -367,7 +380,7 @@ export function Bibliotheque({
                         <ChevronDown className="h-3.5 w-3.5 shrink-0 self-center text-muted-foreground" aria-hidden />
                       )}
                     </span>
-                    {song.artist && <span className="block truncate text-sm text-muted-foreground">{song.artist}</span>}
+                    {extrait ? <ExtraitParoles extrait={extrait} className="text-sm text-muted-foreground" /> : song.artist && <span className="block truncate text-sm text-muted-foreground">{song.artist}</span>}
                     {st && (
                       <LigneStats
                         st={st} colonnes={colonnes} service={service} nomService={nomService} jour={jour}
@@ -416,6 +429,7 @@ export function Bibliotheque({
                 </div>
                 {ouvert && <ApercuChant song={song} />}
               </li>
+              </Fragment>
             );
           })}
         </ul>

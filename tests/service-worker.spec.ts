@@ -279,6 +279,16 @@ test("sw.js, precache : les JSON de /jianpu/ (index, systemes, sections, marges)
   expect(scans).toContain("/jianpu/s-299.webp");
 });
 
+test("sw.js : les paroles, lues une fois, se cherchent hors ligne ; elles ne se gardent pas à l'installation", async () => {
+  let coupe = false;
+  const sw = monterSw((c) => (coupe ? null : rep(c, "application/json")));
+  await sw.installer();
+  expect(sw.chemins()).not.toContain("/paroles-index.json");
+  await sw.requete("/paroles-index.json");
+  coupe = true;
+  expect((await sw.requete("/paroles-index.json"))?.id).toBe("/paroles-index.json");
+});
+
 test("urlsJianpuAGarder : les manifestes systemes, sections et marges sont gardés avec les scans", () => {
   const urls = urlsJianpuAGarder({ chant: { source: "x", pages: [{ file: "a.webp", w: 1, h: 1 }] } }, ["chant"]);
   for (const n of ["index", "chords", "cadrage", "systemes", "sections", "marges"]) expect(urls).toContain(`/jianpu/${n}.json`);

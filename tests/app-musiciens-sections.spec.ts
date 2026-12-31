@@ -145,6 +145,13 @@ test.describe("app Musiciens : menu du chant, Sections, Rechercher", () => {
     await pop.locator("[data-champ-recherche]").fill("prosternees");
     await expect(pop.locator('[data-groupe-recherche="ceChant"] [data-resultat-section]')).toHaveCount(1);
     await page.screenshot({ path: test.info().outputPath(`rechercher-${info.project.name}.png`) });
+    // Sans espaces ni apostrophes, le chant ouvert se trouve encore dans « Ce chant ».
+    await pop.locator("[data-champ-recherche]").fill("royaumesetdignites");
+    await expect(pop.locator('[data-groupe-recherche="ceChant"] [data-resultat-section]').first()).toBeVisible();
+    // Une phrase des paroles d'un autre chant (docs/spec-recherche-paroles.md) ; le chant ouvert n'y est pas répété.
+    await expect(pop.locator('[data-groupe-recherche="paroles"] [data-resultat-chant="a-jamais-tu-es-saint"]')).toHaveCount(0);
+    await pop.locator("[data-champ-recherche]").fill("avant que tu me formes");
+    await expect(pop.locator('[data-groupe-recherche="paroles"] [data-resultat-chant="abba-pere"] strong')).toHaveText(/avant que tu me formes/i);
     // 中文 : par les caractères, puis par le pinyin.
     await pop.locator("[data-champ-recherche]").fill("一切");
     await expect(pop.locator('[data-resultat-chant="一切歌颂赞美"]')).toBeVisible();

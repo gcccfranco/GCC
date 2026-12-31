@@ -75,7 +75,7 @@ vers `main`. 57 constats de l'audit du commit 05072eec, relus un par un dans le 
   actuel ne le montre.
 - **424** (l'app grisée au retour sur l'iPad) : cause non établie sans iPad ; corriger à l'aveugle risquait de déplacer le
   défaut.
-- **177** (chercher dans les paroles) : question posée à Timothée, rien n'est codé.
+- **177** (chercher dans les paroles) : go de Timothée le 31/12/2026, fait à part : `docs/spec-recherche-paroles.md`.
 
 ## À revoir sur l'iPhone et l'iPad
 

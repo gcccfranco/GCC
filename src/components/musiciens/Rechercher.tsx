@@ -5,9 +5,12 @@ import { useTranslation } from "react-i18next";
 import { usePathname, useRouter } from "next/navigation";
 import Fuse from "fuse.js";
 import { useSongsIndex } from "@/hooks/useSongsIndex";
+import { useRechercheParoles } from "@/hooks/useRechercheParoles";
+import { ExtraitParoles } from "@/components/songs/ExtraitParoles";
 import { OPTIONS_RECHERCHE_CHANTS } from "@/lib/setlist/bibliotheque";
 import { lireRecents } from "@/lib/musiciens/memoire";
 import type { SongIndexEntry } from "@/types/song";
+import { chercherParoles, plierIndex, requeteParoles, type ExtraitParoles as Extrait } from "@/lib/song/paroles";
 import { PopoverIlot } from "./PopoverIlot";
 import { Icone } from "./Icones";
 
@@ -27,7 +30,8 @@ function extrait(texte: string, q: string) {
 }
 
 /** Rechercher (T6) : sans requête, les chants récents puis tous les chants ; avec une requête, les sections du chant
- *  ouvert qui la contiennent (un toucher saute à la page), puis les chants (titre, pinyin, auteur ; FR et 中文). */
+ *  ouvert qui la contiennent (un toucher saute à la page), puis les chants (titre, pinyin, auteur ; FR et 中文), puis
+ *  ceux dont les paroles la contiennent. */
 export function Rechercher({ sections, debutChant, slugCourant, onAller, onFermer }: {
   sections: SectionCherchable[];
   debutChant: number;
@@ -51,9 +55,19 @@ export function Rechercher({ sections, debutChant, slugCourant, onAller, onFerme
     const c = coller(q);
     return [...trouves, ...(c ? songs.filter((s) => !vus.has(s.slug) && coller(s.titlePinyin ?? "").includes(c)) : [])];
   }, [songs, fuse, q]);
+  const { extraits, enCours: parolesEnCours, echec: parolesEnEchec } = useRechercheParoles(requete);
   const recents = useMemo(() => (q || !songs ? [] : lireRecents().flatMap((slug) => songs.filter((s) => s.slug === slug)).slice(0, 5)), [q, songs]);
   const qPlie = plier(q);
-  const dansCeChant = q ? sections.filter((s) => plier(`${s.nom} ${s.texte}`).includes(qPlie)) : [];
+  // Aussi sans apostrophes, espaces ni passages à la ligne, comme dans les paroles des autres chants.
+  const extraitsCeChant = useMemo(() => {
+    const r = requeteParoles(requete);
+    return r ? chercherParoles(plierIndex(Object.fromEntries(sections.map((s) => [s.uid, s.texte]))), r) : new Map<string, Extrait>();
+  }, [sections, requete]);
+  const dansCeChant = q ? sections.filter((s) => extraitsCeChant.has(s.uid) || plier(`${s.nom} ${s.texte}`).includes(qPlie)) : [];
+  // Le chant ouvert a déjà ses sections au-dessus.
+  const vus = new Set(chants.map((s) => s.slug));
+  if (dansCeChant.length > 0 && slugCourant) vus.add(slugCourant);
+  const parParoles = (songs ?? []).filter((s) => extraits.has(s.slug) && !vus.has(s.slug));
 
   const jouer = (slug: string) => {
     onFermer();
@@ -61,11 +75,13 @@ export function Rechercher({ sections, debutChant, slugCourant, onAller, onFerme
     if (slug !== slugCourant || (adresse.startsWith("/musiciens/chants/") && adresse.replace(/\/$/, "") !== vers)) router.push(vers);
   };
   const titre = (texte: string) => <p className="px-3 pb-1 pt-3 text-sm font-semibold uppercase tracking-[0.04em] text-nuit-doux">{texte}</p>;
-  const ligneChant = (s: SongIndexEntry, groupe: string) => (
+  const ligneChant = (s: SongIndexEntry, groupe: string, extrait?: Extrait) => (
     <li key={`${groupe}-${s.slug}`}>
       <button type="button" data-resultat-chant={s.slug} onClick={() => jouer(s.slug)} className="w-full rounded-[10px] px-3 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 active:bg-nuit-groupe">
         <span className={`block truncate text-base leading-tight ${s.slug === slugCourant ? "font-bold" : "font-medium"}`}>{s.title}</span>
-        <span className="block truncate text-sm leading-tight text-nuit-doux">{s.titlePinyin || s.artist}</span>
+        {extrait
+          ? <ExtraitParoles extrait={extrait} className="text-sm leading-tight text-nuit-doux" />
+          : <span className="block truncate text-sm leading-tight text-nuit-doux">{s.titlePinyin || s.artist}</span>}
       </button>
     </li>
   );
@@ -95,7 +111,9 @@ export function Rechercher({ sections, debutChant, slugCourant, onAller, onFerme
                     <span aria-hidden="true" className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: `var(--sec-${s.cle})` }} />
                     <span className="min-w-0 flex-1">
                       <span className="flex gap-2 text-base font-medium leading-tight"><span className="truncate">{s.nom}</span><span className="shrink-0 text-sm font-normal text-nuit-doux">{t("performance.pageShort", { n: s.page - debutChant + 1 })}</span></span>
-                      <span className="block truncate text-sm leading-tight text-nuit-doux">{extrait(s.texte, qPlie)}</span>
+                      {extraitsCeChant.has(s.uid)
+                        ? <ExtraitParoles extrait={extraitsCeChant.get(s.uid)!} className="text-sm leading-tight text-nuit-doux" />
+                        : <span className="block truncate text-sm leading-tight text-nuit-doux">{extrait(s.texte, qPlie)}</span>}
                     </span>
                   </button>
                 </li>
@@ -109,7 +127,7 @@ export function Rechercher({ sections, debutChant, slugCourant, onAller, onFerme
             <ul>{recents.map((s) => ligneChant(s, "r"))}</ul>
           </section>
         )}
-        <section data-groupe-recherche="chants">
+        {!(songs && chants.length === 0 && parParoles.length > 0) && <section data-groupe-recherche="chants">
           {titre(q ? t("appMusiciens.recherche.chants") : t("appMusiciens.chants.filtres.tous"))}
           {!songs && erreur ? (
             <div role="alert" className="flex flex-wrap items-center gap-x-3 px-3 text-sm text-nuit-doux">
@@ -117,9 +135,16 @@ export function Rechercher({ sections, debutChant, slugCourant, onAller, onFerme
               <button type="button" data-recherche-reessayer onClick={reessayer} className="min-h-11 rounded-lg px-1 font-semibold text-white underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">{t("common.retry")}</button>
             </div>
           ) : !songs ? <p className="px-3 py-2 text-sm text-nuit-doux">{t("common.loading")}</p>
-            : chants.length === 0 ? <p className="px-3 py-2 text-sm text-nuit-doux">{t("appMusiciens.recherche.aucun")}</p>
+            : chants.length === 0 ? <p className="px-3 py-2 text-sm text-nuit-doux">{parolesEnCours ? t("common.loading") : t("appMusiciens.recherche.aucun")}</p>
             : <ul>{chants.map((s) => ligneChant(s, "c"))}</ul>}
-        </section>
+        </section>}
+        {parParoles.length > 0 && (
+          <section data-groupe-recherche="paroles">
+            {titre(t("songs.paroles.groupe"))}
+            <ul>{parParoles.map((s) => ligneChant(s, "p", extraits.get(s.slug)))}</ul>
+          </section>
+        )}
+        {parolesEnEchec && <p role="status" className="px-3 py-2 text-sm text-nuit-doux">{t("songs.paroles.echec")}</p>}
       </div>
     </PopoverIlot>
   );

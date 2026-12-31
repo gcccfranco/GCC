@@ -81,6 +81,15 @@ test.describe("« Tous les chants » dans le menu Setlist", () => {
     await expect(onglet(d2, "chants")).toHaveAttribute("aria-selected", "true");
   });
 
+  test("une phrase des paroles trouve le chant, sous « Dans les paroles » (docs/spec-recherche-paroles.md)", async ({ page }) => {
+    await ouvrir(page);
+    const d = await ouvrirMenu(page, "setlist");
+    await onglet(d, "chants").click();
+    await d.locator("input[data-recherche-chants]").fill("avant que tu me formes");
+    await expect(d.locator("[data-groupe-paroles]")).toBeVisible();
+    await expect(ligne(d, "abba-pere").locator("[data-extrait-paroles] strong")).toHaveText(/avant que tu me formes/i);
+  });
+
   test("flèches Droite et Gauche changent d'onglet et déplacent le focus", async ({ page }) => {
     await ouvrir(page);
     const d = await ouvrirMenu(page, "setlist");

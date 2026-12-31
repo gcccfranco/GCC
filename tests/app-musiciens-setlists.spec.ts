@@ -50,6 +50,9 @@ test.describe("app Musiciens : panneau Setlists", () => {
     const feuille = page.locator("[data-feuille-ajout]");
     await expect(feuille).toBeVisible();
     if (info.project.name === "telephone") await feuille.getByRole("radio", { name: "Chants" }).click();
+    // Par une phrase des paroles aussi (docs/spec-recherche-paroles.md).
+    await feuille.getByRole("searchbox").fill("avant que tu me formes");
+    await expect(feuille.locator('[data-ajout-chant="abba-pere"] [data-extrait-paroles]')).toBeVisible();
     await feuille.getByRole("searchbox").fill("à la croix");
     await feuille.locator('[data-ajout-chant="a-la-croix"] button').click();
     await expect(feuille.locator('[data-ajout-chant="a-la-croix"]')).toContainText("dans la setlist");

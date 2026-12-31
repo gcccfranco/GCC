@@ -132,6 +132,10 @@ test.describe("CF-D · « Proposer » un chant hors répertoire (CF20, CF21)", (
     const db = await ouvrir(page, MEMBRE, "/setlists/noel-2026-p2bbbbbb/edit", { ...DOCS, "setlists/noel-2026-p2bbbbbb": { ...SETLIST_P2, editeurs: ["uid-mo"] } });
     await attendreEditeur(page, "Béni soit Ton Nom");
     await page.getByRole("button", { name: "Ajouter des chants" }).click();
+    // Des paroles répondent, aucun titre : « Proposer » reste offert (docs/spec-recherche-paroles.md).
+    await page.getByRole("searchbox").fill("avant que tu me formes de la poussière");
+    await expect(page.locator("[data-groupe-paroles]")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Proposer « avant que/ })).toBeVisible();
     await page.getByRole("searchbox").fill("Douce nuit zzz");
     await expect(page.getByText(/Pas encore au répertoire/)).toBeVisible();
     await page.getByRole("button", { name: "Proposer « Douce nuit zzz »" }).click();

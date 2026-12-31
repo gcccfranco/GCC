@@ -3,7 +3,7 @@
 import { GuideLien } from "@/components/guide/GuideLien";
 import { Segment } from "@/components/ui/segment";
 import { LienHarmonie } from "@/components/harmonie/LienHarmonie";
-import { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
+import { Fragment, useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
 import { useFonduLateral } from "@/hooks/useFonduLateral";
 import Link from "next/link";
 import Fuse from "fuse.js";
@@ -14,6 +14,8 @@ import { Menu } from "@/components/ui/menu";
 import { KeyPill } from "@/components/ui/key-pill";
 import { useTranslation } from "react-i18next";
 import type { SongIndexEntry, Theme } from "@/types/song";
+import { ExtraitParoles } from "@/components/songs/ExtraitParoles";
+import { useRechercheParoles } from "@/hooks/useRechercheParoles";
 import { SongProposalDrawer } from "@/components/songs/SongProposalDrawer";
 import { BoutonStatistiques } from "@/components/songs/BoutonStatistiques";
 import { deuxVoletsMaintenant } from "@/hooks/useDeuxVolets";
@@ -132,24 +134,16 @@ export function SongListClient({ songs, themes, actif = null, erreur = false, on
     [songs]
   );
 
-  const filtered = useMemo(() => {
-    let result: SongIndexEntry[];
-    if (query.trim()) {
-      // Résultats de recherche : ordre de pertinence
-      result = fuse.search(query.trim()).map((r) => r.item);
-    } else {
-      result = [...songs].sort(comparerChants);
-    }
-
-    if (langFilter !== "all") {
-      result = result.filter((s) => s.language === langFilter);
-    }
-    if (themeFilter) {
-      result = result.filter((s) => s.themes.includes(themeFilter));
-    }
-
-    return result;
-  }, [query, langFilter, themeFilter, fuse, songs]);
+  const { extraits, enCours: parolesEnCours, echec: parolesEnEchec } = useRechercheParoles(query);
+  const { titres, tous: filtered } = useMemo(() => {
+    // Résultats de recherche : ordre de pertinence
+    const trouves = query.trim() ? fuse.search(query.trim()).map((r) => r.item) : [...songs].sort(comparerChants);
+    // Puis ceux dont les paroles contiennent la recherche, dans leur groupe.
+    const parTitre = new Set(trouves.map((s) => s.slug));
+    const garder = (s: SongIndexEntry) => (langFilter === "all" || s.language === langFilter) && (!themeFilter || s.themes.includes(themeFilter));
+    const titres = trouves.filter(garder);
+    return { titres, tous: [...titres, ...songs.filter((s) => extraits.has(s.slug) && !parTitre.has(s.slug) && garder(s))] };
+  }, [query, langFilter, themeFilter, fuse, songs, extraits]);
 
   // Récents : slugs → entrées (dans l'ordre de consultation)
   // La rangée s'estompe du côté où il reste des chants (V7) plutôt que d'en couper un.
@@ -364,6 +358,9 @@ export function SongListClient({ songs, themes, actif = null, erreur = false, on
         </span>
       </div>
 
+      {/* En tête : sous une longue liste, on ne la verrait pas. */}
+      <p role="status" className="text-sm text-muted-foreground">{chargee && parolesEnEchec ? t("songs.paroles.echec") : ""}</p>
+
       {/* Liste */}
       {!chargee ? (
         erreur && (
@@ -376,14 +373,19 @@ export function SongListClient({ songs, themes, actif = null, erreur = false, on
         )
       ) : filtered.length === 0 ? (
         <p className="text-sm text-muted-foreground text-center py-10">
-          {t("songs.list.noSongsFound")}
+          {parolesEnCours ? t("common.loading") : t("songs.list.noSongsFound")}
         </p>
       ) : (
         <ul>
-          {filtered.map((song) => {
+          {filtered.map((song, i) => {
             const ouvert = song.slug === actif;
+            const extrait = i >= titres.length ? extraits.get(song.slug) : undefined;
             return (
-            <li key={song.slug} id={`song-li-${song.slug}`} className="group-row relative scroll-mt-[calc(var(--nav-h)+8px)]">
+            <Fragment key={song.slug}>
+            {extrait && i === titres.length && (
+              <li role="presentation" data-groupe-paroles className={`pb-1.5 text-sm font-semibold text-muted-foreground ${i > 0 ? "pt-5" : ""}`}>{t("songs.paroles.groupe")}</li>
+            )}
+            <li id={`song-li-${song.slug}`} className="group-row relative scroll-mt-[calc(var(--nav-h)+8px)]">
               <Link
                 href={`/songs/${song.slug}`}
                 onClick={() => { if (query.trim()) compter("cmd.chants.recherche"); }}
@@ -395,7 +397,10 @@ export function SongListClient({ songs, themes, actif = null, erreur = false, on
               >
                 <span className="min-w-0 flex-1">
                   <span className={`block truncate text-base font-semibold ${ouvert ? "text-background" : "text-foreground"}`}>{song.title}</span>
-                  {/* chants-6 : la ligne passe à la ligne au lieu de couper le pinyin. */}
+                  {extrait ? (
+                    <ExtraitParoles extrait={extrait} className={`text-sm ${ouvert ? "text-background/70" : "text-muted-foreground"}`} />
+                  ) : (
+                  /* chants-6 : la ligne passe à la ligne au lieu de couper le pinyin. */
                   <span className={`flex flex-wrap text-sm ${ouvert ? "text-background/70" : "text-muted-foreground"}`}>
                     {song.titlePinyin ? (
                       <>
@@ -405,6 +410,7 @@ export function SongListClient({ songs, themes, actif = null, erreur = false, on
                     ) : null}
                     <span className="min-w-0">{song.artist}</span>
                   </span>
+                  )}
                 </span>
                 {/* Tonalité recommandée (sinon d'origine), à droite, teinte de la langue ; sur
                     l'encre, en blanc (planche `Main`). */}
@@ -420,6 +426,7 @@ export function SongListClient({ songs, themes, actif = null, erreur = false, on
                 )}
               </Link>
             </li>
+            </Fragment>
             );
           })}
         </ul>
