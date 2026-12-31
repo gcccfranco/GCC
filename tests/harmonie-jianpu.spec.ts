@@ -150,9 +150,12 @@ test("Crayon, pour tout le culte : toucher la ligne d'accords en ajoute un à la
 
   const ajout = page.locator('[data-jianpu-ajout="0"]');
   await expect(ajout).toHaveText("A");
-  const voisin = page.locator('[data-jianpu-label="C"]');
-  const [a, v] = [await ajout.boundingBox(), await voisin.boundingBox()];
-  expect(Math.abs(a!.y - v!.y), "accord ajouté à la hauteur de sa ligne").toBeLessThan(3);
+  // Les deux hauteurs se lisent dans la même image : la partition se replace encore quand le pavé se ferme.
+  await expect(page.locator('[data-jianpu-label="C"]')).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => {
+    const haut = (s: string) => document.querySelector(s)?.getBoundingClientRect().y ?? NaN;
+    return Math.abs(haut('[data-jianpu-ajout="0"]') - haut('[data-jianpu-label="C"]'));
+  }), "accord ajouté à la hauteur de sa ligne").toBeLessThan(3);
   await capture(page, "jianpu-accord-ajoute");
 
   // Stocké en tonalité d'origine (G) : A jouée en A s'écrit G sur la gravure.

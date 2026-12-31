@@ -249,6 +249,8 @@ test.describe("Moi sur /equipes, marque « Équipes », retour à 44 px", () => 
     await signInAs(page, EQUIPIER, DOCS, "/equipes");
     const retour = page.locator("header[data-entete-page]").getByRole("link", { name: "Moi" });
     await expect(retour).toBeVisible();
+    // L'organigramme chargé : avant lui, l'en-tête se remonte et la mesure tombe dans le vide.
+    await expect(page.getByRole("region", { name: "Organigramme" }).getByText("Noor A.")).toBeVisible();
     const tactile = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
     const b = (await retour.boundingBox())!;
     const atteint = (dy: number) =>

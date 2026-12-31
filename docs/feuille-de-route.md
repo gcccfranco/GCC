@@ -270,6 +270,16 @@ du journal est du 08/11/2026 : ce qui s'est passé depuis n'est pas écrit ici.*
   ligne** ; repris le 30/12/2026 d'après 12 projets de la régie, sur `sous-domaines` ; reste l'essai par la régie dans FreeShow
   (`docs/freeshow/`) et le nom du fichier à vérifier sur iPhone et iPad.
 
+## Vérification complète du 31/12/2026, avant mise en ligne
+
+- **Version vérifiée** : site au commit `ccea8529` (les commits suivants ne touchent que des tests et des docs), 400 specs, cinq
+  dispositions, quatre builds de production. Deux défauts du site trouvés et corrigés (colonne Date du planning ; treize écrans
+  absents du comptage d'usage), le reste venait des tests. Aucun échec connu. Seconde passe de la première moitié : 3 échecs sur
+  environ 11 780, tous des tests, corrigés puis 395 sur 395. Rien n'a été vu dans le simulateur (session cloud).
+- **`main` a cinq commits absents de `sous-domaines`** : le chant 听啊！天使高声唱 (`73288c79`, `7d0ec826`) et trois réglages de l'app
+  installée du 07/12 (`1b0c9b7b`, `e8a8e7d2`, `4bbf1f20`). Fusion simulée : trois conflits, `MobileTabBar.tsx` et deux polices
+  chinoises (à reconstruire). À reprendre sur `sous-domaines`, puis à revoir sur iPhone, avant la mise en ligne.
+
 ## Ce qui reste ouvert
 
 - **Avertissements ESLint** (12/12/2026, `docs/spec-avertissements-react.md`) : de 165 à 0 ; `npm run lint` échoue

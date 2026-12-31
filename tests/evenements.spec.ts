@@ -746,16 +746,19 @@ test("organisateur : fiche de gestion au Back-Office (titre, badges, Modifier, �
   // bo-evenements-4 : « Voir comme un membre » n'est plus un bouton de l'en-tête, c'est la première entrée du menu « ⋯ ».
   await expect(gestion.getByRole("link", { name: "Voir comme un membre" })).toHaveCount(0);
   await expect(gestion.getByRole("link", { name: "Modifier" })).toBeVisible();
+  await expect(gestion.getByRole("region", { name: "Période d'inscription" })).toContainText("Ouvertes");
+  await expect(gestion.getByText("Lien d'inscription")).toBeVisible();
+  await expect(gestion.getByRole("img", { name: /QR code/ })).toBeVisible();
+  await expect(gestion.getByRole("button", { name: "S'inscrire" })).toHaveCount(0);
   await gestion.getByRole("button", { name: "Plus d'actions" }).click();
   await expect(page.getByRole("menuitem")).toHaveText(["Voir comme un membre", "Dupliquer", "Supprimer"]);
   // Un filet avant « Supprimer ».
   await expect(page.getByRole("separator")).toHaveCount(1);
   await page.getByRole("menuitem", { name: "Voir comme un membre" }).click();
-  await expect(page).toHaveURL(/\/evenements\/foot\/?$/);
-  await expect(gestion.getByRole("region", { name: "Période d'inscription" })).toContainText("Ouvertes");
-  await expect(gestion.getByText("Lien d'inscription")).toBeVisible();
-  await expect(gestion.getByRole("img", { name: /QR code/ })).toBeVisible();
-  await expect(gestion.getByRole("button", { name: "S'inscrire" })).toHaveCount(0);
+  await expect(page).toHaveURL(/^(?!.*back-office).*\/evenements\/foot\/?$/);
+  // La fiche des membres remplace celle de gestion, et porte « S'inscrire ».
+  await expect(gestion).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "S'inscrire" })).toBeVisible();
 });
 
 test("organisateur : « Modifier » est une pilule à bord ; « Supprimer » est en rouge dans « ⋯ »", async ({ page }) => {
