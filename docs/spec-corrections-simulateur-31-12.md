@@ -54,3 +54,7 @@ revérifier (§ 3). `firestore.rules` ne change pas. Rien n'est en ligne.
   coupé, rechargement. L'Accueil, un chant et le planning s'affichent (6 sur 6) ; avec l'ancien cache, aucun des trois.
 - **31/12/2026, relecture** : six constats repris (activation qui attendait le réseau, rôles appliqués sans geste, horloges,
   rôles sans date, bande de l'iPad figée sombre, rôle d'un autre compte du même appareil) ; deux écrits au § 2.
+- **31/12/2026, passe finale** (16 specs, cinq dispositions) : 1 576 réussis, 42 sautés, 7 échecs. Cinq fois le même : l'envoi du
+  rôle (n° 3) donnait à un compte sans réglages ceux d'un autre compte du même appareil ; corrigé par `premiersReglages`
+  (9d8e83cc), puis 59 sur 59 sur les cinq dispositions. Les deux autres, une fois chacun sur ordinateur, ne se reproduisent pas (20
+  sur 20 ensuite) : `app-musiciens-options` (deux appareils qui règlent au même instant) et `audit-lot6-crayon` n° 255.
