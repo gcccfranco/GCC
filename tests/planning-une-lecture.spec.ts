@@ -54,6 +54,8 @@ test("chargement d'une page : aucune lecture du planning ne part deux fois", asy
     const cle = `${r.method()} ${u} ${r.postData() ?? ""}`;
     vues.set(cle, (vues.get(cle) ?? 0) + 1);
   });
+  // Les dernières lectures de /songs partent encore ici : seule la page qui s'ouvre se compte.
+  page.on("framenavigated", (f) => { if (f === page.mainFrame()) vues.clear(); });
   // Les rôles gardés six heures (audit, lot 5, n° 90) dispenseraient de lire : on les oublie.
   await page.evaluate((uid) => localStorage.removeItem(`gcc-roles-planning:${uid}`), ROMANE.uid);
   await page.goto("/accords");

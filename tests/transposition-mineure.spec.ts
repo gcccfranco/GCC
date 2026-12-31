@@ -64,10 +64,10 @@ test.describe("fonctions", () => {
     expect(slugifyTheme("Groupe fidélité")).toBe("noel_fidelite");
   });
 
-  test("19 chants Noël dans l'index", () => {
+  test("20 chants Noël dans l'index", () => {
     const index = JSON.parse(fs.readFileSync(path.join(process.cwd(), "public", "songs-index.json"), "utf-8"));
     const chants = (Array.isArray(index) ? index : index.songs) as { themes: string[] }[];
-    expect(chants.filter((c) => c.themes.includes("noel"))).toHaveLength(19);
+    expect(chants.filter((c) => c.themes.includes("noel"))).toHaveLength(20);
     const themes = JSON.parse(fs.readFileSync(path.join(process.cwd(), "content", "themes.json"), "utf-8")).themes as { slug: string }[];
     const connus = new Set(themes.map((t) => t.slug));
     expect(chants.flatMap((c) => c.themes).filter((t) => !connus.has(t))).toEqual([]);

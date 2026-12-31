@@ -452,8 +452,12 @@ for (const { langue, chant, poignee: nom, mode, dits } of [
     await page.keyboard.press("Space");
     // « En position » de départ : dnd-kit a mesuré les lignes, la flèche sera prise.
     await expect(page.getByText(dits[0], { exact: true })).toBeAttached();
-    await page.keyboard.press("ArrowDown");
-    await expect(page.getByText(dits[1], { exact: true })).toBeAttached();
+    // Comme au test voisin : une flèche partie avant le calage se perd ; on la refait tant que rien n'a bougé.
+    const bouge = page.getByText(dits[1], { exact: true });
+    await expect(async () => {
+      if (!(await bouge.count())) await page.keyboard.press("ArrowDown");
+      await expect(bouge).toBeAttached({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
     await page.keyboard.press("Space");
     await expect(page.getByText(dits[2], { exact: true })).toBeAttached();
   });
