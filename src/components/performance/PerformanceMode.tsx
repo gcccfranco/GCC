@@ -36,6 +36,7 @@ import { useThemeScene } from "./hooks/useThemeScene";
 import { useWakeLock } from "./hooks/useWakeLock";
 import { useTempoChant } from "./hooks/useTempoChant";
 import { useAnnotationsPage } from "./hooks/useAnnotationsPage";
+import { AvisTraitsNonGardes } from "./AvisTraitsNonGardes";
 import { ancrerSurPremiereLigne, ancrerTrace, uniteProche, useTraitsAncres, type TraitsParChant } from "./hooks/useTraitsAncres";
 import { deleteAnnotation } from "@/lib/firebase/annotations";
 import { Check, SlidersHorizontal, Link2, MessageSquare, Sun, Moon, X } from "lucide-react";
@@ -508,6 +509,8 @@ interface PerformanceModeProps {
   traitsDeplaces?: number;
   /** Des traits n'ont pas pu s'écrire et attendent le retour du réseau (file locale) : la barre du Crayon dit « En attente ». */
   traitsEnAttente?: boolean;
+  /** Setlist créée quand les annotations par page ne s'écrivaient plus : elle n'en a pas, rien à lire ni à annoncer. */
+  sansAnciennesAnnotations?: boolean;
   /** Menu Setlist, « ‹ Toutes mes setlists » : lit les setlists à venir (appelée à l'ouverture du menu) ; absente = pas de ligne. */
   chargerToutesSetlists?: () => Promise<ListeSetlistsMenu>;
   /** Ouvre cette setlist en mode louange (la page change de setlist). */
@@ -593,6 +596,7 @@ export function PerformanceMode({
   echecTraits = 0,
   traitsDeplaces = 0,
   traitsEnAttente = false,
+  sansAnciennesAnnotations = false,
   chargerToutesSetlists,
   onOuvrirSetlist,
   onClose,
@@ -1686,7 +1690,7 @@ export function PerformanceMode({
     return l;
   }, [cleAvantFeuille, pageV2, cleSansV2, trancheCourante, blocks, currentPageIndices, layoutSig, ecran.grand, layout, currentPage, clesBande]);
   const { annotationsIndispo, annotations, annotationsSuivante, ancienneCompositionTraits, cleLue, viderAnciennes, autreEcran } = useAnnotationsPage({
-    user, setlistId, currentPageKey, clesAnciennes, anciennesCompositions, rappelEcran, affichageVu, fontScale, clePageSuivante, rappelSuivantEcran,
+    user: sansAnciennesAnnotations ? null : user, setlistId, currentPageKey, clesAnciennes, anciennesCompositions, rappelEcran, affichageVu, fontScale, clePageSuivante, rappelSuivantEcran,
   });
   // ── Traits accrochés au texte (MP-5, docs/spec-ma-partition.md, § Traits) ──
   // Mes traits écrits ici l'emportent sur ceux des props tant que le parent n'a pas fini d'enregistrer.
@@ -3529,6 +3533,7 @@ export function PerformanceMode({
       </div>
 
       <div role="status" data-avis-chant className="pointer-events-none absolute inset-x-2 flex justify-center" style={{ zIndex: 30, bottom: "calc(5rem + var(--sab, 0px))" }}>
+        <AvisTraitsNonGardes />
         {avisChant && (
           <div className="material-panel rounded-xl px-4 py-2 text-sm text-foreground [box-shadow:var(--shadow-flottant)]">{t("performance.songOpenError")}</div>
         )}

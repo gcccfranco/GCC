@@ -28,6 +28,32 @@ simulateur »), sur `sous-domaines` ; rien vers `main`. 71 constats de l'audit d
 - **Accès de l'app** (218, 219) : un planning ou un serveur qui ne répond pas ne met personne dehors et propose de
   réessayer ; seul un planning vraiment lu retire la reconnaissance.
 
+## Traits du Crayon sans réseau (31/12)
+
+Go de Timothée le 31/12/2026 (« Go pour garder les traits du Crayon sur l'appareil et les lire sans réseau ? » : oui). Vu au
+simulateur : rouverte sans réseau, une setlist s'affichait sans ses traits, avec « Annotations indisponibles ».
+
+- **Ce qui se garde** (`src/lib/partition/copieTraits.ts`) : ma partition de chaque chant (traits, et mon texte, auquel ils
+  sont accrochés), celles qu'on partage avec moi, mon choix de lecture, et les annotations d'avant le 13/11 des pages vues.
+  Les traits que leur auteur ne partage pas ne se gardent pas.
+- **Quand** : à chaque lecture et à chaque écriture réussies, et avec la copie d'une setlist jamais ouverte (Outils,
+  « Copier mes setlists » ; services des 14 jours).
+- **Quand ça sert** : seulement si la base ne répond pas (réseau, délai, 5xx), jamais sur un refus. La file d'attente prime
+  sur la copie. La base la remplace dès qu'elle répond, sauf ce qui a été changé entre-temps sur la page.
+- **Effacé** à la déconnexion et au changement de compte ; au bout de 14 jours sinon.
+- **Appareil plein** : la setlist reste gardée ; le lecteur dit une fois que les traits ne le sont pas, et Outils dit
+  « Copie incomplète ».
+- **Inchangé** : `firestore.rules` ; le Crayon reste caché dans une setlist ouverte sans réseau (`spec-ma-partition.md`). Un
+  chant joué seul l'offre maintenant, puisque ses traits sont lus ; le trait passe par la file.
+
+Décisions déléguées, 31/12 :
+
+- **IndexedDB, dans une base à part**, pas `localStorage` : mesuré, un chant annoté pèse 13 Ko (20 traits), un chant très
+  chargé 141 Ko (150 traits) ; quelques setlists rempliraient les 5 Mo de `localStorage`, où est la file d'attente.
+- **Anciennes annotations par page** : rien ne s'y écrit plus en ligne depuis le 23/11/2026 (historique de `main`). Une setlist
+  créée après le 08/12 (deux semaines de marge) n'en a pas : ni lecture, ni message, et des lectures Firestore en moins. Sur une
+  setlist plus ancienne, une page jamais vue sur l'appareil garde le message : quelque chose peut y manquer.
+
 ## Décisions déléguées (30/12)
 
 - **203, 204** : même ligne changée sur deux appareils : la plus récente gagne, sans message. Une page restée ouverte montre
@@ -81,6 +107,9 @@ simulateur »), sur `sous-domaines` ; rien vers `main`. 71 constats de l'audit d
 - 338 : le plein écran n'existe pas sur l'iPhone ; à voir sur l'iPad.
 - 414 : app installée, ouvrir une setlist, fermer l'app, mode avion, relancer : elle s'ouvre sur la setlist ; le panneau
   Setlists liste les copies ; « Les setlists » de la page hors ligne tombe au-dessus de la zone du bas.
+- Traits sans réseau : tracer sur deux chants, un français et un chinois, puis fermer GCC Louange, mode avion, rouvrir : les
+  traits sont là, sans message, sur chaque page. Pareil dans le mode louange du site. Puis « Copier mes setlists » sur l'iPad
+  pour une setlist annotée sur l'iPhone, mode avion, l'ouvrir. Puis réseau rendu : un trait effacé ailleurs disparaît.
 - 203, 204 : une retouche sur l'iPhone en mode avion, une autre sur l'iPad, puis le réseau.
 - 217, 219 : écrans d'erreur, zones sûres.
 
@@ -110,3 +139,6 @@ suivent le nouveau comportement : `louange-je-joue` (« aucun » se retient) et 
 - **31/12/2026, réunion avec « Je joue suit le compte »** : le premier envoi d'un compte sans réglages reprenait ceux laissés
   sur l'appareil par un autre (201 revenu) ; `premiersReglages` sert aux deux envois. `audit-lot6-reglages`,
   `app-musiciens-porte` (trois appareils) et `role-suit-le-compte` (téléphone, tablette) passent.
+- **31/12/2026, traits du Crayon sans réseau** : codé. `audit-lot6-traits-hors-ligne` (nouvelle, rouge sur l'ancien code). Essai
+  réel sur un build de production, serveur arrêté, tablette et téléphone simulés, un chant français et un chinois : les traits
+  s'affichent dans GCC Louange et sur le site, sans message. Passe des specs voisines en cours au moment de ce commit.

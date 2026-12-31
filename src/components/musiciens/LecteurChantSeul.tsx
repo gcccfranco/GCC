@@ -72,6 +72,7 @@ export function LecteurChantSeul({ slug }: { slug: string }) {
       uid={user?.uid ?? null}
       items={[item]}
       contents={{ [slug]: contenu }}
+      sansAnciennesAnnotations
       setlistId={`chant-${slug}`}
       setlistTitle={contenu.ast.metadata.title ?? slug}
       affichage={layout}

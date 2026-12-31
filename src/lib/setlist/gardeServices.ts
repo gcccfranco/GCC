@@ -8,6 +8,7 @@
 import type { FSSetlist } from "@/types/setList";
 import { urlsJianpuAGarder, type JianpuManifest } from "@/lib/jianpu/images";
 import { joursAvant } from "@/lib/planning/accueil";
+import { garderTraitsDesChants } from "@/lib/firebase/partitions";
 import { ecrireCopie, PREFIXE_GARDE } from "@/lib/setlist/copieHorsLigne";
 
 /** Pages et données à garder pour une setlist : sa page, la liste, chaque chant (page et contenu) et les scans 简谱. */
@@ -81,6 +82,10 @@ export async function precacheFait(urls: string[]): Promise<boolean> {
   }
 }
 
+/** Les chants d'une setlist, ceux d'un enchaînement compris. */
+export const chantsDe = (s: FSSetlist): string[] =>
+  s.items.flatMap((i) => (i.type === "fusion" ? (i.fusionSongs ?? []).map((f) => f.songSlug) : [i.songSlug])).filter(Boolean);
+
 type Marque = Record<string, string>;
 
 /** Garde les services des 14 prochains jours (setlists déjà filtrées par l'appelant) : copie + précache, une fois
@@ -100,17 +105,20 @@ export async function garderServices(o: {
     // Les marques d'un autre jour sont retirées.
     const nouvelle: Marque = {};
     for (const [id, jour] of Object.entries(marque)) if (jour === o.aujourdhui) nouvelle[id] = jour;
+    const chants: string[] = [];
     for (const s of o.setlists) {
       const ecart = joursAvant(s.date, o.aujourdhui);
       if (ecart < 0 || ecart > 14) continue;
       const urls = urlsAGarder(s, o.manifest);
       if (nouvelle[s.id] === o.aujourdhui && (await precacheFait(urls))) continue;
       await ecrireCopie(s, o.uid);
+      chants.push(...chantsDe(s));
       demanderPrecache(urls);
       // Marquée seulement si la demande a pu partir entière : un service worker qui contrôle la page et le manifeste
       // 简谱 lu (sinon les scans manqueraient). Sinon, la prochaine ouverture de l'onglet retente.
       if (navigator.serviceWorker?.controller && Object.keys(o.manifest).length > 0) nouvelle[s.id] = o.aujourdhui;
     }
     try { localStorage.setItem(cle, JSON.stringify(nouvelle)); } catch { /* pas de stockage */ }
+    if (chants.length) await garderTraitsDesChants(o.uid, chants);
   } catch { /* la garde est un confort */ }
 }

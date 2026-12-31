@@ -153,6 +153,8 @@ const COPIE_APRES_MS = 3000;
 /** Où s'écrit une retouche : ma partition (GCC Louange) ou la setlist, pour tout le culte (le site). */
 type Destination = "moi" | "culte";
 /** Le site ne lit aucune ancienne « Ma version » de la setlist (BC-6). */
+/** Les annotations par page ne s'écrivent plus en ligne depuis le 23/11/2026 ; deux semaines de marge pour une app restée ouverte. */
+const FIN_ANNOTATIONS_PAR_PAGE = Date.UTC(2026, 11, 8);
 const SANS_VERSIONS: Record<string, SetlistVersions> = {};
 
 type EditBase = {
@@ -2742,6 +2744,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
           echecTraits={echecTraits}
           traitsDeplaces={traitsDeplaces}
           traitsEnAttente={mesPartitions.enAttente}
+          sansAnciennesAnnotations={!!setlist.createdAt && setlist.createdAt.getTime() > FIN_ANNOTATIONS_PAR_PAGE}
           chargerToutesSetlists={user ? chargerToutesSetlists : undefined}
           app={app ? { vue: vueConnue ? vueLecteur : undefined, vueDuPlanning } : undefined}
           onChantCourant={app ? (position) => {

@@ -15,6 +15,7 @@ import { viderGardesTableau } from "@/lib/tableauDeBord/gardes";
 import { balayerLesCopies, effacerToutesLesCopies, suivreLeCompte } from "@/lib/setlist/copieHorsLigne";
 import { oublierRefusTardif } from "@/lib/planning/refusTardif";
 import { oublierAutreCompte, permissionState, unsubscribeFromPush } from "@/lib/push/client";
+import { balayerCopiesTraits } from "@/lib/partition/copieTraits";
 import { suivreLaFile } from "@/lib/partition/fileEnAttente";
 
 // Copies hors ligne liées au compte : un seul écouteur pour tout le site, installé une fois côté navigateur.
@@ -33,6 +34,7 @@ if (typeof window !== "undefined") {
     poserMarqueConnecte(!!u);
   });
   void balayerLesCopies();
+  void balayerCopiesTraits();
 }
 
 export function useAuth() {

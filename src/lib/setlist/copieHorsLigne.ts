@@ -7,6 +7,7 @@
 // (`suivreLeCompte`). Gardée 14 jours, les plus vieilles sont balayées à chaque écriture et au démarrage.
 // Le site marche sans stockage : toute erreur est avalée.
 
+import { effacerCopiesTraits } from "@/lib/partition/copieTraits";
 import type { FSSetlist } from "@/types/setList";
 import type { SetlistVersions } from "@/types/setlistVersions";
 
@@ -210,6 +211,7 @@ export async function effacerCopie(id: string): Promise<void> {
 /** Efface toutes les copies (et la file des partitions en attente) : à la déconnexion et au changement de compte.
  *  N'efface que ce que ces modules ont écrit. */
 export async function effacerToutesLesCopies(): Promise<void> {
+  await effacerCopiesTraits();
   try { await idb("readwrite", (s) => s.clear()); } catch { /* rien */ }
   try {
     for (const cle of Object.keys(localStorage)) if (cle.startsWith(PREFIXE_LS)) localStorage.removeItem(cle);

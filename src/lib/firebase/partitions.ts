@@ -1,5 +1,7 @@
 import { delaiMax } from "@/lib/delaiMax";
-import { FS_BASE, authHeader, checkRest, fromFsValue, toFsFields, type RawDoc } from "@/lib/firebase/setlists";
+import { auth } from "@/lib/firebase/config";
+import { ErreurFirestore, FS_BASE, authHeader, checkRest, fromFsValue, toFsFields, type RawDoc } from "@/lib/firebase/setlists";
+import { garderTraits, reprendreTraits } from "@/lib/partition/copieTraits";
 import { traitsAplatis, traitsValides } from "@/lib/annotations/ancres";
 import { rebaser } from "@/lib/partition/rebaser";
 import { distinguerPassages, repairCopyIds } from "@/lib/setlist/sectionOrigins";
@@ -48,9 +50,42 @@ function versPartition(doc: RawDoc): PartitionDeChant {
   };
 }
 
+// Copie sur l'appareil (`copieTraits.ts`) : écrite à chaque lecture et à chaque écriture réussies, ici et nulle part
+// ailleurs. Rien pour un compte qui vient de se déconnecter : l'effacement est déjà passé.
+const garder = (uid: string, cle: string, valeur: unknown, aDire = false): Promise<boolean> =>
+  auth.currentUser?.uid === uid ? garderTraits(uid, cle, valeur, aDire) : Promise.resolve(false);
+const garderMienne = (uid: string, slug: string, p: PartitionDeChant | null) => garder(uid, `mienne/${slug}`, p, !!p?.traits.length);
+/** Les traits que leur auteur ne partage pas ne se gardent pas. */
+const garderPartagees = (uid: string, l: PartitionDeChant[]) => garder(uid, "partagees", l.map((p) => (p.sharedTraits ? p : { ...p, traits: [] })));
+
+export type CopieDe = { mienne: PartitionDeChant | null; partagees: PartitionDeChant[]; choix: ChoixPartitions | null };
+/** Après une lecture qui a levé `e` : ce que l'appareil en a gardé, si la base n'a pas répondu (réseau, délai, 5xx).
+ *  Un refus (4xx) est une réponse : pas de copie. `null` = aucune copie. */
+export async function copieApres<K extends keyof CopieDe>(e: unknown, uid: string, quoi: K, slug = ""): Promise<{ valeur: CopieDe[K] } | null> {
+  if (e instanceof ErreurFirestore && e.statut < 500) return null;
+  return reprendreTraits<CopieDe[K]>(uid, quoi === "mienne" ? `mienne/${slug}` : quoi);
+}
+
+/** Garde mes traits, ceux qu'on partage avec moi et mon choix de lecture pour des chants pas encore ouverts : la copie
+ *  d'une setlist l'appelle (Outils, services à venir). Faux si quelque chose manque. */
+export async function garderTraitsDesChants(uid: string, slugs: string[]): Promise<boolean> {
+  const faits = await Promise.all([
+    ...[...new Set(slugs)].map((s) => lirePartitionEnLigne(uid, s).then((p) => garderMienne(uid, s, p))),
+    lirePartitionsPartageesAvecMoi(uid).then(() => true),
+    lireChoix(uid).then(() => true),
+  ].map((p) => p.catch(() => false)));
+  return faits.every(Boolean);
+}
+
 /** Ma partition de ce chant ; `null` = document absent (404). Une lecture impossible (réseau, 5xx, refus) LÈVE :
  *  l'appelant n'initialise pas à vide et n'enregistre rien, sinon la première retouche écraserait les anciennes. */
 export async function lirePartition(uid: string, slug: string): Promise<PartitionDeChant | null> {
+  const p = await lirePartitionEnLigne(uid, slug);
+  void garderMienne(uid, slug, p);
+  return p;
+}
+
+async function lirePartitionEnLigne(uid: string, slug: string): Promise<PartitionDeChant | null> {
   const res = await fetch(`${FS_BASE}/partitions/${encodeURIComponent(idPartition(uid, slug))}`, {
     headers: await authHeader(),
     signal: delaiMax(10_000),
@@ -75,7 +110,9 @@ export async function lirePartitionsPartageesAvecMoi(uid: string): Promise<Parti
   });
   await checkRest(res);
   const rows = (await res.json()) as Array<{ document?: RawDoc }>;
-  return rows.filter((r) => r.document).map((r) => versPartition(r.document!));
+  const partagees = rows.filter((r) => r.document).map((r) => versPartition(r.document!));
+  void garderPartagees(uid, partagees);
+  return partagees;
 }
 
 /** Toutes mes partitions (`ownerUid == uid`) ; le document de choix n'a pas de `ownerUid`, il n'en est pas. Lève si la requête échoue. */
@@ -136,7 +173,9 @@ export async function enregistrerPartition(avant: PartitionDeChant | null, apres
       throw new Error("partition : le document change sans cesse"); // sans statut : passager, le changement reste en file
     }
     await verifier(res);
-    return { ...p, updatedAt: date };
+    const ecrite = { ...p, updatedAt: date };
+    void garderMienne(apres.ownerUid, apres.slug, ecrite);
+    return ecrite;
   }
 }
 
@@ -155,13 +194,15 @@ export async function lireChoix(uid: string): Promise<ChoixPartitions | null> {
     headers: await authHeader(),
     signal: delaiMax(10_000),
   });
-  if (res.status === 404) return null;
+  if (res.status === 404) { void garder(uid, "choix", null); return null; }
   await checkRest(res);
   const d = fieldsToObject(((await res.json()) as RawDoc).fields);
-  return {
+  const choix: ChoixPartitions = {
     choices: (d.choices as ChoixPartitions["choices"] | null) ?? {},
     partageTout: (d.partageTout as string[] | null) ?? [],
   };
+  void garder(uid, "choix", choix);
+  return choix;
 }
 
 export async function enregistrerChoix(uid: string, choix: ChoixPartitions): Promise<void> {
@@ -174,4 +215,5 @@ export async function enregistrerChoix(uid: string, choix: ChoixPartitions): Pro
     signal: delaiMax(10_000),
   });
   await checkRest(res);
+  void garder(uid, "choix", choix);
 }

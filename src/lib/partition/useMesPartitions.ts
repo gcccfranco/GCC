@@ -1,19 +1,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { enregistrerChoix, lireChoix, lireMesPartitions, lirePartition, lirePartitionsPartageesAvecMoi, type PartitionDeChant } from "@/lib/firebase/partitions";
+import { copieApres, enregistrerChoix, lireChoix, lireMesPartitions, lirePartition, lirePartitionsPartageesAvecMoi, type PartitionDeChant } from "@/lib/firebase/partitions";
 import { enregistrerOuMettreEnFile, etatEnregistrement, partitionEnFile, rejouerFile } from "@/lib/partition/fileEnAttente";
 import type { ChoixPartitions } from "@/types/partition";
 
 /** Ma partition de ce chant. Une version encore dans la file prime sur celle de la base (elle est plus récente) : regardée
- *  avant la lecture, car un rejeu peut la retirer de la file pendant que l'ancienne arrive, et après. Jamais d'erreur. */
-async function lireLaMienne(uid: string, slug: string): Promise<{ ok: boolean; p: PartitionDeChant | null }> {
+ *  avant la lecture, car un rejeu peut la retirer de la file pendant que l'ancienne arrive, et après. Base qui ne
+ *  répond pas : la copie de l'appareil (`deCopie`), s'il y en a une. Jamais d'erreur. */
+async function lireLaMienne(uid: string, slug: string): Promise<{ ok: boolean; p: PartitionDeChant | null; deCopie?: boolean }> {
   const avant = partitionEnFile(uid, slug);
-  const lue = await lirePartition(uid, slug).then((p) => ({ ok: true, p }), () => ({ ok: false, p: null }));
+  const lue = await lirePartition(uid, slug).then((p) => ({ ok: true, p }), async (e: unknown) => {
+    const copie = await copieApres(e, uid, "mienne", slug);
+    return copie ? { ok: true, p: copie.valeur, deCopie: true } : { ok: false, p: null };
+  });
   const enFile = partitionEnFile(uid, slug) ?? avant;
   return enFile ? { ok: true, p: enFile } : lue;
 }
 
+type Autres = { partagees: PartitionDeChant[]; choix: ChoixPartitions | null; aRelire: boolean };
+/** Les partitions partagées avec moi et mon choix. `aRelire` : la base n'a pas répondu, au moins l'un vient de la copie
+ *  (ou manque). */
+async function lireLesAutres(uid: string): Promise<Autres> {
+  let aRelire = false;
+  const [partagees, choix] = await Promise.all([
+    lirePartitionsPartageesAvecMoi(uid).catch(async (e: unknown) => { aRelire = true; return (await copieApres(e, uid, "partagees"))?.valeur ?? []; }),
+    lireChoix(uid).catch(async (e: unknown) => { aRelire = true; return (await copieApres(e, uid, "choix"))?.valeur ?? null; }),
+  ]);
+  return { partagees, choix, aRelire };
+}
+
 /** Mes partitions des chants `slugs`, celles qu'on m'a partagées, et mon choix « Je lis » (docs/spec-ma-partition.md).
- *  Une lecture qui échoue (hors ligne) laisse le chant d'origine : rien ne se perd, rien ne s'affiche de plus. */
+ *  Hors ligne, ce que l'appareil a gardé ; sans copie, le chant d'origine : rien ne se perd, rien ne s'affiche de plus. */
 export function useMesPartitions(uid: string | undefined, slugs: string[]) {
   const cle = slugs.join("\n");
   const [mes, setMes] = useState<Record<string, PartitionDeChant>>({});
@@ -24,9 +40,13 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
   const [montrees, setMontrees] = useState<Record<string, PartitionDeChant>>({});
   // Chants dont la lecture de ma partition a abouti (absente = lue, 404). Une lecture en échec n'y est pas : « pas lue » ≠ « pas de partition ».
   const [charges, setCharges] = useState<Record<string, boolean>>({});
-  // Chants dont la lecture a échoué (≠ en cours) : relus seuls, après 5, 15 puis 45 s et à chaque retour du réseau.
+  // Chants dont la lecture a échoué (≠ en cours) ou vient de la copie : relus seuls, après 5, 15 puis 45 s et à chaque retour du réseau.
   const [echecs, setEchecs] = useState<string[]>([]);
   const essais = useRef(0);
+  // Ce qui est montré depuis la copie de l'appareil : seul remplacé par la base quand elle répond enfin (une retouche
+  // faite entre-temps reste).
+  const copies = useRef<Record<string, PartitionDeChant>>({});
+  const [autresARelire, setAutresARelire] = useState<Autres | null>(null);
   // Miroir de `mes` tenu à jour à chaque écriture, sans attendre le rendu (cases cochées vite, « toutes mes partitions »).
   const mesRef = useRef<Record<string, PartitionDeChant>>({});
   const fileChoix = useRef<Promise<unknown>>(Promise.resolve());
@@ -43,6 +63,8 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- autre compte : tout se vide, puis le chargement démarre ici
     setCharges({});
     setEchecs([]);
+    setAutresARelire(null);
+    copies.current = {};
     setMontrees({});
     essais.current = 0;
     if (!uid) {
@@ -60,16 +82,17 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
     setChoix({ choices: {}, partageTout: [] });
     Promise.all([
       Promise.all(slugs.map((s) => lireLaMienne(uid, s))),
-      lirePartitionsPartageesAvecMoi(uid).catch(() => [] as PartitionDeChant[]),
-      lireChoix(uid).catch(() => null),
-    ]).then(([lues, autres, c]) => {
+      lireLesAutres(uid),
+    ]).then(([lues, autres]) => {
       if (!vivant) return;
       mesRef.current = Object.fromEntries(lues.map((l) => l.p).filter((p): p is PartitionDeChant => !!p).map((p) => [p.slug, p]));
+      copies.current = Object.fromEntries(lues.filter((l) => l.deCopie && l.p).map((l) => [l.p!.slug, l.p!]));
       setCharges(Object.fromEntries(slugs.map((s, i) => [s, lues[i].ok])));
-      setEchecs(slugs.filter((_, i) => !lues[i].ok));
+      setEchecs(slugs.filter((_, i) => !lues[i].ok || lues[i].deCopie));
       setMes(mesRef.current);
-      setPartagees(autres.filter((p) => slugs.includes(p.slug)));
-      if (c) setChoix(c);
+      setPartagees(autres.partagees.filter((p) => slugs.includes(p.slug)));
+      if (autres.choix) setChoix(autres.choix);
+      if (autres.aRelire) setAutresARelire(autres);
       setEnAttente(etatEnregistrement(uid).enAttente > 0);
       // Le réseau a pu revenir sans évènement `online` : la file se rejoue aussi à l'ouverture d'un chant.
       if (etatEnregistrement(uid).enAttente) void rejouerFile(uid).then(() => { if (vivant) setEnAttente(etatEnregistrement(uid).enAttente > 0); });
@@ -80,27 +103,42 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
 
   // Relecture des échecs, bornée (trois minuteries, puis seulement au retour du réseau) : jamais de boucle serrée.
   useEffect(() => {
-    if (!uid || !echecs.length) return;
+    if (!uid || (!echecs.length && !autresARelire)) return;
     let vivant = true;
     const relire = () => {
+      if (autresARelire) void lireLesAutres(uid).then((autres) => {
+        if (!vivant || autres.aRelire) return;
+        setPartagees(autres.partagees.filter((p) => slugs.includes(p.slug)));
+        // Un choix fait entre-temps sur cette page n'est pas remplacé.
+        if (autres.choix) setChoix((c) => (!autresARelire.choix || c === autresARelire.choix ? autres.choix! : c));
+        setAutresARelire(null);
+      });
       void Promise.all(echecs.map((s) => lireLaMienne(uid, s).then((l) => ({ s, ...l }))))
         .then((lues) => {
           if (!vivant) return;
-          const reussies = lues.filter((l) => l.ok);
+          const reussies = lues.filter((l) => l.ok && !l.deCopie);
           if (reussies.length) {
-            // Une partition écrite entre-temps (plus récente) n'est pas remplacée par la lecture.
-            for (const l of reussies) if (l.p && !mesRef.current[l.s]) mesRef.current = { ...mesRef.current, [l.s]: l.p };
+            // Une partition écrite entre-temps (plus récente) n'est pas remplacée par la lecture ; la copie, si.
+            for (const l of reussies) {
+              const ici = mesRef.current[l.s];
+              if (ici && ici !== copies.current[l.s]) continue;
+              const reste = { ...mesRef.current };
+              if (l.p) reste[l.s] = l.p;
+              else delete reste[l.s];
+              mesRef.current = reste;
+            }
             setMes(mesRef.current);
             setCharges((c) => ({ ...c, ...Object.fromEntries(reussies.map((l) => [l.s, true])) }));
           }
-          setEchecs(lues.filter((l) => !l.ok).map((l) => l.s));
+          setEchecs(lues.filter((l) => !l.ok || l.deCopie).map((l) => l.s));
         });
     };
     const delai = [5_000, 15_000, 45_000][essais.current];
     const minuterie = delai === undefined ? undefined : setTimeout(() => { essais.current += 1; relire(); }, delai);
     window.addEventListener("online", relire);
     return () => { vivant = false; clearTimeout(minuterie); window.removeEventListener("online", relire); };
-  }, [uid, echecs]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `slugs` suit `echecs`, remis à zéro avec eux
+  }, [uid, echecs, autresARelire]);
 
   /** « Je lis » : retenu pour ce chant, sur mon compte. */
   const choisir = useCallback((slug: string, valeur: string) => {
