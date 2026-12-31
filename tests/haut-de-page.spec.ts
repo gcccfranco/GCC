@@ -12,7 +12,8 @@ async function enBasDuProfil(page: Page) {
   await signInAs(page, SERVITEUR, {}, "/moi");
   await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true })).toBeVisible({ timeout: 30_000 });
   // La page du Profil tient dans un grand écran : on l'allonge, c'est le défilement qui compte ici.
-  await page.evaluate(() => { document.querySelector<HTMLElement>("main")!.style.minHeight = "3000px"; window.scrollTo(0, 600); });
+  // Sans l'ancrage du navigateur : une carte lue après coup, plus haut, décalait la position de 14 px sous charge.
+  await page.evaluate(() => { document.documentElement.style.overflowAnchor = "none"; document.querySelector<HTMLElement>("main")!.style.minHeight = "3000px"; window.scrollTo(0, 600); });
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(600);
 }
 

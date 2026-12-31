@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { ADMIN_EMAIL, signInAs } from "./helpers/fakeSession";
+import { ADMIN_EMAIL, signInAs, musicien } from "./helpers/fakeSession";
 import { ouvrirAvecBarre } from "./helpers/agencement";
 
 // Lot 4 « Nouveau look », tranche T1 : fondations (docs/spec-look.md), reprises
@@ -174,7 +174,7 @@ test.describe("formulaires du Back-Office et bouton désactivé (CD, T1h)", () =
 // pages de liste et de gestion, le blanc sur les pages de lecture, le noir en sombre partout.
 test.describe("fond de page : le gris des listes, le blanc de la lecture (recette de surface C)", () => {
   const GRIS = "rgb(242, 242, 247)";
-  const MUSICIEN = { uid: "uid-surface", email: "surface@example.com", planningName: "Lia M.", serviceRoles: { "Culte Francophone": ["musicien"] } };
+  const MUSICIEN = { uid: "uid-surface", email: "surface@example.com", planningName: "Lia M.", ...musicien("piano") }; // Harmonie s'ouvre selon « Ce qu'il joue » (lot AO)
   const sansSheet = (page: Page) =>
     page.route(/docs\.google\.com\/spreadsheets/, (route) => route.fulfill({ status: 200, contentType: "text/csv", body: "" }));
   const PAGES = [

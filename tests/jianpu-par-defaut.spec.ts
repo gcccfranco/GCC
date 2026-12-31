@@ -109,9 +109,9 @@ test.describe("page chant", () => {
     // avant d'aller en bas, sinon la page s'allonge après le défilement.
     await expect(barre).toBeAttached();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    // Un léger retour vers le haut fait revenir la barre, comme au doigt.
+    // Un petit retour vers le haut (10 px au moins : audit, lot 5, n° 175) fait revenir la barre, comme au doigt.
     await page.waitForTimeout(300);
-    await page.evaluate(() => window.scrollBy(0, -1));
+    await page.evaluate(() => window.scrollBy(0, -12));
     await expect(barre).toBeInViewport();
     await page.waitForTimeout(400); // fin de la transition de la barre
     const basDeLaFeuille = await page.locator("[data-jianpu-page]").last().evaluate((el) => el.getBoundingClientRect().bottom);
@@ -324,7 +324,7 @@ test("service worker : les scans et leurs manifestes sont gardés pour le hors-l
     // A3 : les écritures du cache passent par event.waitUntil.
     const attentes: Promise<unknown>[] = [];
     handlers.fetch({
-      request: { method: "GET", url: origin + chemin, mode: "no-cors" },
+      request: { method: "GET", url: origin + chemin, mode: "no-cors", headers: new Headers() },
       respondWith: (p: Promise<unknown>) => { reponse = p; },
       waitUntil: (p: Promise<unknown>) => { attentes.push(p); },
     });
