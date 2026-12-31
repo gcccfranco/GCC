@@ -282,6 +282,12 @@ du journal est du 08/11/2026 : ce qui s'est passé depuis n'est pas écrit ici.*
   flou, réglée au simulateur le 17/12) ; deux bandes se couvriraient. À voir sur iPhone et iPad, app installée : fermer le
   clavier, tourner l'appareil, revenir sur l'app → la barre du bas reste en bas.
 
+- **Retesté après cette reprise** : site au commit `2305a73f` (traits du Crayon lisibles hors ligne et « Subdivision » cachée
+  compris). Les specs touchées par la reprise (165 fichiers, environ 10 800 tests réussis), puis Crayon, mode louange et
+  hors-ligne (93 fichiers, 7 387 réussis), puis métronome et réglages (1 147 réussis). Aucun défaut du site : les
+  échecs venaient des tests, corrigés et rejoués. Le passage de 93 fichiers a tourné juste avant `2305a73f`, qui ne
+  change que le panneau Métronome.
+
 ## Ce qui reste ouvert
 
 - **Avertissements ESLint** (12/12/2026, `docs/spec-avertissements-react.md`) : de 165 à 0 ; `npm run lint` échoue

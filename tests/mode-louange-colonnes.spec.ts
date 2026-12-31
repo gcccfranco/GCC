@@ -232,7 +232,7 @@ function grandEcranTests(nom: string) {
       await page.addInitScript(() => localStorage.setItem("jianpu-sheet-pref", "never"));
       await ouvrirMode(page, [item({ songSlug: slug, position: 1, structureOverride })]);
       await verifierInterrupteur(page, "true");
-      expect(await colonnes(page)).toBe(2);
+      await expect.poll(() => colonnes(page)).toBe(2);
       const sections = await onStage(page, "[data-section]").evaluateAll((els) =>
         els.map((e) => e.getBoundingClientRect().toJSON() as DOMRect),
       );
@@ -247,7 +247,7 @@ function grandEcranTests(nom: string) {
   test(`${nom} : « 2 colonnes » coupé → une colonne, retenu à la réouverture (FR)`, async ({ page }) => {
     test.skip(!(await grandEcran(page)), "deux colonnes : tablette paysage et ordinateur seulement");
     await ouvrirMode(page, [item({ songSlug: "abba-pere", position: 1 })]);
-    expect(await colonnes(page)).toBe(2);
+    await expect.poll(() => colonnes(page)).toBe(2);
     const enDeux = await totalPages(page);
 
     await toucherInterrupteur(page);

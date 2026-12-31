@@ -54,9 +54,10 @@ test.describe("F2, réglages contre-intuitifs", () => {
     await page.addInitScript(() => localStorage.setItem("perf-capos", JSON.stringify({ "a-jamais-tu-es-saint": 1 })));
     await ouvrirApp(page, GUITARISTE, docs, adresse);
     await expect(accords(page).first()).toBeVisible();
-    const avant = await accords(page).first().getAttribute("data-accord-touchable");
     // En C#, capo 1 : des formes de C, sans dièse ni bémol (sans capo, chaque accord du ton en porterait un).
-    expect(avant, "capo 1 en place").not.toMatch(/[#b♯♭]/);
+    // Première ouverture : le capo attend l'instrument du compte.
+    await expect(accords(page).first(), "capo 1 en place").toHaveAttribute("data-accord-touchable", /^[^#b♯♭]+$/);
+    const avant = await accords(page).first().getAttribute("data-accord-touchable");
     const o = await ouvrirOptions(page);
     await o.locator('[data-option="paroles"]').click();
     await expect(o.locator('[data-option="paroles"]')).toHaveAttribute("aria-checked", "false");
@@ -73,12 +74,12 @@ test.describe("F2, réglages contre-intuitifs", () => {
     await expect(o.locator('[data-option="accords"]')).toHaveAttribute("aria-checked", "false");
     await o.locator('[data-option="paroles"]').click();
     await expect(jeJoue(page)).toContainText("Guitariste");
-    expect(await lire(page, `perf-role-preset-${GUITARISTE.uid}`)).toBe("guitariste");
+    await expect.poll(() => lire(page, `perf-role-preset-${GUITARISTE.uid}`)).toBe("guitariste");
   });
 
   test("n° 3 : la vue de l'instrument s'applique la première fois ; ensuite les choix restent, sauf si l'instrument change", async ({ page }) => {
     await ouvrirApp(page, PIANISTE, docs, adresse);
-    expect(await lire(page, `musiciens-vue-${PIANISTE.uid}`)).toBe("pianiste");
+    await expect.poll(() => lire(page, `musiciens-vue-${PIANISTE.uid}`)).toBe("pianiste");
     let o = await ouvrirOptions(page);
     await o.locator('[data-option="unique"]').click();
     await o.locator('[data-option="paroles"]').click();
@@ -94,7 +95,7 @@ test.describe("F2, réglages contre-intuitifs", () => {
     o = await ouvrirOptions(page);
     await expect(o.locator('[data-option="played"]')).toHaveAttribute("aria-checked", "true");
     await expect(o.locator('[data-option="paroles"]')).toHaveAttribute("aria-checked", "true");
-    expect(await lire(page, `musiciens-vue-${PIANISTE.uid}`)).toBe("pianiste");
+    await expect.poll(() => lire(page, `musiciens-vue-${PIANISTE.uid}`)).toBe("pianiste");
   });
 
   test("n° 3, relecture : profil illisible (hors ligne), la vue retenue reste ; aucune vue du piano par défaut", async ({ page }) => {
@@ -111,7 +112,7 @@ test.describe("F2, réglages contre-intuitifs", () => {
     o = await ouvrirOptions(page);
     await expect(jeJoue(page)).toContainText("Guitariste");
     await expect(o.locator('[data-option="unique"]'), "l'ordre choisi reste").toHaveAttribute("aria-checked", "true");
-    expect(await lire(page, `musiciens-vue-${GUITARISTE.uid}`)).toBe("guitariste");
+    await expect.poll(() => lire(page, `musiciens-vue-${GUITARISTE.uid}`)).toBe("guitariste");
   });
 
   test("n° 3, relecture : deux instruments, la vue du profil ne revient pas après celle du planning, d'une page à l'autre", async ({ page }) => {
@@ -172,7 +173,7 @@ test.describe("F2, réglages contre-intuitifs", () => {
     await o.locator('[data-option="accords"]').click();
     await fermerOptions(page);
     await expect(accords(page)).toHaveCount(0);
-    expect(await lire(page, `perf-show-chords-${PIANISTE.uid}`)).toBe("0");
+    await expect.poll(() => lire(page, `perf-show-chords-${PIANISTE.uid}`)).toBe("0");
     await relancer(page);
     await expect(onStage(page, "[data-section]").first()).toBeVisible();
     await expect(accords(page)).toHaveCount(0);
@@ -185,8 +186,8 @@ test.describe("F2, réglages contre-intuitifs", () => {
     let outils = await ouvrirMenu(page, "outils");
     await outils.getByRole("switch", { name: "Transitions" }).click();
     await outils.getByRole("switch", { name: "Voir mes annotations" }).click();
-    expect(await lire(page, `perf-show-transitions-${PIANISTE.uid}`)).toBe("0");
-    expect(await lire(page, `perf-show-annotations-${PIANISTE.uid}`)).toBe("0");
+    await expect.poll(() => lire(page, `perf-show-transitions-${PIANISTE.uid}`)).toBe("0");
+    await expect.poll(() => lire(page, `perf-show-annotations-${PIANISTE.uid}`)).toBe("0");
     await page.reload();
     await page.getByRole("button", { name: /Mode Louange/ }).first().click();
     await attendreMiseEnPage(page);
@@ -209,8 +210,8 @@ test.describe("F2, réglages contre-intuitifs", () => {
     // Rallumé dans le mode louange : les deux clés suivent.
     const outils = await ouvrirMenu(page, "outils");
     await outils.getByRole("switch", { name: "Idées d'harmonie" }).click();
-    expect(await lire(page, "gcc-harmonie-idees")).toBe("1");
-    expect(await lire(page, `perf-idees-harmonie-${PIANISTE.uid}`)).toBe("1");
+    await expect.poll(() => lire(page, "gcc-harmonie-idees")).toBe("1");
+    await expect.poll(() => lire(page, `perf-idees-harmonie-${PIANISTE.uid}`)).toBe("1");
   });
 
   test("n° 7 : l'ordre porte les mots de GCC, en français et en chinois", async ({ page }) => {

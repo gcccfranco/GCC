@@ -30,11 +30,12 @@ async function arriere(page: Page) {
   });
 }
 
+/** Chaque écran est compté avant de passer au suivant : `goto` peut rendre la main avant que la page soit active. */
 async function troisEcrans(page: Page) {
-  await page.goto("/songs");
-  await page.goto(`/songs/${SLUG}`);
-  await page.goto("/guide");
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("gcc-usage") ?? "")).toContain("ecran.guide");
+  for (const [adresse, cle] of [["/songs", '"ecran.songs"'], [`/songs/${SLUG}`, '"ecran.songs/[slug]"'], ["/guide", '"ecran.guide"']]) {
+    await page.goto(adresse);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("gcc-usage") ?? "")).toContain(cle);
+  }
 }
 
 const autoriserEnvoi = (page: Page) => page.evaluate(() => localStorage.removeItem("gcc-usage-envoi"));
