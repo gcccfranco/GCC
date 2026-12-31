@@ -276,9 +276,11 @@ du journal est du 08/11/2026 : ce qui s'est passé depuis n'est pas écrit ici.*
   dispositions, quatre builds de production. Deux défauts du site trouvés et corrigés (colonne Date du planning ; treize écrans
   absents du comptage d'usage), le reste venait des tests. Aucun échec connu. Seconde passe de la première moitié : 3 échecs sur
   environ 11 780, tous des tests, corrigés puis 395 sur 395. Rien n'a été vu dans le simulateur (session cloud).
-- **`main` a cinq commits absents de `sous-domaines`** : le chant 听啊！天使高声唱 (`73288c79`, `7d0ec826`) et trois réglages de l'app
-  installée du 07/12 (`1b0c9b7b`, `e8a8e7d2`, `4bbf1f20`). Fusion simulée : trois conflits, `MobileTabBar.tsx` et deux polices
-  chinoises (à reconstruire). À reprendre sur `sous-domaines`, puis à revoir sur iPhone, avant la mise en ligne.
+- **Repris de `main` le 31/12** (go de Timothée), cinq commits absents de `sous-domaines` : le chant 听啊！天使高声唱 et le
+  ré-ancrage de la barre du bas (`useReancrageFixes`). Polices chinoises reconstruites depuis les sources. Décision déléguée,
+  31/12 : la bande du haut de `main` (`.bande-statut`, `1b0c9b7b`, `4bbf1f20`) n'est pas reprise, `BandeHeure` la remplace (même
+  flou, réglée au simulateur le 17/12) ; deux bandes se couvriraient. À voir sur iPhone et iPad, app installée : fermer le
+  clavier, tourner l'appareil, revenir sur l'app → la barre du bas reste en bas.
 
 ## Ce qui reste ouvert
 

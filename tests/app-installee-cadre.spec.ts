@@ -216,3 +216,29 @@ test("rotation : une page qui était en haut y revient, une page défilée ne bo
   await page.waitForTimeout(1200);
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(80);
 });
+
+// Repris de `main` le 31/12/2026 (e8a8e7d2) : après le clavier, iOS laisse parfois les barres fixes décalées ; un défilement
+// d'un pixel, aussitôt défait, les remet. Chromium ne décale rien : `offsetTop` est posé à la main.
+for (const [decalage, attendu] of [[80, 2], [0, 0]] as const) {
+  test(`barre du bas, clavier refermé, écran décalé de ${decalage} px : ${attendu ? "remise en place, page au même endroit" : "rien ne bouge"}`, async ({ page }) => {
+    await page.addInitScript((haut) => {
+      const media = window.matchMedia.bind(window);
+      window.matchMedia = (q: string) => (q === "(display-mode: standalone)" ? media("all") : media(q));
+      Object.defineProperty(VisualViewport.prototype, "offsetTop", { get: () => haut });
+    }, decalage);
+    await ouvrir(page);
+    await expect(page.getByTestId("barre-du-bas")).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 200));
+    await page.waitForTimeout(700); // les évènements de l'ouverture sont passés
+    await page.evaluate(() => {
+      const w = window as unknown as { gestes: number[] };
+      w.gestes = [];
+      const vrai = window.scrollTo.bind(window) as (x: number, y: number) => void;
+      window.scrollTo = ((x: number, y: number) => { w.gestes.push(y); vrai(x, y); }) as typeof window.scrollTo;
+      document.dispatchEvent(new FocusEvent("focusout"));
+    });
+    await page.waitForTimeout(700);
+    expect(await page.evaluate(() => (window as unknown as { gestes: number[] }).gestes)).toEqual(attendu ? [201, 200] : []);
+    expect(await page.evaluate(() => window.scrollY)).toBe(200);
+  });
+}

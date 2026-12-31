@@ -10,6 +10,7 @@ import { useAuth } from "@/lib/firebase/auth";
 import { useProfile } from "@/lib/firebase/users";
 import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie";
 import { useScrollDirection } from "@/hooks/useScrollDirection";
+import { useReancrageFixes } from "@/hooks/useReancrageFixes";
 import { entreesBarre, espaceAffiche, estEntreeActive, ongletsBackOffice, ongletsMusiciens, ONGLET_APP } from "@/lib/navigation";
 import { useDernierePage, useFormeAffichee } from "@/components/layout/SelecteurEspace";
 import { hrefOnglet, NAVIGATION_2, sansBarreOnglets } from "@/lib/navigation2";
@@ -45,8 +46,8 @@ export function MobileTabBar() {
   // qu'on remonte — plus d'espace de lecture pendant la navigation.
   // Navigation 2.0 (BUG-11, § 2.4) : la barre ne se cache plus au défilement.
   const scrollVisible = useScrollDirection() || NAVIGATION_2;
-
-
+  // App installée : ré-ancre la barre si iOS la laisse décalée après clavier, rotation ou verrouillage.
+  useReancrageFixes();
 
   useEffect(() => {
     const onChange = () => setFullscreen(!!document.fullscreenElement);

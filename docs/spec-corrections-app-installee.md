@@ -710,4 +710,5 @@ barre en haut », puis « Oui corrige ». Trois défauts, plus un quatrième tro
   couvre encore la fin de la marge. **`main` a trois corrections du 07/12 absentes de `sous-domaines`** (bande fixe du
   haut contre le flou d'iOS 26/27, bande jamais plus haute que la zone sûre, ré-ancrage de la barre du bas : `1b0c9b7b`,
   `e8a8e7d2`, `4bbf1f20`) : à reporter sur `sous-domaines` sur décision de Timothée.
+  **Fait le 31/12/2026** : ré-ancrage repris ; les deux bandes non, `BandeHeure` les remplace.
 
