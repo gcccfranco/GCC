@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { ADMIN_EMAIL, musicien, signInAs, type FakeProfile } from "./helpers/fakeSession";
+import { marge, ouvrirMarge } from "./helpers/marge";
 import { CLES_USAGE } from "../src/lib/usageCles";
 
 // Comptage d'usage, T3 « Le reste » (docs/spec-comptage-usage.md) : planning, harmonie, compte, évènements, cloche,
@@ -147,8 +148,8 @@ test("général : passer en 中文 compte cmd.general.langue", async ({ page }) 
 test("louange : choisir une couleur d'accords compte cmd.louange.couleurAccords (une seule clé)", async ({ page }) => {
   const { recus } = await preparer(page, MEMBRE, "/songs/abba-pere");
   await hydrate(page);
-  await page.getByRole("button", { name: /Plus d'actions/ }).filter({ visible: true }).first().click();
-  await page.getByRole("menu").locator('[data-langue="fr"]').getByRole("radio", { name: "Violet" }).click();
+  await ouvrirMarge(page); // RU-3 : la couleur des accords est dans la marge « Affichage »
+  await marge(page).locator('[data-langue="fr"]').getByRole("radio", { name: "Violet" }).click();
   await verifier(page, recus, "cmd.louange.couleurAccords");
 });
 

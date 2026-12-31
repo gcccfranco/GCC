@@ -99,7 +99,7 @@ test.describe("planning : cases de nom", () => {
     await expect(options.first()).toBeVisible();
     const hauteurs = await options.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
     expect(hauteurs.length).toBeGreaterThan(1);
-    expect(Math.min(...hauteurs)).toBeGreaterThanOrEqual(44);
+    expect(Math.round(Math.min(...hauteurs) * 100) / 100).toBeGreaterThanOrEqual(44); // 43,9999 : arrondi du moteur
   });
 
   test("appareils tactiles : la case de nom a une zone de 44 px, un toucher à 20 px du centre l'ouvre", async ({ page }) => {

@@ -155,11 +155,11 @@ test("中文 : les lignes et le tri sont traduits", async ({ page }) => {
   await ouvrirEditeur(page, { langue: "zh-CN" });
   await expect(pilule(page)).toHaveText("这里唱得最少");
   await expect(rangee(page, JOUE_FID).locator("[data-stats-recent]")).toHaveText("信实团契：7 天前");
-  await expect(rangee(page, PREVU_FID).locator("[data-stats-recent]")).toHaveText("信实团契：预定 01/12");
+  await expect(rangee(page, PREVU_FID).locator("[data-stats-recent]")).toHaveText("信实团契：预定 12月1日");
   await expect(rangee(page, JAMAIS_FID).getByText("信实团契从未唱过")).toBeVisible();
   const zh = rangee(page, ZH);
   if (colonnes()) await expect(zh.locator("[data-stats-col-total]")).toHaveText("2");
-  else await expect(zh).toContainText("信实团契：11/10 · 共 2 次");
+  else await expect(zh).toContainText("信实团契：10月11日 · 共 2 次");
   await expect(rangee(page, NULLE_PART)).toContainText("尚未在 GCC 唱过");
   if (telephone()) await capture(page, "zh");
 });

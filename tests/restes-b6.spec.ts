@@ -23,7 +23,7 @@ test("manifeste : icon.png déclaré en 256x256, apple-icon.png en 180x180", asy
 
 test("index des chants : seul le chargeur partagé lit songs-index.json", () => {
   // Une lecture à part rechargerait le fichier à chaque écran (A7, W5) : seul src/hooks/useSongsIndex.ts le lit.
-  const lecteurs = execSync("grep -rlF 'fetch(\"/songs-index.json' src || true", { encoding: "utf8" }).trim().split("\n").filter(Boolean);
+  const lecteurs = execSync("grep -rlE 'fetch\\(.?/songs-index[.]json' src || true", { encoding: "utf8" }).trim().split("\n").filter(Boolean);
   expect(lecteurs).toEqual(["src/hooks/useSongsIndex.ts"]);
 });
 

@@ -504,8 +504,8 @@ export function PlanningGrille({
   const dansGeste = (date: string, cle: string) => !!geste?.cases.some((c) => c.date === date && c.cle === cle)
   // plannings-1 : 96 px pour la Date, 84 px par colonne (`<colgroup>` du tableau). Au toucher, 112 px : le « ⋯ » est sur
   // la ligne de la date et « Cette semaine » tient sur une ligne dessous (décision déléguée du 13/11/2026, synthèse C5).
-  const largeurDate = survol ? 96 : 112
-  const largeurMin = largeurDate + 84 * colonnes.length
+  // À la souris aussi tant que le badge « Cette semaine » est un texte (conteneur sous 960 px, `GrilleCelluleDate`).
+  const largeurDate = survol ? "[--largeur-date:112px] [@container(min-width:960px)]:[--largeur-date:96px]" : "[--largeur-date:112px]"
 
   function commencer(l: LigneGrille, c: ColonneGrille) {
     if (mode !== "edition") return
@@ -1125,9 +1125,9 @@ export function PlanningGrille({
           Requête de conteneur : « Cette semaine » devient une pastille quand la grille tient (GrilleCelluleDate). */}
       <div className={`hidden sm:block relative [container-type:inline-size] carte-groupe rounded-2xl`}>
       <div ref={defilement} data-defile={defile.gauche || undefined} data-testid="grille-defilement" role="region" tabIndex={0} aria-label={t("planning.grille.region")} inert={collage ? true : undefined} className="fondu-lateral overflow-x-auto rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-        <table className="w-full table-fixed text-sm border-collapse" style={{ minWidth: largeurMin }}>
+        <table className={`w-full table-fixed text-sm border-collapse ${largeurDate}`} style={{ minWidth: `calc(var(--largeur-date) + ${84 * colonnes.length}px)` }}>
           <colgroup>
-            <col style={{ width: largeurDate }} />
+            <col style={{ width: "var(--largeur-date)" }} />
             {colonnes.map((c) => <col key={c.cle} style={{ width: 84 }} />)}
           </colgroup>
           <GrilleEnTete app={app} couleur={couleur} colonnes={colonnes} groupe={groupe} definition={definition} />

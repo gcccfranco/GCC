@@ -95,11 +95,8 @@ test.describe("T7 : un seul nombre de noms à relier", () => {
     expect(aFaire).toBe(personnes);
 
     // Le titulaire écrit dans l'organigramme reste dans « Titulaires sans compte » : sans organigramme, le même nom compterait en plus.
-    const autre = await page.context().newPage();
-    await sansSheet(autre);
-    await autre.clock.setFixedTime(new Date("2026-10-24T10:00:00"));
-    await signInAs(autre, ADMIN, { "plannings/culte/dimanches/2026-10-25": DOCS["plannings/culte/dimanches/2026-10-25"] }, "/back-office/equipes/personnes");
-    const rangeeSans = autre.getByTestId("rangee-sans-compte");
+    await signInAs(page, ADMIN, { "plannings/culte/dimanches/2026-10-25": DOCS["plannings/culte/dimanches/2026-10-25"] }, "/back-office/equipes/personnes");
+    const rangeeSans = page.getByTestId("rangee-sans-compte");
     await expect(rangeeSans).toContainText("à relier");
     expect(compte((await rangeeSans.textContent()) ?? "")).toBe(personnes + 1);
   });

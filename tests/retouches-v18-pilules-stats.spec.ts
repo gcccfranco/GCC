@@ -317,13 +317,17 @@ test.describe("R6 · D11 : « Les plus joués », les chiffres au-dessus du tabl
 test.describe("musiciens-4 : le fondu latéral des pilules, sur le catalogue d'Harmonie", () => {
   const fondu = (rangee: Locator, nom: string) => rangee.evaluate((el, n) => parseFloat(el.style.getPropertyValue(n) || "0"), nom);
 
-  test("la rangée « Ressenti » s'estompe à droite puis à gauche ; « Période » (Statistiques), quand elle tient, n'a aucun masque", async ({ page }) => {
+  test("la rangée « Ressenti » s'estompe à droite puis à gauche ; « Période » (Statistiques), quand elle tient, n'a aucun masque", async ({ page }, info) => {
     await page.route(/docs\.google\.com\/spreadsheets/, (route) => route.fulfill({ status: 200, contentType: "text/csv", body: "" }));
     await signInAs(page, ADMIN, {}, "/harmonie");
     const sensation = page.getByRole("group", { name: "Ressenti" });
     await expect(sensation).toBeVisible();
-    await expect(sensation).toHaveClass(/fondu-lateral/);
+    // En deux volets, les pastilles passent à la ligne (CI-5) : rien à estomper, rien de coupé.
+    const deuxVolets = info.project.name !== "telephone" && info.project.name !== "tablette";
+    if (deuxVolets) await expect(sensation).toHaveCSS("flex-wrap", "wrap");
+    else await expect(sensation).toHaveClass(/fondu-lateral/);
     const deborde = await sensation.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+    if (deuxVolets) expect(deborde).toBe(false);
     if (deborde) {
       await expect.poll(() => fondu(sensation, "--fondu-droite")).toBeGreaterThan(0);
       expect(await fondu(sensation, "--fondu-gauche")).toBe(0);

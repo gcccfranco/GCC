@@ -93,7 +93,7 @@ le crochet de T1 et ne sont pas relistés ici, sauf quand l'écran est la foncti
 | Setlists | Éditeur : modifier une ligne | `cmd.setlist.modifierLigne` | T2 |
 | Setlists | Vue Liste / vue Partitions | `cmd.setlist.vue.<liste\|partitions>` | T2 |
 | Setlists | Sommaire | `cmd.setlist.sommaire` | T2 |
-| Setlists | Idées du chant | `cmd.setlist.idees` | T2 |
+| Setlists | Idées du chant | `cmd.setlist.idees`, retirée du registre le 31/12/2026 (Harmonie a quitté la setlist, BC-7a) | T2 |
 | Setlists | Historique / versions | `cmd.setlist.historique` | T2 |
 | Setlists | Partager | `cmd.setlist.partager` | T2 |
 | Setlists | Présentation (FreeShow) | `cmd.setlist.presentation` | T2 |

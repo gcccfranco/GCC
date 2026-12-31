@@ -296,7 +296,7 @@ test("évènement supprimé : la tâche reste, avec le titre mémorisé", async 
   await page.getByRole("button", { name: "Plus d'actions" }).click();
   await page.getByRole("menuitem", { name: "Supprimer" }).click();
   await repondreDansLeSite(page, "Supprimer");
-  await expect(page).toHaveURL(/\/evenements\/?$/);
+  await expect(page).toHaveURL(/\/back-office\/calendrier\/?\?vue=agenda&filtre=evenements$/);
   expect(db.doc("evenements/noel")).toBeUndefined();
   // Rien n'est écrit chez les tâches : ni suppression, ni détachement.
   expect(db.writes.filter((w) => w.path.startsWith("equipes/"))).toEqual([]);

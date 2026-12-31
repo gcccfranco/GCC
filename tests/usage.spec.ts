@@ -70,7 +70,8 @@ test("trois écrans puis arrière-plan : un seul commit, sans uid, courriel ni s
   expect(recus[0].corps).not.toContain(MEMBRE.uid);
   expect(recus[0].corps).not.toContain(MEMBRE.email);
   expect(recus[0].corps).not.toContain(SLUG);
-  // b. second passage le même jour : aucun commit de plus.
+  // b. second passage le même jour : aucun commit de plus. (La date d'envoi se pose à la réponse : l'attendre.)
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("gcc-usage-envoi"))).not.toBeNull();
   await page.goto("/songs");
   await arriere(page);
   await page.waitForTimeout(500);

@@ -25,7 +25,7 @@ import { CLES_USAGE } from "../src/lib/usageCles";
 //     cmd.chant.jeJoue ;
 //   louange : cmd.louange.pleinEcran, cmd.louange.affichage.<played|unique|structure>, cmd.louange.cercle,
 //     cmd.louange.feuilleDeRoute, cmd.louange.reperes, cmd.louange.demiPage, cmd.louange.themeScene ;
-//   setlists : cmd.setlist.modifierLigne, cmd.setlist.vue.liste, cmd.setlist.sommaire, cmd.setlist.idees,
+//   setlists : cmd.setlist.modifierLigne, cmd.setlist.vue.liste, cmd.setlist.sommaire,
 //     cmd.setlist.historique, cmd.setlist.partager, cmd.setlist.presentation, cmd.setlist.notifier.
 
 const MEMBRE: FakeProfile = {

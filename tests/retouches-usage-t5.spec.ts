@@ -230,7 +230,8 @@ test("dimanche-9 : ordinateur à 1 100 px, barre latérale dépliée, chaque pil
       }),
   );
   const nommees = pilules.filter((p) => /Affichage|Crayon|Accords|Mode Louange|Mode louange/i.test(p.nom));
-  expect(nommees.length, "Affichage, Crayon, Accords, Mode louange").toBeGreaterThanOrEqual(4);
+  // Crayon et Accords sont dans la marge « Affichage » depuis RU-4 : restent Affichage et le mode louange.
+  expect(nommees.length, "Affichage, Mode louange").toBeGreaterThanOrEqual(2);
   for (const p of nommees) {
     expect(p.libelle, `« ${p.nom} » a un libellé visible`).not.toBe("");
     expect(p.police, `« ${p.nom} » : 12 px au moins`).toBeGreaterThanOrEqual(12);
