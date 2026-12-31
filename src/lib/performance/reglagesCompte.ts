@@ -9,7 +9,7 @@ import { authHeader, FS_BASE } from "@/lib/firebase/setlists";
 export const CLES_REGLAGES = [
   "perf-theme", "perf-sepia", "perf-couleur-icones", "accords-couleurs", "accords-notation", "disposition", "perf-font-scale",
   "perf-two-columns", "perf-demi-page", "perf-demi-page-part", "perf-hide-lyrics", "gcc.showPinyin", "partition-layout",
-  "jianpu-sheet-pref", "perf-capos", "perf-personal-keys", "perf-role-preset", "perf-role-asked", "perf-idees-harmonie", "perf-accords-toucher",
+  "jianpu-sheet-pref", "perf-capos", "perf-personal-keys", "perf-role-preset", "perf-role-asked", "perf-role-le", "perf-idees-harmonie", "perf-accords-toucher",
   "perf-metronome", "perf-metro-decompte", "perf-metro-son", "perf-metro-volume", "perf-metro-entrainement",
   "annot-doigt-libre", "annot-barre-position", "perf-pages-marquees",
   // Dernier chant ouvert de l'app Musiciens (memoire.ts) : GCC le pose avant d'envoyer vers l'app installée (T9).
@@ -23,10 +23,10 @@ export type Reglages = Record<string, string>;
 /** Clés que leur module ne lit que suffixées du compte (`<clé>-<uid>`) : sur un appareil neuf (l'app Musiciens sur son
  *  sous-domaine), `appliquer` doit les poser suffixées, sinon le lecteur ne les voit pas. */
 const PAR_COMPTE = new Set(["accords-couleurs", "accords-notation", "perf-idees-harmonie", "perf-accords-toucher", "partition-layout", "perf-couleur-icones", "perf-role-preset", "perf-role-asked",
-  "musiciens-vue", "musiciens-vue-planning", "perf-show-chords", "perf-show-transitions", "perf-show-annotations"]);
+  "musiciens-vue", "musiciens-vue-planning", "perf-show-chords", "perf-show-transitions", "perf-show-annotations", "perf-role-le"]);
 /** Clés de F2 (17/12/2026), lues seulement suffixées : jamais reprises de la clé de l'appareil, qu'un autre compte a pu
  *  poser (relecture de F2). */
-const SANS_REPLI = new Set(["musiciens-vue", "musiciens-vue-planning", "perf-show-chords", "perf-show-transitions", "perf-show-annotations"]);
+const SANS_REPLI = new Set(["perf-role-le", "musiciens-vue", "musiciens-vue-planning", "perf-show-chords", "perf-show-transitions", "perf-show-annotations"]);
 
 /** Les valeurs de l'appareil pour ce compte : la clé suffixée `-<uid>` l'emporte sur la clé de l'appareil. */
 export function instantane(uid: string): Reglages {
@@ -100,6 +100,11 @@ function reposer(cle: string, avant: string | undefined, apres: string, cible: s
   return JSON.stringify(reunir(lire(avant), lire(apres), lire(cible)));
 }
 
+/** « Je joue » : ces clés vont ensemble, et le choix le plus récent l'emporte (31/12/2026) ; un appareil resté hors ligne
+ *  ne remet pas son ancien rôle par-dessus un rôle choisi depuis ailleurs. */
+const CLES_ROLE = ["perf-role-preset", "perf-role-asked", "perf-role-le"];
+const rolePlusRecent = (compte: Reglages | null, ici: Reglages) => Number(compte?.["perf-role-le"] ?? 0) > Number(ici["perf-role-le"] ?? 0);
+
 const ENVOYES = "reglages-compte-envoyes";
 
 /** Dernières valeurs du compte connues de cet appareil (lues ou envoyées), gardées d'un lancement à l'autre : ce qui
@@ -163,6 +168,12 @@ export function synchroniser(uid: string, pret: () => void): () => void {
     if (!Object.keys(change).length) return;
     enEnvoi = true;
     void lireCompte(uid).then(async (c) => {
+      if (c && CLES_ROLE.some((k) => k in change) && rolePlusRecent(c, r)) {
+        const role = Object.fromEntries(CLES_ROLE.filter((k) => c[k] !== undefined).map((k) => [k, c[k]]));
+        appliquer(uid, role);
+        base = { ...base, ...role };
+        for (const k of CLES_ROLE) delete change[k];
+      }
       const pose = Object.fromEntries(Object.entries(change).map(([k, v]) => [k, reposer(k, base[k], v, c?.[k])]));
       await ecrireCompte(uid, { ...(c ?? {}), ...pose });
       // Une table revient avec les chants réglés sur l'autre appareil, sous ce qui a été réglé ici pendant l'envoi.
@@ -186,7 +197,7 @@ export function synchroniser(uid: string, pret: () => void): () => void {
       // Le compte l'emporte, sauf sur ce que cet appareil a réglé sans avoir pu l'envoyer : depuis les dernières
       // valeurs connues (lancement précédent hors ligne) ou depuis ce lancement (compte lu après les 4 s d'attente).
       const ici = instantane(uid);
-      const enAttente = new Set(Object.keys(ici).filter((k) => ici[k] !== base[k]));
+      const enAttente = new Set(Object.keys(ici).filter((k) => ici[k] !== base[k] && !(CLES_ROLE.includes(k) && rolePlusRecent(r, ici))));
       appliquer(uid, Object.fromEntries(Object.entries(r).flatMap(([k, v]) => (
         !enAttente.has(k) ? [[k, v]] : TABLES.has(k) ? [[k, reposer(k, base[k], ici[k], v)]] : []))));
       // La base : l'appareil une fois le compte posé ; pour une clé en attente, la valeur du compte (elle diffère

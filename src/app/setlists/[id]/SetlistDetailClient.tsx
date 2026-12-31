@@ -100,6 +100,8 @@ import { useZoneAssezLarge } from "@/hooks/useColonneHarmonie";
 import { decalerModulations, semitonesTo, getTransposedKey } from "@/lib/transpose";
 import { MargeAffichage, BOUTON_LECTURE } from "@/components/song/MargeAffichage";
 import { getPersonalKeys, setPersonalKey } from "@/lib/setlist/personalKeys";
+import { roleDemande } from "@/lib/performance/roleCompte";
+import { attendreRole } from "@/lib/performance/roleSurCompte";
 import { decalerTraits, nbLignes } from "@/lib/annotations/decaler";
 import { reposerListe } from "@/lib/partition/rebaser";
 import { EVENEMENT_REGLAGES } from "@/hooks/useReglagesAffichage";
@@ -1965,7 +1967,11 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     const moi = ++essaiLouange.current;
     // « Continuer », « Fermer » ou la sortie de la page pendant l'attente : cet essai ne décide plus de rien.
     const depasse = () => moi !== essaiLouange.current || !montee.current;
-    const manquants = setlist ? await loadContents(setlist.items) : [];
+    // « Je joue » choisi sur un autre appareil : le temps que le compte réponde, la question ne se pose pas pour rien.
+    const [manquants] = await Promise.all([
+      setlist ? loadContents(setlist.items) : ([] as string[]),
+      !app && user && navigator.onLine && !roleDemande(user.uid) ? attendreRole(2500) : undefined,
+    ]);
     // Hors ligne, un chant dont le scan 简谱 n'est pas dans le cache du navigateur est « non chargé » aussi
     // (image cassée sinon). On ne sait que ce que le cache dit : en ligne, rien n'est vérifié.
     if (setlist && jianpuManifest && (copieLueLe !== null || !navigator.onLine)) {

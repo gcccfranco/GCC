@@ -1,4 +1,5 @@
-// Rôle du mode louange (« Je joue ») — par compte, sur cet appareil (localStorage ; rien dans Firestore).
+// Rôle du mode louange (« Je joue ») — par compte. Lu et écrit ici sur l'appareil (localStorage) ; il suit le compte par
+// `roleSurCompte.ts` (GCC) et `reglagesCompte.ts` (GCC Louange), le choix le plus récent l'emportant (`perf-role-le`).
 // Connecté : `perf-role-preset-<uid>` / `perf-role-asked-<uid>` ; hors connexion (uid null) : les clés d'appareil
 // `perf-role-preset` / `perf-role-asked`, inchangées. Migration : à la première lecture par un compte, le rôle
 // d'appareil existant est recopié vers ce compte et la marque `perf-role-migre` (= son uid) est posée ; un autre
@@ -9,7 +10,10 @@ export type RolePreset = (typeof ROLE_IDS)[number];
 
 const PRESET = "perf-role-preset";
 const ASKED = "perf-role-asked";
+const LE = "perf-role-le";
 const MARQUE = "perf-role-migre";
+/** Un rôle vient d'être choisi ou retiré sur cet appareil. */
+export const EVENEMENT_ROLE = "gcc:role-choisi";
 // Couleur des icônes (couleurIcones.ts) : même marque, même premier compte.
 const ICONES = "perf-couleur-icones";
 
@@ -80,7 +84,9 @@ export function setRole(uid: string | null, id: RolePreset | null) {
     // « Aucun » s'écrit : une clé effacée laisserait l'ancien rôle sur le compte (reglagesCompte.ts), qui reviendrait.
     localStorage.setItem(clePreset(uid), id ?? "aucun");
     localStorage.setItem(cleAsked(uid), "1");
+    if (uid) localStorage.setItem(`${LE}-${uid}`, String(Date.now()));
   } catch { /* stockage indisponible */ }
+  window.dispatchEvent(new Event(EVENEMENT_ROLE));
 }
 
 /** GCC Louange : la vue d'instrument appliquée en dernier à ce compte, une par source (F2 n° 3, 17/12/2026, et relecture) :
