@@ -472,6 +472,9 @@ export async function fakeFirestore(
   return db;
 }
 
+/** Les pages déjà passées par `signInAs` : leur session est à effacer avant la suivante. */
+const dejaConnectees = new WeakSet<Page>();
+
 /**
  * Simule le compte `profile` et les documents Firestore donnés (voir
  * `fakeFirestore`), puis se connecte et ouvre `to`. `partage` : la base d'une autre session,
@@ -571,6 +574,9 @@ export async function signInAs(
   // Une seconde connexion sur la même page : la session d'avant s'efface d'abord, car une personne connectée ne reste
   // plus sur la page Connexion (elle repart vers `from`). La base de Firebase Auth, tenue ouverte par la page, s'efface
   // quand celle-ci se ferme, donc à la navigation qui suit.
+  // Passée par about:blank, la page n'atteint plus cette base : on revient d'abord sur un fichier léger du site.
+  if (dejaConnectees.has(page) && page.url() === "about:blank") await page.goto("/jianpu/index.json");
+  dejaConnectees.add(page);
   if (/^https?:/.test(page.url())) {
     await page.evaluate(() => new Promise<void>((fini) => {
       const r = indexedDB.deleteDatabase("firebaseLocalStorageDb");

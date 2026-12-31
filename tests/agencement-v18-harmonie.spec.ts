@@ -122,22 +122,18 @@ test.describe("Harmonie en onglets (T11)", () => {
     await expect.poll(() => noms(page, info)).toEqual(expect.arrayContaining(["Accords", "Harmonie"]));
   });
 
-  test("pendant la lecture des plannings, l'en-tête ne bouge pas : la barre latérale a déjà ses entrées, la barre du bas attend", async ({ page }, info) => {
+  test("pendant la lecture des plannings, l'en-tête ne bouge pas et la barre, latérale ou du bas, a déjà ses entrées", async ({ page }, info) => {
     // Lot AO : Harmonie se lit dans « Ce qu'il joue » du profil (plus dans les colonnes du planning) — l'accès est connu dès
-    // le profil lu, sans attendre les plannings : les entrées Harmonie, Théorie et RD-2000 de la barre latérale sont là tout de suite.
+    // le profil lu, sans attendre les plannings : les entrées Harmonie, Théorie et RD-2000 sont là tout de suite. La barre du bas aussi depuis
+    // l'audit (lot 5, n° 90) : le planning ne se lit plus pour un musicien de l'organigramme.
     let lacher!: () => void;
     const tenue = new Promise<void>((r) => (lacher = r));
     await entrer(page, "/harmonie", PIANISTE, tenue);
     const entete = enTete(page);
     await expect(entete.getByRole("heading", { level: 1, name: "Harmonie", exact: true })).toBeVisible();
-    // Barre latérale : les entrées sont déjà là. Barre du bas : elle attend la lecture du planning (MobileTabBar, EM-2 : jamais
-    // une barre qui change sous le doigt) — absente d'abord, complète ensuite, sans rien déplacer dans l'en-tête.
-    if (estGrandEcran(info)) {
-      await expect.poll(() => noms(page, info), "Harmonie, Théorie et le RD-2000 du piano, sans attendre les plannings")
-        .toEqual(expect.arrayContaining(["Harmonie", "Théorie musicale", "RD-2000"]));
-    } else {
-      await expect(barreEspace(page, info), "la barre du bas attend le planning").toHaveCount(0);
-    }
+    await expect.poll(() => noms(page, info), "Harmonie et le RD-2000 du piano, sans attendre les plannings")
+      .toEqual(expect.arrayContaining(["Harmonie", "RD-2000"]));
+    expect((await noms(page, info)).filter((n) => /^Théorie/.test(n)), "l'entrée Théorie, sans attendre les plannings").toHaveLength(1);
     const avant = (await entete.boundingBox())!.height;
     lacher();
     await expect(page.locator("[data-harmonie]")).toBeVisible();

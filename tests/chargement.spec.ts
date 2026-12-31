@@ -31,6 +31,8 @@ async function rouvrirEnAttente(page: Page, langue?: string) {
   await sansSheet(page);
   if (langue) await page.addInitScript((l) => localStorage.setItem("i18nextLng", l), langue);
   await signInAs(page, MEMBRE, {}, "/songs");
+  // Le profil lu (sa forme est retenue) avant de recharger : sinon rien n'a encore été gardé.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("gcc-forme"))).not.toBeNull();
   const liberer = await retenirFirebase(page);
   await page.reload();
   return liberer;

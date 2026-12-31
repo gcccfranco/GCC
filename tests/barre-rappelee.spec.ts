@@ -8,7 +8,7 @@ for (const slug of ["abba-pere", "一生爱你"]) {
   test(`barre rappelée collée en haut, sans trou sous l'en-tête escamoté — ${slug}`, async ({ page }) => {
     await page.goto(`/songs/${encodeURIComponent(slug)}`);
     const barre = page.getByTestId("barre-outils");
-    await expect(barre.locator("select").first()).toBeVisible();
+    await expect(barre.getByRole("button", { name: "Affichage", exact: true })).toBeVisible();
     // React a hydraté la barre (même repère que fakeSession) : avant, l'écouteur de défilement de la barre n'est pas
     // branché, le défilement passe inaperçu et la barre ne s'escamote jamais.
     await page.waitForFunction(() => {

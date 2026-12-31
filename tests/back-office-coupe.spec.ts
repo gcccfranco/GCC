@@ -25,8 +25,9 @@ const phone = { viewport: { width: 390, height: 664 }, isMobile: true, hasTouch:
 // Remontrée à tous (lot VB-R) : la visite revient aussi aux comptes du lot 8 quand le back-office est coupé.
 test("un compte qui avait vu l'accueil du lot 8 revoit la visite, back-office coupé aussi", async ({ page }) => {
   await signInAs(page, { ...ADMIN, uid: "uid-visite-lot8", email: "lot8.visite@example.com", accueilLot8: true }, {}, "/moi");
-  await expect(page.getByRole("heading", { name: "Moi", level: 1 })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Bienvenue dans GCC" })).toBeVisible();
+  // La visite ouverte cache la page aux lecteurs d'écran : son titre se cherche avec les éléments cachés.
+  await expect(page.getByRole("heading", { name: "Moi", level: 1, includeHidden: true })).toBeVisible();
 });
 
 test.describe("back-office coupé : les entrées disparaissent", () => {
