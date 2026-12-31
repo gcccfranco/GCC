@@ -4,6 +4,7 @@
  *  réglage continue d'y lire et d'y écrire, et ce module recopie les clés suivies dans les deux sens.
  *  C'est le seul point à changer quand la migration de la base (branche `database_migration`) sera fusionnée. */
 import { authHeader, FS_BASE } from "@/lib/firebase/setlists";
+import { porteurMarque } from "@/lib/performance/roleCompte";
 
 /** Clés suivies, sans le suffixe de compte (`-<uid>`), relevées dans le code le 11/12/2026 (§ 7, T5). */
 export const CLES_REGLAGES = [
@@ -31,9 +32,11 @@ const SANS_REPLI = new Set(["perf-role-le", "musiciens-vue", "musiciens-vue-plan
 /** Les valeurs de l'appareil pour ce compte : la clé suffixée `-<uid>` l'emporte sur la clé de l'appareil. */
 export function instantane(uid: string): Reglages {
   const r: Reglages = {};
+  // Le rôle de l'appareil revient au premier compte seulement (roleCompte.ts), pas aux suivants.
+  const roleDAutrui = ![null, uid].includes(porteurMarque());
   try {
     for (const k of CLES_REGLAGES) {
-      const v = localStorage.getItem(`${k}-${uid}`) ?? (SANS_REPLI.has(k) ? null : localStorage.getItem(k));
+      const v = localStorage.getItem(`${k}-${uid}`) ?? (SANS_REPLI.has(k) || (roleDAutrui && CLES_ROLE.includes(k)) ? null : localStorage.getItem(k));
       if (v !== null) r[k] = v;
     }
   } catch { /* stockage indisponible */ }

@@ -9,7 +9,7 @@ revérifier (§ 3). `firestore.rules` ne change pas. Rien n'est en ligne.
 | N° | Défaut | Cause | Correction |
 |---|---|---|---|
 | 1 | Liste d'une setlist : « Abba Père » joué en C montre « P ↗B » au lieu de « P ↗D » | `ListView.tsx` prenait la modulation dans la tonalité de l'équipe | Elle suit la tonalité jouée. Les partitions, le chant et la retouche étaient justes ; l'aperçu, les fusions et le PDF montrent la tonalité **et** la modulation de l'équipe, donc rien à changer |
-| 2 | Accueil sans réseau après un seul lancement : « Cette page n'a pas encore été ouverte » | La première page se charge avant que le service worker soit actif : il ne la gardait pas | Cache `gcc-louange-v9` : `/accueil/` gardé à l'installation, et les pages déjà ouvertes gardées à l'activation. Une page qui redirige n'est pas gardée |
+| 2 | Accueil sans réseau après un seul lancement : « Cette page n'a pas encore été ouverte » | La première page se charge avant que le service worker soit actif : il ne la gardait pas | Cache `gcc-louange-v9` : `/accueil/` gardé à l'installation ; la page ouverte demande sa garde dès que le service worker la prend en charge (`app/layout.tsx`). Une page qui redirige n'est pas gardée |
 | 3 | « Je joue » dans GCC reste sur l'appareil | Seule l'app Musiciens envoyait les réglages au compte | `roleSurCompte.ts` : le rôle va dans les réglages du compte avec sa date (`perf-role-le`) ; le plus récent gagne |
 | 4 | Haut de page flou sur iPad (n° 424) | **Non prouvée.** Un défaut trouvé dans `BandeHeure.tsx` : la couleur, figée au premier toucher, restait libre après un passage clair/sombre ; une page d'une autre couleur faisait alors relire la bande, ce qui ramène le flou (relevés du 17/12) | Elle se fige de nouveau au toucher suivant. Un aller-retour clair/sombre en arrière-plan ne la libère plus |
 | 5 | La barre d'état reste claire derrière une feuille (n° 423) | Sous l'heure il n'y a pas de page : iOS y met la couleur de la bande. Remonter le voile (61f6571e) n'y pouvait rien | La bande prend la couleur de la page sous le voile. **iPhone seulement** |
@@ -18,8 +18,14 @@ revérifier (§ 3). `firestore.rules` ne change pas. Rien n'est en ligne.
 ## 2. Décisions déléguées et limites (31/12)
 
 - **N° 3** : au mode louange, si la question n'a jamais eu de réponse sur l'appareil, on attend le compte 2,5 s au plus avant
-  de la poser. Rien ne change pendant qu'on joue.
+  de la poser. Rien ne change pendant qu'on joue. Si le compte met plus longtemps, la question se pose et la réponse, plus
+  récente, l'emporte.
+- **N° 3, dates** : un rôle appliqué sans geste (planning, vue de GCC Louange) n'est pas daté comme un choix. À dates égales,
+  ou sans date des deux côtés (choix d'avant aujourd'hui), chaque appareil garde le sien jusqu'au prochain choix : rien ne
+  dit lequel est le bon. Une horloge en avance ne bloque pas les choix suivants.
 - **N° 5, iPad** : la barre d'état y reste claire. Sa couleur est figée exprès ; la changer ramènerait le flou.
+- **N° 5, reste** : la barre d'état ne s'assombrit pas derrière la feuille « Ajouter un chant » de GCC Louange ni derrière le
+  sommaire des cours d'harmonie, dont les voiles ont une autre teinte.
 - **N° 6** : sous 375 px (très petits iPhone), le mot garde deux lignes, sinon la rangée déborde.
 - **Hors lot** : garder les traits du Crayon pour jouer sans réseau (décision de Timothée). La première page d'« Abba Père »
   en paysage, qui ne montre que l'intro : cause pas cherchée, mise en page inchangée.
@@ -42,3 +48,9 @@ revérifier (§ 3). `firestore.rules` ne change pas. Rien n'est en ligne.
 
 ## Avancement
 
+- **31/12/2026** : six défauts codés, un commit chacun. Tests vus en échec sans la correction pour les n° 1 à 6 (n° 4 : le
+  défaut trouvé dans le code, pas le flou lui-même).
+- **31/12/2026, essai réel hors ligne** (build de production, Navigation 2.0, téléphone et tablette) : un seul lancement, réseau
+  coupé, rechargement. L'Accueil, un chant et le planning s'affichent (6 sur 6) ; avec l'ancien cache, aucun des trois.
+- **31/12/2026, relecture** : six constats repris (activation qui attendait le réseau, rôles appliqués sans geste, horloges,
+  rôles sans date, bande de l'iPad figée sombre, rôle d'un autre compte du même appareil) ; deux écrits au § 2.

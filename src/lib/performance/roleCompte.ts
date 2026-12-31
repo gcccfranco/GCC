@@ -77,14 +77,16 @@ export function roleDemande(uid: string | null): boolean {
   }
 }
 
-/** Choisir un rôle ou le retirer (null) vaut réponse : la question n'est plus reposée. */
-export function setRole(uid: string | null, id: RolePreset | null) {
+/** Choisir un rôle ou le retirer (null) vaut réponse : la question n'est plus reposée. `auto` : appliqué sans geste (planning,
+ *  vue du profil), il garde la date du dernier choix, et ne passe donc pas devant un choix fait ailleurs. */
+export function setRole(uid: string | null, id: RolePreset | null, auto = false) {
   migrer(uid);
   try {
     // « Aucun » s'écrit : une clé effacée laisserait l'ancien rôle sur le compte (reglagesCompte.ts), qui reviendrait.
     localStorage.setItem(clePreset(uid), id ?? "aucun");
     localStorage.setItem(cleAsked(uid), "1");
-    if (uid) localStorage.setItem(`${LE}-${uid}`, String(Date.now()));
+    // Jamais avant le dernier choix connu : l'horloge d'un autre appareil peut avancer.
+    if (uid && !auto) localStorage.setItem(`${LE}-${uid}`, String(Math.max(Date.now(), (Number(localStorage.getItem(`${LE}-${uid}`)) || 0) + 1)));
   } catch { /* stockage indisponible */ }
   window.dispatchEvent(new Event(EVENEMENT_ROLE));
 }

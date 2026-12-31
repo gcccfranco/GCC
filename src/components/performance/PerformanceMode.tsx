@@ -816,7 +816,7 @@ export function PerformanceMode({
   /** Accords et Paroles réglés à la main : hors plan, le batteur a sa propre mémoire (celle du rôle est « éteint »). */
   const reglerAccords = (v: boolean) => { setShowChords(v); if (horsPlan) ecrireRetenu(uid ? `perf-show-chords-hors-plan-${uid}` : "perf-show-chords-hors-plan", v); };
   const reglerSansParoles = (v: boolean) => { toggleHideLyrics(v); if (horsPlan) ecrireRetenu(uid ? `perf-hide-lyrics-hors-plan-${uid}` : "perf-hide-lyrics-hors-plan", v); };
-  const applyRolePreset = useCallback((id: RolePreset) => {
+  const applyRolePreset = useCallback((id: RolePreset, auto = false) => {
     const p = ROLE_PRESETS[id];
     setShowChords(p.chords);
     toggleHideLyrics(p.hideLyrics);
@@ -827,7 +827,7 @@ export function PerformanceMode({
     if (p.ordre) onAffichageChange(p.ordre);
     else if (affichage === "structure") onAffichageChange("played");
     if (p.disposition) changeDisposition(p.disposition);
-    setRole(uid, id);
+    setRole(uid, id, auto);
   }, [toggleHideLyrics, setShowChords, affichage, onAffichageChange, changeDisposition, uid]);
 
   // Lot RP : le rôle du planning à l'ouverture du mode, figé : un planning arrivé après n'ajoute pas l'étiquette de Je joue.
@@ -898,13 +898,13 @@ export function PerformanceMode({
       setEtatPastille("fini");
       const source = app.vueDuPlanning ? "planning" : "profil";
       if (app.vue && !vueDejaAppliquee(uid, app.vue, source)) {
-        applyRolePreset(app.vue);
+        applyRolePreset(app.vue, true);
         noterVueAppliquee(uid, app.vue, source);
       }
       return;
     }
     if (premiereEntree) {
-      applyRolePreset(premiereEntree);
+      applyRolePreset(premiereEntree, true);
       compterRole(premiereEntree);
       setAccueilRole(false);
       return;
@@ -928,7 +928,7 @@ export function PerformanceMode({
     if (vueDejaAppliquee(uid, vueApp, sourceVue)) return;
     noterVueAppliquee(uid, vueApp, sourceVue);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- la vue arrivée après l'ouverture, appliquée une fois
-    applyRolePreset(vueApp);
+    applyRolePreset(vueApp, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `applyRolePreset` est recréée à chaque rendu ; seule la vue compte
   }, [vueApp, sourceVue]);
 

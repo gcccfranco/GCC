@@ -1299,8 +1299,8 @@
 }
 /* Fenêtre ou feuille ouverte : la bande prend la couleur de la page sous son voile (noir à 35 %), et la bande de l'heure
    avec elle (audit, n° 423). Remonter le voile de `--sat` n'y faisait rien : sous l'heure, il n'y a pas de page. iPhone
-   seulement : sur iPad, la couleur est figée (BandeHeure.tsx). */
-:root:has([data-voile]:not([data-state="closed"])) [data-bande-heure] { background-color: color-mix(in srgb, var(--fond-bande, hsl(var(--fond-page))) 65%, #000); }
+   seulement : sur iPad, la couleur se fige au premier toucher, même fait dans une fenêtre (BandeHeure.tsx). */
+:root:not([data-bande-figee]):has([data-voile]:not([data-state="closed"])) [data-bande-heure] { background-color: color-mix(in srgb, var(--fond-bande, hsl(var(--fond-page))) 65%, #000); }
 @media print { [data-bande-heure] { display: none !important; } }
 /* iPad, app en fenêtre large : le titre du chant commence après les pastilles d'iPadOS (C11, PerformanceMode.tsx). */
 [data-performance-mode] [data-entete-chant]:not([data-entete-partition]) > :first-child { padding-left: var(--place-pastilles, 0px); }

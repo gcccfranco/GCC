@@ -95,15 +95,18 @@ for (const appareil of ["iPhone", "iPad"] as const) {
     await page.goto("/accords?accord=Adim9"); // un accord sans doigté de guitare offre « Signaler »
     await page.addStyleTag({ content: "[data-bande-heure] { display: block !important; position: fixed; inset: 0 0 auto; height: 8px; background-color: inherit; transition: background-color 1ms; }" });
     // Les trois canaux, 0 à 255 (`color-mix` se rend en `color(srgb …)`).
-    const lire = (sel: string) => page.locator(sel).first().evaluate((el) => {
-      const c = getComputedStyle(el).backgroundColor;
+    // En un seul passage : la bande est remplacée par une neuve quand sa couleur change.
+    const lire = (sel: string) => page.evaluate((s) => {
+      const c = getComputedStyle(document.querySelector(s)!).backgroundColor;
       const n = c.match(/[\d.]+/g)!.slice(0, 3).map(Number);
       return n.map((x) => Math.round(c.startsWith("color(") ? x * 255 : x));
-    });
+    }, sel);
     const page0 = await lire("body");
     await expect.poll(() => lire("[data-bande-heure]")).toEqual(page0);
-    await page.getByRole("button", { name: /Signaler/ }).first().click();
+    // Ouverte sans toucher, comme la visite d'accueil : sur iPad la bande n'est pas encore figée.
+    await page.getByRole("button", { name: /Signaler/ }).first().dispatchEvent("click");
     await expect(page.locator("[data-voile]")).toHaveCount(1);
+    if (appareil === "iPad") { await page.waitForTimeout(300); await page.getByRole("dialog").click({ position: { x: 5, y: 5 } }); }
     const attendu = appareil === "iPhone" ? page0.map((x) => Math.round(x * 0.65)) : page0;
     await expect.poll(() => lire("[data-bande-heure]")).toEqual(attendu);
     await page.keyboard.press("Escape");

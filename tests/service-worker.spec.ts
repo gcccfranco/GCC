@@ -151,7 +151,7 @@ function monterSw(reseau: (url: string) => Rep | null | Promise<Rep | null>, pag
       location: { hostname: "louange.example.org", origin: ORIGINE },
       addEventListener: (t: string, f: (e: unknown) => void) => { gestionnaires[t] = f; },
       skipWaiting: () => {},
-      clients: { get: async () => ({ url: ORIGINE + pageActuelle }), claim: async () => {}, matchAll: async () => [{ url: ORIGINE + pageActuelle }] },
+      clients: { get: async () => ({ url: ORIGINE + pageActuelle }), claim: async () => {} },
     },
     caches: { open: async () => cache, match: cache.match, keys: async () => [], delete: async () => true },
     fetch: async (r: string | { url: string }) => {
@@ -203,6 +203,11 @@ function monterSw(reseau: (url: string) => Rep | null | Promise<Rep | null>, pag
       gestionnaires.activate({ waitUntil: (p: Promise<unknown>) => { attentes.push(p); } });
       await attendre(attentes);
     },
+    async pageOuverte(chemin: string) {
+      const attentes: Promise<unknown>[] = [];
+      gestionnaires.message({ data: { type: "page-ouverte", chemin }, waitUntil: (p: Promise<unknown>) => { attentes.push(p); } });
+      await attendre(attentes);
+    },
     async precache(urls: string[]) {
       const attentes: Promise<unknown>[] = [];
       const comptes: { faits: number; echecs: number; total: number }[] = [];
@@ -244,9 +249,13 @@ test("sw.js, installation : la liste des chants est gardée avec ses fichiers", 
 test("sw.js, premier lancement : l'Accueil et la page déjà ouverte sont gardés avec leurs fichiers", async () => {
   let coupe = false;
   const page = (chemin: string) => rep(chemin, "text/html", `<script src="/_next/static/chunks/${chemin.split("/")[1]}.js"></script>`);
-  const sw = monterSw((chemin) => (coupe ? null : /\/$/.test(chemin) ? page(chemin) : rep(chemin)), "/planning/?semaine=1");
+  const sw = monterSw((chemin) => (coupe ? null : /\/$/.test(chemin) ? page(chemin) : rep(chemin)));
   await sw.installer();
   await sw.activer();
+  expect(sw.chemins(), "l'activation n'attend pas le réseau").not.toContain("/planning/");
+  await sw.pageOuverte("//ailleurs.example/");
+  await sw.pageOuverte("/planning/");
+  expect(sw.chemins().join()).not.toContain("ailleurs");
   for (const c of ["/accueil/", "/_next/static/chunks/accueil.js", "/planning/", "/_next/static/chunks/planning.js"]) expect(sw.chemins(), c).toContain(c);
   coupe = true;
   expect((await sw.requete("/accueil/", "navigate"))?.id).toBe("/accueil/");

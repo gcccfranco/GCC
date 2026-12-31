@@ -1,6 +1,7 @@
 /** « Je joue » suit le compte dans GCC aussi (docs/spec-corrections-simulateur-31-12.md, n° 3). Dans GCC Louange,
  *  `synchroniser` recopie déjà tous les réglages ; GCC n'échange que le rôle, dans le même document. Le choix le plus
- *  récent l'emporte (`perf-role-le`) ; à dates égales ou sans date (appareil d'avant le 31/12/2026), celui du compte. */
+ *  récent l'emporte (`perf-role-le`) ; à dates égales ou sans date (réglé avant le 31/12/2026, ou rôle appliqué sans geste
+ *  dans GCC Louange), chaque côté garde le sien jusqu'au prochain choix. */
 import { ecrireCompte, instantane, lireCompte, type Reglages } from "@/lib/performance/reglagesCompte";
 import { EVENEMENT_ROLE } from "@/lib/performance/roleCompte";
 
@@ -21,8 +22,8 @@ async function echanger(uid: string, recu: () => void): Promise<void> {
   // Lu après la réponse : un choix fait pendant l'attente compte.
   const ici = choixIci(uid);
   const la = choix(compte?.[PRESET], compte?.[ASKED], compte?.[LE]);
-  if (la && (!ici || la.le >= ici.le)) {
-    if (ici?.role === la.role && ici.le === la.le) return;
+  if (la && ici && la.le === ici.le) return;
+  if (la && (!ici || la.le > ici.le)) {
     try {
       localStorage.setItem(`${PRESET}-${uid}`, la.role);
       localStorage.setItem(`${ASKED}-${uid}`, "1");

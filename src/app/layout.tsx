@@ -70,7 +70,7 @@ export default function RootLayout({
         <meta name="mobile-web-app-capable" content="yes" />
         {/* Service worker (public/sw.js) : notifications Web Push (requis sur PWA iOS/Android)
             et cache hors ligne ; rien n'est mis en cache sur un serveur local. */}
-        <script dangerouslySetInnerHTML={{ __html: `if('serviceWorker'in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})})}` }} />
+        <script dangerouslySetInnerHTML={{ __html: `if('serviceWorker'in navigator){window.addEventListener('load',function(){var s=navigator.serviceWorker;s.addEventListener('controllerchange',function(){if(s.controller)s.controller.postMessage({type:'page-ouverte',chemin:location.pathname})});s.register('/sw.js').catch(function(){})})}` }} />
         {/* Barre latérale réduite sur cet appareil (lot U4, N3) : `data-barre` posé avant le
             premier affichage, sinon la page sauterait de 180 px à chaque chargement. */}
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_BARRE_REDUITE }} />

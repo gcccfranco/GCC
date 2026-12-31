@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { BASE_URL_NAV2 } from "../playwright.config";
 import { musicien, signInAs, type FakeDb, type FakeProfile } from "./helpers/fakeSession";
+import { attendreMiseEnPage, ouvrirJeJoue } from "./helpers/louange";
 import { ouvrirApp } from "./helpers/musiciens";
 
 // « Je joue » suit le compte dans GCC (docs/spec-corrections-simulateur-31-12.md, n° 3) : choisi sur l'iPhone, l'iPad ne
@@ -65,6 +66,38 @@ test("un choix plus récent fait hors ligne part au lancement suivant ; « Aucun
   const db = await ouvrir(page, reglages({ "perf-role-preset": "guitariste", "perf-role-asked": "1", "perf-role-le": "1000" }), "/songs");
   await expect.poll(() => compte(db)["perf-role-preset"]).toBe("aucun");
   expect(await lire(page, "perf-role-preset")).toBe("aucun");
+});
+
+test("sans date des deux côtés, ou à la même date : chacun garde le sien, rien n'est écrit", async ({ page }) => {
+  for (const le of [{}, { "perf-role-le": "1000" }] as Record<string, string>[]) {
+    await page.goto("about:blank");
+    await page.addInitScript(() => sessionStorage.removeItem("pose"));
+    await poser(page, { "perf-role-preset": "pianiste", "perf-role-asked": "1", ...le });
+    const db = await ouvrir(page, reglages({ "perf-role-preset": "guitariste", "perf-role-asked": "1", ...le }), "/songs");
+    await page.waitForTimeout(2_000);
+    expect(await lire(page, "perf-role-preset")).toBe("pianiste");
+    expect(db.writes.filter((w) => w.path.includes("reglages/"))).toEqual([]);
+  }
+});
+
+test("l'horloge de l'autre appareil avance d'un jour : un choix fait ici ensuite l'emporte quand même", async ({ page }) => {
+  const demain = Date.now() + 86_400_000;
+  const db = await ouvrir(page, reglages({ "perf-role-preset": "guitariste", "perf-role-asked": "1", "perf-role-le": String(demain) }), "/songs");
+  await expect.poll(() => lire(page, "perf-role-preset")).toBe("guitariste");
+  await page.goto(`/setlists/${SETLIST}?louange=1`);
+  await attendreMiseEnPage(page);
+  await ouvrirJeJoue(page);
+  await page.getByRole("button", { name: /^Pianiste/ }).click();
+  await expect.poll(() => compte(db)["perf-role-preset"]).toBe("pianiste");
+  expect(Number(compte(db)["perf-role-le"])).toBe(demain + 1);
+  expect(await lire(page, "perf-role-preset")).toBe("pianiste");
+});
+
+test("appareil partagé : le rôle réglé hors connexion ne part pas sur le compte d'un autre", async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem("perf-role-preset", "batteur"); localStorage.setItem("perf-role-asked", "1"); localStorage.setItem("perf-role-migre", "uid-premier"); localStorage.setItem("perf-theme", "dark"); });
+  const db = await ouvrir(page, {}, "/songs");
+  await expect.poll(() => compte(db)["perf-theme"], { timeout: 25_000 }).toBe("dark"); // l'envoi de GCC, après 15 s
+  expect(compte(db)["perf-role-preset"]).toBeUndefined();
 });
 
 test("GCC Louange : un rôle réglé ici sans réseau, plus ancien que celui du compte, ne l'écrase pas", async ({ page }) => {

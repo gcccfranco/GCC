@@ -29,6 +29,8 @@ export function BandeHeure() {
   useEffect(() => {
     const installee = (navigator as Navigator & { standalone?: boolean }).standalone === true;
     if (!installee || Math.min(window.screen.width, window.screen.height) < 700) return;
+    // Le voile d'une fenêtre n'assombrit pas la bande (globals.css) : le toucher suivant figerait cette couleur.
+    document.documentElement.dataset.bandeFigee = "";
     const figer = () => setFigee((deja) => deja ?? (bande.current ? getComputedStyle(bande.current).backgroundColor : undefined));
     const sombre = window.matchMedia("(prefers-color-scheme: dark)");
     let lu = sombre.matches;
@@ -53,6 +55,7 @@ export function BandeHeure() {
     window.addEventListener("pagehide", part);
     window.addEventListener("pageshow", revient);
     return () => {
+      delete document.documentElement.dataset.bandeFigee;
       window.removeEventListener("pointerdown", figer, { capture: true }); sombre.removeEventListener("change", liberer);
       document.removeEventListener("visibilitychange", liberer);
       window.removeEventListener("pagehide", part); window.removeEventListener("pageshow", revient);

@@ -35,8 +35,8 @@
 //     navigation complète que la copie sert. Une page n'est gardée que si tous ses fichiers le sont. Les chants
 //     gardés sont relus à la demande suivante. Le précache rend compte à qui le lui demande.
 //  5. Simulateur du 31/12/2026 (docs/spec-corrections-simulateur-31-12.md) : au tout premier lancement, la page se charge
-//     avant que le service worker la contrôle, et n'était donc pas gardée. L'Accueil l'est à l'installation, et les pages
-//     déjà ouvertes à l'activation (un changement de version du cache les effaçait aussi).
+//     avant que le service worker la contrôle, et n'était donc pas gardée. L'Accueil l'est à l'installation, et la page
+//     ouverte à la prise en charge, sur son message `page-ouverte` (un changement de version du cache l'effaçait aussi).
 
 const CACHE = "gcc-louange-v9";
 
@@ -84,8 +84,6 @@ self.addEventListener("activate", (event) => {
       // En local, tout est purgé : sinon un ancien cache continue de servir du code périmé.
       .then((keys) => Promise.all(keys.filter((k) => LOCAL || k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
-      .then(() => (LOCAL ? undefined : garderPagesOuvertes()))
-      .catch(() => {})
   );
 });
 
@@ -356,11 +354,11 @@ function garderUneFois(cache, chemin) {
   return enCours.get(chemin);
 }
 
-/** Les pages ouvertes à l'activation, chargées sans ce service worker (premier lancement) ou gardées dans l'ancien cache. */
-async function garderPagesOuvertes() {
-  const fenetres = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-  const cache = await caches.open(CACHE);
-  await Promise.all([...new Set(fenetres.map((c) => new URL(c.url).pathname))].map((chemin) => garderUneFois(cache, chemin)));
+/** La page ouverte quand ce service worker la prend en charge : chargée sans lui (premier lancement), ou gardée dans
+ *  l'ancien cache. Elle le demande elle-même (app/layout.tsx) : l'attendre à l'activation retiendrait ses requêtes. */
+async function garderPageOuverte(chemin) {
+  if (LOCAL || typeof chemin !== "string" || !/^\/(?!\/)/.test(chemin)) return;
+  await garderUneFois(await caches.open(CACHE), chemin);
 }
 
 /** Garde ces adresses, celles qui manquent d'abord. Rend compte sur `port`, s'il y en a un, après chacune
@@ -392,6 +390,10 @@ async function precacher(urls, port) {
 
 self.addEventListener("message", (event) => {
   const data = event.data;
+  if (data && data.type === "page-ouverte") {
+    event.waitUntil(garderPageOuverte(data.chemin).catch(() => {}));
+    return;
+  }
   if (!data || data.type !== "precache" || !Array.isArray(data.urls)) return;
   event.waitUntil(precacher(data.urls, event.ports && event.ports[0]).catch(() => {}));
 });
