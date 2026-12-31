@@ -445,3 +445,18 @@ test.describe("dans l'app", () => {
     expect(traits(db)).toHaveLength(2);
   });
 });
+
+test("simulateur du 31/12, téléphone : « Enregistré » tient sur une ligne dans la barre du Crayon, rien ne déborde", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "téléphone");
+  // Comme sur iPhone, sans l'API plein écran : la fenêtre ne changerait plus de largeur.
+  await page.addInitScript(() => { Object.defineProperty(Element.prototype, "requestFullscreen", { configurable: true, value: undefined }); });
+  await ouvrir(page);
+  await basculerAnnoter(page);
+  const etat = page.locator('[data-etat-traits="enregistre"]');
+  for (const width of [375, 390, 402, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(etat).toBeVisible();
+    await expect.poll(() => etat.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getClientRects().length; }), `${width} px`).toBe(1);
+    expect(await page.locator("[data-crayon-barre-bas]").evaluate((b) => b.scrollWidth - b.clientWidth), `${width} px`).toBeLessThanOrEqual(0);
+  }
+});

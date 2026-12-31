@@ -167,6 +167,7 @@ export function EnTeteEditeur({
         <h1 className="text-xl font-bold leading-tight tracking-tight text-foreground sm:text-2xl">{f.titreAffiche}</h1>
       ) : (
         <div className="flex items-center gap-2">
+          {/* Vide : de la marge, l'exemple se lisait coupé sur iPhone (31/12/2026 ; cause supposée : `field-sizing` au plus juste). */}
           <input
             ref={titreRef}
             type="text"
@@ -174,7 +175,7 @@ export function EnTeteEditeur({
             onChange={(e) => c.setTitle(e.target.value)}
             aria-label={t("setlists.form.titleLabel")}
             placeholder={t("setlists.form.titlePlaceholder")}
-            className="min-w-0 max-w-full rounded-lg bg-transparent text-xl sm:text-2xl [field-sizing:content] font-bold leading-tight tracking-tight text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            className="min-w-0 max-w-full placeholder-shown:min-w-[min(11.5em,calc(100%-24px))] rounded-lg bg-transparent text-xl sm:text-2xl [field-sizing:content] font-bold leading-tight tracking-tight text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           />
           <button
             type="button"

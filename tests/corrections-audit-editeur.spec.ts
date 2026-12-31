@@ -328,3 +328,19 @@ test("n° 214, ancienne setlist dont l'ordre est écrit sans rang : ✕ et une n
   await volet(page).getByRole("button", { name: /^Retirer l'étape Refrain/ }).click();
   await expect(refrains).toHaveCount(1);
 });
+
+test("simulateur du 31/12 : l'exemple du titre d'une nouvelle setlist a de la marge, le crayon reste à côté", async ({ page }) => {
+  await signInAs(page, MUSICIEN, {}, "/setlists/new?autre=1");
+  const titre = page.getByRole("textbox", { name: "Titre", exact: true });
+  await expect(titre).toBeVisible();
+  const { texte, champ, bout, parent } = await titre.evaluate((e: HTMLInputElement) => {
+    const s = getComputedStyle(e);
+    const c = document.createElement("canvas").getContext("2d")!;
+    c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+    return { texte: c.measureText(e.placeholder).width, champ: e.clientWidth, bout: e.nextElementSibling!.getBoundingClientRect().right, parent: e.parentElement!.getBoundingClientRect().right };
+  });
+  expect(champ).toBeGreaterThanOrEqual(texte + 8);
+  expect(bout).toBeLessThanOrEqual(parent + 0.5);
+  await titre.fill("Culte");
+  expect(await titre.evaluate((e) => e.clientWidth), "rempli, le champ suit son texte").toBeLessThan(champ);
+});

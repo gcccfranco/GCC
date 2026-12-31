@@ -228,13 +228,15 @@ export function BarreAnnotation(p: {
   const texteEtat = p.etat === "indisponible" ? t("performance.tools.unavailable") : t(`performance.tools.${p.etat === "chargement" ? "loading" : p.etat === "en-attente" ? "pending" : "saved"}`);
   // Un mot, pas une icône : une icône seule se lisait comme une seconde sortie. Colonne de 52 px et téléphone (rangée de
   // 396 px avec le bouton des signes) : petit mot, sur deux lignes au besoin, coupé n'importe où plutôt que de déborder.
+  // Barre du téléphone : « Enregistré » et « En attente » tiennent sur une ligne (sous 400 px, la rangée se resserre).
+  const court = p.etat === "enregistre" || p.etat === "en-attente";
   const etat = (
-    <span data-etat-traits={p.etat} className={colonne || tel ? `${tel && !colonne ? "block w-12" : ""} px-0.5 text-center text-[11px] leading-tight text-muted-foreground [overflow-wrap:anywhere]` : `px-1 text-xs text-muted-foreground ${p.etat === "indisponible" ? "w-16 text-center leading-tight" : "whitespace-nowrap"}`}>{texteEtat}</span>
+    <span data-etat-traits={p.etat} className={tel && !colonne && court ? "block whitespace-nowrap px-0.5 text-[11px] leading-tight text-muted-foreground max-[399px]:px-0 max-[374px]:w-11 max-[374px]:whitespace-normal max-[374px]:text-center max-[374px]:[overflow-wrap:anywhere]" : colonne || tel ? `${tel && !colonne ? "block w-12" : ""} px-0.5 text-center text-[11px] leading-tight text-muted-foreground [overflow-wrap:anywhere]` : `px-1 text-xs text-muted-foreground ${p.etat === "indisponible" ? "w-16 text-center leading-tight" : "whitespace-nowrap"}`}>{texteEtat}</span>
   );
 
   const rangs = tel ? INDICES_TELEPHONE : p.prereglages.map((_, i) => i);
   const menuPrereglages = (
-    <div className={`relative flex items-center gap-0.5 ${colonne ? "flex-col" : ""}`} data-menu-annotation data-prereglages>
+    <div className={`relative flex items-center gap-0.5 ${colonne ? "flex-col" : "max-[399px]:gap-0"}`} data-menu-annotation data-prereglages>
       {rangs.map((i) => (
         <Temoin
           key={i}
@@ -407,7 +409,7 @@ export function BarreAnnotation(p: {
       {...(tel ? { "data-crayon-barre-bas": true } : { "data-crayon-barre": "haut" })}
       data-accroche={accAffichee}
       data-colonne={colonne ? "" : undefined}
-      className={`absolute ${pointeurs} material-chrome material-steady [box-shadow:var(--shadow-flottant)] rounded-[14px] p-1 flex items-center gap-0.5 ${colonne ? "w-[52px] flex-col" : "h-[52px] w-max"}`}
+      className={`absolute ${pointeurs} material-chrome material-steady [box-shadow:var(--shadow-flottant)] rounded-[14px] p-1 flex items-center gap-0.5 ${colonne ? "w-[52px] flex-col" : "h-[52px] w-max max-[399px]:gap-0"}`}
       style={{ left: lieu.left, top: lieu.top, visibility: zone ? undefined : "hidden" }}
       {...evtsBarre}
     >
@@ -450,8 +452,8 @@ export function BarreAnnotation(p: {
           <div
             data-crayon-barre-bas
             data-accroche={accAffichee}
-            className={`${pointeurs} material-chrome material-steady shadow-[0_-1px_0_hsl(var(--border))] py-1 flex items-center gap-0.5`}
-            style={{ paddingBottom: "calc(0.25rem + var(--sab, 0px))", paddingLeft: "calc(0.5rem + var(--sal, 0px))", paddingRight: "calc(0.5rem + var(--sar, 0px))" }}
+            className={`${pointeurs} material-chrome material-steady shadow-[0_-1px_0_hsl(var(--border))] py-1 flex items-center gap-0.5 [--bord:0.5rem] max-[399px]:gap-0 max-[399px]:[--bord:0.25rem]`}
+            style={{ paddingBottom: "calc(0.25rem + var(--sab, 0px))", paddingLeft: "calc(var(--bord) + var(--sal, 0px))", paddingRight: "calc(var(--bord) + var(--sar, 0px))" }}
             {...evtsBarre}
           >
             {poignee}
