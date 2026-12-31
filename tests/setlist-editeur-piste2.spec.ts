@@ -417,11 +417,15 @@ test("clavier (Q13) : la poignée d'un chant le déplace — espace, flèche bas
   const poignee = listeCourte(page).getByRole("button", { name: "Réordonner Abba Père", exact: true });
   await poignee.focus();
   await page.keyboard.press("Space");
-  // Pris : dnd-kit écoute les flèches au tour suivant (`setTimeout`) ; une personne n'est pas plus rapide.
   await expect(poignee).toHaveAttribute("aria-pressed", "true");
-  await page.waitForTimeout(100);
-  await page.keyboard.press("ArrowDown");
-  await page.waitForTimeout(100);
+  // Sous charge, la flèche peut partir avant que dnd-kit ait mesuré les lignes : il l'ignore (même cas que
+  // reunions.spec.ts). On la renvoie tant que la ligne du dessous n'a pas cédé sa place (elle se décale vers le haut).
+  const transition = listeCourte(page).locator("[data-element]").nth(1);
+  await expect(async () => {
+    const cedee = () => transition.evaluate((el) => new DOMMatrix((el as HTMLElement).style.transform).m42 < 0);
+    if (!(await cedee())) await page.keyboard.press("ArrowDown");
+    await expect.poll(cedee, { timeout: 2_000 }).toBe(true);
+  }).toPass({ timeout: 15_000 });
   await page.keyboard.press("Space");
   await expect
     .poll(() => itemsEnBase(db).map((i) => i.songSlug), { timeout: 10_000 })

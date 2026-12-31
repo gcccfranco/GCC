@@ -257,7 +257,9 @@ test.describe("setlist G, téléphone et tablette portrait", () => {
     await ouvrir(page);
     await lienLigne(page, 2).click();
     await expect.poll(() => ecartSousLaBarre(page, 2)).toBe(SOUS_LA_BARRE);
-    await page.evaluate(() => window.scrollTo(0, 0));
+    // Le doigt posé d'un vrai défilement lâche le chant amené (voir « Partitions » ci-dessous) : sans lui, un scan arrivé
+    // pendant la tenue (2 s) ramenait le chant 2 sous la barre.
+    await page.evaluate(() => { window.dispatchEvent(new Event("touchstart")); window.scrollTo(0, 0); });
     await expect.poll(() => params(page).chant, "l'adresse suit le chant lu").toBe("1");
     await boutonVue(page, "Liste").click();
     await expect(lienLigne(page, 1)).toHaveAttribute("aria-current", "true");

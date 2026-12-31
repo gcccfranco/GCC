@@ -166,7 +166,8 @@ for (const [slug, zh] of [["abba-pere", false], ["一生爱你", true]] as const
 }
 
 test("S1, mode louange : à quelques pixels près (même écran), l'ancienne annotation s'affiche et se recopie toujours", async ({ page }) => {
-  test.setTimeout(60_000);
+  // Deux entrées dans le mode louange : 58 s mesurées sur un processeur cinq fois plus lent (30/12/2026), sans rien de faux.
+  test.setTimeout(120_000);
   const db: FakeDb = await ouvrir(page, LISE, { [`partitions/${LISE.uid}__abba-pere`]: partition("abba-pere") });
   const entrer = async () => {
     await page.getByRole("button", { name: /Mode Louange/ }).click();

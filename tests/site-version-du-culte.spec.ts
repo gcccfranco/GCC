@@ -128,6 +128,10 @@ async function ouvrirVersionLue(page: Page) {
   await expect(versionLue(page)).toBeVisible();
 }
 
+// Chaque test ouvre le site puis l'app Musiciens, que `next dev` compile à la première visite : les 30 s par défaut
+// tombaient pendant ce chargement, avant même les attentes de 30 s écrites plus bas.
+test.describe.configure({ timeout: 90_000 });
+
 test.describe("BC-6 : retiré du site, toujours dans GCC Louange", () => {
   test("« Pour moi » du Crayon, page de la setlist : une musicienne qui ne règle pas la setlist n'a plus de Crayon sur le site ; dans l'app, Crayon › Accord et Paroles", async ({ page }) => {
     await ouvrirSetlist(page, MUSICIENNE);

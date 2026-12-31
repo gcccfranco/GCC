@@ -41,7 +41,8 @@ const SETLIST = {
   title: "Culte du 4 octobre",
   leader: "Présidence T.",
   category: "Culte Francophone",
-  date: "2026-10-04",
+  // Un dimanche 4 octobre toujours à venir : « Prévenir l'équipe » ne s'offre plus après le service (audit 181).
+  date: "2099-10-04",
   language: "mixed",
   notes: "Thème : la grâce.",
   // SC1 (docs/spec-createur-corbeille-absences.md) : seul le créateur modifie — la setlist est la sienne.
@@ -312,14 +313,29 @@ test.describe("setlist en deux volets (ordinateur, tablette couchée)", () => {
     await expect(sommaire(page).getByRole("button", { name: "Copié" })).toBeVisible();
   });
 
-  test("« Copier toutes les paroles » n'est pas proposé quand un chant suit « Ma version »", async ({ page }) => {
-    const mien = readFileSync("content/songs/abba-pere.cho", "utf8").replace("planait sur la", "flottait sur la");
+  // Le site lit toujours la version du culte (lot BC, BC-6, Timothée 18/12/2026) : une « Ma version » ou une partition à
+  // moi, restées dans la base, ne retirent plus le bouton et n'entrent pas dans la copie.
+  test("« Copier toutes les paroles » reste proposé avec une ancienne « Ma version » et ma partition, et copie la version du culte", async ({ page }) => {
+    const abba = readFileSync("content/songs/abba-pere.cho", "utf8");
+    const culte = abba.replace("planait sur la", "glissait sur la");
+    const mien = abba.replace("planait sur la", "flottait sur la");
+    const maPartition = `partitions/${MUSICIEN.uid}__abba-pere`;
+    const lue = page.waitForResponse((r) => r.request().method() === "GET" && decodeURIComponent(r.url()).includes(maPartition));
     await ouvrir(page, `/setlists/${SETLIST_ID}`, {
-      [VERSION_DOC]: { authorUid: MUSICIEN.uid, authorName: "Test M.", items: { "abba-pere": { content: mien, structure: null, shared: false } }, choices: {} },
+      [`setlists/${SETLIST_ID}`]: { ...SETLIST, items: SETLIST.items.map((it, i) => (i === 0 ? { ...it, contentOverride: culte } : it)) },
+      [VERSION_DOC]: { authorUid: MUSICIEN.uid, authorName: "Test M.", items: { "abba-pere": { content: mien, structure: ["chorus-3"], shared: false } }, choices: {} },
+      [maPartition]: { ownerUid: MUSICIEN.uid, ownerName: "Test M.", base: culte, content: mien, structure: ["chorus-3"], key: null, traits: [], sharedWith: [], sharedTraits: false, updatedAt: new Date("2026-12-01T10:00:00Z") },
     });
+    await lue; // une absence vérifiée avant que ma partition soit lue ne prouverait rien
+    await page.waitForTimeout(300);
     await ouvrirSommaire(page);
-    await expect(entree(page, 1)).toBeVisible();
-    await expect(sommaire(page).getByRole("button", { name: "Copier toutes les paroles" })).toHaveCount(0);
+    await sommaire(page).getByRole("button", { name: "Copier toutes les paroles" }).click();
+    await expect(sommaire(page).getByRole("button", { name: "Copié" })).toBeVisible();
+    const text = await page.evaluate(() => navigator.clipboard.readText());
+    expect(text.split("\n\n\n"), "les trois chants").toHaveLength(3);
+    expect(text, "les paroles du culte").toContain("glissait sur la");
+    expect(text, "pas les miennes").not.toContain("flottait");
+    expect(text, "le couplet du culte, pas ma structure (refrain seul)").toContain("Bien avant le chant qui créa l'univers,");
   });
 
   test("« Quel PDF ? » propose aussi « Liste », qui télécharge le PDF liste", async ({ page }) => {

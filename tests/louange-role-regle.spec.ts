@@ -3,7 +3,7 @@ import { signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { attendreMiseEnPage, curseurPage, lireCompteur, onStage, ouvrirJeJoue } from "./helpers/louange";
 
 // Lot pupitre, tranche PU-5 : choisir un rôle pose aussi l'ordre et la disposition (Pianiste, Guitariste : Tout le chant
-// et Classique ; Batteur : Plan ; Présidence, Choriste : rien d'imposé) ; changer l'ordre ensuite ne retire plus
+// et Classique ; Batteur : Plan ; Aucun : rien d'imposé) ; changer l'ordre ensuite ne retire plus
 // le rôle ; l'ordre est retenu par compte, la disposition par appareil. Comptes simulés, noms fictifs.
 
 const SETLIST_ID = "setlist-role-regle";
@@ -80,14 +80,33 @@ test("Batteur pose Plan du chant, sans toucher à la disposition", async ({ page
   expect(await lire(page, "disposition"), "disposition sans objet pour le Batteur").toBe("scene");
 });
 
-test("Présidence garde l'ordre et la disposition choisis", async ({ page }) => {
+// Les vues Présidence et Choriste sont retirées depuis le 18/12/2026 (docs/spec-corrections-app-installee.md) : « rien
+// d'imposé » est désormais « Aucun », et une vue retirée encore retenue sur l'appareil se lit comme aucune vue.
+test("une vue Présidence encore retenue se lit comme « Aucun » : l'ordre et la disposition choisis restent", async ({ page }) => {
+  await preparer(page, { ...AUTRES, [`perf-role-preset-${LISE.uid}`]: "presidence" });
+  await ouvrirMode(page, LISE);
+  const d = await ouvrirJeJoue(page);
+  await expect(role(d, "Aucun")).toHaveAttribute("aria-pressed", "true");
+  await expect(role(d, "Présidence")).toHaveCount(0);
+  await expect(role(d, "Choriste")).toHaveCount(0);
+  await expect(ordre(d, "Une fois chacune")).toHaveAttribute("aria-checked", "true");
+  await expect(disposition(d, /^Scène/)).toHaveAttribute("aria-checked", "true");
+});
+
+test("« Aucun » retire le rôle sans toucher à l'ordre ni à la disposition choisis", async ({ page }) => {
   await preparer(page, AUTRES);
   await ouvrirMode(page, LISE);
   const d = await ouvrirJeJoue(page);
-  await role(d, "Présidence").click();
-  await expect(role(d, "Présidence")).toHaveAttribute("aria-pressed", "true");
+  await role(d, "Pianiste").click();
+  await ordre(d, "Une fois chacune").click();
+  await disposition(d, /^Scène/).click();
+  await role(d, "Aucun").click();
+  await expect(role(d, "Aucun")).toHaveAttribute("aria-pressed", "true");
+  await expect(role(d, "Pianiste")).toHaveAttribute("aria-pressed", "false");
   await expect(ordre(d, "Une fois chacune")).toHaveAttribute("aria-checked", "true");
   await expect(disposition(d, /^Scène/)).toHaveAttribute("aria-checked", "true");
+  expect(await lire(page, `partition-layout-${LISE.uid}`)).toBe("unique");
+  expect(await lire(page, "disposition")).toBe("scene");
 });
 
 test("choisir « Chaque section une fois » garde Pianiste coché, aussi après rechargement ; rechoisir un rôle réapplique", async ({ page }) => {
@@ -139,7 +158,7 @@ test("deux comptes sur le même appareil : chacun garde son ordre, la dispositio
   await contexte.close();
 });
 
-// Parcours à l'œil du 13/11, constat 4 : le choriste (paroles seules) voyait l'intro et l'interlude d'Abba Père en
+// Parcours à l'œil du 13/11, constat 4 : en paroles seules (la vue Choriste d'alors, l'interrupteur Accords éteint depuis), on voyait l'intro et l'interlude d'Abba Père en
 // cadres titrés vides. Une section sans paroles n'est plus rendue quand les accords ne sont pas montrés ; le pianiste
 // la garde. Toutes les pages du chant sont parcourues.
 test.describe("paroles seules : pas de cadre vide (parcours du 13/11, constat 4)", () => {
@@ -170,10 +189,12 @@ test.describe("paroles seules : pas de cadre vide (parcours du 13/11, constat 4)
     return vues;
   };
 
-  test("Choriste : ni Intro ni Interlude, chaque section affichée porte des paroles", async ({ page }) => {
+  test("Accords éteints : ni Intro ni Interlude, chaque section affichée porte des paroles", async ({ page }) => {
     await ouvrirAbba(page);
     const d = await ouvrirJeJoue(page);
-    await role(d, "Choriste").click();
+    const accords = d.getByRole("switch", { name: "Accords", exact: true });
+    await accords.click();
+    await expect(accords).toHaveAttribute("aria-checked", "false");
     await page.keyboard.press("Escape");
     await attendreMiseEnPage(page);
     await expect(onStage(page, "[data-section]").first()).toBeVisible();
