@@ -47,6 +47,45 @@ test("bande de l'heure sur iPad : sa couleur se fige au premier toucher, et se r
   await expect.poll(couleur).toBe("rgb(200, 0, 0)");
 });
 
+// Simulateur du 31/12/2026, n° 4 (docs/spec-corrections-simulateur-31-12.md) : figée une seule fois, elle restait libre
+// après un passage clair/sombre, et la page suivante d'une autre couleur la remplaçait : la relecture que l'on veut éviter.
+test("bande de l'heure sur iPad : après un passage en sombre elle se fige de nouveau ; l'aller-retour fait en arrière-plan ne la libère pas", async ({ page }) => {
+  await installee(page);
+  await ecran(page, 1032, 1376);
+  await page.emulateMedia({ colorScheme: "light" });
+  await ouvrir(page);
+  await page.addStyleTag({ content: "[data-bande-heure] { display: block !important; position: fixed; inset: 0 0 auto; height: 8px; background-color: inherit; transition: background-color 1ms; }" });
+  const couleur = () => page.locator("[data-bande-heure]").evaluate((el) => getComputedStyle(el).backgroundColor);
+  const fond = (c: string) => page.evaluate((x) => { document.body.style.backgroundColor = x; }, c);
+  const visible = (v: boolean) => page.evaluate((x) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (x ? "visible" : "hidden") });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, v);
+  const toucher = () => page.getByRole("searchbox").click();
+  await fond("rgb(10, 20, 30)");
+  await expect.poll(couleur).toBe("rgb(10, 20, 30)");
+  await toucher();
+  // L'écran d'accueil : iPadOS photographie l'app en sombre puis en clair.
+  await visible(false);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.emulateMedia({ colorScheme: "light" });
+  await visible(true);
+  await fond("rgb(200, 0, 0)");
+  await page.waitForTimeout(300);
+  expect(await couleur(), "toujours figée").toBe("rgb(10, 20, 30)");
+  // Un vrai passage en sombre, vu au retour : relue, puis figée au toucher suivant.
+  await visible(false);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.waitForTimeout(200);
+  expect(await couleur()).toBe("rgb(10, 20, 30)");
+  await visible(true);
+  await expect.poll(couleur).toBe("rgb(200, 0, 0)");
+  await toucher();
+  await fond("rgb(0, 0, 200)");
+  await page.waitForTimeout(300);
+  expect(await couleur(), "figée de nouveau").toBe("rgb(200, 0, 0)");
+});
+
 // Flou d'iOS au retour d'une fenêtre ouverte par-dessus l'app (« Ouvrir GCC ») : relevé au simulateur le 18/12/2026, iPad
 // seulement ; ce retour donne `pagehide` puis `pageshow` sans quitter la page, celui de l'écran d'accueil non.
 const ecran = (page: Page, largeur: number, hauteur: number) => page.addInitScript(([l, h]) => {

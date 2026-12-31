@@ -8,7 +8,10 @@ import { adresseDernier, lireDernier } from "@/lib/musiciens/memoire";
  *  paraît, puis plus jamais : à chaque changement de couleur (page, thème, panneau), signalé par sa transition de 1 ms,
  *  l'élément est remplacé par un neuf.
  *  iPad : après le premier toucher, toute nouvelle lecture échoue et le flou revient jusqu'au prochain lancement, alors
- *  qu'une bande inchangée tient. Sa couleur se fige donc à ce moment-là ; elle se relit quand l'iPad passe en sombre.
+ *  qu'une bande inchangée tient. Sa couleur se fige donc à ce moment-là ; elle se relit quand l'iPad passe en sombre,
+ *  puis se fige de nouveau au toucher suivant (31/12/2026 : elle restait libre, donc relue à la page suivante d'une autre couleur
+ *  : la relecture que l'on veut éviter). En arrière-plan, iPadOS passe l'app en clair et en sombre pour la photographier : seul compte
+ *  le réglage au retour.
  *  iPad encore : au retour d'une fenêtre ouverte par-dessus l'app (« Ouvrir GCC »), iOS repose son flou et rien dans la
  *  page ne l'ôte (essayé au simulateur le 18/12/2026 : bande retirée puis remise, bande de 12 px, défilement, navigation
  *  sur place, balise viewport) ; seul un rechargement le fait. Ce retour est le seul à donner `pagehide` puis `pageshow`
@@ -26,9 +29,14 @@ export function BandeHeure() {
   useEffect(() => {
     const installee = (navigator as Navigator & { standalone?: boolean }).standalone === true;
     if (!installee || Math.min(window.screen.width, window.screen.height) < 700) return;
-    const figer = () => { if (bande.current) setFigee(getComputedStyle(bande.current).backgroundColor); };
-    const liberer = () => setFigee(undefined);
+    const figer = () => setFigee((deja) => deja ?? (bande.current ? getComputedStyle(bande.current).backgroundColor : undefined));
     const sombre = window.matchMedia("(prefers-color-scheme: dark)");
+    let lu = sombre.matches;
+    const liberer = () => {
+      if (document.visibilityState !== "visible" || sombre.matches === lu) return;
+      lu = sombre.matches;
+      setFigee(undefined);
+    };
     let partie = false;
     const part = () => { partie = true; };
     const chemin = (a: string) => decodeURIComponent(a.split("?")[0]).replace(/\/$/, "");
@@ -39,12 +47,14 @@ export function BandeHeure() {
       if (lecteur && chemin(lecteur) === chemin(location.pathname)) location.replace(lecteur);
       else location.reload();
     };
-    window.addEventListener("pointerdown", figer, { capture: true, once: true });
+    window.addEventListener("pointerdown", figer, { capture: true });
     sombre.addEventListener("change", liberer);
+    document.addEventListener("visibilitychange", liberer);
     window.addEventListener("pagehide", part);
     window.addEventListener("pageshow", revient);
     return () => {
       window.removeEventListener("pointerdown", figer, { capture: true }); sombre.removeEventListener("change", liberer);
+      document.removeEventListener("visibilitychange", liberer);
       window.removeEventListener("pagehide", part); window.removeEventListener("pageshow", revient);
     };
   }, []);
