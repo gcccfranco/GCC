@@ -158,7 +158,8 @@ test("242, 332 · guitariste, capo 2 : « Écouter » joue le son réel, le capo
   await page.route("**/audio/piano/*.mp3", (r) => r.abort()); // l'onde de secours : ses fréquences se lisent
   await poser(page, { "jianpu-sheet-pref": "never", "perf-role-preset": "guitariste", "perf-capos": JSON.stringify({ "a-jamais-tu-es-saint": 2 }), [`perf-idees-harmonie-${PIANO.uid}`]: "1" });
   await ouvrirApp(page, { ...PIANO, ...musicien("guitare") }, setlist(item("a-jamais-tu-es-saint", { keyOverride: "C#" })), `/musiciens/setlists/${ID}?chant=1`);
-  // C#, capo 2 : on lit des formes de B ; G# se joue F#.
+  // C#, capo 2 : on lit des formes de B ; G# se joue F#. Première ouverture : le capo attend l'instrument du compte ; avant, un F# réel est à l'écran.
+  await expect(onStage(page, '[data-accord-touchable="B"]').first()).toBeVisible({ timeout: 20_000 });
   const accord = onStage(page, '[data-section-uids~="chorus-4-3"] [data-accord-touchable="F#"]').first();
   for (let n = 0; n < 12 && !(await accord.isVisible()); n++) { await page.keyboard.press("ArrowRight"); await page.waitForTimeout(400); }
   await accord.click();

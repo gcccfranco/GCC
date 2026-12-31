@@ -327,7 +327,8 @@ test.describe("T2a : les adresses /back-office/reunions/*", () => {
   test("« Annuler » dans « Nouvelle réunion » ramène à la liste des réunions", async ({ page }) => {
     await ouvrir(page, DA, "/back-office/reunions/nouvelle");
     await page.getByRole("button", { name: "Annuler" }).click();
-    await expect(page).toHaveURL(/\/back-office\/reunions\/?$/);
+    // L'ancienne liste mène à l'Agenda filtré sur les réunions (BO8) : c'est lui qu'on attend, pas l'adresse de passage.
+    await expect(page).toHaveURL(/\/back-office\/calendrier\/?\?vue=agenda&filtre=reunions$/);
   });
 
   test("modifier une réunion : enregistrer ramène à sa fiche sous Réunions", async ({ page }) => {
