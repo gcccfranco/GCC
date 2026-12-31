@@ -1272,9 +1272,9 @@
 /* App Musiciens, bandeau de l'heure (C6) : sous /musiciens, le fond de la page est celui du thème du lecteur, posé avant
    le premier dessin (`data-fond-app`, src/lib/musiciens/fondApp.ts) ; le mode louange de GCC fait pareil. La garde couvre
    l'écran : de ce fond on ne voit que la bande de l'heure, plus bas. */
-:root[data-fond-app="clair"], :root[data-fond-app="clair"] body { background-color: #fff; }
-:root[data-fond-app="sombre"], :root[data-fond-app="sombre"] body { background-color: #000; }
-:root[data-fond-app="sepia"], :root[data-fond-app="sepia"] body { background-color: hsl(42 55.6% 92.94%); }
+:root[data-fond-app="clair"], :root[data-fond-app="clair"] body { --fond-bande: #fff; background-color: #fff; }
+:root[data-fond-app="sombre"], :root[data-fond-app="sombre"] body { --fond-bande: #000; background-color: #000; }
+:root[data-fond-app="sepia"], :root[data-fond-app="sepia"] body { --fond-bande: hsl(42 55.6% 92.94%); background-color: hsl(42 55.6% 92.94%); }
 /* Feuille ou menu ouvert (react-remove-scroll) : la marge qui remplace la barre de défilement se calcule
    « fenêtre − page ». Pendant une rotation d'iPhone, la fenêtre a encore l'ancienne largeur : 874 − 402 = 472 px de marge,
    et la page déborde ou rétrécit (C2, docs/spec-corrections-app-installee.md B8). Au toucher, cette marge vaut toujours 0. */
@@ -1293,10 +1293,14 @@
     /* iPhone couché : pas de bande de l'heure. */
     @media (orientation: landscape) and (max-height: 500px) { [data-bande-heure] { display: none; } }
     /* GCC Louange : les pages d'Outils ont le fond du site, pas celui du lecteur ; au téléphone, un panneau ouvert prend le haut. */
-    :root[data-fond-app]:not(:has([data-performance-mode], [data-fond-lecteur])) [data-bande-heure] { background-color: hsl(var(--background)); }
-    @media (max-width: 767px) { :root[data-fond-app]:has([data-panneau-musiciens]) [data-bande-heure] { background-color: #1c1c1e; } }
+    :root[data-fond-app]:not(:has([data-performance-mode], [data-fond-lecteur])) [data-bande-heure] { --fond-bande: hsl(var(--background)); background-color: var(--fond-bande); }
+    @media (max-width: 767px) { :root[data-fond-app]:has([data-panneau-musiciens]) [data-bande-heure] { --fond-bande: #1c1c1e; background-color: var(--fond-bande); } }
   }
 }
+/* Fenêtre ou feuille ouverte : la bande prend la couleur de la page sous son voile (noir à 35 %), et la bande de l'heure
+   avec elle (audit, n° 423). Remonter le voile de `--sat` n'y faisait rien : sous l'heure, il n'y a pas de page. iPhone
+   seulement : sur iPad, la couleur est figée (BandeHeure.tsx). */
+:root:has([data-voile]:not([data-state="closed"])) [data-bande-heure] { background-color: color-mix(in srgb, var(--fond-bande, hsl(var(--fond-page))) 65%, #000); }
 @media print { [data-bande-heure] { display: none !important; } }
 /* iPad, app en fenêtre large : le titre du chant commence après les pastilles d'iPadOS (C11, PerformanceMode.tsx). */
 [data-performance-mode] [data-entete-chant]:not([data-entete-partition]) > :first-child { padding-left: var(--place-pastilles, 0px); }

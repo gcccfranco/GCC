@@ -86,6 +86,32 @@ test("bande de l'heure sur iPad : après un passage en sombre elle se fige de no
   expect(await couleur(), "figée de nouveau").toBe("rgb(200, 0, 0)");
 });
 
+// N° 5 (audit, n° 423) : le voile n'atteint pas la barre d'état ; elle prend la couleur de la bande, qui s'assombrit avec lui.
+for (const appareil of ["iPhone", "iPad"] as const) {
+  test(`voile d'une fenêtre, ${appareil} : ${appareil === "iPhone" ? "la bande de l'heure s'assombrit avec la page, et revient" : "la bande figée ne bouge pas (une relecture ramènerait le flou)"}`, async ({ page }) => {
+    await installee(page);
+    if (appareil === "iPhone") await ecran(page, 402, 874); else await ecran(page, 1032, 1376);
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/accords?accord=Adim9"); // un accord sans doigté de guitare offre « Signaler »
+    await page.addStyleTag({ content: "[data-bande-heure] { display: block !important; position: fixed; inset: 0 0 auto; height: 8px; background-color: inherit; transition: background-color 1ms; }" });
+    // Les trois canaux, 0 à 255 (`color-mix` se rend en `color(srgb …)`).
+    const lire = (sel: string) => page.locator(sel).first().evaluate((el) => {
+      const c = getComputedStyle(el).backgroundColor;
+      const n = c.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+      return n.map((x) => Math.round(c.startsWith("color(") ? x * 255 : x));
+    });
+    const page0 = await lire("body");
+    await expect.poll(() => lire("[data-bande-heure]")).toEqual(page0);
+    await page.getByRole("button", { name: /Signaler/ }).first().click();
+    await expect(page.locator("[data-voile]")).toHaveCount(1);
+    const attendu = appareil === "iPhone" ? page0.map((x) => Math.round(x * 0.65)) : page0;
+    await expect.poll(() => lire("[data-bande-heure]")).toEqual(attendu);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-voile]")).toHaveCount(0);
+    await expect.poll(() => lire("[data-bande-heure]")).toEqual(page0);
+  });
+}
+
 // Flou d'iOS au retour d'une fenêtre ouverte par-dessus l'app (« Ouvrir GCC ») : relevé au simulateur le 18/12/2026, iPad
 // seulement ; ce retour donne `pagehide` puis `pageshow` sans quitter la page, celui de l'écran d'accueil non.
 const ecran = (page: Page, largeur: number, hauteur: number) => page.addInitScript(([l, h]) => {

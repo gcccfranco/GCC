@@ -41,7 +41,7 @@ const DialogContent = React.forwardRef<
   const avant = React.useRef<Element | null>(null)
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className={cn("fixed inset-x-0 bottom-0 top-[calc(-1*var(--sat))] z-50 bg-black/35", overlayClassName)} />
+      <DialogPrimitive.Overlay data-voile className={cn("fixed inset-x-0 bottom-0 top-[calc(-1*var(--sat))] z-50 bg-black/35", overlayClassName)} />
       <DialogPrimitive.Content
         ref={ref}
         aria-modal="true"
