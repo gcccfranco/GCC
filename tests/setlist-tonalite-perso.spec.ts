@@ -159,6 +159,25 @@ test.describe("armure et tonalité personnelle", () => {
     await expect(ligne.getByTestId("tonalite-equipe")).toHaveText("équipe G");
     expect(ecritures(db)).toEqual([]);
   });
+
+  test("la Liste décale la modulation avec la tonalité jouée, comme les partitions (simulateur, 31/12)", async ({ page }) => {
+    const db = await ouvrir(page, EDITEUR.uid);
+    test.skip(await enDeuxVolets(page), "deux volets : pas de liste, le sommaire en tient lieu");
+    const s = setlist(EDITEUR.uid);
+    db.set(`setlists/${SETLIST_ID}`, { ...s, items: [{ ...s.items[0], sectionKeys: { "chorus-3-2": "A" } }, s.items[1]] });
+    await page.reload();
+    await ouvrirPartitions(page);
+    const liste = page.getByRole("button", { name: /^(Liste|曲目列表)$/ }).first();
+    const ligne = page.locator('[data-ligne="1"]');
+    await liste.click();
+    await expect(ligne.getByText("↗A", { exact: true }), "la tonalité de l'équipe").toBeVisible();
+    await ouvrirPartitions(page);
+    await choisir(page, 1, "C");
+    await liste.click();
+    await expect(ligne.getByTestId("tonalite")).toHaveText("C");
+    await expect(ligne.getByText("↗D", { exact: true })).toBeVisible();
+    await expect(ligne.getByText("↗A", { exact: true })).toHaveCount(0);
+  });
 });
 
 test.describe("marge Affichage de la setlist", () => {

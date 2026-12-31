@@ -9,6 +9,7 @@ import { useJianpuManifest } from "@/lib/jianpu/images";
 import { sheetEnabled, type JianpuPref } from "@/lib/jianpu/preference";
 import { itemSections } from "@/lib/setlist/formItems";
 import { idDeSection } from "@/lib/setlist/sectionOrigins";
+import { decalerModulations } from "@/lib/transpose";
 
 /** Palette rotative pour relier chaque transition à son occurrence dans le fil :
  *  la section colorée et sa note en dessous partagent la même couleur. */
@@ -293,7 +294,8 @@ export function ListView({
                 // n'existent pas dans l'index du chant.
                 const allSections = itemSections(song, item.contentOverride);
                 const st = item.sectionTransitions ?? {};
-                const sk = item.sectionKeys ?? {};
+                // Écrites pour la tonalité de l'équipe : elles suivent celle qu'on joue ici, comme dans les partitions.
+                const sk = decalerModulations(item.sectionKeys ?? {}, equipeKey, displayKey);
                 // Chaque section → nom affichable + transition interne éventuelle.
                 const entries: { name: string; transition?: string; keyChange?: string }[] = item.structureOverride
                   ? item.structureOverride.map((ov) => {
