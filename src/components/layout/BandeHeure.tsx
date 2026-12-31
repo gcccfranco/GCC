@@ -9,9 +9,9 @@ import { adresseDernier, lireDernier } from "@/lib/musiciens/memoire";
  *  l'élément est remplacé par un neuf.
  *  iPad : après le premier toucher, toute nouvelle lecture échoue et le flou revient jusqu'au prochain lancement, alors
  *  qu'une bande inchangée tient. Sa couleur se fige donc à ce moment-là ; elle se relit quand l'iPad passe en sombre,
- *  puis se fige de nouveau au toucher suivant (31/12/2026 : elle restait libre, donc relue à la page suivante d'une autre couleur
- *  : la relecture que l'on veut éviter). En arrière-plan, iPadOS passe l'app en clair et en sombre pour la photographier : seul compte
- *  le réglage au retour.
+ *  puis se fige de nouveau au toucher suivant (31/12/2026 : elle restait libre, donc relue dès qu'une page changeait de
+ *  couleur). En arrière-plan, iPadOS passe l'app en clair et en sombre pour la photographier : seul compte le réglage
+ *  au retour.
  *  iPad encore : au retour d'une fenêtre ouverte par-dessus l'app (« Ouvrir GCC »), iOS repose son flou et rien dans la
  *  page ne l'ôte (essayé au simulateur le 18/12/2026 : bande retirée puis remise, bande de 12 px, défilement, navigation
  *  sur place, balise viewport) ; seul un rechargement le fait. Ce retour est le seul à donner `pagehide` puis `pageshow`

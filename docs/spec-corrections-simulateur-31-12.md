@@ -1,0 +1,44 @@
+# Corrections du simulateur, 31/12/2026
+
+Six défauts vus sur l'iPhone et l'iPad du simulateur (Navigation 2.0, commit 722c2005). Go de Timothée, 30/12 : « go aussi
+pour les défauts trouvés par le simulateur ». Codé dans une session cloud, **sans simulateur** : ce qui dépend d'iOS est à
+revérifier (§ 3). `firestore.rules` ne change pas. Rien n'est en ligne.
+
+## 1. Corrections
+
+| N° | Défaut | Cause | Correction |
+|---|---|---|---|
+| 1 | Liste d'une setlist : « Abba Père » joué en C montre « P ↗B » au lieu de « P ↗D » | `ListView.tsx` prenait la modulation dans la tonalité de l'équipe | Elle suit la tonalité jouée. Les partitions, le chant et la retouche étaient justes ; l'aperçu, les fusions et le PDF montrent la tonalité **et** la modulation de l'équipe, donc rien à changer |
+| 2 | Accueil sans réseau après un seul lancement : « Cette page n'a pas encore été ouverte » | La première page se charge avant que le service worker soit actif : il ne la gardait pas | Cache `gcc-louange-v9` : `/accueil/` gardé à l'installation, et les pages déjà ouvertes gardées à l'activation. Une page qui redirige n'est pas gardée |
+| 3 | « Je joue » dans GCC reste sur l'appareil | Seule l'app Musiciens envoyait les réglages au compte | `roleSurCompte.ts` : le rôle va dans les réglages du compte avec sa date (`perf-role-le`) ; le plus récent gagne |
+| 4 | Haut de page flou sur iPad (n° 424) | **Non prouvée.** Un défaut trouvé dans `BandeHeure.tsx` : la couleur, figée au premier toucher, restait libre après un passage clair/sombre ; une page d'une autre couleur faisait alors relire la bande, ce qui ramène le flou (relevés du 17/12) | Elle se fige de nouveau au toucher suivant. Un aller-retour clair/sombre en arrière-plan ne la libère plus |
+| 5 | La barre d'état reste claire derrière une feuille (n° 423) | Sous l'heure il n'y a pas de page : iOS y met la couleur de la bande. Remonter le voile (61f6571e) n'y pouvait rien | La bande prend la couleur de la page sous le voile. **iPhone seulement** |
+| 6 | « Enregistré » sur deux lignes ; exemple du titre un peu coupé | Mot limité à 48 px ; champ à la largeur exacte du texte (supposé) | Mot sur une ligne dès 375 px, rangée resserrée sous 400 px ; champ vide un peu plus large que l'exemple |
+
+## 2. Décisions déléguées et limites (31/12)
+
+- **N° 3** : au mode louange, si la question n'a jamais eu de réponse sur l'appareil, on attend le compte 2,5 s au plus avant
+  de la poser. Rien ne change pendant qu'on joue.
+- **N° 5, iPad** : la barre d'état y reste claire. Sa couleur est figée exprès ; la changer ramènerait le flou.
+- **N° 6** : sous 375 px (très petits iPhone), le mot garde deux lignes, sinon la rangée déborde.
+- **Hors lot** : garder les traits du Crayon pour jouer sans réseau (décision de Timothée). La première page d'« Abba Père »
+  en paysage, qui ne montre que l'intro : cause pas cherchée, mise en page inchangée.
+
+## 3. À revérifier au simulateur, app installée
+
+1. **Modulation**, iPhone : une setlist, « Abba Père », le jouer en C, vue Liste → « P ↗D ».
+2. **Hors réseau**, iPhone et iPad : supprimer l'app et la réinstaller ; l'ouvrir une fois sur l'Accueil, attendre dix
+   secondes, la fermer ; couper le réseau, la rouvrir → l'Accueil s'affiche. Refaire en ouvrant une setlist la première fois.
+3. **« Je joue »**, deux appareils, même compte : choisir « Guitare » sur l'iPhone ; ouvrir le mode louange sur l'iPad →
+   « Guitare » sans question. Changer sur l'iPad, revenir sur l'iPhone, rouvrir → le nouveau choix.
+4. **Flou**, iPad : ouvrir l'app, toucher « Remplir », revenir, ouvrir une setlist, puis une autre ; regarder le logo, la
+   cloche, « Accords » et « Louange » pendant 15 s. Refaire après être sorti sur l'écran d'accueil et revenu, puis après un
+   passage clair → sombre. **Si c'est encore flou** : noter la page et, dans l'inspecteur Safari, si `[data-bande-heure]`
+   porte un `style` avec une couleur (figée) ou non, et si cette couleur est celle du haut de la page.
+5. **Voile**, iPhone : toucher un accord, puis ouvrir « Signaler un problème » → la barre d'état s'assombrit avec la page et
+   redevient claire à la fermeture. iPad : elle reste claire, et rien ne devient flou.
+6. **Crayon**, iPhone : mode louange, Crayon, un trait → « Enregistré » sur une ligne, rien de coupé à droite.
+7. **Titre**, iPhone : nouvelle setlist → « ex. Culte du 25 mai » entier, puis en chinois.
+
+## Avancement
+
