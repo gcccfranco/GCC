@@ -339,9 +339,11 @@ function grandEcranTests(nom: string) {
     const enUne = lues.at(-1)!;
     expect(enUne, "une page en une colonne garde sa clé").not.toContain("x2");
 
-    // Une ancienne annotation par page (d'avant MP-5, lecture seule) sur la page en une colonne.
+    // Une ancienne annotation par page (d'avant MP-5, lecture seule) sur la page en une colonne, dessinée sur un écran de
+    // cette taille : sur un autre, elle ne s'affiche pas (S1).
+    const [w, h] = await page.evaluate(() => [innerWidth, innerHeight]);
     db.set(enUne, {
-      strokes: JSON.stringify({ w: 1000, h: 700, strokes: [{ tool: "pen", size: 3, color: "#dc2626", points: [[100, 100], [300, 300]] }] }),
+      strokes: JSON.stringify({ w, h, strokes: [{ tool: "pen", size: 3, color: "#dc2626", points: [[100, 100], [300, 300]] }] }),
     });
     await toucherInterrupteur(page);
     await expect.poll(() => lues.at(-1)).toBe(enDeux);
@@ -380,7 +382,9 @@ test("téléphone et tablette portrait : pas d'interrupteur, une colonne, même 
 // R7 : sur deux colonnes, elle est au bas de la dernière colonne qui porte du texte, sous sa dernière section.
 async function verifierPastilleSuivant(page: Page, captureNom: string) {
   const suivant = onStage(page, "[data-suivant]");
-  const total = await totalPages(page);
+  // La mise en page se refait une fois juste après l'ouverture (6 puis 7 pages) : compter quand le total ne bouge plus.
+  let total = 0;
+  await expect.poll(async () => { const avant = total; total = await totalPages(page); return total === avant; }, { intervals: [0, 500] }).toBe(true);
   for (let p = 1; p < total; p++) {
     if (await suivant.count()) break;
     await page.keyboard.press("ArrowRight");

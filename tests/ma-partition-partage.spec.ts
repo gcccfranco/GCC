@@ -246,7 +246,7 @@ test("la feuille, dans une setlist : l'équipe du service (moi exclu), les trait
   await expect(page.getByTestId("partage-popover"), "dans l'app, jamais le popover du site").toHaveCount(0);
   const fermer = ouverte.getByRole("button", { name: "Fermer" });
   expect((await fermer.boundingBox())!.width).toBeGreaterThanOrEqual(44);
-  expect((await fermer.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect(Math.round((await fermer.boundingBox())!.height * 100) / 100).toBeGreaterThanOrEqual(44); // 43,99997 : arrondi du moteur
   await capture(page, "partage-feuille");
 
   await case_(page, "Bastien R.").click();

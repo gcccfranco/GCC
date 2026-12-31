@@ -994,7 +994,9 @@ test("P6 — en chinois : « 我的 », le menu et la feuille", async ({ page })
   await ouvrirFete(page, "/evenements/scene/noel", DOCS_P5);
   const sketch = page.getByRole("region", { name: "10月11日星期日", exact: true }).getByRole("listitem").filter({ hasText: "Sketch · 仁爱团契" });
   await expect(sketch).toContainText("我的");
-  await sketch.getByRole("button", { name: /^更多操作/ }).click();
+  // Au toucher, un vrai toucher : la souris relâchée sur une ligne qui vient de bouger choisissait « 修改 » sous elle.
+  const plus = sketch.getByRole("button", { name: /^更多操作/ });
+  await (test.info().project.use.hasTouch ? plus.tap() : plus.click());
   await expect(page.getByRole("menuitem")).toHaveText([/^调整/, /^修改/, /^删除/]);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "预约 14:30 – 15:00" }).click();

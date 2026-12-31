@@ -93,6 +93,19 @@ const barre = (page: Page) => page.locator("[data-performance-mode] [data-barre-
 const idsAffiches = (dialogue: ReturnType<Page["getByRole"]>) =>
   dialogue.locator("[data-autre-setlist]").evaluateAll((els) => els.map((e) => e.getAttribute("data-autre-setlist")));
 
+/** Attend la copie hors ligne de la setlist : elle s'écrit juste après l'affichage, quitter la page avant la perdrait. */
+const copieGardee = (page: Page, id: string) =>
+  expect.poll(() => page.evaluate((cle) => new Promise<boolean>((fini) => {
+    const r = indexedDB.open("gcc-copies-hors-ligne", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("setlists");
+    r.onerror = () => fini(false);
+    r.onsuccess = () => {
+      const q = r.result.transaction("setlists").objectStore("setlists").count(cle);
+      q.onsuccess = () => { r.result.close(); fini(q.result > 0); };
+      q.onerror = () => { r.result.close(); fini(false); };
+    };
+  }), id), { message: `copie de ${id}` }).toBe(true);
+
 test.describe("« Toutes mes setlists » dans le menu Setlist", () => {
   test("« Mes autres setlists » est sous la setlist en cours, toujours dépliée, sans tourner la page", async ({ page }) => {
     await ouvrir(page);
@@ -143,10 +156,12 @@ test.describe("« Toutes mes setlists » dans le menu Setlist", () => {
   test("hors ligne (Firestore coupé) : seules les copies gardées sont listées, les autres absentes", async ({ page }) => {
     await ouvrir(page, { to: `/setlists/${MIENNE_1}` });
     await expect(page.getByRole("heading", { name: "Culte du dimanche 15" }).first()).toBeVisible();
+    await copieGardee(page, MIENNE_1);
     // Copies gardées : la mienne et la priere, visitées en ligne ; la zh, la passée et la non gardée ne le sont pas.
     for (const id of [AUTRE_FR, MIENNE_2]) {
       await page.goto(`/setlists/${id}`);
       await expect(page.getByRole("heading", { name: DOCS[`setlists/${id}`].title as string }).first()).toBeVisible();
+      await copieGardee(page, id);
     }
     await page.goto(`/setlists/${COURANTE}?louange=1`);
     await attendreMiseEnPage(page);

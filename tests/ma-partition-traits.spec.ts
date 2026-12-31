@@ -165,12 +165,18 @@ test("(b) un trait tracé sur un mot s'écrit dans ma partition, ancré au texte
   await page.evaluate(() => (document.fullscreenElement ? document.exitFullscreen() : undefined));
   await page.setViewportSize({ width: largeur, height: hauteur });
   await attendreMiseEnPage(page);
-  await expect.poll(async () => {
+  const ecartDuMot = async () => {
     const m = await boiteMot(page, MOT);
     const t = (await boitesTraits(page))[0];
     return m && t ? ecart(t, m) : Infinity;
-  }, { message: "le trait suit le mot" }).toBeLessThanOrEqual(6);
-  surLeMot((await boitesTraits(page))[0], (await boiteMot(page, MOT))!);
+  };
+  // Avant la recomposition, l'ancien trait est encore sur l'ancien mot : la page a fini quand le mot a changé de place
+  // et n'en change plus.
+  let place = "";
+  await expect.poll(async () => { const avant = place; place = JSON.stringify(await boiteMot(page, MOT)); return place === avant && place !== JSON.stringify(mot); }, { intervals: [0, 400] }).toBe(true);
+  await expect.poll(ecartDuMot, { message: "le trait suit le mot" }).toBeLessThanOrEqual(6);
+  await page.waitForTimeout(300);
+  expect(await ecartDuMot(), "le trait reste sur le mot").toBeLessThanOrEqual(6);
 });
 
 test("(c) le même trait se retrouve dans une autre setlist qui contient le chant", async ({ page }) => {

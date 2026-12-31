@@ -337,7 +337,10 @@ test.describe("louange (T3) : barre d'outils du chant, téléphone et tablette",
         if (!(await c.isVisible())) continue;
         const box = (await c.boundingBox())!;
         const nomCommande = (await c.getAttribute("aria-label")) ?? (await c.textContent())?.trim();
-        expect.soft(Math.min(box.width, box.height), `${nomCommande}`).toBeGreaterThanOrEqual(36);
+        // Boutons de lecture dès 768 px : pastilles de 32 px (B6, validée le 15/11/2026), zone de toucher de 44 px.
+        const pastille = await c.evaluate((el) => el.classList.contains("bouton-lecture") && innerWidth >= 768);
+        if (pastille) expect.soft(await c.evaluate((el) => parseFloat(getComputedStyle(el, "::after").height)), `${nomCommande} : zone de toucher`).toBeGreaterThanOrEqual(44);
+        expect.soft(Math.min(box.width, box.height), `${nomCommande}`).toBeGreaterThanOrEqual(pastille ? 32 : 36);
       }
     });
   }
