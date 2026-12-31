@@ -75,6 +75,19 @@ test("l'ancienne version partagée d'un autre compte n'est plus proposée", asyn
 });
 
 /** Boîtes (px écran) des tracés de tous les calques du mode louange. */
+/** Clé de la page, une fois posée. Sous charge, le mode louange publie parfois une mise en page provisoire (lignes pas
+ *  encore coupées, clé sans « v2 ») juste avant la bonne : on attend une clé inchangée pendant deux secondes (provisoire mesuré : jusqu'à 0,9 s). */
+async function clePosee(page: Page) {
+  const lire = () => page.locator("[data-performance-mode]").getAttribute("data-cle-page");
+  let cle = await lire();
+  await expect(async () => {
+    const avant = cle;
+    await page.waitForTimeout(2_000);
+    cle = await lire();
+    expect(cle).toBe(avant);
+  }).toPass({ timeout: 15_000 });
+  return cle!;
+}
 const boitesTraits = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>("[data-performance-mode] > canvas[data-strokes-boites]")]
@@ -94,7 +107,7 @@ for (const [slug, zh] of [["abba-pere", false], ["一生爱你", true]] as const
       await attendreMiseEnPage(page);
     };
     await entrer();
-    const cle = (await page.locator("[data-performance-mode]").getAttribute("data-cle-page"))!;
+    const cle = await clePosee(page);
     const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
     const strokes = [
       { tool: "pen", size: 3.5, color: "#dc2626", points: [[w * 0.3, h * 0.4], [w * 0.45, h * 0.42], [w * 0.6, h * 0.4]] },
@@ -143,7 +156,7 @@ for (const [slug, zh] of [["abba-pere", false], ["一生爱你", true]] as const
       await attendreMiseEnPage(page);
     };
     await entrer();
-    const cle = (await page.locator("[data-performance-mode]").getAttribute("data-cle-page"))!;
+    const cle = await clePosee(page);
     const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
     // Dessinée sur un écran plus grand (une tablette, quand on lit au téléphone ; un Mac, quand on lit à la tablette).
     const [W, H] = [w + 300, h + 220];
@@ -174,7 +187,7 @@ test("S1, mode louange : à quelques pixels près (même écran), l'ancienne ann
     await attendreMiseEnPage(page);
   };
   await entrer();
-  const cle = (await page.locator("[data-performance-mode]").getAttribute("data-cle-page"))!;
+  const cle = await clePosee(page);
   const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
   const [W, H] = [w + 4, h - 6];
   const strokes = [{ tool: "pen", size: 3.5, color: "#dc2626", points: [[W * 0.3, H * 0.4], [W * 0.6, H * 0.4]] }];
@@ -209,7 +222,7 @@ test("mode louange : si l'écriture de ma partition est refusée, l'ancien docum
     await attendreMiseEnPage(page);
   };
   await entrer();
-  const cle = (await page.locator("[data-performance-mode]").getAttribute("data-cle-page"))!;
+  const cle = await clePosee(page);
   const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
   const ancien = `annotations/${LISE.uid}__${SL}__${cle}`;
   const strokes = [{ tool: "pen", size: 3.5, color: "#dc2626", points: [[w * 0.3, h * 0.4], [w * 0.6, h * 0.4]] }];
@@ -240,7 +253,7 @@ test("« Annuler » du Crayon ne retire pas les anciennes annotations recopiées
     await attendreMiseEnPage(page);
   };
   await entrer();
-  const cle = (await page.locator("[data-performance-mode]").getAttribute("data-cle-page"))!;
+  const cle = await clePosee(page);
   const { w, h } = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
   const ancien = `annotations/${LISE.uid}__${SL}__${cle}`;
   db.set(ancien, { strokes: JSON.stringify({ w, h, strokes: [{ tool: "pen", size: 3.5, color: "#dc2626", points: [[w * 0.3, h * 0.4], [w * 0.6, h * 0.4]] }] }), updatedAt: new Date() });
