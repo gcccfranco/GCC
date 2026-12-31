@@ -311,7 +311,7 @@ test.describe("Je joue : rôle et Ordre des sections", () => {
     await affichage.getByRole("radio", { name: "Tout le chant" }).click();
     await expect(affichage.getByRole("radio", { name: "Tout le chant" })).toHaveAttribute("aria-checked", "true");
     // Le rôle reste coché (les boutons ronds « Sur la page » de FS-B ont aussi un aria-pressed : on ne compte que les rôles).
-    for (const role of ["Pianiste", "Guitariste", "Présidence", "Choriste", "Batteur"]) {
+    for (const role of ["Pianiste", "Guitariste", "Batteur"]) {
       await expect(feuille.getByRole("button", { name: new RegExp(`^${role}`) })).toHaveAttribute("aria-pressed", role === "Batteur" ? "true" : "false");
     }
     expect(await page.evaluate(() => localStorage.getItem("partition-layout-uid-musicien"))).toBe("played");

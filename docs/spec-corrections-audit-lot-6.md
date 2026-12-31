@@ -101,3 +101,9 @@ suivent le nouveau comportement : `louange-je-joue` (« aucun » se retient) et 
   un build de production, réseau coupé, téléphone simulé : l'app se rouvre sur sa setlist et propose la copie.
 - **30/12/2026, app Musiciens (213 à 220, 224, 302 à 312)** : fait. `audit-lot6-app` (nouvelle).
 - **30/12/2026, mode louange (244 à 260, 336 à 361)** : fait. `audit-lot6-crayon` et `audit-lot6-louange` (nouvelles).
+- **31/12/2026, passe finale** : sur un build de production, cinq dispositions pour les specs du lot et leurs voisines
+  directes, téléphone et tablette pour les autres. Trouvé et corrigé : la vue du musicien, arrivée après l'ouverture (il
+  entre sans attendre le planning, lot 5, n° 90), refaisait la mise en page et le lecteur reculait d'une page ; pendant 3 s
+  il garde maintenant son rang de page dans le chant (`pageDeRang`, test dans `app-musiciens-porte`). Six tests se
+  prenaient de vitesse ou cherchaient des rôles retirés : adaptés. Instable d'avant le lot : « / » pressé à l'instant où
+  le lecteur s'ouvre (`louange-tous-les-chants`, 1 fois sur 30 sur l'ancien code).
