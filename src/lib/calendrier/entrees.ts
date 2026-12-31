@@ -22,14 +22,14 @@ import { lienOngletSheet, type EntreeSheet } from "@/lib/evenements/sheet";
 import type { FSSetlist } from "@/types/setList";
 import { estLibre } from "@/lib/petitdej/lignes";
 import { casesVides } from "@/lib/planning/casesVides";
-import { GRILLE_CAMPUS_MATIN, GRILLE_CAMPUS_SOIR } from "@/lib/planning/grilles";
+import { GRILLE_CAMPUS_MATIN, GRILLE_CAMPUS_SOIR, PREMIERE_ANNEE_APP } from "@/lib/planning/grilles";
 import type { ServiceEntry, SetlistSeance } from "@/lib/planning/names";
 import { EDD_CLASSES } from "@/lib/planning/utils";
 import { ficheEvenement } from "@/lib/navigation";
 import { feteDe } from "@/lib/scene/fetes";
 import { quiCategories } from "@/lib/scene/rappels";
 import { PLANNING_COLORS, categoryColor, categoryLabel, serviceColor } from "@/lib/serviceColors";
-import { GRILLES_DU_SERVICE } from "@/lib/tableauDeBord/donnees";
+import { GRILLES_DU_SERVICE, SERVICES, seancesDesServices } from "@/lib/tableauDeBord/donnees";
 import { aFairePour, addDays, echeancesDe } from "@/lib/taches/echeances";
 import { nomEquipe } from "@/lib/taches/messages";
 import type { Evenement } from "@/types/evenement";
@@ -277,12 +277,25 @@ function setlistDe(d: DonneesCalendrier, c: ContexteCalendrier, s: SetlistSeance
   return x ? { titre: x.title, chants: x.items.length } : undefined;
 }
 
+/** Dès 2027, un dimanche à venir sans aucune case remplie paraît aussi, avec ses cases vides, pour qui remplit ou publie ce
+ *  planning (grilles lues) (Timothée, 31/12/2026). */
+function seancesVides(d: DonneesCalendrier, c: ContexteCalendrier, debut: string, fin: string): SetlistSeance[] {
+  if (!d.grilles) return [];
+  const annees = [...new Set([debut, fin].map((x) => Number(x.slice(0, 4))))].filter((a) => a >= PREMIERE_ANNEE_APP);
+  const cle = (s: SetlistSeance) => `${s.category}|${s.moment ?? ""}|${s.date}`;
+  const connues = new Set(d.seances.map(cle));
+  const lus = SERVICES.filter((s) => GRILLES_DU_SERVICE[s].some((g) => d.grilles![g.key]));
+  return annees.length
+    ? seancesDesServices(d.grilles, lus, annees).filter((s) => annees.includes(Number(s.date.slice(0, 4))) && s.date >= c.today && !connues.has(cle(s)))
+    : [];
+}
+
 function services(d: DonneesCalendrier, c: ContexteCalendrier, debut: string, fin: string): EntreeCalendrier[] {
   const m = MOTS[c.lang];
   const classes = EDD_CLASSES as readonly string[];
   const out: EntreeCalendrier[] = [];
   const edd = new Map<string, SetlistSeance[]>();
-  for (const s of d.seances) {
+  for (const s of [...d.seances, ...seancesVides(d, c, debut, fin)]) {
     if (!dans(s.date, debut, fin)) continue;
     if (classes.includes(s.category)) {
       edd.set(s.date, [...(edd.get(s.date) ?? []), s]);

@@ -244,6 +244,23 @@ test.describe("sources du calendrier (pur)", () => {
     expect(passe[0].vides).toBeUndefined();
   });
 
+  test("services : dès 2027, un dimanche à venir encore vide paraît avec ses cases vides, pour les plannings lus seulement (67)", () => {
+    const d = vide();
+    d.seances = [{ category: "Culte Francophone", date: "2027-01-10", leader: "Sam T.", label: "" }];
+    d.grilles = { culte: [["2027-01-10", "Sam T."]] };
+    const jan = (today: string) =>
+      de(entreesCalendrier("2026-12-28", "2027-01-31", d, { ...ctx(), today }), "services").map((x) => x.cle.split(":").slice(1).join(" "));
+    // Le 27/12/2026 ne se calcule pas ; le 10, déjà lu, ne paraît qu'une fois ; ni Groupe Paix ni EDD (pas lus).
+    expect(jan("2026-12-20").sort()).toEqual(["03", "10", "17", "24", "31"].map((j) => `Culte Francophone 2027-01-${j}`));
+    // Un dimanche passé resté vide ne paraît pas.
+    expect(jan("2027-01-12").sort()).toEqual(["10", "17", "24", "31"].map((j) => `Culte Francophone 2027-01-${j}`));
+    const e = de(entreesCalendrier("2027-01-03", "2027-01-03", d, { ...ctx(), today: "2026-12-20" }), "services");
+    expect(e[0].vides).toContain("planning.roles.presidence");
+    // Qui ne remplit ni ne publie rien (aucune grille lue) : rien de plus.
+    delete d.grilles;
+    expect(jan("2026-12-20")).toEqual(["Culte Francophone 2027-01-10"]);
+  });
+
   test("services : la setlist publiée du même jour et de la même catégorie, même pastille Setlists éteinte (planche bo-calendrier)", () => {
     const d = vide();
     d.seances = [

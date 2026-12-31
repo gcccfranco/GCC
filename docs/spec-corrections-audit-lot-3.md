@@ -36,6 +36,9 @@ commit 05072eec, relus un par un dans le code avant correction. Les numéros son
 - Décision déléguée, 30/12 : une notification touchée demande avant de quitter une page où un champ a été modifié (401). Le
   cache de `sw.js` garde sa version : ce qu'il range n'a pas changé.
 
+- Timothée, 31/12 (« Oui, montrer le vide ») : dès 2027, un dimanche à venir encore vide paraît au calendrier du Back-Office avec
+  ses cases vides (67). Décision déléguée : seulement pour qui remplit ou publie ce planning, à qui ces cases s'adressent.
+
 ## Règles Firestore : ce qui change, à publier par Timothée
 
 1. `equipes` : l'ancienne case du profil n'écrit plus l'organigramme ; seul un admin supprime une équipe (130, 132).
@@ -56,7 +59,6 @@ L'app de ce lot marche avec les règles d'avant comme avec celles-ci.
 
 ## Reste ouvert
 
-- Un dimanche de 2027 sans aucune case remplie n'a pas d'entrée au calendrier du Back-Office : à trancher par Timothée (67).
 - 46, 83, 131 et 148 : corrigés dans une autre session, pas ici.
 
 ## Avancement
@@ -72,3 +74,4 @@ L'app de ce lot marche avec les règles d'avant comme avec celles-ci.
 - 30/12/2026, suite : relecture du lot entier, ses constats corrigés ; passe finale sur les cinq dispositions, specs touchées et
   voisines : 4 649 réussis, 16 échecs (6 tests) rejoués et réussis après mise à jour de quatre tests en retard sur des
   changements voulus ; aucun défaut de l'app. Pas de simulateur dans cette session : l'iPhone et l'iPad restent à regarder.
+- 31/12/2026 : dimanches vides de 2027 au calendrier du Back-Office (67) ; tests `calendrier.spec.ts`, cinq dispositions.
