@@ -34,8 +34,11 @@
 //     pas une navigation ; si une copie de la page existe, elle a 3 s elle aussi, puis échoue, et Next refait une
 //     navigation complète que la copie sert. Une page n'est gardée que si tous ses fichiers le sont. Les chants
 //     gardés sont relus à la demande suivante. Le précache rend compte à qui le lui demande.
+//  5. Simulateur du 31/12/2026 (docs/spec-corrections-simulateur-31-12.md) : au tout premier lancement, la page se charge
+//     avant que le service worker la contrôle, et n'était donc pas gardée. L'Accueil l'est à l'installation, et les pages
+//     déjà ouvertes à l'activation (un changement de version du cache les effaçait aussi).
 
-const CACHE = "gcc-louange-v8";
+const CACHE = "gcc-louange-v9";
 
 /** Nombre maximal d'entrées gardées pour /_next/static et pour /jianpu/ (les plus anciennes partent d'abord). */
 const PLAFOND_STATIC = 300;
@@ -62,7 +65,7 @@ const LOCAL = estHoteLocal(self.location.hostname);
 
 // Ressources du shell préchargées à l'installation (best-effort, une par une).
 const HORS_LIGNE = "/hors-ligne.html";
-const PRECACHE = ["/songs/", "/songs-index.json", "/logo.png", HORS_LIGNE];
+const PRECACHE = ["/accueil/", "/songs/", "/songs-index.json", "/logo.png", HORS_LIGNE];
 
 self.addEventListener("install", (event) => {
   if (!LOCAL) {
@@ -81,6 +84,8 @@ self.addEventListener("activate", (event) => {
       // En local, tout est purgé : sinon un ancien cache continue de servir du code périmé.
       .then((keys) => Promise.all(keys.filter((k) => LOCAL || k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
+      .then(() => (LOCAL ? undefined : garderPagesOuvertes()))
+      .catch(() => {})
   );
 });
 
@@ -327,7 +332,8 @@ async function garder(cache, chemin) {
     if (image || (!page && Date.now() - (relus.get(chemin) || 0) < RELECTURE_MS)) return copieEntiere(cache, chemin);
   }
   const res = await fetch(chemin).catch(() => null);
-  if (!res || !res.ok) {
+  // Une page atteinte par une redirection (l'Accueil sur `musiciens.*`) ne peut pas répondre à une navigation.
+  if (!res || !res.ok || (res.redirected && estHtml(res))) {
     // L'ancienne copie reste, complétée si on le peut.
     if (enCache) await copieEntiere(cache, chemin);
     return false;
@@ -348,6 +354,13 @@ function garderUneFois(cache, chemin) {
     enCours.set(chemin, garder(cache, chemin).catch(() => false).finally(() => enCours.delete(chemin)));
   }
   return enCours.get(chemin);
+}
+
+/** Les pages ouvertes à l'activation, chargées sans ce service worker (premier lancement) ou gardées dans l'ancien cache. */
+async function garderPagesOuvertes() {
+  const fenetres = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const cache = await caches.open(CACHE);
+  await Promise.all([...new Set(fenetres.map((c) => new URL(c.url).pathname))].map((chemin) => garderUneFois(cache, chemin)));
 }
 
 /** Garde ces adresses, celles qui manquent d'abord. Rend compte sur `port`, s'il y en a un, après chacune

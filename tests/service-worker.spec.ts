@@ -106,9 +106,9 @@ test("sw.js : il se parse, et le test d'hôte local reconnaît les adresses priv
   }
 });
 
-test("sw.js : le cache est v8 ; la page hors ligne et le logo sont précachés", async ({ request }) => {
+test("sw.js : le cache est v9 ; la page hors ligne et le logo sont précachés", async ({ request }) => {
   const texte = await (await request.get("/sw.js")).text();
-  expect(texte).toContain('const CACHE = "gcc-louange-v8"');
+  expect(texte).toContain('const CACHE = "gcc-louange-v9"');
   expect(texte).toMatch(/PRECACHE = \[[^\]]*"\/hors-ligne\.html"|HORS_LIGNE\]/);
   expect(texte).toMatch(/PRECACHE = \[[^\]]*"\/logo\.png"/);
 });
@@ -119,7 +119,7 @@ test("sw.js : le cache est v8 ; la page hors ligne et le logo sont précachés",
 // l'ordre » plus bas le vérifie sur le vrai navigateur) et un faux `fetch`.
 
 const ORIGINE = "https://louange.example.org";
-type Rep = { ok: boolean; status: number; headers: { get: (k: string) => string | null }; clone(): Rep; text(): Promise<string>; id?: string };
+type Rep = { ok: boolean; status: number; headers: { get: (k: string) => string | null }; clone(): Rep; text(): Promise<string>; id?: string; redirected?: boolean };
 const rep = (id: string, type = "application/octet-stream", corps = "", status = 200): Rep => ({
   ok: status < 400, status, id, headers: { get: (k) => (k.toLowerCase() === "content-type" ? type : null) },
   clone() { return this; }, text: async () => corps,
@@ -151,7 +151,7 @@ function monterSw(reseau: (url: string) => Rep | null | Promise<Rep | null>, pag
       location: { hostname: "louange.example.org", origin: ORIGINE },
       addEventListener: (t: string, f: (e: unknown) => void) => { gestionnaires[t] = f; },
       skipWaiting: () => {},
-      clients: { get: async () => ({ url: ORIGINE + pageActuelle }) },
+      clients: { get: async () => ({ url: ORIGINE + pageActuelle }), claim: async () => {}, matchAll: async () => [{ url: ORIGINE + pageActuelle }] },
     },
     caches: { open: async () => cache, match: cache.match, keys: async () => [], delete: async () => true },
     fetch: async (r: string | { url: string }) => {
@@ -198,6 +198,11 @@ function monterSw(reseau: (url: string) => Rep | null | Promise<Rep | null>, pag
       gestionnaires.install({ waitUntil: (p: Promise<unknown>) => { attentes.push(p); } });
       await attendre(attentes);
     },
+    async activer() {
+      const attentes: Promise<unknown>[] = [];
+      gestionnaires.activate({ waitUntil: (p: Promise<unknown>) => { attentes.push(p); } });
+      await attendre(attentes);
+    },
     async precache(urls: string[]) {
       const attentes: Promise<unknown>[] = [];
       const comptes: { faits: number; echecs: number; total: number }[] = [];
@@ -233,6 +238,26 @@ test("sw.js, installation : la liste des chants est gardée avec ses fichiers", 
   const sw = monterSw((chemin) => (chemin === "/songs/" ? rep(chemin, "text/html", '<script src="/_next/static/chunks/chants.js"></script>') : rep(chemin)));
   await sw.installer();
   for (const c of ["/songs/", "/_next/static/chunks/chants.js", "/songs-index.json", "/logo.png", "/hors-ligne.html"]) expect(sw.chemins(), c).toContain(c);
+});
+
+// Simulateur du 31/12/2026 : l'app lancée une seule fois avec réseau, puis sans, disait « pas encore été ouverte ».
+test("sw.js, premier lancement : l'Accueil et la page déjà ouverte sont gardés avec leurs fichiers", async () => {
+  let coupe = false;
+  const page = (chemin: string) => rep(chemin, "text/html", `<script src="/_next/static/chunks/${chemin.split("/")[1]}.js"></script>`);
+  const sw = monterSw((chemin) => (coupe ? null : /\/$/.test(chemin) ? page(chemin) : rep(chemin)), "/planning/?semaine=1");
+  await sw.installer();
+  await sw.activer();
+  for (const c of ["/accueil/", "/_next/static/chunks/accueil.js", "/planning/", "/_next/static/chunks/planning.js"]) expect(sw.chemins(), c).toContain(c);
+  coupe = true;
+  expect((await sw.requete("/accueil/", "navigate"))?.id).toBe("/accueil/");
+  expect((await sw.requete("/planning/", "navigate"))?.id).toBe("/planning/");
+});
+
+test("sw.js, installation : une page atteinte par une redirection n'est pas gardée (l'Accueil sur l'hôte de GCC Louange)", async () => {
+  const sw = monterSw((chemin) => (chemin === "/accueil/" ? { ...rep(chemin, "text/html"), redirected: true } : rep(chemin)));
+  await sw.installer();
+  expect(sw.chemins()).not.toContain("/accueil/");
+  expect(sw.chemins()).toContain("/songs/");
 });
 
 // Relecture du 12/12 : Outils › Hors-ligne de l'app Musiciens demandait ses pages (`/musiciens/…`), que le service
