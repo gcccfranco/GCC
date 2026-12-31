@@ -141,4 +141,5 @@ suivent le nouveau comportement : `louange-je-joue` (« aucun » se retient) et 
   `app-musiciens-porte` (trois appareils) et `role-suit-le-compte` (téléphone, tablette) passent.
 - **31/12/2026, traits du Crayon sans réseau** : codé. `audit-lot6-traits-hors-ligne` (nouvelle, rouge sur l'ancien code). Essai
   réel sur un build de production, serveur arrêté, tablette et téléphone simulés, un chant français et un chinois : les traits
-  s'affichent dans GCC Louange et sur le site, sans message. Passe des specs voisines en cours au moment de ce commit.
+  s'affichent dans GCC Louange et sur le site, sans message. Specs voisines, trois
+  appareils : 1 716 réussis, 0 échec. Sur la version fusionnée avec `main` : 195 sur 195 (traits, hors ligne, partition).
