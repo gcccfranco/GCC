@@ -130,7 +130,8 @@ test.describe("app Musiciens : transitions", () => {
     const arreter = await relever(page);
     await p.locator("[data-descendre]").first().click();
     // Le lecteur suit le chant lu à sa nouvelle place (docs/spec-corrections-audit-lot-1.md, n° 20), au lieu de repartir du premier.
-    await expect.poll(() => new URL(page.url()).searchParams.get("chant"), { timeout: 30_000 }).toBe("2");
+    // Le rang retenu, pas l'adresse : le lecteur en retire `?chant=` dès qu'il est ouvert.
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("musiciens-dernier") ?? "null")?.chant), { timeout: 30_000 }).toBe(2);
     await expect(p.locator('[data-chant-setlist][aria-current="true"]')).toHaveAttribute("data-chant-setlist", "a-jamais-tu-es-saint");
     await page.waitForTimeout(800);
     await expect(page.locator("[data-performance-mode]")).toHaveCount(1);

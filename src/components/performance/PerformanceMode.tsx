@@ -46,7 +46,7 @@ import { ecouterCoupure, versionCoupure } from "@/lib/song/coupureSignal";
 import { ConteneurCoupure } from "@/components/song/LargeurCoupure";
 import { ancreDeLecture, buildPerformanceBlocks, computePageKey, signatureAffichage, SUFFIXE_FEUILLE, type AncreLecture } from "@/lib/performance/blocks";
 import { PASTILLE_SUIVANT_H, twoColumnsPossible, type PerfPage } from "@/lib/performance/columns";
-import { layoutFeuilleDeRoute, lireEcran, pageAncree, paginer, replisStructure, sansTransitions, splitSheetPages } from "@/lib/performance/pagination";
+import { layoutFeuilleDeRoute, lireEcran, pageAncree, pageDeRang, paginer, replisStructure, sansTransitions, splitSheetPages } from "@/lib/performance/pagination";
 import { useJianpuManifest, useJianpuMargesToutes, useJianpuSections, useJianpuSystemes } from "@/lib/jianpu/images";
 import { bornesX, sectionsDeTranche, trancheDeSection } from "@/lib/performance/tranchesScan";
 import { interrupteurAllume, prefDepuisInterrupteur, type JianpuPref } from "@/lib/jianpu/preference";
@@ -921,11 +921,15 @@ export function PerformanceMode({
   // (F2 n° 3). Un choix fait à la main dans « Je joue » ne la change pas, il reste.
   const vueApp = app?.vue;
   const sourceVue = app?.vueDuPlanning ? "planning" : "profil";
+  // Elle refait la mise en page sous les yeux du musicien : pendant 3 s (la mesure se fait en plusieurs fois), il garde son
+  // rang de page dans le chant. Le bloc lu, lui, a pu passer sur la page d'avant : le lecteur reculait.
+  const vueTardive = useRef(0);
   const vueAppliquee = useRef(vueApp && `${sourceVue}:${vueApp}`);
   useEffect(() => {
     if (!vueApp || vueAppliquee.current === `${sourceVue}:${vueApp}`) return;
     vueAppliquee.current = `${sourceVue}:${vueApp}`;
     if (vueDejaAppliquee(uid, vueApp, sourceVue)) return;
+    vueTardive.current = Date.now();
     noterVueAppliquee(uid, vueApp, sourceVue);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- la vue arrivée après l'ouverture, appliquée une fois
     applyRolePreset(vueApp, true);
@@ -1057,7 +1061,7 @@ export function PerformanceMode({
   // Un indice ne survit pas à une reconstruction des blocs (changement
   // d'affichage) : l'ancre porte aussi l'identité du bloc (chant, occurrences)
   // et les blocs de la mise en page où elle a été prise.
-  const readingRef = useRef<{ page: number; block: number | undefined; blocks?: PerformanceBlock[]; ancre?: AncreLecture | null }>({
+  const readingRef = useRef<{ page: number; block: number | undefined; blocks?: PerformanceBlock[]; ancre?: AncreLecture | null; chant?: { position: number; rang: number } }>({
     page: 0,
     block: undefined,
   });
@@ -1364,7 +1368,10 @@ export function PerformanceMode({
       // le même bloc : on retrouve la section du même chant qui joue les mêmes
       // occurrences, sinon l'en-tête de ce chant.
       setCurrentPage((prev) => {
-        return pageAncree(computed, blocks, prev, readingRef.current);
+        const lue = readingRef.current;
+        const garde = Date.now() - vueTardive.current < 3_000 && lue.page === prev && lue.chant
+          ? pageDeRang(computed, blocks, lue.chant.position, lue.chant.rang) : null;
+        return garde ?? pageAncree(computed, blocks, prev, lue);
       });
     };
     run();
@@ -1423,11 +1430,14 @@ export function PerformanceMode({
     // du rendu en cours (reconstruits avant que la pagination ne soit refaite).
     const lus = layoutBlocksRef.current;
     const block = pages[currentPage]?.[0];
+    const tete = lus && block !== undefined ? lus.findLastIndex((b, i) => i <= block && b.kind === "song-header") : -1;
+    const enTete = lus?.[tete];
     readingRef.current = {
       page: currentPage,
       block,
       blocks: lus ?? undefined,
       ancre: lus && block !== undefined ? ancreDeLecture(lus, block) : null,
+      chant: enTete?.kind === "song-header" ? { position: enTete.position, rang: Math.max(0, currentPage - pages.findIndex((p) => p.includes(tete))) } : undefined,
     };
   }, [pages, currentPage]);
   // Sommaire : un en-tête de chant par entrée, avec sa page de départ

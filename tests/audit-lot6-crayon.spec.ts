@@ -305,6 +305,8 @@ const RECOPIER = "Recopier mes anciennes annotations dans ma partition";
 test("n° 255 : une ancienne annotation que deux chants se partagent : on prévient, et l'original reste", async ({ page }) => {
   const slugs = ["aupres-de-dieu", "chaine-d-amour"];
   const init = { "perf-two-columns": "0", "perf-font-scale": "0.7" };
+  // Chaque chant tient sur une page : à 720 px de haut, les deux se coupaient à des endroits différents.
+  if (page.viewportSize()!.height < 800) await page.setViewportSize({ width: page.viewportSize()!.width, height: 900 });
   const db = await ouvrir(page, { slugs, init });
   const premiere = (await pageLue(page))!;
   await page.keyboard.press("ArrowRight");

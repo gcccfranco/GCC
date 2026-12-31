@@ -53,13 +53,18 @@ simulateur »), sur `sous-domaines` ; rien vers `main`. 71 constats de l'audit d
   choisir de nouveau son rôle la remet à zéro.
 - **344** : toucher la page quand un menu du Crayon est ouvert ferme le menu, sans rien tracer.
 - **345** : sur une page qui montre un chant ajouté, le Crayon dit « Indisponible » et ne trace rien.
-- **355** : en 6/8 et 12/8, le bloc « Subdivision » est retiré, pas grisé.
 - **414** : hors ligne, les boutons qui modifient une setlist restent visibles (rien n'est changé là).
 
 ## Écartés, avec la raison
 
 - **311** (profil illisible : « Réservé aux musiciens ») : déjà corrigé, `acces.echec` montre « Réessayer ».
 - **357** (« Annuler » de la pastille rallume accords ou paroles) : déjà corrigé, l'état d'avant les retient.
+
+## En question, non codé
+
+- **355** (en 6/8 et 12/8, choisir une subdivision ne change pas le son) : la correction proposée cache le bloc, mais
+  `spec-metronome.md` (piste A, go du 13/11/2026) le prévoit, « Ternaire d'office en 6/8 et 12/8 ». Recommandation : le
+  cacher dans ces mesures, puisqu'il ne fait rien entendre. À trancher par Timothée.
 
 ## Reste ouvert
 

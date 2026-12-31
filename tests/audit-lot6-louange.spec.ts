@@ -252,17 +252,6 @@ test("n° 354 : « Sans » 简谱 s'applique à un chant déjà ajouté", async 
   await expect(barre(page)).toContainText("你的同在");
 });
 
-test("n° 355 : en 6/8, la subdivision n'est pas offerte ; en 4/4 elle l'est", async ({ page }) => {
-  await ouvrir(page, { items: [item("十字架", 1)], init: { "jianpu-sheet-pref": "never" } });
-  await ouvrirMetronome(page);
-  await expect(panneau(page)).toContainText("6/8");
-  await expect(panneau(page).locator("[data-panneau-subdivisions]")).toHaveCount(0);
-  await page.goto("about:blank");
-  await ouvrir(page, { items: [item("a-jamais-tu-es-saint", 1)] });
-  await ouvrirMetronome(page);
-  await expect(panneau(page).locator("[data-panneau-subdivisions]")).toBeVisible();
-});
-
 test("n° 356 : bouger la luminosité garde un gris gris", async ({ page }) => {
   await ouvrir(page);
   const m = await ouvrirOptions(page);

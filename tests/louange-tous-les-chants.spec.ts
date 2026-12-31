@@ -175,6 +175,7 @@ test.describe("« Tous les chants » dans le menu Setlist", () => {
     await ligne(d, "你的同在").click();
     await expect(barre(page)).toContainText("你的同在", { timeout: 15_000 });
     await expect(onStage(page, "[data-jianpu-page]")).toHaveCount(0);
+    await expect(d).toHaveCount(0); // le menu d'avant finit de se fermer
     const d2 = await ouvrirMenu(page, "setlist");
     await onglet(d2, "chants").click(); // le menu rouvre sur l'onglet setlists après un ajout
     await expect(d2.locator("[data-jianpu-ajout=sans]")).toHaveAttribute("aria-pressed", "true");
@@ -207,7 +208,7 @@ test.describe("« Tous les chants » dans le menu Setlist", () => {
     await page.waitForTimeout(500);
     await page.screenshot({ path: `test-results/captures-tc1/${testInfo.project.name}-liste.png` });
     await page.keyboard.press("Escape");
-    await page.goto("about:blank");
+    // Pas de passage par about:blank : depuis la page du site, `signInAs` efface la session d'avant.
     await ouvrir(page, { langue: "zh", id: ZH });
     await ouvrirChants(page, "zh");
     await page.waitForTimeout(500);

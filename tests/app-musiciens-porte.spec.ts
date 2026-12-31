@@ -280,6 +280,23 @@ test.describe("app Musiciens : la porte", () => {
     await expect.poll(retenue).toEqual({ cle: `${SETLIST_ID}|2`, page: 0 });
   });
 
+  // Le musicien entre sans attendre le planning (n° 90) : sa vue arrive derrière et refait la mise en page sous ses yeux.
+  test("la vue arrivée après l'ouverture ne fait pas reculer d'une page", async ({ page }) => {
+    await page.addInitScript((id) => { localStorage.setItem("musiciens-dernier", JSON.stringify({ setlistId: id, chant: 1 })); localStorage.setItem("disposition", "sections"); }, SETLIST_ID);
+    const planning = await retenirPlanning(page);
+    await signInAs(page, MUSICIEN, docs, "/musiciens");
+    await attendreLecteur(page);
+    await attendreCompteur(page, /^1 \/ \d+$/);
+    await page.waitForTimeout(1500); // première mise en page posée, planning toujours en route
+    expect(await page.evaluate(() => localStorage.getItem("disposition"))).toBe("sections");
+    await page.keyboard.press("ArrowRight");
+    await attendreCompteur(page, /^2 \/ \d+$/);
+    planning.lacher();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("disposition")), { timeout: 15_000 }).toBe("classique");
+    await page.waitForTimeout(1500);
+    expect(await lireCompteur(page)).toMatch(/^2 \/ \d+$/);
+  });
+
   // Flou d'iOS au retour de « Ouvrir GCC » (iPad, relevé au simulateur le 18/12/2026) : seul un rechargement l'ôte.
   test("iPad, app installée : au retour d'une fenêtre ouverte par-dessus l'app, le lecteur se recharge sur son chant, pas sur le premier", async ({ page }) => {
     await page.addInitScript(() => {

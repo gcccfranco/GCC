@@ -124,7 +124,7 @@ test("aucun chevauchement entre la bande et le premier élément de la page", as
       }).filter((r) => r.width > 0 && r.height > 0).map((r) => r.top));
     expect(hauts.length).toBeGreaterThan(0);
     expect(Math.min(...hauts)).toBeGreaterThanOrEqual(b.y + b.height - 0.5);
-    await page.goto("about:blank");
+    // Pas de passage par about:blank : depuis la page du site, `signInAs` efface la session d'avant.
   }
 });
 

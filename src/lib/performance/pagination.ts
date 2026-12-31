@@ -223,3 +223,13 @@ export function lireEcran(): { grand: boolean; largeur: number; hauteur: number;
     tabletteVerticale: estTabletteVerticale(window.innerWidth, window.innerHeight, grossier),
   };
 }
+
+/** La page de même rang dans le même chant (`position`), après une mise en page que personne n'a demandée ; `null` si le
+ *  chant n'y est plus. Pas plus loin que la dernière page du chant. */
+export function pageDeRang(computed: PerfPage[], blocks: PerformanceBlock[], position: number, rang: number): number | null {
+  const debuts = blocks.flatMap((b, i) => (b.kind === "song-header" ? [{ position: b.position, page: computed.findIndex((p) => p.header === i || p.cols.some((c) => c.includes(i))) }] : []));
+  const n = debuts.findIndex((d) => d.position === position);
+  if (n < 0 || debuts[n].page < 0) return null;
+  const suivant = debuts[n + 1]?.page ?? -1;
+  return Math.min(debuts[n].page + rang, Math.max(debuts[n].page, suivant < 0 ? computed.length - 1 : suivant - 1));
+}
