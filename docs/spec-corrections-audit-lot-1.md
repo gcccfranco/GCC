@@ -85,3 +85,8 @@ Setlists seulement : n° 205, 274 à 286, 385 à 399, puis l'iPad (413, 415, 419
   pas ouvrir l'historique en deux volets : corrigé, vert partout. Restent deux tests de `setlist-deux-volets` (« Prévenir
   l'équipe » dans le ⋯, « Copier toutes les paroles »), qui échouaient déjà avant le lot ; et un test au clavier instable
   sous charge (`setlist-editeur-piste2`, vert dix fois sur dix seul).
+- **31/12/2026, tests qui échouaient déjà ou par moments** (tests seuls, aucun changement du site) : les deux tests ci-dessus,
+  `louange-role-regle`, `setlist-g:256`, `setlist-editeur-piste2`, `site-version-du-culte`, `ma-partition-reprise` passent dix
+  fois de suite sur leurs appareils ; les six fichiers entiers : 379 réussis. Deux défauts du site signalés, pas corrigés :
+  la liste de l'éditeur de setlist parle anglais au lecteur d'écran quand on déplace un chant (`ListeCourte.tsx`, sans
+  `useAnnoncesTri`) ; sous charge, le mode louange affiche parfois une mise en page provisoire (0,5 à 0,9 s) avant la bonne.

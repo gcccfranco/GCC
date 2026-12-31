@@ -74,9 +74,9 @@ test("l'ancienne version partagée d'un autre compte n'est plus proposée", asyn
   await expect(song(page, 1).getByText(/Version de/)).toHaveCount(0);
 });
 
-/** Boîtes (px écran) des tracés de tous les calques du mode louange. */
 /** Clé de la page, une fois posée. Sous charge, le mode louange publie parfois une mise en page provisoire (lignes pas
- *  encore coupées, clé sans « v2 ») juste avant la bonne : on attend une clé inchangée pendant deux secondes (provisoire mesuré : jusqu'à 0,9 s). */
+ *  encore coupées, clé sans « v2 ») juste avant la bonne, jusqu'à 0,9 s mesurée : on attend une clé inchangée pendant
+ *  deux secondes. */
 async function clePosee(page: Page) {
   const lire = () => page.locator("[data-performance-mode]").getAttribute("data-cle-page");
   let cle = await lire();
@@ -88,6 +88,8 @@ async function clePosee(page: Page) {
   }).toPass({ timeout: 15_000 });
   return cle!;
 }
+
+/** Boîtes (px écran) des tracés de tous les calques du mode louange. */
 const boitesTraits = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>("[data-performance-mode] > canvas[data-strokes-boites]")]
