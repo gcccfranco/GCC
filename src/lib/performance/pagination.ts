@@ -1,6 +1,6 @@
 import type { PerformanceBlock, SectionBlock } from "@/lib/performance/blocks";
 import { retrouverAncre, type AncreLecture } from "@/lib/performance/blocks";
-import { GRAND_ECRAN, pagesUneColonne, paginateColumns, type PerfPage } from "@/lib/performance/columns";
+import { GRAND_ECRAN, pagesUneColonne, paginateColumns, paginateSuite, type NiveauSuite, type PerfPage } from "@/lib/performance/columns";
 import { estTabletteVerticale } from "@/lib/performance/gestes";
 import { formatSectionName } from "@/lib/chordpro/parser";
 import { isRepeatOf, type SectionOccurrence } from "@/lib/setlist/sectionSteps";
@@ -112,11 +112,13 @@ type ContextePagination = {
   pastille?: number;
   /** Tranches d'un bloc de scan 简谱 certifié (null : scan non certifié ou données pas encore chargées). */
   tranchesDe?: (i: number) => Tranche[] | null;
+  /** Téléphone couché : les mesures en colonne, et les en-têtes que le rappel peut remplacer. Absent : pages d'avant. */
+  suite?: { niveaux: NiveauSuite[]; tetesReduites: Set<number> } | null;
 };
 
 /** Pagine tous les blocs hors vue structure ; `reservesDe` : place gardée en haut des pages 2 et suivantes, par en-tête. */
 export function paginer(reservesDe: Map<number, number>, ctx: ContextePagination): PerfPage[] {
-  const { blocks, heights, heightsColumn, viewportH, twoColumns, enteteDe, pastille = 0, tranchesDe } = ctx;
+  const { blocks, heights, heightsColumn, viewportH, twoColumns, enteteDe, pastille = 0, tranchesDe, suite } = ctx;
   const dernierEntete = blocks.reduce((m, b, i) => (b.kind === "song-header" ? i : m), -1);
   const kindOf = (i: number) => blocks[i]?.kind;
   const all = blocks.map((_, i) => i);
@@ -132,8 +134,14 @@ export function paginer(reservesDe: Map<number, number>, ctx: ContextePagination
       const reserveSuite = reservesDe.get(enteteDe.get(song[0]) ?? -1) ?? 0;
       // Chant suivi d'un autre : sa dernière page porte la pastille « Ensuite » dans le flux.
       const placePastille = (enteteDe.get(song[0]) ?? -1) < dernierEntete ? pastille : 0;
-      if (!twoColumns) return pagesUneColonne(song, heights, viewportH, breakBefore, reserveSuite, placePastille);
       const header = kindOf(song[0]) === "song-header" ? song[0] : null;
+      if (suite) {
+        return paginateSuite({
+          flow: header != null ? song.slice(1) : song, header, heightsFull: heights, niveaux: suite.niveaux, pageHeight: viewportH,
+          reserveSuite, pastille: placePastille, teteReduite: header != null && suite.tetesReduites.has(header),
+        });
+      }
+      if (!twoColumns) return pagesUneColonne(song, heights, viewportH, breakBefore, reserveSuite, placePastille);
       return paginateColumns({
         flow: header != null ? song.slice(1) : song,
         header,
@@ -213,14 +221,16 @@ export function replisStructure(
 }
 
 /** Disposition et largeur de la fenêtre : le mode louange est plein écran. */
-export function lireEcran(): { grand: boolean; largeur: number; hauteur: number; tabletteVerticale: boolean } {
-  if (typeof window === "undefined") return { grand: false, largeur: 0, hauteur: 0, tabletteVerticale: false };
+export function lireEcran(): { grand: boolean; largeur: number; hauteur: number; tabletteVerticale: boolean; telephoneCouche: boolean } {
+  if (typeof window === "undefined") return { grand: false, largeur: 0, hauteur: 0, tabletteVerticale: false, telephoneCouche: false };
   const grossier = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+  const grand = window.matchMedia(GRAND_ECRAN).matches;
   return {
-    grand: window.matchMedia(GRAND_ECRAN).matches,
+    grand,
     largeur: window.innerWidth,
     hauteur: window.innerHeight,
     tabletteVerticale: estTabletteVerticale(window.innerWidth, window.innerHeight, grossier),
+    telephoneCouche: !grand && grossier && window.innerWidth > window.innerHeight && window.innerHeight < 500,
   };
 }
 

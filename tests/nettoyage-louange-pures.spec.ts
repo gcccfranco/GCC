@@ -265,15 +265,15 @@ test.describe("lireEcran", () => {
   });
   test("sans fenêtre (serveur) : valeurs neutres", () => {
     delete g.window;
-    expect(lireEcran()).toEqual({ grand: false, largeur: 0, hauteur: 0, tabletteVerticale: false });
+    expect(lireEcran()).toEqual({ grand: false, largeur: 0, hauteur: 0, tabletteVerticale: false, telephoneCouche: false });
   });
   test("tablette tactile en portrait", () => {
     g.window = { innerWidth: 800, innerHeight: 1200, matchMedia: (q: string) => ({ matches: q === "(pointer: coarse)" }) };
-    expect(lireEcran()).toEqual({ grand: false, largeur: 800, hauteur: 1200, tabletteVerticale: true });
+    expect(lireEcran()).toEqual({ grand: false, largeur: 800, hauteur: 1200, tabletteVerticale: true, telephoneCouche: false });
   });
   test("ordinateur : grand écran, souris", () => {
     g.window = { innerWidth: 1440, innerHeight: 900, matchMedia: (q: string) => ({ matches: q === GRAND_ECRAN }) };
-    expect(lireEcran()).toEqual({ grand: true, largeur: 1440, hauteur: 900, tabletteVerticale: false });
+    expect(lireEcran()).toEqual({ grand: true, largeur: 1440, hauteur: 900, tabletteVerticale: false, telephoneCouche: false });
   });
 });
 

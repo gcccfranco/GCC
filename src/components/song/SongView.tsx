@@ -1006,14 +1006,21 @@ interface SectionViewProps {
   onPasserAuCulte?: (srcLine: number) => void;
   /** Passage retouché seul (UP-4) : « Refrain · 2ᵉ fois » prend la place du nom de la section. */
   libelle?: string;
+  /** Téléphone couché en mode louange : lignes à montrer [début, fin[, quand la section passe d'une colonne à l'autre. La
+   *  suite (début > 0) porte le nom suivi de « (suite) », sans la note, la nuance, la modulation ni le « ×2 » déjà lus. */
+  plage?: [number, number];
 }
 
-export function SectionView({ section, language, showChords, showPinyin, useJianpu, hideLyrics = false, note, nuance, keyChange, songSourceLabel, typography = "web", disposition = "classique", onLineSelect, nuanceSize = "sm", repeat = 1, occurrenceUids, couleurDe, slug, marques, onConflit, reserverConflit, onPasserAuCulte, libelle }: SectionViewProps) {
+export function SectionView({ section, language, showChords, showPinyin, useJianpu, hideLyrics = false, note: noteLue, nuance: nuanceLue, keyChange: modulation, songSourceLabel: source, typography = "web", disposition = "classique", onLineSelect, nuanceSize = "sm", repeat: fois = 1, occurrenceUids, couleurDe, slug, marques, onConflit, reserverConflit, onPasserAuCulte, libelle: libellePassage, plage }: SectionViewProps) {
+  const enSuite = !!plage && plage[0] > 0;
+  const [note, nuance, keyChange, songSourceLabel, repeat] = enSuite ? [undefined, undefined, undefined, undefined, 1] : [noteLue, nuanceLue, modulation, source, fois];
   const isPdfTypo = typography === "pdf";
   const { t, i18n } = useTranslation();
   const isZh = language === "zh";
   const uiIsZh = i18n.language === "zh-CN";
-  const label = libelle ?? formatSectionName(section, t);
+  const nomLu = libellePassage ?? formatSectionName(section, t);
+  const label = enSuite ? t("performance.suiteSection", { nom: nomLu }) : nomLu;
+  const libelle = libellePassage && label;
   // Ossature seule (paroles ET accords masqués) : pas de corps, donc ni marge
   // sous le libellé ni padding bas plus grand que le haut — le libellé reste
   // centré dans son cadre, même agrandi en vue structure.
@@ -1037,6 +1044,7 @@ export function SectionView({ section, language, showChords, showPinyin, useJian
   const corps = !bodyHidden ? (
     <div>
       {section.lines.map((line, i) => {
+        if (plage && (i < plage[0] || i >= plage[1])) return null;
         if (line.tokens.length === 0 && !line.jianpu) {
           return <div key={i} data-copy-line className="h-5" />;
         }

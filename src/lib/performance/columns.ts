@@ -24,7 +24,20 @@ export type PerfPage = { header: number | null; cols: number[][]; scale: number;
   /** Vue structure (FS-D) : les lignes de la feuille de route grossissent puis s'étirent pour remplir la page. */
   etire?: boolean;
   /** Avec `etire` : somme des hauteurs naturelles (échelle 1) des lignes de la page. */
-  naturel?: number };
+  naturel?: number;
+  /** Téléphone couché (docs/spec-louange-iphone-couche.md) : page en deux colonnes qui se suivent ; sa clé de page porte « x3 ». */
+  suite?: PageSuite };
+
+/** `mesure` : la copie de mesure retenue (`NiveauSuite.largeur`). La page se pose à `1 / scale` fois la largeur de l'écran,
+ *  au moins celle de la mesure (un vers n'y est jamais plus haut), et `scale` la ramène à l'écran : elle le remplit. `coupure` : le bloc qui finit la colonne de gauche (lignes 0 à `fin` exclue) et ouvre celle de droite
+ *  (à partir de la ligne `debut`). `sansEntete` : page 1 d'un chant, la rangée de rappel remplace l'en-tête. */
+export type PageSuite = { mesure: number; coupure?: { bloc: number; fin: number; debut: number }; sansEntete?: boolean };
+
+/** Blocs d'une page, en-tête compris, chacun une fois (une section coupée est dans les deux colonnes). */
+export const indicesDePage = (p: PerfPage): number[] => [...new Set([...(p.header != null ? [p.header] : []), ...p.cols.flat()])];
+
+/** Ce que la disposition en colonnes ajoute à la clé des annotations d'une page. */
+export const suffixeColonnes = (p: PerfPage | undefined): string => (p?.suite ? "x3" : p?.twoColumns ? "x2" : "");
 
 /** Place gardée à la pastille « Ensuite » dans le flux (44 px de bouton + marge). */
 export const PASTILLE_SUIVANT_H = 64;
@@ -190,4 +203,128 @@ export function paginateColumns({
       ...(dernier ? { suivant: colPastille } : {}),
     };
   });
+}
+
+/** Endroit où une section peut passer d'une colonne à l'autre : hauteur de chaque partie, `vide` à une ligne vide. */
+export type Coupe = { fin: number; debut: number; gauche: number; droite: number; vide: boolean };
+
+/** Une mesure des blocs en colonne, pour une page posée à `1 / largeur` fois la largeur de l'écran. */
+export type NiveauSuite = { largeur: number; heights: number[]; coupes: Map<number, Coupe[]> };
+
+/** En dessous, deux sections ne se réunissent pas sur une page (D2). */
+export const TAILLE_REUNIE = 0.8;
+/** Taille cédée pour couper entre deux sections, ou à une ligne vide, plutôt qu'au milieu des vers. */
+const PREFERENCE_COUPE = 0.03;
+
+/** Coupes possibles d'une section mesurée. `lignes` : haut et bas de chaque ligne (null : ligne vide), depuis le haut du
+ *  bloc ; `hauteur` : celle du bloc dans le flux ; `seule` : ligne d'accords seuls, qui reste avec la suivante. Deux
+ *  lignes au moins de chaque côté. */
+export function coupesDeSection(lignes: ({ haut: number; bas: number; seule?: boolean } | null)[], hauteur: number): Coupe[] {
+  const pleines = lignes.flatMap((l, i) => (l ? [{ ...l, i }] : []));
+  if (pleines.length < 4) return [];
+  const tete = pleines[0].haut;
+  const dernier = pleines[pleines.length - 1].bas;
+  const pied = Math.max(0, hauteur - dernier);
+  return pleines.slice(2, -1).flatMap((l, n) => {
+    const avant = pleines[n + 1];
+    if (avant.seule) return [];
+    const vide = l.i - avant.i > 1;
+    return [{ fin: avant.i + 1, debut: l.i, gauche: (vide ? avant.bas : l.haut) + pied, droite: tete + dernier - l.haut + pied, vide }];
+  });
+}
+
+/**
+ * Un chant (hors scan 简谱) sur un téléphone couché (docs/spec-louange-iphone-couche.md) : une colonne tant que la page y
+ * tient à 100 % ; sinon deux colonnes qui se suivent, une section pouvant passer de l'une à l'autre, jamais d'une page à
+ * l'autre. On ajoute la section suivante tant que la page reste à `TAILLE_REUNIE` ; une section trop haute à elle seule
+ * prend la disposition où elle est la plus grande.
+ */
+export function paginateSuite({
+  flow, header, heightsFull, niveaux, pageHeight, reserveSuite = 0, pastille = 0, teteReduite = false,
+}: {
+  flow: number[];
+  header: number | null;
+  heightsFull: number[];
+  niveaux: NiveauSuite[];
+  pageHeight: number;
+  reserveSuite?: number;
+  pastille?: number;
+  /** La rangée de rappel peut remplacer l'en-tête sur la page 1 en deux colonnes (D3). */
+  teteReduite?: boolean;
+}): PerfPage[] {
+  const somme = (idxs: number[], h: number[]) => idxs.reduce((s, i) => s + h[i], 0);
+  const enTete = header != null ? [header] : [];
+
+  const uneColonne = (idxs: number[], premiere: boolean, fin: number): PerfPage => {
+    const cols = [premiere ? [...enTete, ...idxs] : idxs];
+    const room = Math.max(1, premiere && header != null ? pageHeight : pageHeight - reserveSuite);
+    return { header: null, cols, scale: Math.min(1, room / Math.max(1, somme(cols[0], heightsFull) + fin)), ...(fin ? { suivant: 0 } : {}) };
+  };
+
+  const deuxColonnes = (idxs: number[], premiere: boolean, fin: number): PerfPage | null => {
+    const sansEntete = premiere && header != null && teteReduite;
+    const room = Math.max(1, pageHeight - (premiere && header != null && !sansEntete ? heightsFull[header] : reserveSuite));
+    type Essai = { rang: number; scale: number; haute: number; largeur: number; cols: number[][]; coupure?: PageSuite["coupure"] };
+    // Une coupe, à chaque largeur mesurée : on garde celle où le texte est le plus grand.
+    const essais = new Map<string, Essai>();
+    const noter = (cle: string, e: Omit<Essai, "scale" | "haute">, gauche: number, droite: number) => {
+      if (gauche <= 0 || droite <= 0) return;
+      const haute = Math.max(gauche, droite + fin);
+      const scale = Math.min(e.largeur, room / haute);
+      const deja = essais.get(cle);
+      if (!deja || scale > deja.scale) essais.set(cle, { ...e, scale, haute: haute * scale });
+    };
+    for (const { largeur, heights, coupes } of niveaux) {
+      const total = somme(idxs, heights);
+      let avant = 0;
+      idxs.forEach((i, k) => {
+        if (k > 0) noter(`${i}`, { rang: 0, largeur, cols: [idxs.slice(0, k), idxs.slice(k)] }, avant, total - avant);
+        for (const c of coupes.get(i) ?? []) {
+          noter(`${i}-${c.debut}`, {
+            rang: c.vide ? 1 : 2, largeur, cols: [idxs.slice(0, k + 1), idxs.slice(k)], coupure: { bloc: i, fin: c.fin, debut: c.debut },
+          }, avant + c.gauche, c.droite + total - avant - heights[i]);
+        }
+        avant += heights[i];
+      });
+    }
+    const liste = [...essais.values()];
+    if (liste.length === 0) return null;
+    const plusGrande = Math.max(...liste.map((e) => e.scale));
+    const proches = liste.filter((e) => e.scale >= plusGrande - PREFERENCE_COUPE);
+    const rang = Math.min(...proches.map((e) => e.rang));
+    // Même taille : les colonnes les plus égales, puis la gauche la plus pleine.
+    const choix = proches.filter((e) => e.rang === rang).reduce((a, b) => (b.scale > a.scale + 1e-6 || (b.scale > a.scale - 1e-6 && b.haute <= a.haute) ? b : a));
+    return {
+      header: premiere ? header : null,
+      cols: choix.cols,
+      scale: choix.scale,
+      twoColumns: true,
+      suite: { mesure: choix.largeur, ...(choix.coupure ? { coupure: choix.coupure } : {}), ...(sansEntete ? { sansEntete } : {}) },
+      ...(fin ? { suivant: 1 } : {}),
+    };
+  };
+
+  const poser = (idxs: number[], premiere: boolean, fin: number): PerfPage => {
+    const une = uneColonne(idxs, premiere, fin);
+    if (une.scale === 1) return une;
+    const deux = deuxColonnes(idxs, premiere, fin);
+    return deux && deux.scale > une.scale ? deux : une;
+  };
+
+  const pages: PerfPage[] = [];
+  let reste = flow;
+  do {
+    const premiere = pages.length === 0;
+    let n = Math.min(1, reste.length);
+    while (n < reste.length) {
+      const idxs = reste.slice(0, n + 1);
+      // Ce qui tenait déjà en une colonne reste réuni, même si la pastille « Ensuite » réduit un peu la page.
+      const tient = uneColonne(idxs, premiere, 0).scale === 1 || poser(idxs, premiere, n + 1 === reste.length ? pastille : 0).scale >= TAILLE_REUNIE;
+      if (!tient) break;
+      n++;
+    }
+    pages.push(poser(reste.slice(0, n), premiere, n === reste.length ? pastille : 0));
+    reste = reste.slice(n);
+  } while (reste.length > 0);
+  return pages;
 }

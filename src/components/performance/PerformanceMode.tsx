@@ -29,7 +29,7 @@ import { useJouerChant } from "./useJouerChant";
 import { BoutonRond, ContenuOutils, ContenuReperes, ContenuSetlist, TitreRubrique, VALEUR, type ListeSetlistsMenu } from "./ContenusMenus";
 import { CercleChromatique } from "./CercleChromatique";
 import { PageScan } from "./PageScan";
-import { PageTexte } from "./PageTexte";
+import { MARGES_COLONNE, PageTexte } from "./PageTexte";
 import { DemiPage } from "./DemiPage";
 import { getDemiPagePref, getDemiPart, setDemiPagePref, setDemiPart as setDemiPartPref } from "@/lib/performance/demiPage";
 import { useThemeScene } from "./hooks/useThemeScene";
@@ -46,7 +46,7 @@ import type { TrancheFenetre } from "@/components/jianpu/JianpuSheet";
 import { ecouterCoupure, versionCoupure } from "@/lib/song/coupureSignal";
 import { ConteneurCoupure } from "@/components/song/LargeurCoupure";
 import { ancreDeLecture, buildPerformanceBlocks, computePageKey, signatureAffichage, SUFFIXE_FEUILLE, type AncreLecture } from "@/lib/performance/blocks";
-import { PASTILLE_SUIVANT_H, twoColumnsPossible, type PerfPage } from "@/lib/performance/columns";
+import { PASTILLE_SUIVANT_H, coupesDeSection, indicesDePage, suffixeColonnes, twoColumnsPossible, type Coupe, type NiveauSuite, type PerfPage } from "@/lib/performance/columns";
 import { layoutFeuilleDeRoute, lireEcran, pageAncree, pageDeRang, paginer, replisStructure, sansTransitions, splitSheetPages } from "@/lib/performance/pagination";
 import { useJianpuManifest, useJianpuMargesToutes, useJianpuSections, useJianpuSystemes } from "@/lib/jianpu/images";
 import { bornesX, sectionsDeTranche, trancheDeSection } from "@/lib/performance/tranchesScan";
@@ -159,6 +159,7 @@ function BlockRenderer({
   onPaveScan,
   onConflit,
   reserverConflit,
+  plage,
 }: {
   block: PerformanceBlock;
   showChordsGlobal: boolean;
@@ -196,6 +197,8 @@ function BlockRenderer({
   onConflit?: (index: number, choix: "mienne" | "chant") => void;
   /** BC-7c : la mention de conflit garde la place de ses boutons (lecteur qui sait régler un conflit). */
   reserverConflit?: boolean;
+  /** Téléphone couché : les lignes à montrer d'une section qui passe d'une colonne à l'autre. */
+  plage?: [number, number];
 }) {
   const { t } = useTranslation();
   if (block.kind === "song-header") {
@@ -256,6 +259,7 @@ function BlockRenderer({
       onLineSelect={onLigne}
       onConflit={onConflit}
       reserverConflit={reserverConflit}
+      plage={plage}
       libelle={block.retouche ? t("maPartition.passage.note", { nom: formatSectionName(block.retouche.origine, t), rang: rangLibelle(block.retouche.rang, t) }) : undefined}
     />
     </NomsTouchables>
@@ -402,6 +406,10 @@ function SongHeader({ block, bandeau, showTransitions, feuilleRoute, reserveTitr
 // Sections uniques et Ordre joué : place du rappel de structure (pastille de 30 px, nuance de
 // 12 px dessous, 8 px de marge) en haut des pages 2 et suivantes d'un chant (D11, RS-B).
 const RAPPEL_RESERVE = 50;
+/** Téléphone couché : largeurs où les sections se mesurent en colonne (le vers le plus long d'une colonne y tient plus ou
+ *  moins sur une rangée) ; une de plus sous 760 px. */
+const LARGEURS_SUITE = [1, 0.9, 0.8];
+const LARGEURS_SUITE_ETROIT = [1, 0.9, 0.8, 0.7];
 /** La page hors de la mise en page : toujours le même tableau, pour ne pas relancer ce qui en dépend. */
 const SANS_INDICE: number[] = [];
 /** Rappel de structure d'une page 2 ou suivante (Sections uniques) : titre du chant
@@ -744,6 +752,8 @@ export function PerformanceMode({
   const [passesPagination, setPassesPagination] = useState(0);
   // Pagination d'avant le rappel refait (lot RS-C) : retrouve les annotations sous leurs anciennes clés.
   const [layoutAncien, setLayoutAncien] = useState<PerfPage[]>([]);
+  // Téléphone couché : les pages qu'il y aurait sans les deux colonnes qui se suivent (vide ailleurs).
+  const [layoutSansSuite, setLayoutSansSuite] = useState<PerfPage[]>([]);
   // A7 (docs/spec-corrections-interface.md) : place gardée en haut des pages 2 et suivantes d'un chant (px à l'échelle 1)
   // pour que la barre du haut, posée sur la page, ne cache ni le rappel ni la première section. La page 1 n'en a pas
   // besoin : son en-tête porte sous la barre le titre, masqué barre ouverte.
@@ -1027,7 +1037,10 @@ export function PerformanceMode({
   const zoneAttente = coquille && zonePubliee && zonePubliee.ecran === ecran.largeur && zonePubliee.zone !== zoneL ? zonePubliee.zone : null;
   // shortcut: deux colonnes repliées sous 960 px de zone (le seuil d'avant), pas sous 340 px par colonne comme la spec ; à reprendre si le 1 080 px marge ouverte le demande.
   // L'interrupteur de la marge se juge sur l'écran entier (il doit rester là marge ouverte) ; la mise en page, sur la zone qui reste.
-  const twoColumnsAvailable = twoColumnsPossible(ecran.grand, ecran.largeur, fontScale) && !structureMode;
+  // Téléphone couché (docs/spec-louange-iphone-couche.md) : deux colonnes qui se suivent, même interrupteur.
+  const twoColumnsAvailable = (ecran.telephoneCouche || twoColumnsPossible(ecran.grand, ecran.largeur, fontScale)) && !structureMode;
+  const suiteColonnes = ecran.telephoneCouche && twoColumnsAvailable && twoColumnsPref !== "0";
+  const largeursSuite = ecran.largeur < 760 ? LARGEURS_SUITE_ETROIT : LARGEURS_SUITE;
   const twoColumns = twoColumnsAvailable && twoColumnsPref !== "0" && twoColumnsPossible(ecran.grand, zoneL, fontScale);
   const [demiOn, setDemiOn] = useState(getDemiPagePref);
   const [demiPart, setDemiPartEtat] = useState(getDemiPart);
@@ -1055,12 +1068,14 @@ export function PerformanceMode({
   }, [twoColumnsPref]);
   // Indices à plat par page (navigation, sommaire, clé d'annotations).
   const pages = useMemo(
-    () => layout.map((p) => (p.header != null ? [p.header, ...p.cols.flat()] : p.cols.flat())),
+    () => layout.map(indicesDePage),
     [layout],
   );
 
   const blockRefs = useRef<(HTMLDivElement | null)[]>([]);
   const blockColRefs = useRef<(HTMLDivElement | null)[]>([]);
+  /** Téléphone couché : les blocs de chaque copie de mesure en colonne, par largeur. */
+  const blockSuiteRefs = useRef<Record<number, (HTMLDivElement | null)[]>>({});
   // Page lue et son premier bloc : ancre de la lecture quand la mise en page change.
   // Un indice ne survit pas à une reconstruction des blocs (changement
   // d'affichage) : l'ancre porte aussi l'identité du bloc (chant, occurrences)
@@ -1313,9 +1328,38 @@ export function PerformanceMode({
       });
       // CL-1 (docs/spec-corrections-louange.md) : un scan 简谱 ne se découpe plus, chaque page de partition tient entière sur une page d'écran (rendu `fit` sans tranche).
       const ctxPagination = { blocks, heights, heightsColumn, viewportH, twoColumns, enteteDe, pastille: PASTILLE_SUIVANT_H };
+      const niveaux: NiveauSuite[] = !suiteColonnes ? [] : largeursSuite.flatMap((largeur) => {
+        const els = blocks.map((_, i) => blockSuiteRefs.current[largeur]?.[i] ?? null);
+        if (!els.some(Boolean)) return [];
+        const boites = els.map((el) => el?.getBoundingClientRect() ?? null);
+        const hauteurs = flowHeights(boites);
+        const coupes = new Map<number, Coupe[]>();
+        blocks.forEach((b, i) => {
+          const el = els[i];
+          // Un conflit garde ses deux versions ensemble : pas de coupe dans sa section.
+          if (b.kind !== "section" || !el || el.querySelector("[data-conflit-mention]")) return;
+          const lignes: Parameters<typeof coupesDeSection>[0] = b.section.lines.map(() => null);
+          for (const l of el.querySelectorAll<HTMLElement>("[data-trait-ligne]")) {
+            const n = Number(l.dataset.traitLigne);
+            const r = l.getBoundingClientRect();
+            lignes[n] = { haut: r.top - boites[i]!.top, bas: r.bottom - boites[i]!.top, seule: !b.section.lines[n]?.tokens.some((tk) => tk.type === "lyric" && tk.value.trim() !== "") };
+          }
+          // Section sans paroles : chaque ligne d'accords se suffit.
+          if (lignes.every((l) => !l || l.seule)) lignes.forEach((l) => { if (l) l.seule = false; });
+          coupes.set(i, coupesDeSection(lignes, hauteurs[i]));
+        });
+        return [{ largeur, heights: hauteurs, coupes }];
+      });
+      // Page 1 : la rangée de rappel remplace l'en-tête, sauf s'il dit ce qu'elle ne dit pas (capo, ma tonalité, chants
+      // enchaînés, notes et transitions des Sections uniques).
+      const tetesReduites = new Set(blocks.flatMap((b, i) =>
+        b.kind === "song-header" && reserves.has(i) && b.steps?.length && !b.capo && !b.setlistKey && !b.fusionSongs?.length
+          && !(affichageVu === "unique" && b.steps.some((st) => st.note || st.nuance || (showTransitions && st.transition))) ? [i] : []));
+      const suite = niveaux.length ? { niveaux, tetesReduites } : null;
       let ancienne: PerfPage[] = [];
       let bande: { courant: PerfPage[]; ancien: PerfPage[] } | null = null;
       let computed: PerfPage[];
+      let sansSuite: PerfPage[] = [];
       if (structureMode) {
         // Un chant par page : on regroupe l'en-tête et ses lignes, puis layoutFeuilleDeRoute.
         // Un chant joué sur son 简谱 n'a pas de section à mettre en ossature :
@@ -1333,7 +1377,9 @@ export function PerformanceMode({
           }),
         );
       } else {
-        computed = paginer(reserves, ctxPagination);
+        computed = paginer(reserves, { ...ctxPagination, suite });
+        // Téléphone couché : les pages d'avant, pour annoncer les annotations posées sur elles.
+        if (suite) sansSuite = paginer(reserves, ctxPagination);
         // Lot RS-C : la pagination d'avant le rappel refait (Sections uniques : 32 px ; Ordre joué : rien),
         // pour retrouver les annotations posées sous les anciennes clés de page.
         const anciennes = new Map<number, number>();
@@ -1346,14 +1392,13 @@ export function PerformanceMode({
       }
       // Lot CV : une page dont une ligne n'est pas posée en une rangée (lue dans la copie de mesure, à la largeur
       // où la page est posée) a une autre composition qu'avant : sa clé de page porte « v2 ».
-      const ligneCoupee = (i: number, colonne: boolean) => {
-        const el = (colonne ? blockColRefs.current[i] : blockRefs.current[i]) ?? blockRefs.current[i];
+      const ligneCoupee = (i: number, colonne: boolean, largeur?: number) => {
+        const el = (largeur ? blockSuiteRefs.current[largeur]?.[i] : colonne ? blockColRefs.current[i] : blockRefs.current[i]) ?? blockRefs.current[i];
         return !!el && Array.from(el.querySelectorAll("[data-coupe]")).some((n) => !(n.getAttribute("data-coupe") ?? "une").startsWith("une"));
       };
       const marquerCoupe = (p: PerfPage) => {
         const colonne = !!p.twoColumns && heightsColumn.length > 0;
-        const idx = [...(p.header != null ? [p.header] : []), ...p.cols.flat()];
-        const coupe = !p.fit && idx.some((i) => ligneCoupee(i, colonne && i !== p.header));
+        const coupe = !p.fit && indicesDePage(p).some((i) => ligneCoupee(i, colonne && i !== p.header, i !== p.header ? p.suite?.mesure : undefined));
         return coupe ? { ...p, coupe } : p;
       };
       computed = computed.map(marquerCoupe);
@@ -1362,6 +1407,7 @@ export function PerformanceMode({
       setLayout(computed);
       setZonePubliee({ ecran: ecran.largeur, zone: zoneL });
       setLayoutAncien(ancienne);
+      setLayoutSansSuite(sansSuite.map(marquerCoupe));
       setReserveBarre(barre);
       setLayoutsBande(bande);
       setPassesPagination((n) => n + 1);
@@ -1382,7 +1428,7 @@ export function PerformanceMode({
     return () => {
       annule = true;
     };
-  }, [blocks, remeasureKey, fontScale, structureMode, twoColumns, affichageVu, apercuPlace, jianpuSystemes, jianpuMarges, barres.haut, barres.bas, ecran.largeur, ecran.hauteur, zoneL, zoneH, metronome, bandeH, ideesActives, reglageIdees, icisDuLouange, jianpuSections]);
+  }, [blocks, remeasureKey, fontScale, structureMode, twoColumns, suiteColonnes, largeursSuite, showTransitions, affichageVu, apercuPlace, jianpuSystemes, jianpuMarges, barres.haut, barres.bas, ecran.largeur, ecran.hauteur, zoneL, zoneH, metronome, bandeH, ideesActives, reglageIdees, icisDuLouange, jianpuSections]);
 
   const contentAreaRef = useRef<HTMLDivElement>(null);
   const scaledBodyRef = useRef<HTMLDivElement>(null);
@@ -1565,20 +1611,20 @@ export function PerformanceMode({
   const demiActif = demi && demiPossible(currentPage);
   // FS-D : en vue Structure, la clé sans « f2 » est celle d'avant la feuille de route (même page, mêmes réglages) : lue pour le seul bandeau.
   const cleAvantFeuille = affichageVu === "structure"
-    ? computePageKey(blocks, currentPageIndices, `${layoutSig.slice(0, -SUFFIXE_FEUILLE.length)}${layout[currentPage]?.twoColumns ? "x2" : ""}${cleScan}`)
+    ? computePageKey(blocks, currentPageIndices, `${layoutSig.slice(0, -SUFFIXE_FEUILLE.length)}${suffixeColonnes(layout[currentPage])}${cleScan}`)
     : null;
-  const cleSansV2 = computePageKey(blocks, currentPageIndices, `${layoutSig}${layout[currentPage]?.twoColumns ? "x2" : ""}${cleScan}`);
+  const cleSansV2 = computePageKey(blocks, currentPageIndices, `${layoutSig}${suffixeColonnes(layout[currentPage])}${cleScan}`);
   // Lot CV : « v2 » seulement sur une page dont une ligne est coupée (la composition a changé). La clé sans « v2 »
   // est alors l'ancienne clé de composition : ses traits ne s'affichent pas ici, ils ne sont jamais supprimés.
   const pageV2 = !!layout[currentPage]?.coupe;
   const currentPageKey = pageV2
-    ? computePageKey(blocks, currentPageIndices, `${layoutSig}${layout[currentPage]?.twoColumns ? "x2" : ""}${cleScan}v2`)
+    ? computePageKey(blocks, currentPageIndices, `${layoutSig}${suffixeColonnes(layout[currentPage])}${cleScan}v2`)
     : cleSansV2;
 
   // Demi-page : clé qu'aurait la page suivante en page entière (même formule que `currentPageKey`).
   const demiSuivante = layout[currentPage + 1];
   const clePageSuivante = demiActif && demiSuivante
-    ? computePageKey(blocks, pages[currentPage + 1] ?? [], `${layoutSig}${demiSuivante.twoColumns ? "x2" : ""}${demiSuivante.fit ? (demiSuivante.tranche ? `${demiSuivante.tranche.demi ? (demiSuivante.tranche.demi.colonne2 !== undefined ? "j6" : "j5") : "j4"}-${demiSuivante.tranche.y0}` : ecran.grand ? "j3" : "j2") : ""}${demiSuivante.coupe ? "v2" : ""}`)
+    ? computePageKey(blocks, pages[currentPage + 1] ?? [], `${layoutSig}${suffixeColonnes(demiSuivante)}${demiSuivante.fit ? (demiSuivante.tranche ? `${demiSuivante.tranche.demi ? (demiSuivante.tranche.demi.colonne2 !== undefined ? "j6" : "j5") : "j4"}-${demiSuivante.tranche.y0}` : ecran.grand ? "j3" : "j2") : ""}${demiSuivante.coupe ? "v2" : ""}`)
     : undefined;
   useLayoutEffect(() => {
     const el = demiActif ? refDemiRappelHaut.current : null;
@@ -1599,13 +1645,14 @@ export function PerformanceMode({
   const cleAncienne = useMemo(() => {
     if (affichageVu !== "unique" && affichageVu !== "played") return null;
     const cur = layout[currentPage];
-    if (!cur || cur.fit || !currentEntry || firstBlockIdx <= currentEntry.index) return null;
+    // Téléphone couché en deux colonnes : les traits d'avant n'y sont plus à leur place (bandeau seulement, plus bas).
+    if (!cur || cur.fit || cur.suite || !currentEntry || firstBlockIdx <= currentEntry.index) return null;
     const premiereSection = currentPageIndices.find((i) => blocks[i]?.kind === "section");
     if (premiereSection === undefined) return null;
     for (const p of layoutAncien) {
-      const idx = p.header != null ? [p.header, ...p.cols.flat()] : p.cols.flat();
+      const idx = indicesDePage(p);
       if (p.fit || idx.find((i) => blocks[i]?.kind === "section") !== premiereSection) continue;
-      const cle = computePageKey(blocks, idx, `${layoutSig}${p.twoColumns ? "x2" : ""}`);
+      const cle = computePageKey(blocks, idx, `${layoutSig}${suffixeColonnes(p)}`);
       // Sur une page « v2 », la clé sans « v2 » est l'ancienne clé de composition (bandeau), pas une clé RS-C.
       return cle === currentPageKey || cle === cleSansV2 ? null : cle;
     }
@@ -1620,7 +1667,7 @@ export function PerformanceMode({
   const clesBande = useMemo(() => {
     const cur = layout[currentPage];
     if (!layoutsBande || !cur || cur.fit || (affichageVu !== "unique" && affichageVu !== "played")) return { lues: [] as string[], bandeau: [] as string[] };
-    const idxDe = (p: PerfPage) => (p.header != null ? [p.header, ...p.cols.flat()] : p.cols.flat());
+    const idxDe = indicesDePage;
     const cleDe = (p: PerfPage, idx: number[], v2: boolean) => computePageKey(blocks, idx, `${layoutSig}${p.twoColumns ? "x2" : ""}ap${v2 && p.coupe ? "v2" : ""}`);
     const ici = new Set(currentPageIndices);
     // D'abord la page telle qu'elle est (mêmes sections), comme la demi-page (FS-E) le faisait.
@@ -1650,6 +1697,7 @@ export function PerformanceMode({
 
   // Hauteur du rappel : mesure initiale, puis suivie par un ResizeObserver (chargement des polices, retour
   // à la ligne) sans forcer une mise en page à chaque rendu.
+  const sansEntete = !!layout[currentPage]?.suite?.sansEntete;
   const rappelPresent = (affichageVu === "unique" || affichageVu === "played") && !!layout[currentPage] && !layout[currentPage].fit;
   useLayoutEffect(() => {
     // En demi-page, le rappel de la page en cours est celui de sa moitié basse : les traits restent à leur place.
@@ -1662,7 +1710,7 @@ export function PerformanceMode({
     // (A12, CI-22), la bande gardée se replie et le rappel prend le titre et la tonalité : il grandit sans que le contenu
     // descende d'autant. On mesure donc (bande + rappel) et on retire la bande que la page garde barre ouverte : sans
     // cela, une annotation de page sautait de la hauteur de la bande quand la barre s'escamotait (relevé le 17/12/2026).
-    const bandePage = currentEntry && (currentPageIndices[0] ?? -1) > currentEntry.index ? reserveBarre : 0;
+    const bandePage = currentEntry && ((currentPageIndices[0] ?? -1) > currentEntry.index || sansEntete) ? reserveBarre : 0;
     const mesurer = () => {
       const avant = el.previousElementSibling;
       const bande = avant instanceof HTMLElement && avant.hasAttribute("data-reserve-barre") ? avant.offsetHeight : 0;
@@ -1673,7 +1721,7 @@ export function PerformanceMode({
     const obs = new ResizeObserver(mesurer);
     obs.observe(el);
     return () => obs.disconnect();
-  }, [rappelPresent, currentPage, fontScale, currentPageKey, demiActif, currentEntry, currentPageIndices, reserveBarre]);
+  }, [rappelPresent, currentPage, fontScale, currentPageKey, demiActif, currentEntry, currentPageIndices, sansEntete, reserveBarre]);
   // Ordre de lecture des traits (lot CV) : 1. la clé courante ; 2. si elle est vide, la clé de la pagination d'avant
   // le rappel (RS-C, ci-dessus) ; 3. sur une page « v2 » seulement, si rien n'a été trouvé, l'ancienne clé de
   // composition (la même sans « v2 »), lue pour le seul bandeau : ses traits ne s'affichent pas (ils ne sont plus à
@@ -1685,10 +1733,18 @@ export function PerformanceMode({
     if (pageV2) l.push(cleSansV2);
     // JP-B : une page de scan découpée en tranches (« j4-<y0> ») a eu, avant, la clé de la page entière (« j2 » / « j3 », sans « ap » : une page fit n'a pas d'aperçu).
     // shortcut: CL-1 (docs/spec-corrections-louange.md) — découpe sans appelant, gardée tant que Timothée n'a pas vu la page entière
-    if (trancheCourante) l.push(computePageKey(blocks, currentPageIndices, `${layoutSig}${layout[currentPage]?.twoColumns ? "x2" : ""}${ecran.grand ? "j3" : "j2"}`));
+    if (trancheCourante) l.push(computePageKey(blocks, currentPageIndices, `${layoutSig}${suffixeColonnes(layout[currentPage])}${ecran.grand ? "j3" : "j2"}`));
     l.push(...clesBande.bandeau);
+    // Téléphone couché : les pages d'avant qui portaient une section de celle-ci, sous une autre clé.
+    const ici = new Set(currentPageIndices.filter((i) => blocks[i]?.kind === "section"));
+    for (const p of layoutSansSuite) {
+      const idx = indicesDePage(p);
+      if (p.fit || !idx.some((i) => ici.has(i))) continue;
+      const cle = computePageKey(blocks, idx, `${layoutSig}${suffixeColonnes(p)}${p.coupe ? "v2" : ""}`);
+      if (cle !== currentPageKey && !l.includes(cle)) l.push(cle);
+    }
     return l;
-  }, [cleAvantFeuille, pageV2, cleSansV2, trancheCourante, blocks, currentPageIndices, layoutSig, ecran.grand, layout, currentPage, clesBande]);
+  }, [cleAvantFeuille, pageV2, cleSansV2, trancheCourante, blocks, currentPageIndices, layoutSig, ecran.grand, layout, currentPage, clesBande, layoutSansSuite, currentPageKey]);
   const { annotationsIndispo, annotations, annotationsSuivante, ancienneCompositionTraits, cleLue, viderAnciennes, autreEcran } = useAnnotationsPage({
     user: sansAnciennesAnnotations ? null : user, setlistId, currentPageKey, clesAnciennes, anciennesCompositions, rappelEcran, affichageVu, fontScale, clePageSuivante, rappelSuivantEcran,
   });
@@ -2071,7 +2127,7 @@ export function PerformanceMode({
   }, [currentPage, pages.length, goToPage]);
   // Une demi-page ne survit ni à un changement de mise en page ni à une pagination qui la rend impossible.
   // eslint-disable-next-line react-hooks/set-state-in-effect -- la demi-page ne survit pas à un changement de mise en page
-  useEffect(() => { setDemi(false); }, [showChords, showTransitions, hideLyrics, disposition, fontScale, twoColumns, structureMode, affichageVu]);
+  useEffect(() => { setDemi(false); }, [showChords, showTransitions, hideLyrics, disposition, fontScale, twoColumns, suiteColonnes, structureMode, affichageVu]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- la demi-page ne survit pas à une pagination qui la rend impossible
   useEffect(() => { if (demi && !demiPossible(currentPage)) setDemi(false); }, [demi, demiPossible, currentPage]);
 
@@ -2406,12 +2462,12 @@ export function PerformanceMode({
     />
   ) : undefined;
   // Barre cachée : l'armure flotte dans le coin seulement quand l'en-tête du chant n'est pas sur la page affichée.
-  const armureFlottante = !showChrome && !!armure && !!currentEntry && !currentPageIndices.includes(currentEntry.index) && !currentPageIndices.some((i) => blocks[i]?.kind === "jianpu-sheet");
+  const armureFlottante = !showChrome && !!armure && !!currentEntry && (sansEntete || !currentPageIndices.includes(currentEntry.index)) && !currentPageIndices.some((i) => blocks[i]?.kind === "jianpu-sheet");
   // A12, CI-22 : barre escamotée, page 2 et suivantes d'un chant en texte, la bande gardée en haut (A7) montre le titre
   // du chant en titre courant, sur la rangée du carré de tonalité flottant et centré sur lui (la tonalité une seule fois).
   // Page avec rappel de structure (Timothée, 16/11) : titre, structure et carré sur une seule ligne, le rappel, tout en
   // haut ; la bande gardée se replie (la page remonte, et redescend sous la barre revenue). Voir `rangeeUnique`.
-  const titreCourant = !showChrome && reserveBarre > 0 && !!currentEntry && (currentPageIndices[0] ?? -1) > currentEntry.index && !currentPageIndices.some((i) => blocks[i]?.kind === "jianpu-sheet") ? currentEntry.block : null;
+  const titreCourant = !showChrome && reserveBarre > 0 && !!currentEntry && ((currentPageIndices[0] ?? -1) > currentEntry.index || sansEntete) && !currentPageIndices.some((i) => blocks[i]?.kind === "jianpu-sheet") ? currentEntry.block : null;
   const aPinyin = blocks.some((b) => b.kind === "section" && b.showPinyin);
   // Sous md la barre n'a que Setlist, Repères, Outils, Affichage : Annoter et le tempo passent dans Outils.
   const telephone = ecran.largeur < 768;
@@ -2648,7 +2704,7 @@ export function PerformanceMode({
   // structure collé en haut de la page (pas dans la barre : il ne s'escamote
   // pas) ; chaque passage d'une section imprimée sur la page est plein (D11, RS-B).
   const rappel =
-    (affichageVu === "unique" || affichageVu === "played") && !fitPage && currentEntry && (currentPageIndices[0] ?? -1) > currentEntry.index
+    (affichageVu === "unique" || affichageVu === "played") && !fitPage && currentEntry && ((currentPageIndices[0] ?? -1) > currentEntry.index || sansEntete)
       ? currentEntry.block.steps
       : undefined;
   // A12, CI-22 : barre escamotée, page avec rappel, hors demi-page : une seule ligne (voir `titreCourant`).
@@ -3055,6 +3111,31 @@ export function PerformanceMode({
             </div>
           </div>
         )}
+        {/* Téléphone couché : la même mesure en colonne, à chaque largeur où une page peut se poser avant d'être réduite. */}
+        {suiteColonnes && largeursSuite.map((largeur) => (
+          <div key={largeur} className="absolute top-0 left-0" data-bord-coupure style={{ width: `calc(100% / ${fontScale})`, ...contentPadding, ...MARGES_COLONNE }}>
+            <div style={{ width: `calc(${50 / largeur}% - 1rem)` }}>
+              <ConteneurCoupure mesure>
+              {blocks.map((block, i) => (
+                <div key={block.uid} ref={(el) => { (blockSuiteRefs.current[largeur] ??= [])[i] = el; }}>
+                  {block.kind !== "song-header" && block.kind !== "jianpu-sheet" && !blocsCaches.has(i) && (
+                    <BlockRenderer
+                      block={block}
+                      showChordsGlobal={chordsShown}
+                      showTransitions={showTransitions}
+                      hideLyrics={lyricsHidden}
+                      disposition={disposition}
+                      showPinyinGlobal={showPinyin}
+                      marques={marquesDe(block)}
+                      reserverConflit={!!retouche?.onConflit}
+                    />
+                  )}
+                </div>
+              ))}
+              </ConteneurCoupure>
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* ── Content area ── */}
@@ -3093,7 +3174,7 @@ export function PerformanceMode({
           // de N sections à un seul bloc. Le temps que la pagination se
           // recalcule, `pages` porte encore des indices trop grands.
           // shortcut: CL-1 (docs/spec-corrections-louange.md) — découpe sans appelant, gardée tant que Timothée n'a pas vu la page entière
-          const renderBlock = (i: number, fit = false, tranche?: Tranche) => {
+          const renderBlock = (i: number, fit = false, tranche?: Tranche, plage?: [number, number]) => {
             const block = blocks[i];
             if (!block || blocsCaches.has(i)) return null;
             return (
@@ -3126,6 +3207,7 @@ export function PerformanceMode({
                   };
                 })()}
                 reserverConflit={!!retouche?.onConflit}
+                plage={plage}
                 onConflit={(() => {
                   // BC-7c : seulement Crayon ouvert sur Accord ou Paroles (un toucher de travers en jouant ne décide rien).
                   if (!annotateMode || !outilRetouche || !retouche?.onConflit || block.kind !== "section" || !block.songSlug || blocageRetouche(block.songSlug)) return undefined;
@@ -3182,7 +3264,8 @@ export function PerformanceMode({
             const texteDePage = (p: number) => {
               const idx = pages[p] ?? [];
               const entree = songEntries.reduce((acc, e) => (e.index <= (idx[0] ?? 0) ? e : acc), songEntries[0]);
-              const r = (affichageVu === "unique" || affichageVu === "played") && entree && (idx[0] ?? -1) > entree.index ? entree.block.steps : undefined;
+              const avecRappel = !!entree && ((idx[0] ?? -1) > entree.index || !!layout[p].suite?.sansEntete);
+              const r = (affichageVu === "unique" || affichageVu === "played") && avecRappel ? entree.block.steps : undefined;
               const pleines = new Set(idx.flatMap((i) => {
                 const b = blocks[i];
                 return b?.kind === "section" ? (b.occurrenceUids ?? []) : [];
@@ -3197,8 +3280,8 @@ export function PerformanceMode({
                     affichageVu={affichageVu}
                     currentPage={p}
                     scaledBodyRef={refDemiCorps}
-                    renderBlock={renderBlock}
-                    reserveHaut={entree && (idx[0] ?? -1) > entree.index ? reserveBarre : 0}
+                    renderBlock={(i, plage) => renderBlock(i, false, undefined, plage)}
+                    reserveHaut={avecRappel ? reserveBarre : 0}
                     sansIndice
                   />
                 </ConteneurCoupure>
@@ -3206,7 +3289,7 @@ export function PerformanceMode({
             };
             return (
               <DemiPage
-                clePage={`${currentPage}|${fontScale}|${showChords}${showTransitions}${hideLyrics}${disposition}|${affichageVu}|${twoColumns}|${passesPagination}|${coupureEcran}`}
+                clePage={`${currentPage}|${fontScale}|${showChords}${showTransitions}${hideLyrics}${disposition}|${affichageVu}|${twoColumns}${suiteColonnes}|${passesPagination}|${coupureEcran}`}
                 rendreHaut={() => (surScan ? scanDePage(currentPage + 1) : texteDePage(currentPage + 1))}
                 rendreBas={() => (surScan ? scanDePage(currentPage) : texteDePage(currentPage))}
                 part={demiPart}
@@ -3242,8 +3325,8 @@ export function PerformanceMode({
               affichageVu={affichageVu}
               currentPage={currentPage}
               scaledBodyRef={scaledBodyRef}
-              renderBlock={renderBlock}
-              reserveHaut={currentEntry && (currentPageIndices[0] ?? -1) > currentEntry.index && !rangeeUnique ? reserveBarre : 0}
+              renderBlock={(i, plage) => renderBlock(i, false, undefined, plage)}
+              reserveHaut={currentEntry && ((currentPageIndices[0] ?? -1) > currentEntry.index || sansEntete) && !rangeeUnique ? reserveBarre : 0}
               pastille={isLastPageOfSong && nextEntry && !colonneScan ? pastilleSuivant(`pointer-events-auto max-w-full border-border/60 ${pastilleCouverte ? "invisible" : ""}`, refPastilleFlux, pastilleCouverte) : null}
             />
             </ConteneurCoupure>
