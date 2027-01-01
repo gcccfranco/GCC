@@ -263,7 +263,8 @@ repasser : `songs-list-return`, `songs-index`, `look-recents`, `look-halo`, `loo
 - **Demander avant** : le chrome du mode louange de la planche (question 1) ; « + Setlist » (question 5) ; les
   prochaines setlists sur téléphone ; ouvrir le mode louange au chant lu ; un balayage dans le mode louange ; toute
   dépendance npm ; retirer une information de l'en-tête ; l'éditeur (U5 bis) ; la barre latérale (U4).
-- **Jamais** : couper une section entre deux colonnes ou deux pages ; couper ou partager un scan 简谱 ; un mode
+- **Jamais** : couper une section entre deux colonnes ou deux pages ; (exception prévue, iPhone couché, entre deux
+  colonnes seulement : `spec-louange-iphone-couche.md`) couper ou partager un scan 简谱 ; un mode
   louange sur un chant seul ; écrire dans le Firestore de production depuis les tests ; `container-type`,
   `transform` ou `z-index` sur `main` et ses ancêtres (U4) ; toucher aux couleurs gelées, au logo, aux calques 简谱.
 
