@@ -62,6 +62,14 @@ test("GCC déjà ouvert quand l'autre appareil répond : en ouvrant le mode loua
   expect(await lire(page, "perf-role-preset")).toBe("guitariste");
 });
 
+test("la marge Affichage le dit : « Je joue » est retenu sur le compte, le reste sur l'appareil", async ({ page }) => {
+  await ouvrir(page, reglages({ "perf-role-preset": "guitariste", "perf-role-asked": "1", "perf-role-le": "1000" }));
+  await attendreMiseEnPage(page);
+  const groupe = (titre: string) => page.locator("#marge-affichage [data-groupe]").filter({ has: page.getByRole("heading", { name: titre, exact: true, includeHidden: true }) });
+  await expect(groupe("Je joue").locator("> p")).toHaveText("Retenu sur ton compte");
+  await expect(groupe("La page").locator("> p").last()).toHaveText("Retenu sur cet appareil");
+});
+
 test("un vieil appareil, daté ou non, n'écrase pas un choix plus récent ; il le reçoit", async ({ page }) => {
   for (const vieux of [{}, { "perf-role-le": "500" }] as Record<string, string>[]) {
     await page.goto("about:blank");

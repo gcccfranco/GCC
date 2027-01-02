@@ -243,7 +243,7 @@ export function MargeAffichage({ ouvert, onFermer, zh, aJianpu, jianpuVu, uid, m
         <div data-testid="marge-corps" className="min-h-0 flex-1 overflow-y-auto overscroll-contain" style={{ paddingBottom: "calc(var(--marge-bas, var(--sab)) + 16px)" }}>
           {/* Feuille pleine largeur : les réglages gardent une colonne de 560 px au plus, centrée (critique CI-11). */}
           <div className={colonne ? undefined : "mx-auto w-full max-w-[560px]"}>
-          {!sansRole && <Groupe titre={t("margeAffichage.jeJoue")} mention={mention}>
+          {!sansRole && <Groupe titre={t("margeAffichage.jeJoue")} mention={uid ? t("margeAffichage.retenuCompte") : mention}>
             {groupeRole ?? <div className="py-1">
               <Bascule
                 aLaLigne
