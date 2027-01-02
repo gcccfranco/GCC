@@ -49,6 +49,19 @@ test("choisi sur l'autre appareil : ici, la question ne se pose pas et le rôle 
   expect(await lire(page, "perf-role-preset")).toBe("guitariste");
 });
 
+test("GCC déjà ouvert quand l'autre appareil répond : en ouvrant le mode louange, la question ne se pose pas", async ({ page }) => {
+  const db = await ouvrir(page, {}, `/setlists/${SETLIST}`);
+  const ouvrirLouange = page.getByRole("button", { name: /louange/i }).first();
+  await expect(ouvrirLouange).toBeVisible();
+  await page.waitForTimeout(1_500); // l'échange du départ est fini : le compte n'avait rien
+  db.set(COMPTE, reglages({ "perf-role-preset": "guitariste", "perf-role-asked": "1", "perf-role-le": "1000" })[COMPTE]);
+  await ouvrirLouange.click();
+  await expect(page.locator("[data-performance-mode]")).toBeVisible();
+  await page.waitForTimeout(1_000);
+  await expect(question(page)).toHaveCount(0);
+  expect(await lire(page, "perf-role-preset")).toBe("guitariste");
+});
+
 test("un vieil appareil, daté ou non, n'écrase pas un choix plus récent ; il le reçoit", async ({ page }) => {
   for (const vieux of [{}, { "perf-role-le": "500" }] as Record<string, string>[]) {
     await page.goto("about:blank");

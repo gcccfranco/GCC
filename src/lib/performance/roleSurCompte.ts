@@ -39,6 +39,8 @@ async function echanger(uid: string, recu: () => void): Promise<void> {
 
 /** Un échange à la fois : un choix fait pendant un envoi part après lui. */
 let file: Promise<void> = Promise.resolve();
+/** L'échange du compte suivi ; absent hors de GCC ou sans compte. */
+let relancer: (() => void) | null = null;
 const RELECTURE_MS = 60_000;
 
 /** Suit le rôle du compte tant que GCC est ouvert : au départ, à chaque choix, au retour dans l'app et au retour du
@@ -51,15 +53,20 @@ export function suivreRole(uid: string, recu: () => void): () => void {
   };
   const revient = () => { if (document.visibilityState === "visible" && Date.now() - dernier > RELECTURE_MS) lancer(); };
   lancer();
+  relancer = lancer;
   window.addEventListener(EVENEMENT_ROLE, lancer);
   window.addEventListener("online", lancer);
   document.addEventListener("visibilitychange", revient);
   return () => {
+    if (relancer === lancer) relancer = null;
     window.removeEventListener(EVENEMENT_ROLE, lancer);
     window.removeEventListener("online", lancer);
     document.removeEventListener("visibilitychange", revient);
   };
 }
 
-/** Avant de poser la question du rôle : laisse finir l'échange en cours, `ms` au plus. */
-export const attendreRole = (ms: number): Promise<void> => Promise.race([file, new Promise<void>((r) => setTimeout(r, ms))]);
+/** Avant de poser la question du rôle : relit le compte (l'autre appareil a pu y répondre depuis), `ms` au plus. */
+export const attendreRole = (ms: number): Promise<void> => {
+  relancer?.();
+  return Promise.race([file, new Promise<void>((r) => setTimeout(r, ms))]);
+};
