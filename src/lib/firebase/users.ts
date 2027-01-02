@@ -208,6 +208,8 @@ const profileCache = new Map<string, UserProfile | null>();
 /** Lectures en cours : les composants montés ensemble (barres, notifications, page) partagent
  *  la même requête au lieu d'en lancer une chacun (relecture U4, 05/10/2026 : 11 lectures). */
 const profileEnCours = new Map<string, Promise<UserProfile | null>>();
+/** Départ de la dernière lecture de chaque compte : un composant monté plus tard n'attend que ce qui reste du délai. */
+const profileDemandeLe = new Map<string, number>();
 
 function lireProfil(uid: string): Promise<UserProfile | null> {
   let lecture = profileEnCours.get(uid);
@@ -221,6 +223,7 @@ function lireProfil(uid: string): Promise<UserProfile | null> {
       })
       .finally(() => { if (profileEnCours.get(uid) === lecture) profileEnCours.delete(uid); });
     profileEnCours.set(uid, lecture);
+    profileDemandeLe.set(uid, performance.now());
   }
   return lecture;
 }
@@ -228,7 +231,7 @@ function lireProfil(uid: string): Promise<UserProfile | null> {
 /** Sans réponse passé ce délai, `traine` : un écran qui a de quoi faire sans le profil (une copie) le montre en l'attendant.
  *  Pour tous les autres, il est toujours en lecture (`loading`) : ni absent, ni illisible. Court quand le réseau vient de se
  *  taire au lancement. */
-const delaiProfil = () => (reseauMuet() ? 500 : 5_000);
+const delaiProfil = (uid: string) => Math.max(0, (reseauMuet() ? 500 : 5_000) - (performance.now() - (profileDemandeLe.get(uid) ?? 0)));
 
 /** Évènement de la fenêtre : « relis le profil » (le bouton Réessayer du bandeau de copie hors ligne). */
 export const RELIRE_PROFIL = "gcc:relire-profil";
@@ -288,8 +291,9 @@ export function useProfile() {
     if (!relecture) setProfileLoading(true);
     let vivant = true;
     // Hors ligne (A3) : pas de profil, rien en cache ; la prochaine lecture réessaie.
-    const lent = setTimeout(() => setTraine(true), delaiProfil());
-    lireProfil(user.uid)
+    const lecture = lireProfil(user.uid);
+    const lent = setTimeout(() => setTraine(true), delaiProfil(user.uid));
+    lecture
       .then((p) => { if (vivant) { setProfile(p); setEchec(false); setEchecs(0); echecPour.current = null; } })
       .catch(() => { if (vivant) { setProfile(null); setEchec(true); setEchecs((n) => n + 1); echecPour.current = user.uid; } })
       .finally(() => { clearTimeout(lent); if (vivant) { setTraine(false); setProfileLoading(false); } });

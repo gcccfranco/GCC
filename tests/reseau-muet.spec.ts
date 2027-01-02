@@ -150,7 +150,8 @@ test("GCC Louange, setlist arrivée mais profil pas lu : on lit, rien ne s'annot
   await page.waitForTimeout(1_000);
   const { etat, rendre } = await reseauMuet(page, { apresMs: 700, profilMs: 90_000 });
   await page.goto("/musiciens/setlists/sl-muet?chant=1");
-  await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 12_000 });
+  // 5 s en tout pour le profil : la page montée derrière la garde ne les recompte pas.
+  await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 10_000 });
   await page.waitForTimeout(3_000); // la vraie setlist est lue, le profil pas
   await montrerIlots(page);
   await page.locator('[data-ilot-bouton="outils"]').click();
