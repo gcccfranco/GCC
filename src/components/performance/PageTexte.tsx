@@ -47,12 +47,14 @@ export function PageTexte({
 }) {
   const multiCol = page.cols.length > 1;
   const coupure = page.suite?.coupure;
+  // Téléphone couché : deux colonnes qui se suivent (attribut lu par la variante `scene-large` : cotes compactes).
+  const enSuite = !!page.suite && multiCol;
   // Vue structure : le contenu des lignes grossit avec la place libre (`--fdr-echelle` sur la colonne).
   const lignesRef = useRef<HTMLDivElement>(null);
   useEchelleFeuille(lignesRef, !!page.etire, page.naturel, page);
   return (
     <>
-    <div className={page.etire ? "flex h-full flex-col" : undefined} data-page-deux-colonnes={page.twoColumns || undefined}>
+    <div className={page.etire ? "flex h-full flex-col" : undefined} data-page-deux-colonnes={(page.twoColumns && !page.suite) || undefined}>
       {reserveHaut > 0 && <div aria-hidden data-reserve-barre className="shrink-0" style={{ height: reserveHaut }} />}
       {rappel && (
         <div ref={rappelRef} data-rappel className="relative mb-2">
@@ -69,6 +71,7 @@ export function PageTexte({
           largeur où la copie l'a mesuré, sinon ses vers se coupent ailleurs. */}
       <div
         ref={scaledBodyRef}
+        data-colonnes-suite={enSuite || undefined}
         className={page.etire ? "flex min-h-0 flex-1 flex-col" : undefined}
         style={
           page.etire
@@ -78,9 +81,9 @@ export function PageTexte({
                 transform: `scale(${page.scale})`,
                 transformOrigin: "top left",
                 // Téléphone couché : posée plus large, d'autant que la réduction la resserre, elle remplit l'écran.
-                ...(page.suite ? { ...MARGES_COLONNE, width: `${100 / page.scale}%` } : null),
+                ...(enSuite ? { ...MARGES_COLONNE, width: `${100 / page.scale}%` } : null),
               }
-            : page.suite ? MARGES_COLONNE : undefined
+            : enSuite ? MARGES_COLONNE : undefined
         }
       >
         {/* Deux colonnes : gouttière de 2rem, celle de la mesure en colonne. */}

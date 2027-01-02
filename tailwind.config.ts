@@ -131,11 +131,12 @@ const config: Config = {
     // (`data-deux-colonnes`) quand la bande (`data-scene-cadre`, container-type inline-size) fait moins de 600 px (~500 px à
     // 1 024 px). Seuil : en cotes larges la gouttière prend 134 px, un vers long (~450 px) ne tient plus sous ~590 px ;
     // 1 440 px en deux colonnes (~680) reste large. La page du chant (513 px à 1 280 px avec sa barre latérale) n'a pas de
-    // colonnes : elle garde les cotes larges.
+    // colonnes : elle garde les cotes larges. Téléphone couché en deux colonnes qui se suivent (`data-colonnes-suite`) : toujours
+    // compactes, la largeur de pose d'une page réduite pouvant dépasser 600 px quand celle de sa mesure ne le fait pas.
     plugin(({ addVariant }) => {
       addVariant("scene-large", [
-        "@media (min-width: 768px) { [data-scene-cadre]:not([data-deux-colonnes] *) & }",
-        "@media (min-width: 768px) { @container (min-width: 600px) { & } }",
+        "@media (min-width: 768px) { [data-scene-cadre]:not([data-deux-colonnes] *, [data-colonnes-suite] *) & }",
+        "@media (min-width: 768px) { @container (min-width: 600px) { [data-scene-cadre]:not([data-colonnes-suite] *) & } }",
       ]);
     }),
   ],

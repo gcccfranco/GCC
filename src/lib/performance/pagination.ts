@@ -225,12 +225,14 @@ export function lireEcran(): { grand: boolean; largeur: number; hauteur: number;
   if (typeof window === "undefined") return { grand: false, largeur: 0, hauteur: 0, tabletteVerticale: false, telephoneCouche: false };
   const grossier = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
   const grand = window.matchMedia(GRAND_ECRAN).matches;
+  // L'appareil, pas seulement la fenêtre : un iPad en fenêtre basse n'est pas un téléphone.
+  const petitAppareil = !window.screen || Math.min(window.screen.width, window.screen.height) < 600;
   return {
     grand,
     largeur: window.innerWidth,
     hauteur: window.innerHeight,
     tabletteVerticale: estTabletteVerticale(window.innerWidth, window.innerHeight, grossier),
-    telephoneCouche: !grand && grossier && window.innerWidth > window.innerHeight && window.innerHeight < 500,
+    telephoneCouche: !grand && grossier && petitAppareil && window.innerWidth > window.innerHeight && window.innerHeight < 500,
   };
 }
 

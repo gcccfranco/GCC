@@ -1032,8 +1032,9 @@ export function SectionView({ section, language, showChords, showPinyin, useJian
   // Ce que portait la rangée d'intitulé en plus du nom (Repères : une ligne fine en tête du corps).
   const aSuite = songSourceLabel || note || (nuance && (nuance.tags.length > 0 || nuance.note));
   // Partition : la modulation a sa place dans la rangée d'intitulé ; Repères et Scène la portent dans cette ligne fine.
-  const suite = (disposition === "partition" ? aSuite : disposition === "reperes" || disposition === "scene" ? aSuite || keyChange : false) ? (
+  const suite = (disposition === "partition" ? aSuite : disposition === "reperes" || disposition === "scene" ? aSuite || keyChange || enSuite : false) ? (
     <>
+      {disposition !== "partition" && enSuite && <span data-suite-section className="text-muted-foreground">{t("performance.suite")}</span>}
       {disposition !== "partition" && keyChange && <span className="font-semibold">{t("setlists.detail.sectionKeyChange", { defaultValue: "升调 ({{key}})", key: keyChange })}</span>}
       {songSourceLabel && <span className="font-normal text-muted-foreground">{songSourceLabel}</span>}
       {note && <span className="font-normal text-muted-foreground">{note}</span>}

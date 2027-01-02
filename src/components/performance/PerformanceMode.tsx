@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, useEffectEvent, useInsertionEffect } from "react";
+import { memo, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, useEffectEvent, useInsertionEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { BarreHaut, ICONES_ROLE } from "./BarreHaut";
 import { BarreBas } from "./BarreBas";
@@ -410,6 +410,36 @@ const RAPPEL_RESERVE = 50;
  *  moins sur une rangée) ; une de plus sous 760 px. */
 const LARGEURS_SUITE = [1, 0.9, 0.8];
 const LARGEURS_SUITE_ETROIT = [1, 0.9, 0.8, 0.7];
+/** « (suite) » au-dessus des vers de la colonne de droite, où le nom de la section n'est pas écrit : 16 px et 4 de marge. */
+const HAUTEUR_SUITE = 20;
+/** Téléphone couché : les blocs mesurés en colonne, à chaque largeur où une page peut se poser avant d'être réduite. Mémoïsé :
+ *  tourner une page ou déplacer la loupe ne re-rend pas ces copies de toute la setlist. */
+const CopiesSuite = memo(function CopiesSuite({ refs, largeurs, blocks, caches, lectures, fontScale, paddingGauche, paddingDroit, ...rendu }: {
+  refs: React.RefObject<Record<number, (HTMLDivElement | null)[]>>;
+  largeurs: number[];
+  blocks: PerformanceBlock[];
+  caches: Set<number>;
+  lectures?: Record<string, Lecture>;
+  fontScale: number;
+  paddingGauche: string;
+  paddingDroit: string;
+} & Pick<React.ComponentProps<typeof BlockRenderer>, "showChordsGlobal" | "showTransitions" | "hideLyrics" | "disposition" | "showPinyinGlobal" | "reserverConflit">) {
+  return largeurs.map((largeur) => (
+    <div key={largeur} className="absolute top-0 left-0" data-bord-coupure data-colonnes-suite style={{ width: `calc(100% / ${fontScale})`, paddingLeft: paddingGauche, paddingRight: paddingDroit, ...MARGES_COLONNE }}>
+      <div style={{ width: `calc(${50 / largeur}% - 1rem)` }}>
+        <ConteneurCoupure mesure>
+          {blocks.map((block, i) => (
+            <div key={block.uid} ref={(el) => { (refs.current[largeur] ??= [])[i] = el; }}>
+              {block.kind !== "song-header" && block.kind !== "jianpu-sheet" && !caches.has(i) && (
+                <BlockRenderer block={block} marques={block.kind === "section" ? lectures?.[block.songSlug ?? ""]?.marques : undefined} {...rendu} />
+              )}
+            </div>
+          ))}
+        </ConteneurCoupure>
+      </div>
+    </div>
+  ));
+});
 /** La page hors de la mise en page : toujours le même tableau, pour ne pas relancer ce qui en dépend. */
 const SANS_INDICE: number[] = [];
 /** Rappel de structure d'une page 2 ou suivante (Sections uniques) : titre du chant
@@ -1342,11 +1372,12 @@ export function PerformanceMode({
           for (const l of el.querySelectorAll<HTMLElement>("[data-trait-ligne]")) {
             const n = Number(l.dataset.traitLigne);
             const r = l.getBoundingClientRect();
-            lignes[n] = { haut: r.top - boites[i]!.top, bas: r.bottom - boites[i]!.top, seule: !b.section.lines[n]?.tokens.some((tk) => tk.type === "lyric" && tk.value.trim() !== "") };
+            const seule = !b.section.lines[n]?.tokens.some((tk) => tk.type === "lyric" && tk.value.trim() !== "");
+            lignes[n] = { haut: r.top - boites[i]!.top, bas: r.bottom - boites[i]!.top, seule, muette: seule && !(b.chordsEnabled && chordsShown) };
           }
           // Section sans paroles : chaque ligne d'accords se suffit.
           if (lignes.every((l) => !l || l.seule)) lignes.forEach((l) => { if (l) l.seule = false; });
-          coupes.set(i, coupesDeSection(lignes, hauteurs[i]));
+          coupes.set(i, coupesDeSection(lignes, hauteurs[i], disposition === "reperes" || disposition === "scene" ? HAUTEUR_SUITE : 0));
         });
         return [{ largeur, heights: hauteurs, coupes }];
       });
@@ -1428,7 +1459,7 @@ export function PerformanceMode({
     return () => {
       annule = true;
     };
-  }, [blocks, remeasureKey, fontScale, structureMode, twoColumns, suiteColonnes, largeursSuite, showTransitions, affichageVu, apercuPlace, jianpuSystemes, jianpuMarges, barres.haut, barres.bas, ecran.largeur, ecran.hauteur, zoneL, zoneH, metronome, bandeH, ideesActives, reglageIdees, icisDuLouange, jianpuSections]);
+  }, [blocks, remeasureKey, fontScale, structureMode, twoColumns, suiteColonnes, largeursSuite, showTransitions, chordsShown, disposition, affichageVu, apercuPlace, jianpuSystemes, jianpuMarges, barres.haut, barres.bas, ecran.largeur, ecran.hauteur, zoneL, zoneH, metronome, bandeH, ideesActives, reglageIdees, icisDuLouange, jianpuSections]);
 
   const contentAreaRef = useRef<HTMLDivElement>(null);
   const scaledBodyRef = useRef<HTMLDivElement>(null);
@@ -1600,6 +1631,9 @@ export function PerformanceMode({
       const a = layout[n];
       const b = layout[n + 1];
       if (!demiOn || annotateMode || annotZoom !== 1 || !a || !b) return false;
+      // Page en cours en deux colonnes qui se suivent : la demi-page la coupe dans la gouttière (la droite reste entière), ce
+      // qui demande deux colonnes sans en-tête à la suivante. Sinon le haut de la droite, pas encore lu, serait caché.
+      if (!a.fit && a.suite && a.cols.length > 1) return !b.fit && !!b.suite && b.cols.length > 1 && (b.header == null || !!b.suite.sansEntete);
       if (!a.fit && !b.fit) return true;
       if (!a.fit || !b.fit) return false;
       const ba = blocks[a.cols[0][0]];
@@ -1737,14 +1771,16 @@ export function PerformanceMode({
     l.push(...clesBande.bandeau);
     // Téléphone couché : les pages d'avant qui portaient une section de celle-ci, sous une autre clé.
     const ici = new Set(currentPageIndices.filter((i) => blocks[i]?.kind === "section"));
-    for (const p of layoutSansSuite) {
+    // En « x3 », s'y ajoutent leurs clés sans « v2 » et celles d'avant le rappel (RS-C), que la page ne montre plus.
+    const enSuite = !!layout[currentPage]?.suite;
+    for (const p of layoutSansSuite.length ? [...layoutSansSuite, ...(enSuite ? layoutAncien : [])] : []) {
       const idx = indicesDePage(p);
       if (p.fit || !idx.some((i) => ici.has(i))) continue;
-      const cle = computePageKey(blocks, idx, `${layoutSig}${suffixeColonnes(p)}${p.coupe ? "v2" : ""}`);
-      if (cle !== currentPageKey && !l.includes(cle)) l.push(cle);
+      const nue = computePageKey(blocks, idx, `${layoutSig}${suffixeColonnes(p)}`);
+      for (const cle of [p.coupe ? `${nue}v2` : nue, ...(enSuite ? [nue] : [])]) if (cle !== currentPageKey && !l.includes(cle)) l.push(cle);
     }
     return l;
-  }, [cleAvantFeuille, pageV2, cleSansV2, trancheCourante, blocks, currentPageIndices, layoutSig, ecran.grand, layout, currentPage, clesBande, layoutSansSuite, currentPageKey]);
+  }, [cleAvantFeuille, pageV2, cleSansV2, trancheCourante, blocks, currentPageIndices, layoutSig, ecran.grand, layout, currentPage, clesBande, layoutSansSuite, layoutAncien, currentPageKey]);
   const { annotationsIndispo, annotations, annotationsSuivante, ancienneCompositionTraits, cleLue, viderAnciennes, autreEcran } = useAnnotationsPage({
     user: sansAnciennesAnnotations ? null : user, setlistId, currentPageKey, clesAnciennes, anciennesCompositions, rappelEcran, affichageVu, fontScale, clePageSuivante, rappelSuivantEcran,
   });
@@ -3112,30 +3148,24 @@ export function PerformanceMode({
           </div>
         )}
         {/* Téléphone couché : la même mesure en colonne, à chaque largeur où une page peut se poser avant d'être réduite. */}
-        {suiteColonnes && largeursSuite.map((largeur) => (
-          <div key={largeur} className="absolute top-0 left-0" data-bord-coupure style={{ width: `calc(100% / ${fontScale})`, ...contentPadding, ...MARGES_COLONNE }}>
-            <div style={{ width: `calc(${50 / largeur}% - 1rem)` }}>
-              <ConteneurCoupure mesure>
-              {blocks.map((block, i) => (
-                <div key={block.uid} ref={(el) => { (blockSuiteRefs.current[largeur] ??= [])[i] = el; }}>
-                  {block.kind !== "song-header" && block.kind !== "jianpu-sheet" && !blocsCaches.has(i) && (
-                    <BlockRenderer
-                      block={block}
-                      showChordsGlobal={chordsShown}
-                      showTransitions={showTransitions}
-                      hideLyrics={lyricsHidden}
-                      disposition={disposition}
-                      showPinyinGlobal={showPinyin}
-                      marques={marquesDe(block)}
-                      reserverConflit={!!retouche?.onConflit}
-                    />
-                  )}
-                </div>
-              ))}
-              </ConteneurCoupure>
-            </div>
-          </div>
-        ))}
+        {suiteColonnes && (
+          <CopiesSuite
+            refs={blockSuiteRefs}
+            largeurs={largeursSuite}
+            blocks={blocks}
+            caches={blocsCaches}
+            lectures={lectures}
+            fontScale={fontScale}
+            paddingGauche={contentPadding.paddingLeft as string}
+            paddingDroit={contentPadding.paddingRight as string}
+            showChordsGlobal={chordsShown}
+            showTransitions={showTransitions}
+            hideLyrics={lyricsHidden}
+            disposition={disposition}
+            showPinyinGlobal={showPinyin}
+            reserverConflit={!!retouche?.onConflit}
+          />
+        )}
       </div>
 
       {/* ── Content area ── */}

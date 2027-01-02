@@ -28,10 +28,10 @@ export type PerfPage = { header: number | null; cols: number[][]; scale: number;
   /** Téléphone couché (docs/spec-louange-iphone-couche.md) : page en deux colonnes qui se suivent ; sa clé de page porte « x3 ». */
   suite?: PageSuite };
 
-/** `mesure` : la copie de mesure retenue (`NiveauSuite.largeur`). La page se pose à `1 / scale` fois la largeur de l'écran,
+/** `mesure` : la copie de mesure retenue (`NiveauSuite.largeur`) ; absente sur une page en une colonne. La page en colonnes se pose à `1 / scale` fois la largeur de l'écran,
  *  au moins celle de la mesure (un vers n'y est jamais plus haut), et `scale` la ramène à l'écran : elle le remplit. `coupure` : le bloc qui finit la colonne de gauche (lignes 0 à `fin` exclue) et ouvre celle de droite
  *  (à partir de la ligne `debut`). `sansEntete` : page 1 d'un chant, la rangée de rappel remplace l'en-tête. */
-export type PageSuite = { mesure: number; coupure?: { bloc: number; fin: number; debut: number }; sansEntete?: boolean };
+export type PageSuite = { mesure?: number; coupure?: { bloc: number; fin: number; debut: number }; sansEntete?: boolean };
 
 /** Blocs d'une page, en-tête compris, chacun une fois (une section coupée est dans les deux colonnes). */
 export const indicesDePage = (p: PerfPage): number[] => [...new Set([...(p.header != null ? [p.header] : []), ...p.cols.flat()])];
@@ -217,19 +217,22 @@ export const TAILLE_REUNIE = 0.8;
 const PREFERENCE_COUPE = 0.03;
 
 /** Coupes possibles d'une section mesurée. `lignes` : haut et bas de chaque ligne (null : ligne vide), depuis le haut du
- *  bloc ; `hauteur` : celle du bloc dans le flux ; `seule` : ligne d'accords seuls, qui reste avec la suivante. Deux
- *  lignes au moins de chaque côté. */
-export function coupesDeSection(lignes: ({ haut: number; bas: number; seule?: boolean } | null)[], hauteur: number): Coupe[] {
+ *  bloc ; `hauteur` : celle du bloc dans le flux ; `seule` : ligne d'accords seuls, qui reste avec la suivante ; `muette` :
+ *  rien ne s'y voit (accords éteints), elle ne compte pas ; `marque` : hauteur ajoutée à la suite par « (suite) » quand le nom
+ *  de la section n'est pas écrit (Repères, Scène). Deux lignes au moins de chaque côté. */
+export function coupesDeSection(lignes: ({ haut: number; bas: number; seule?: boolean; muette?: boolean } | null)[], hauteur: number, marque = 0): Coupe[] {
   const pleines = lignes.flatMap((l, i) => (l ? [{ ...l, i }] : []));
-  if (pleines.length < 4) return [];
+  const visibles = (l: typeof pleines) => l.filter((x) => !x.muette).length;
+  if (visibles(pleines) < 4) return [];
   const tete = pleines[0].haut;
   const dernier = pleines[pleines.length - 1].bas;
   const pied = Math.max(0, hauteur - dernier);
-  return pleines.slice(2, -1).flatMap((l, n) => {
-    const avant = pleines[n + 1];
+  return pleines.flatMap((l, n) => {
+    if (visibles(pleines.slice(0, n)) < 2 || visibles(pleines.slice(n)) < 2) return [];
+    const avant = pleines[n - 1];
     if (avant.seule) return [];
     const vide = l.i - avant.i > 1;
-    return [{ fin: avant.i + 1, debut: l.i, gauche: (vide ? avant.bas : l.haut) + pied, droite: tete + dernier - l.haut + pied, vide }];
+    return [{ fin: avant.i + 1, debut: l.i, gauche: (vide ? avant.bas : l.haut) + pied, droite: tete + marque + dernier - l.haut + pied, vide }];
   });
 }
 
@@ -237,7 +240,7 @@ export function coupesDeSection(lignes: ({ haut: number; bas: number; seule?: bo
  * Un chant (hors scan 简谱) sur un téléphone couché (docs/spec-louange-iphone-couche.md) : une colonne tant que la page y
  * tient à 100 % ; sinon deux colonnes qui se suivent, une section pouvant passer de l'une à l'autre, jamais d'une page à
  * l'autre. On ajoute la section suivante tant que la page reste à `TAILLE_REUNIE` ; une section trop haute à elle seule
- * prend la disposition où elle est la plus grande.
+ * prend la disposition où elle est la plus grande. Un bloc caché (hauteur nulle) suit la section qu'il suit, jamais seul.
  */
 export function paginateSuite({
   flow, header, heightsFull, niveaux, pageHeight, reserveSuite = 0, pastille = 0, teteReduite = false,
@@ -308,22 +311,42 @@ export function paginateSuite({
     const une = uneColonne(idxs, premiere, fin);
     if (une.scale === 1) return une;
     const deux = deuxColonnes(idxs, premiere, fin);
-    return deux && deux.scale > une.scale ? deux : une;
+    if (deux && deux.scale > une.scale) return deux;
+    if (!premiere || header == null || idxs.length === 0) return une;
+    // Page 1 réduite en une colonne : sous la petite rangée de repères si le texte y est plus grand.
+    const place = Math.max(1, pageHeight - reserveSuite);
+    const petite = Math.min(1, place / Math.max(1, somme(idxs, heightsFull) + fin));
+    if (teteReduite && petite > une.scale) return { ...une, header, cols: [idxs], scale: petite, suite: { sansEntete: true } };
+    // L'en-tête et cette section faisaient deux pages avant : leur clé ne doit pas relire les traits de l'ancienne page.
+    return uneColonne(idxs, true, 0).scale < 1 ? { ...une, suite: {} } : une;
   };
 
+  const groupes: number[][] = [];
+  for (const i of flow) {
+    const dernier = groupes[groupes.length - 1];
+    if (dernier && (heightsFull[i] <= 0 || somme(dernier, heightsFull) <= 0)) dernier.push(i);
+    else groupes.push([i]);
+  }
   const pages: PerfPage[] = [];
-  let reste = flow;
+  let reste = groupes;
   do {
     const premiere = pages.length === 0;
     let n = Math.min(1, reste.length);
     while (n < reste.length) {
-      const idxs = reste.slice(0, n + 1);
+      const idxs = reste.slice(0, n + 1).flat();
       // Ce qui tenait déjà en une colonne reste réuni, même si la pastille « Ensuite » réduit un peu la page.
       const tient = uneColonne(idxs, premiere, 0).scale === 1 || poser(idxs, premiere, n + 1 === reste.length ? pastille : 0).scale >= TAILLE_REUNIE;
       if (!tient) break;
       n++;
     }
-    pages.push(poser(reste.slice(0, n), premiere, n === reste.length ? pastille : 0));
+    const fin = n === reste.length ? pastille : 0;
+    const page = poser(reste.slice(0, n).flat(), premiere, fin);
+    // L'en-tête rapetisserait sa première section plus que la page d'avant, où elle était seule : il garde sa page.
+    if (premiere && header != null && n === 1 && page.scale < TAILLE_REUNIE && uneColonne(reste[0], false, fin).scale > page.scale) {
+      pages.push(uneColonne([], true, 0));
+      continue;
+    }
+    pages.push(page);
     reste = reste.slice(n);
   } while (reste.length > 0);
   return pages;
