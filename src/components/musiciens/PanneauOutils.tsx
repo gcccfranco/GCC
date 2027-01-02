@@ -64,12 +64,12 @@ export function PanneauOutils({ epingle, onAnnoter, onMaVersion, idees, onMetron
     }
   };
 
-  const ligne = (icone: NomIcone, libelle: string, sous: string | undefined, contenu: { onClick?: () => void; href?: string; droite?: ReactNode; data: string }) => {
+  const ligne = (icone: NomIcone, libelle: string, sous: string | undefined, contenu: { onClick?: () => void; href?: string; droite?: ReactNode; dessous?: ReactNode; data: string }) => {
     const corps = (
       <>
         <Icone nom={icone} taille={20} trait={1.6} className="shrink-0 text-nuit-doux" />
         {/* Un libellé long (« Copier mes setlists pour le hors-ligne ») passe à la ligne plutôt que d'être coupé. La glose chinoise passe à la ligne entière, jamais coupée au milieu (« 和 » / « 声建议 »). */}
-        <span className="min-w-0 flex-1 py-2.5 text-base font-medium leading-tight">{libelle}{sous && !zh ? <span className="ml-1.5 whitespace-nowrap text-sm font-normal text-nuit-doux">{sous}</span> : null}</span>
+        <span className="min-w-0 flex-1 py-2.5 text-base font-medium leading-tight">{libelle}{sous && !zh ? <span className="ml-1.5 whitespace-nowrap text-sm font-normal text-nuit-doux">{sous}</span> : null}{contenu.dessous}</span>
         {contenu.droite}
       </>
     );
@@ -112,7 +112,8 @@ export function PanneauOutils({ epingle, onAnnoter, onMaVersion, idees, onMetron
           ligne("horsLigne", t("appMusiciens.outils.horsLigne"), "离线", {
             onClick: () => void copier(),
             data: "horsLigne",
-            droite: etatCopie && <span role="status" className="shrink-0 text-sm text-nuit-doux">{etatCopie}</span>,
+            // Sous le libellé : à côté, il l'écrasait sur cinq lignes dans ce tiroir de 280 px.
+            dessous: etatCopie && <span role="status" className="mt-1 block text-sm font-normal text-nuit-doux">{etatCopie}</span>,
           }),
         ])}
         {groupe(null, [

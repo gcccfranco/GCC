@@ -233,6 +233,14 @@ test("n° 24 : la copie pour le hors-ligne prend aussi le culte où le planning 
   const culte = { ...setlist("Culte où je sers", "2026-09-20", [item("a-la-croix", 1, "E")]), ownerId: "uid-autre" };
   await ouvrirApp(page, { ...MOI, lieuxLouange: ["Groupe Paix"] }, { "setlists/setlist-corrections-planning": culte }, "/musiciens/chants/abba-pere");
   await page.locator('[data-ilot-bouton="outils"]').click();
+  // Vérification finale du 2/01/2027, n° 6 : le résultat de la copie n'écrase pas le libellé sur cinq lignes.
+  const lignes = () => page.locator('[data-outil="horsLigne"] span.flex-1').evaluate((el) => {
+    const r = document.createRange();
+    r.selectNodeContents(el.firstChild!);
+    return new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size;
+  });
+  const avant = await lignes();
   await page.locator('[data-outil="horsLigne"]').click();
   await expect(page.locator('[data-outil="horsLigne"]')).toContainText("1 setlist copiée", { timeout: 20_000 });
+  expect(await lignes(), "le libellé garde ses lignes").toBe(avant);
 });
