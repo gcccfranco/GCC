@@ -72,7 +72,7 @@ function aujourdhuiLocal(): string {
 // Q3) ; tablette portrait, cartes sur deux colonnes qui listent leurs chants ; téléphone inchangé.
 export default function SetlistsPage() {
   const { t, i18n } = useTranslation();
-  const { user, profile, loading: authLoading, echec, relire } = useProfile();
+  const { user, profile, loading: authLoading, echec, traine, relire } = useProfile();
   const [setlists, setSetlists] = useState<FSSetlist[]>([]);
   const [mySetlists, setMySetlists] = useState<FSSetlist[]>([]);
   // Celles dont on est de l'équipe (PS10) : lues à part, fusionnées par id avec la liste commune.
@@ -117,9 +117,18 @@ export default function SetlistsPage() {
   const todayStr = useMemo(() => jourDeParis(), []);
 
   const [echecPlanning, setEchecPlanning] = useState(false);
+  // Lu en partie ou pas du tout : il se relit seul, comme la liste.
+  const [echecsPlanning, setEchecsPlanning] = useState(0);
+  const [essaiPlanning, setEssaiPlanning] = useState(0);
+  useReessai(echecsPlanning, () => setEssaiPlanning((n) => n + 1));
   useEffect(() => {
-    loadPlanningData().then(setPlanning).catch(() => setEchecPlanning(true));
-  }, []);
+    let vivant = true;
+    loadPlanningData().then(
+      (d) => { if (vivant) { setPlanning(d); setEchecPlanning(false); setEchecsPlanning((n) => (d.incomplet || d.perime ? n + 1 : 0)); } },
+      () => { if (vivant) { setEchecPlanning(true); setEchecsPlanning((n) => n + 1); } },
+    );
+    return () => { vivant = false; };
+  }, [essaiPlanning]);
 
   // Clés des services réels de l'utilisateur (filtre « Mes services »), `src/lib/setlist/liste.ts` : pour Campus,
   // la séance où l'on sert réellement (moment, ou président pour les anciennes setlists).
@@ -495,7 +504,7 @@ export default function SetlistsPage() {
     ? t("setlists.list.emptyUpcoming")
     : t("setlists.list.emptyArchived");
 
-  if (authLoading) {
+  if (authLoading && !(user && traine)) {
     return <Squelette />;
   }
 
@@ -504,10 +513,10 @@ export default function SetlistsPage() {
     return <EcranConnexionRequise />;
   }
 
-  if (echec && !profile && !admin) {
+  if (!profile && (traine || (echec && !admin))) {
     return (
       <div className="mx-auto max-w-2xl px-[var(--marge-page)] pb-28 pt-6">
-        <SetlistsGardees uid={user.uid} onReessayer={relire} sinon={<EcranProfilIllisible onReessayer={relire} />} />
+        <SetlistsGardees uid={user.uid} onReessayer={relire} sinon={traine ? <Squelette className="px-0" /> : <EcranProfilIllisible onReessayer={relire} />} />
       </div>
     );
   }

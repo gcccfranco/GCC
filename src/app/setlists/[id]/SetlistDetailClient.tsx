@@ -24,6 +24,7 @@ import {
 import { getSetlistAvecVersion, getSetlistOuCopie, SetlistModifiee, lireCopieDuCompte, deleteSetlist, mettreALaCorbeille, duplicateSetlist, updateSetlist, authHeader, getSetlistsFrom } from "@/lib/firebase/setlists";
 import type { FSSetlist } from "@/types/setList";
 import { RELIRE_PROFIL, useProfile } from "@/lib/firebase/users";
+import { auth } from "@/lib/firebase/config";
 import { reseauMuet } from "@/lib/firebase/restauration";
 import { useReessai } from "@/hooks/useReessai";
 import { ecrireCopie, listerCopies } from "@/lib/setlist/copieHorsLigne";
@@ -179,7 +180,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   const { t, i18n } = useTranslation();
   const params = useParams();
   const router = useRouter();
-  const { user, profile, loading: authLoading, echec: echecProfil } = useProfile();
+  const { user, profile, loading: authLoading, echec: echecProfil, traine: profilTraine } = useProfile();
   const id = idSetlist ?? (params.id as string);
 
   const [setlist, setSetlist] = useState<FSSetlist | null>(null);
@@ -544,7 +545,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     showChords, setShowChords, chordsTouched, setChordsTouched,
     showPinyin, disposition, layout, taille, jianpuPref,
     changeLayout, changeJianpuPref,
-  } = usePreferencesAffichage(user?.uid ?? null, authLoading);
+  } = usePreferencesAffichage(user?.uid ?? null, authLoading && !profilTraine);
   // Tonalités choisies sur cet appareil pour cette setlist (`perf-personal-keys`, celles du mode louange) : lues après le montage.
   const [personalKeys, setPersonalKeys] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -577,7 +578,10 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   const lectureLancee = useRef<string | null>(null);
   // Lectures sans réponse d'affilée : la page se relit seule (un réseau muet revient sans évènement `online`).
   const [echecsLecture, setEchecsLecture] = useState(0);
-  useReessai(echecsLecture, () => setRetryKey((k) => k + 1));
+  const enSilence = useRef(false);
+  useReessai(echecsLecture, () => { enSilence.current = true; setRetryKey((k) => k + 1); });
+  // La copie montrée, et à quel compte : il l'a déjà lue, elle reste (le lecteur aussi) tant que son profil se lit encore.
+  const [copieMontree, setCopieMontree] = useState<string | null>(null);
   useEffect(() => {
     if (!id) return;
     const cle = `${id}:${retryKey}`;
@@ -590,8 +594,12 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       if (!copie && authLoading) return;
       lectureLancee.current = cle;
       const courante = () => lectureLancee.current === cle;
-      setLoadError(false);
-      if (!copieAffichee.current) setLoadingSetlist(true);
+      // Une relecture seule ne remplace ni l'écran d'erreur ni son « Réessayer » par le chargement.
+      if (!enSilence.current) {
+        setLoadError(false);
+        if (!copieAffichee.current) setLoadingSetlist(true);
+      }
+      enSilence.current = false;
       type Index = { songs?: SongIndexEntry[] };
       // L'index des chants ne conditionne rien : sans lui (hors ligne, pas en cache) la setlist s'affiche quand
       // même, les titres manquants se complètent quand il arrive.
@@ -600,6 +608,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       let terminee = false;
       const appliquer = (sl: FSSetlist | null, index: Index, lueLe: number | null, v: Record<string, SetlistVersions>) => {
         setCopieLueLe(lueLe);
+        setLoadError(false);
+        if (lueLe !== null) setCopieMontree(`${auth.currentUser?.uid}|${id}`);
         // Une proposition dont le `.cho` est arrivé devient le chant (CF21).
         setSetlist(sl && { ...sl, items: resoudrePropositions(sl.items, index.songs ?? []) });
         setVersions(v);
@@ -1840,6 +1850,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     return () => ro.disconnect();
   }, [setlist, deuxVolets, compacte]);
 
+  const toutRelire = () => { enSilence.current = false; window.dispatchEvent(new Event(RELIRE_PROFIL)); setRetryKey((k) => k + 1); };
+
   if (loadingSetlist) {
     return <EcranChargement />;
   }
@@ -1849,7 +1861,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   }
 
   if (loadError) {
-    return <><SignalPret /><EcranErreur onRetry={() => setRetryKey((k) => k + 1)} /></>;
+    return <><SignalPret /><EcranErreur onRetry={toutRelire} /></>;
   }
 
   if (!setlist) {
@@ -1860,11 +1872,11 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   // où l'on sert. Tant que le planning se lit, une personne qui n'a pas d'autre accès attend au lieu de voir « pas d'accès ».
   // Copie hors ligne : son existence vaut accès (le profil peut être introuvable sans réseau).
   if (copieLueLe === null && !canSeeSetlist(user, profile, setlist, datesDuCompte)) {
-    // Profil en cours de relecture (retour du réseau après une copie) : attendre, ne pas conclure à « pas d'accès ».
-    if (authLoading || (BACK_OFFICE && planningName && datesDuCompte === undefined)) {
-      return <EcranChargement />;
-    }
-    return app ? <><SignalPret /><OubliDernier setlistId={id} /><EcranSansAcces backPath={LISTE_APP} /></> : <EcranSansAcces />;
+    // Profil ou planning pas encore lu : attendre, ne pas conclure à « pas d'accès ».
+    const enLecture = authLoading || (BACK_OFFICE && !!planningName && datesDuCompte === undefined);
+    const profilIllisible = echecProfil && !profile;
+    if (!enLecture && !profilIllisible) return app ? <><SignalPret /><OubliDernier setlistId={id} /><EcranSansAcces backPath={LISTE_APP} /></> : <EcranSansAcces />;
+    if (copieMontree !== `${user.uid}|${id}`) return enLecture ? <EcranChargement /> : <><SignalPret /><EcranErreur onRetry={toutRelire} /></>;
   }
 
   // App Musiciens : jamais le détail de setlist, le lecteur s'ouvre seul (sauf chants manquants : le bandeau a besoin de la page).
@@ -2071,7 +2083,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
         zh={hasZhSong}
         aJianpu={hasJianpuSheets}
         jianpuVu={interrupteurAllume(jianpuPrefVu)}
-        uid={authLoading ? undefined : user?.uid ?? null}
+        uid={authLoading && !profilTraine ? undefined : user?.uid ?? null}
         retourFocus={boutonAffichageRef}
       >
         {musique}
@@ -2163,7 +2175,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   const reessayerCopie = (
     <ReessayerCopie
       deuxVolets={deuxVolets}
-      onReessayer={() => { window.dispatchEvent(new Event(RELIRE_PROFIL)); setRetryKey((k) => k + 1); }}
+      onReessayer={toutRelire}
     />
   );
   // Bloc titre de la barre compacte (T2 en volet unique, T3 en deux volets) : un bouton qui déplie l'en-tête complet.

@@ -69,7 +69,8 @@ export function GardeMusiciens({ children }: { children: React.ReactNode }) {
   );
 
   if (surConnexion) return ecran(children);
-  if (loading || (user && chargement && !reconnu) || (uid && !reglagesPrets)) return ecran(<div className="flex min-h-full items-center justify-center"><p className="attente-lente text-sm text-muted-foreground">{t("common.loading")}</p></div>);
+  // Un profil qui se fait attendre : le compte reconnu entre, un autre peut réessayer.
+  if ((loading && !acces.traine) || (user && chargement && !reconnu && !acces.traine) || (uid && !reglagesPrets)) return ecran(<div className="flex min-h-full items-center justify-center"><p className="attente-lente text-sm text-muted-foreground">{t("common.loading")}</p></div>);
   // Non connecté : un écran à lui, et la connexion dans l'app (`/musiciens/connexion`, dans la portée du manifeste).
   // `from` : la page demandée (une setlist, un chant, `/` sur l'hôte de l'app), pas toujours l'accueil de l'app.
   if (!user) return ecran(
@@ -79,7 +80,7 @@ export function GardeMusiciens({ children }: { children: React.ReactNode }) {
     </div>,
   );
   // Profil ou planning non lu, compte jamais reconnu ici : on ne sait pas encore ; ce n'est pas un refus.
-  if (!musicien && (acces.echec || acces.planningEnEchec)) return ecran(<div className="flex min-h-full items-center justify-center px-4"><EchecLecture reessayer={acces.echec ? acces.relire : () => window.location.reload()} /></div>);
+  if (!musicien && (acces.echec || acces.planningEnEchec || acces.traine)) return ecran(<div className="flex min-h-full items-center justify-center px-4"><EchecLecture reessayer={acces.echec || acces.traine ? acces.relire : () => window.location.reload()} /></div>);
   if (!musicien) return ecran(message(t("appMusiciens.reserve"), { href: adresseGcc(), label: t("appMusiciens.ouvrirGcc") }));
   return ecran(children);
 }

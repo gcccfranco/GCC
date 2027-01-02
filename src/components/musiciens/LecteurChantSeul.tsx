@@ -23,12 +23,12 @@ import type { SetlistItem } from "@/types/setList";
 export function LecteurChantSeul({ slug }: { slug: string }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { user, profile, loading, echec } = useProfile();
+  const { user, profile, loading, echec, traine } = useProfile();
   const [contenu, setContenu] = useState<SongContent | null | undefined>(undefined);
   // Une panne (réseau, serveur) n'est pas un chant disparu : on propose de réessayer, et le dernier chant reste retenu.
   const [panne, setPanne] = useState(false);
   const [essai, setEssai] = useState(0);
-  const { layout, jianpuPref, changeLayout, changeJianpuPref } = usePreferencesAffichage(user?.uid ?? null, loading);
+  const { layout, jianpuPref, changeLayout, changeJianpuPref } = usePreferencesAffichage(user?.uid ?? null, loading && !traine);
 
   useEffect(() => {
     let vivant = true;

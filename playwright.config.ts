@@ -21,6 +21,8 @@ export const BASE_URL_NAV2 = `http://localhost:${PORT + 3}`;
  *  la navigation, le halo qui part du bord de la barre, et le dimanche (setlist,
  *  barre d'outils, sommaire, mode louange). */
 const SPECS_GRAND_ECRAN = [
+  // Réseau muet (docs/spec-corrections-verification-finale.md).
+  /reseau-muet\.spec\.ts/,
   // Corrections de l'audit, lot 4 (docs/spec-corrections-audit-lot-4.md).
   /audit-lot-4-[a-z-]+\.spec\.ts/,
   // Lot 5 (docs/spec-corrections-audit-lot-5.md).

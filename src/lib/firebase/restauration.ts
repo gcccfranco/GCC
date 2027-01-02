@@ -25,8 +25,10 @@ export function bornerLaRestauration(): () => void {
   const borne: typeof fetch = (entree, options) => {
     if (finie || typeof entree !== "string" || !RESTAURATION.test(entree)) return natif.call(window, entree, options);
     const signal = delaiMax(DELAI_MS);
-    signal.addEventListener("abort", () => { if (!finie) coupeeLe = performance.now(); });
-    return natif.call(window, entree, { ...options, signal });
+    return natif.call(window, entree, { ...options, signal }).catch((e: unknown) => {
+      if (signal.aborted) coupeeLe = performance.now(); // abandonnée sans réponse, pas seulement lente
+      throw e;
+    });
   };
   window.fetch = borne;
   return () => {

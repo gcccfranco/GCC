@@ -39,6 +39,8 @@ export interface AccesHarmonie {
   echec: boolean;
   /** Un planning n'a pas pu être lu : ses services manquent peut-être, « pas musicien » n'est pas sûr. */
   planningEnEchec: boolean;
+  /** Le profil se fait attendre : toujours en lecture, mais un compte déjà reconnu peut entrer. */
+  traine: boolean;
   relire: () => void;
 }
 
@@ -64,7 +66,7 @@ function garderRoles(uid: string, nom: string, services: { role: string }[]): vo
 /** `relireSiNon` : un « pas musicien » gardé se revérifie (la porte de GCC Louange : quelqu'un tout juste inscrit au
  *  planning n'attend pas six heures). */
 export function useAccesHarmonie({ relireSiNon = false }: { relireSiNon?: boolean } = {}): AccesHarmonie {
-  const { user, profile, loading, echec, relire } = useProfile();
+  const { user, profile, loading, echec, traine, relire } = useProfile();
   // Le planning ne se lit que s'il peut changer la réponse : ni pour un admin, ni pour un musicien de l'organigramme.
   const nom = BACK_OFFICE && estMusicien(user, profile, []) ? "" : profile?.planningName?.trim() ?? "";
   const uid = user?.uid ?? "";
@@ -102,9 +104,10 @@ export function useAccesHarmonie({ relireSiNon = false }: { relireSiNon?: boolea
       chargement: loading || (Boolean(nom) && services === null),
       echec: echec && !!user,
       planningEnEchec,
+      traine,
       relire,
     };
-  }, [user, profile, nom, services, loading, echec, planningEnEchec, relire]);
+  }, [user, profile, nom, services, loading, echec, planningEnEchec, traine, relire]);
 }
 
 /** L'instrument de la personne quand elle n'en a qu'un : celui de « Je joue » (pianiste, guitariste), sinon celui de

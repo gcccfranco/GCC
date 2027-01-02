@@ -17,7 +17,8 @@ const MOI: FakeProfile = { uid: "uid-muet", email: "muet@example.com", firstName
 const AUTRE: FakeProfile = { uid: "uid-muet-autre", email: "muet-autre@example.com", firstName: "Tancrède", lastName: "B.", planningName: "Tancrède B.", ...musicien("piano") };
 const dans = (jours: number) => new Date(Date.now() + jours * 864e5).toISOString().slice(0, 10);
 const item = (songSlug: string, position: number) => ({ type: "song", songSlug, position, keyOverride: null, showChords: true, showPinyin: true, useJianpu: false, structureOverride: null, sectionNotes: {}, notes: "" });
-const SETLIST = { title: "Culte muet", leader: "Présidence", category: "Culte Francophone", date: dans(5), language: "mixed", notes: "", ownerId: MOI.uid, isPrivate: false, items: [item("hosanna", 1), item("abba-pere", 2)] };
+/** Créée par un autre : l'accès vient du profil, comme pour presque tous les musiciens. */
+const SETLIST = { title: "Culte muet", leader: "Présidence", category: "Culte Francophone", date: dans(5), language: "mixed", notes: "", ownerId: AUTRE.uid, isPrivate: false, items: [item("hosanna", 1), item("abba-pere", 2)] };
 const DOCS = { "setlists/sl-muet": SETLIST };
 const COPIE = /Copie hors ligne du/;
 /** Ce que l'écran a le droit d'attendre : environ 5 s, plus la marge du serveur de développement. */
@@ -54,11 +55,12 @@ test("GCC Louange rouverte sur une setlist, jeton périmé : le lecteur s'affich
   await feuilles(page);
   await ouvrirApp(page, MOI, DOCS, "/musiciens/setlists/sl-muet?chant=1");
   await page.waitForTimeout(1_000);
-  await perimerLeJeton(page);
-  await reseauMuet(page);
+  expect(await perimerLeJeton(page)).toBe(1);
+  const { etat } = await reseauMuet(page);
   await page.goto("/musiciens/setlists/sl-muet?chant=1");
   await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: VITE });
   await attendreLecteur(page);
+  expect(etat.jeton, "le renouvellement du jeton est resté sans réponse").toBeGreaterThan(0);
   await toujoursConnecte(page);
 });
 
@@ -102,6 +104,56 @@ test("réseau lent (4 s par réponse) : la copie d'abord, puis la vraie ; person
   await toujoursConnecte(page);
 });
 
+/** Retient tout ce qui s'est affiché, même un instant. */
+const espionner = (page: Page, motif: string) => page.addInitScript((m) => {
+  const w = window as unknown as { vus: string[] };
+  w.vus = [];
+  new MutationObserver(() => { const t = document.body?.innerText.match(new RegExp(m, "i")); if (t) w.vus.push(t[0]); }).observe(document, { subtree: true, childList: true, characterData: true });
+}, motif);
+const vus = (page: Page) => page.evaluate(() => (window as unknown as { vus: string[] }).vus);
+const REFUS = "pas accès|introuvable|réservé aux|Complète ton profil";
+
+// Relecture du lot : le profil qui traîne se disait « non lu », et la setlist arrivée avant lui « pas d'accès ».
+test("le profil répond après la setlist : la copie reste, jamais « pas d'accès », même un instant", async ({ page }) => {
+  await lireEnLigne(page);
+  await espionner(page, REFUS);
+  await reseauMuet(page, { apresMs: 2_500, profilMs: 9_500 });
+  await page.reload();
+  await expect(page.getByText(COPIE)).toBeVisible({ timeout: VITE });
+  await expect(page.getByText(COPIE)).toHaveCount(0, { timeout: 30_000 }); // la vraie setlist est là, le profil pas encore
+  await expect(titre(page)).toBeVisible();
+  await page.waitForTimeout(9_000);
+  await expect(titre(page)).toBeVisible();
+  expect(await vus(page)).toEqual([]);
+});
+
+test("GCC Louange, le profil répond après la setlist : le lecteur reste ouvert et la setlist retenue", async ({ page }) => {
+  await feuilles(page);
+  await ouvrirApp(page, MOI, DOCS, "/musiciens/setlists/sl-muet?chant=1");
+  await page.waitForTimeout(1_000);
+  await espionner(page, REFUS);
+  await reseauMuet(page, { apresMs: 2_500, profilMs: 9_500 });
+  await page.goto("/musiciens/setlists/sl-muet?chant=1");
+  await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 12_000 });
+  const lecteur = await page.locator("[data-performance-mode]").first().elementHandle();
+  for (let i = 0; i < 14; i++) {
+    await page.waitForTimeout(1_000);
+    expect(await lecteur!.evaluate((el) => el.isConnected), `le lecteur ouvert depuis la copie, ${i + 1} s après`).toBe(true);
+  }
+  expect(await vus(page)).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem("musiciens-dernier"))).toContain("sl-muet");
+});
+
+test("sans copie, le profil répond après la setlist : on attend, jamais « pas d'accès »", async ({ page }) => {
+  await feuilles(page);
+  await signInAs(page, MOI, DOCS, "/accueil");
+  await espionner(page, REFUS);
+  await reseauMuet(page, { apresMs: 1_000, profilMs: 8_000 });
+  await page.goto("/setlists/sl-muet");
+  await expect(titre(page)).toBeVisible({ timeout: 40_000 });
+  expect(await vus(page)).toEqual([]);
+});
+
 test("l'onglet Setlists : les setlists gardées, puis la liste", async ({ page }) => {
   await lireEnLigne(page);
   const { rendre } = await reseauMuet(page);
@@ -110,6 +162,9 @@ test("l'onglet Setlists : les setlists gardées, puis la liste", async ({ page }
   await expect(page.getByText(/Complète ton profil/)).toHaveCount(0);
   rendre();
   await expect(page.getByTestId("setlists-gardees")).toHaveCount(0, { timeout: 60_000 });
+  // Le planning se relit aussi : sans lui, « Mes services » ne peut pas dire ce qui manque.
+  await expect(page.getByText(/Le planning n'a pas pu être lu/)).toHaveCount(0, { timeout: 60_000 });
+  await page.getByRole("button", { name: "Mes services" }).click(); // ce compte ne sert nulle part : le filtre la cachait
   await expect(page.locator("main a[href*=sl-muet]").first()).toBeVisible();
 });
 

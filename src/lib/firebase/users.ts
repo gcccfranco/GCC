@@ -223,8 +223,9 @@ function lireProfil(uid: string): Promise<UserProfile | null> {
   return lecture;
 }
 
-/** Sans réponse passé ce délai, le profil se dit non lu (`echec`), la lecture continue et sa réponse le pose. Court quand
- *  le réseau vient de se taire au lancement. */
+/** Sans réponse passé ce délai, `traine` : un écran qui a de quoi faire sans le profil (une copie) le montre en l'attendant.
+ *  Pour tous les autres, il est toujours en lecture (`loading`) : ni absent, ni illisible. Court quand le réseau vient de se
+ *  taire au lancement. */
 const delaiProfil = () => (reseauMuet() ? 500 : 5_000);
 
 /** Évènement de la fenêtre : « relis le profil » (le bouton Réessayer du bandeau de copie hors ligne). */
@@ -243,6 +244,7 @@ export function useProfile() {
   // Lecture en échec (réseau, quota, 5xx) : ≠ profil absent (404), qui reste `profile = null` sans `echec`.
   const [echec, setEchec] = useState(false);
   const [echecs, setEchecs] = useState(0);
+  const [traine, setTraine] = useState(false);
   // Compte dont la dernière lecture a échoué : sa relecture (retour dans l'app, réseau, Réessayer) se fait sans
   // repasser par `loading`, sinon un squelette remplace la page et vide un formulaire à moitié rempli.
   const echecPour = useRef<string | null>(null);
@@ -282,14 +284,13 @@ export function useProfile() {
     if (!relecture) setProfileLoading(true);
     let vivant = true;
     // Hors ligne (A3) : pas de profil, rien en cache ; la prochaine lecture réessaie.
-    const nonLu = () => { setProfile(null); setEchec(true); echecPour.current = user.uid; setProfileLoading(false); };
-    const lent = setTimeout(nonLu, delaiProfil());
+    const lent = setTimeout(() => setTraine(true), delaiProfil());
     lireProfil(user.uid)
-      .then((p) => { if (vivant) { setProfile(p); setEchec(false); setEchecs(0); echecPour.current = null; setProfileLoading(false); } })
-      .catch(() => { if (vivant) { nonLu(); setEchecs((n) => n + 1); } })
-      .finally(() => clearTimeout(lent));
-    return () => { vivant = false; clearTimeout(lent); };
+      .then((p) => { if (vivant) { setProfile(p); setEchec(false); setEchecs(0); echecPour.current = null; } })
+      .catch(() => { if (vivant) { setProfile(null); setEchec(true); setEchecs((n) => n + 1); echecPour.current = user.uid; } })
+      .finally(() => { clearTimeout(lent); if (vivant) { setTraine(false); setProfileLoading(false); } });
+    return () => { vivant = false; clearTimeout(lent); setTraine(false); };
   }, [user, authLoading, tentative]);
 
-  return { user, profile, loading: authLoading || profileLoading, echec, relire };
+  return { user, profile, loading: authLoading || profileLoading, echec, traine, relire };
 }

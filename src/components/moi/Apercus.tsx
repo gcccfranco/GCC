@@ -73,7 +73,7 @@ const locale = (lang: string) => (lang === "zh-CN" ? "zh-CN" : "fr-FR");
 
 /** Les services à venir de la personne, comme Mes services les lit (plannings, petits déj par le compte). */
 export function useServicesAVenir(): { aVenir: ServiceDuJour[]; tous: ServiceDuJour[]; aujourdhui: string; chargement: boolean; erreur: boolean; data: PlanningData | null; petitDejLu: boolean; petitDejIllisible: boolean; relire: () => void } {
-  const { user, profile, loading, echec: profilEnEchec, relire: relireProfil } = useProfile();
+  const { user, profile, loading, echec: profilEnEchec, traine, relire: relireProfil } = useProfile();
   const [data, setData] = useState<PlanningData | null>(null);
   const [planningEnEchec, setPlanningEnEchec] = useState(false);
   const [essai, setEssai] = useState(0);
@@ -93,7 +93,7 @@ export function useServicesAVenir(): { aVenir: ServiceDuJour[]; tous: ServiceDuJ
     return () => { vivant = false; clearTimeout(lent); };
   }, [essai]);
   // Un planning illisible n'est pas « aucun service », ni un profil illisible « sans nom de planning ».
-  const erreur = planningEnEchec || (profilEnEchec && !profile);
+  const erreur = planningEnEchec || ((profilEnEchec || traine) && !profile);
   useEffect(() => {
     if (!planningEnEchec) return; // le profil, lui, se relit tout seul au retour du réseau
     const relire = () => setEssai((n) => n + 1);
