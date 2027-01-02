@@ -124,6 +124,25 @@ function compare(page: Page) {
     const copies = Array.from(scene.querySelectorAll<HTMLElement>("[aria-hidden=true] [data-section]"));
     const ecran = Array.from(scene.querySelectorAll<HTMLElement>("[data-section]")).filter((el) => !el.closest("[aria-hidden=true]"));
     const coupes = (el: HTMLElement) => Array.from(el.querySelectorAll("[data-coupe]")).map((n) => n.getAttribute("data-coupe")).join("|");
+    // Téléphone couché, deux colonnes qui se suivent : une section peut y être en deux morceaux, et la page est posée à la
+    // largeur d'une des copies ou plus large. Les morceaux réunis ont toutes les lignes de la copie ; à largeur égale, les
+    // mêmes coupures ; une section entière n'est jamais plus haute que sa mesure.
+    const suite = ecran.filter((el) => el.closest("[data-colonnes-suite]"));
+    if (suite.length) {
+      const parUid = new Map<string, HTMLElement[]>();
+      for (const el of suite) parUid.set(el.getAttribute("data-section-uids")!, [...(parUid.get(el.getAttribute("data-section-uids")!) ?? []), el]);
+      return Array.from(parUid, ([uids, morceaux]) => {
+        const copie = copies.filter((c) => c.closest("[data-colonnes-suite]") && c.getAttribute("data-section-uids") === uids && c.offsetWidth <= morceaux[0].offsetWidth + 1)
+          .sort((x, y) => y.offsetWidth - x.offsetWidth)[0] as HTMLElement | undefined;
+        const egale = !!copie && Math.abs(copie.offsetWidth - morceaux[0].offsetWidth) <= 1;
+        const hCopie = copie?.offsetHeight ?? -1;
+        const h = morceaux[0].offsetHeight;
+        const c = morceaux.map(coupes).filter(Boolean).join("|");
+        const deCopie = copie ? coupes(copie) : "";
+        const nombre = (x: string) => (egale ? x : String(x.split("|").length));
+        return { uids, trouve: !!copie, hEcran: morceaux.length > 1 || (!egale && h <= hCopie) ? hCopie : h, hCopie, coupeEcran: nombre(c), coupeCopie: nombre(deCopie) };
+      });
+    }
     return ecran.map((el) => {
       const uids = el.getAttribute("data-section-uids");
       const copie = copies.find((c) => c.getAttribute("data-section-uids") === uids && c.offsetWidth === el.offsetWidth);
