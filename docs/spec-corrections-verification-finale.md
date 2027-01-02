@@ -59,13 +59,13 @@ jamais. Secondes jusqu'à l'écran utile ; « retour » : du retour du réseau �
 
 | Réseau muet | Avant | Après, iPhone | Après, iPad | Retour |
 |---|---|---|---|---|
-| GCC Louange, un chant | plus de 45 | 5,9 | 5,9 | |
-| GCC Louange, une setlist | plus de 45 | 6,0 | 5,9 | |
-| Une setlist déjà lue | plus de 45 | 5,4 | 5,4 | 17,5 |
-| Onglet Setlists | plus de 45 | 5,9 | 5,9 | |
-| Accueil (« Lecture impossible ») | plus de 45 | 5,9 | 5,9 | 16,4 |
+| GCC Louange, un chant | plus de 45 | 5,8 | 5,8 | |
+| GCC Louange, une setlist | plus de 45 | 5,9 | 5,9 | |
+| Une setlist déjà lue | plus de 45 | 5,4 | 5,4 | 17,4 |
+| Onglet Setlists | plus de 45 | 5,8 | 5,8 | |
+| Accueil (« Lecture impossible ») | plus de 45 | 5,8 | 5,8 | 16,4 |
 
-Réseau coupé (iPhone) : 0,4 à 0,6 s. Réseau lent, 4 s par réponse : copie en 4,4 à 4,9 s, puis la vraie page, personne
+Mesures du code définitif (`ef04dbd6`), 22 essais sur 22. Réseau coupé (iPhone) : 0,3 à 0,4 s. Réseau lent, 4 s par réponse : copie en 4,4 à 4,9 s, puis la vraie page, personne
 déconnecté. Autre compte : la copie du premier ne s'affiche pas. Première ouverture sans copie : « Ton profil ne peut pas
 être lu », puis la liste. Une page **jamais ouverte** sur cet appareil ne s'affiche pas sur un réseau muet : le navigateur
 attend le serveur, le code de l'app n'est pas encore là (comme avant).
@@ -73,7 +73,15 @@ attend le serveur, le code de l'app n'est pas encore là (comme avant).
 Tests : `tests/reseau-muet.spec.ts` (requêtes qui ne se terminent jamais), et un test par défaut 2 à 6 dans les specs de leur
 écran. Relecture du lot : le profil qui traîne était pris pour « pas d'accès » quand la setlist arrivait avant lui ;
 corrigé. Relecture de cette correction : retouche possible sans profil lu, « Réessayer » sans effet, listes vides ; corrigé,
-six tests ajoutés en tout. Passe finale : en cours, bilan à écrire ici.
+six tests ajoutés en tout.
+
+**Passe finale**, cinq dispositions, specs touchées et voisines : 2 600 réussis, 6 échecs sur trois tests.
+- `reseau-muet` (2 échecs) : vrai défaut. Le délai de 5 s du profil repartait à chaque page montée, soit 11 s environ quand seul
+  le profil ne répond pas. Il part maintenant de la requête (`profileDemandeLe`, `users.ts`). Les specs qui lisent le profil,
+  relancées ensuite sur les cinq dispositions : 797 réussis, aucun échec.
+- `pages-en-grand-accueil`, « Mode louange » (3 échecs) : test fragile sous charge, avant ce lot aussi. À charge égale,
+  12 échecs sur 48 avec l'ancien code, 13 sur 48 avec le nouveau ; 9 sur 9 quand il tourne seul. Non touché.
+- `reglages-contre-intuitifs`, n° 3 (1 échec) : non reproduit, ni seul, ni sous charge, ni à la relance.
 
 ## 4. Gestes à refaire au simulateur
 
