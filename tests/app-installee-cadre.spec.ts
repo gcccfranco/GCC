@@ -86,6 +86,44 @@ test("bande de l'heure sur iPad : après un passage en sombre elle se fige de no
   expect(await couleur(), "figée de nouveau").toBe("rgb(200, 0, 0)");
 });
 
+// Vérification finale du 2/01/2027, n° 2 (docs/spec-corrections-verification-finale.md) : relevé à l'iPad simulé, 2 fois
+// sur 2. En partant vers l'écran d'accueil, iPadOS passe la page en sombre pendant qu'elle se dit encore visible.
+test("bande de l'heure sur iPad : passée en sombre en partant, avant de se dire cachée, elle reste figée ; un vrai changement la libère", async ({ page }) => {
+  await installee(page);
+  await ecran(page, 1032, 1376);
+  await page.emulateMedia({ colorScheme: "light" });
+  await ouvrir(page);
+  await page.addStyleTag({ content: "[data-bande-heure] { display: block !important; position: fixed; inset: 0 0 auto; height: 8px; background-color: inherit; transition: background-color 1ms; }" });
+  const fond = (c: string) => page.evaluate((x) => { document.body.style.backgroundColor = x; }, c);
+  const couleur = () => page.locator("[data-bande-heure]").evaluate((el) => getComputedStyle(el).backgroundColor);
+  const figee = () => page.locator("[data-bande-heure]").evaluate((el) => (el as HTMLElement).style.backgroundColor);
+  const visible = (v: boolean) => page.evaluate((x) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (x ? "visible" : "hidden") });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, v);
+  await fond("rgb(10, 20, 30)");
+  await expect.poll(couleur).toBe("rgb(10, 20, 30)");
+  await page.getByRole("searchbox").click();
+  const avant = await page.locator("[data-bande-heure]").elementHandle();
+  for (const retour of ["avant", "après"]) {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForTimeout(500);
+    await visible(false);
+    await page.waitForTimeout(300);
+    // La page se dit visible avant ou après être repassée en clair.
+    if (retour === "avant") await page.emulateMedia({ colorScheme: "light" });
+    await visible(true);
+    if (retour === "après") { await page.waitForTimeout(300); await page.emulateMedia({ colorScheme: "light" }); }
+    await page.waitForTimeout(2_000);
+    expect(await figee(), `repassée en clair ${retour} le retour`).toBe("rgb(10, 20, 30)");
+  }
+  expect(await avant!.evaluate((el) => el.isConnected), "jamais remplacée").toBe(true);
+  // Un vrai changement de thème, l'app restant ouverte.
+  await fond("rgb(200, 0, 0)");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(couleur).toBe("rgb(200, 0, 0)");
+});
+
 // N° 5 (audit, n° 423) : le voile n'atteint pas la barre d'état ; elle prend la couleur de la bande, qui s'assombrit avec lui.
 for (const appareil of ["iPhone", "iPad"] as const) {
   test(`voile d'une fenêtre, ${appareil} : ${appareil === "iPhone" ? "la bande de l'heure s'assombrit avec la page, et revient" : "la bande figée ne bouge pas (une relecture ramènerait le flou)"}`, async ({ page }) => {
