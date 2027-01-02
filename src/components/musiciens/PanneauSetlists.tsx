@@ -5,6 +5,8 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExt
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { useProfile } from "@/lib/firebase/users";
+import { reseauMuet } from "@/lib/firebase/restauration";
+import { useReessai } from "@/hooks/useReessai";
 import { createSetlist, getMySetlists, getSetlist, getSetlists, getSetlistsFrom, modifierSetlist } from "@/lib/firebase/setlists";
 import { canEditSetlist, canSeeSetlist, creatableCategories } from "@/lib/access";
 import { datesServies, loadPlanningData } from "@/lib/planning/names";
@@ -68,6 +70,10 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, slugJ
   const { user, profile } = useProfile();
   const [listes, setListes] = useState<Record<Dossier, FSSetlist[]> | null>(null);
   const [echec, setEchec] = useState(false);
+  const [echecs, setEchecs] = useState(0);
+  const [essai, setEssai] = useState(0);
+  useReessai(echecs, () => setEssai((n) => n + 1));
+  const listesLues = useRef(false);
   const [copies, setCopies] = useState<FSSetlist[]>([]);
   const [dossier, setDossier] = useState<Dossier | null>(plein ? "aVenir" : null);
   const [ouverte, setOuverte] = useState<FSSetlist | null>(null);
@@ -91,6 +97,16 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, slugJ
     if (!user) return;
     let vivant = true;
     const aujourdhui = aujourdhuiLocal();
+    // Sans réseau, les copies gardées sur l'appareil restent jouables (n° 414) : les prochaines d'abord.
+    const montrerCopies = async (siVide: boolean) => {
+      const gardees = (await listerCopies(user.uid)).map((c) => c.setlist);
+      const passee = (s: FSSetlist) => (s.date < aujourdhui ? 1 : 0);
+      if (!vivant || (!siVide && (listesLues.current || !gardees.length))) return;
+      setCopies(gardees.sort((a, b) => passee(a) - passee(b) || (passee(a) ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date))));
+      setEchec(true);
+    };
+    // Réseau qui traîne ou muet : les copies en attendant la réponse, qui les remplace.
+    const lent = setTimeout(() => void montrerCopies(false), reseauMuet() ? 500 : 3_000);
     Promise.all([
       getSetlistsFrom(aujourdhui, 30, { strict: true }),
       getSetlists(true),
@@ -100,15 +116,17 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, slugJ
       const dates = planning && profile?.planningName ? datesServies(planning, profile.planningName) : undefined;
       const visible = (s: FSSetlist) => !s.isDraft && (!s.isPrivate || s.ownerId === user.uid) && canSeeSetlist(user, profile, s, dates);
       const passees = toutes.filter((s) => s.date && s.date < aujourdhui && !s.isPrivate && visible(s)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, PASSEES_MAX);
-      if (vivant) setListes({ aVenir: avenir.filter((s) => s.date >= aujourdhui && !s.isPrivate && visible(s)), passees, miennes });
+      if (!vivant) return;
+      listesLues.current = true;
+      setEchec(false);
+      setEchecs(0);
+      setListes({ aVenir: avenir.filter((s) => s.date >= aujourdhui && !s.isPrivate && visible(s)), passees, miennes });
     }).catch(async () => {
-      // Sans réseau, les copies gardées sur l'appareil restent jouables (n° 414) : les prochaines d'abord.
-      const gardees = (await listerCopies(user.uid)).map((c) => c.setlist);
-      const passee = (s: FSSetlist) => (s.date < aujourdhui ? 1 : 0);
-      if (vivant) { setCopies(gardees.sort((a, b) => passee(a) - passee(b) || (passee(a) ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)))); setEchec(true); }
-    });
-    return () => { vivant = false; };
-  }, [user, profile]);
+      await montrerCopies(true);
+      if (vivant) setEchecs((n) => n + 1);
+    }).finally(() => clearTimeout(lent));
+    return () => { vivant = false; clearTimeout(lent); };
+  }, [user, profile, essai]);
 
   // La setlist demandée (celle du lecteur, ou touchée dans un dossier) : relue pour avoir ses chants à jour.
   useEffect(() => {

@@ -148,7 +148,7 @@ export async function checkRest(res: Response): Promise<void> {
   }
 }
 
-function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+export function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
   return Promise.race([
     promise,
     new Promise<T>((_, reject) => setTimeout(() => reject(new Error(message)), ms)),
@@ -425,7 +425,7 @@ export async function getMySetlists(uid: string, strict = false): Promise<FSSetl
 class ErreurReseau extends Error {}
 
 /** Délai d'une lecture de setlist : au-delà, c'est une ErreurReseau (un réseau qui traîne ne bloque plus la page). */
-const DELAI_LECTURE_MS = 10_000;
+export const DELAI_LECTURE_MS = 10_000;
 
 export async function getSetlist(id: string): Promise<FSSetlist | null> {
   return (await getSetlistAvecVersion(id))?.setlist ?? null;

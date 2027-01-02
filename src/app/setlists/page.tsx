@@ -3,10 +3,12 @@
 import { NAVIGATION_2 } from "@/lib/navigation2";
 import { SegmentsLouange } from "@/components/navigation2/Segments";
 import { GuideLien } from "@/components/guide/GuideLien";
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import { ALL_CATEGORIES, FETE_CATEGORIES, getSetlists, getMySetlists, getSetlistsPartagees, deleteSetlist, deleteSetlists, getCorbeille, mettreALaCorbeilleGroupe, restaurerSetlist } from "@/lib/firebase/setlists";
 import type { FSSetlist } from "@/types/setList";
 import { useProfile } from "@/lib/firebase/users";
+import { reseauMuet } from "@/lib/firebase/restauration";
+import { useReessai } from "@/hooks/useReessai";
 import { visibleCategories, canCreateSetlist, canDeleteSetlist, canSeeSetlist, isAdminUser } from "@/lib/access";
 import {
   loadPlanningData,
@@ -86,6 +88,12 @@ export default function SetlistsPage() {
   // Les setlists partagées avec moi, lues à part : leur échec se dit sans cacher le reste.
   const [echecEquipe, setEchecEquipe] = useState(false);
   const [essai, setEssai] = useState(0);
+  // Une lecture sans réponse se refait seule, sans repasser par le squelette.
+  const [echecs, setEchecs] = useState(0);
+  const enSilence = useRef(false);
+  useReessai(echecs, () => { enSilence.current = true; setEssai((n) => n + 1); });
+  // La liste traîne : « À venir » montre les setlists gardées en l'attendant.
+  const [lent, setLent] = useState(false);
   const [planning, setPlanning] = useState<PlanningData | null>(null);
   // Onglet, recherche, catégorie : dans l'URL (retour navigateur fidèle).
   // « Mes services » : mémorisé sur l'appareil (coché par défaut).
@@ -136,16 +144,19 @@ export default function SetlistsPage() {
     if (authLoading) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement : l'état suit la requête lancée ici
     if (!user) { setSetlists([]); setLoading(false); return; }
-    setLoading(true);
-    setEchecListe(false);
+    if (!enSilence.current) { setLoading(true); setEchecListe(false); }
+    const attente = setTimeout(() => setLent(true), reseauMuet() ? 500 : 3_000);
     Promise.all([getSetlists(true), getSetlistsPartagees(user.uid).catch(() => null)])
       .then(([toutes, miennes]) => {
         setSetlists(toutes);
+        setEchecListe(false);
+        setLent(false);
+        setEchecs(0);
         setEchecEquipe(!miennes);
         if (miennes) setPartagees(miennes);
       })
-      .catch(() => setEchecListe(true))
-      .finally(() => setLoading(false));
+      .catch(() => { setEchecListe(true); setEchecs((n) => n + 1); })
+      .finally(() => { clearTimeout(attente); setLoading(false); });
   }, [user, authLoading, essai]);
 
   // Liste commune + setlists de l'équipe, sans doublon (la requête n'est pas crue sur parole).
@@ -177,9 +188,8 @@ export default function SetlistsPage() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement : l'état suit la requête lancée ici
     if (!user) { setMySetlists([]); setLoadingMine(false); return; }
-    setLoadingMine(true);
-    setEchecMine(false);
-    getMySetlists(user.uid, true).then(setMySetlists).catch(() => setEchecMine(true)).finally(() => setLoadingMine(false));
+    if (!enSilence.current) { setLoadingMine(true); setEchecMine(false); }
+    getMySetlists(user.uid, true).then((l) => { setMySetlists(l); setEchecMine(false); }).catch(() => setEchecMine(true)).finally(() => setLoadingMine(false));
   }, [user, essai]);
 
   // ── Corbeille (SC2, docs/spec-createur-corbeille-absences.md) ──
@@ -508,7 +518,7 @@ export default function SetlistsPage() {
   }
 
 
-  const relireTout = () => setEssai((n) => n + 1);
+  const relireTout = () => { enSilence.current = false; setEssai((n) => n + 1); };
   const messageIllisible = (
     <EtatVide
       surGris={!grand}
@@ -719,7 +729,7 @@ export default function SetlistsPage() {
 
         {/* ── Contenu ── */}
         {(tab === "mine" ? loadingMine : loading || !programmesLus || planningAttendu) ? (
-          <Squelette enTete={false} className="px-0" />
+          lent && tab === "upcoming" ? <SetlistsGardees uid={user.uid} onReessayer={relireTout} sinon={<Squelette enTete={false} className="px-0" />} /> : <Squelette enTete={false} className="px-0" />
         ) : (tab === "mine" ? echecMine : echecListe) ? (
           listeIllisible
         ) : displayed.length === 0 && planningPartiel ? (

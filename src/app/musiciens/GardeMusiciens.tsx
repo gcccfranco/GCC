@@ -5,6 +5,7 @@ import { useSelectedLayoutSegments } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { EchecLecture } from "@/components/layout/EchecLecture";
 import { useProfile } from "@/lib/firebase/users";
+import { reseauMuet } from "@/lib/firebase/restauration";
 import { useAccesHarmonie } from "@/lib/harmonie/useHarmonie";
 import { useEffect, useState } from "react";
 import { synchroniser } from "@/lib/performance/reglagesCompte";
@@ -40,7 +41,7 @@ export function GardeMusiciens({ children }: { children: React.ReactNode }) {
       else if (!horsLigne) localStorage.removeItem(RECONNU); // lu en ligne : il n'est plus musicien
     } catch { /* stockage refusé */ }
   }, [user, loading, chargement, acces.musicien, horsLigne]);
-  // D19 : les réglages du compte sont posés dans le cache de l'appareil avant que le lecteur les lise (4 s au plus).
+  // D19 : les réglages du compte sont posés dans le cache de l'appareil avant que le lecteur les lise (4 s au plus ; réseau muet : ceux de l'appareil, sans attendre).
   // Compte reconnu : ils se lisent en même temps que le profil, pas après.
   // Prêts pour quel compte : une connexion par-dessus une autre (autre uid) attend de nouveau la lecture du compte.
   const [pretsPour, setPretsPour] = useState<string | null>(null);
@@ -48,7 +49,7 @@ export function GardeMusiciens({ children }: { children: React.ReactNode }) {
   const reglagesPrets = pretsPour === uid;
   useEffect(() => {
     if (!uid) return;
-    const delai = setTimeout(() => setPretsPour(uid), 4000);
+    const delai = setTimeout(() => setPretsPour(uid), reseauMuet() ? 500 : 4000);
     const arreter = synchroniser(uid, () => setPretsPour(uid));
     return () => { clearTimeout(delai); arreter(); };
   }, [uid]);

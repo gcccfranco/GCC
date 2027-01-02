@@ -7,12 +7,17 @@ import {
   FS_BASE,
   authHeader,
   lireRequete,
+  withTimeout,
+  DELAI_LECTURE_MS,
   checkRest,
   toFsFields,
   fromFsValue,
   type RawDoc,
 } from "./setlists";
 import { useAuth } from "./auth";
+import { reseauMuet } from "./restauration";
+import { delaiMax } from "@/lib/delaiMax";
+import { useReessai } from "@/hooks/useReessai";
 import { CLES_RESPONSABILITES } from "@/lib/acces/responsabilites";
 import { lireChampsGroupe } from "@/lib/groupes/organigramme";
 import type { ServiceRole, UserProfile } from "@/types/user";
@@ -60,8 +65,8 @@ function fromFsProfile(raw: RawDoc): UserProfile {
 }
 
 export async function getProfile(uid: string): Promise<UserProfile | null> {
-  const headers = await authHeader();
-  const res = await fetch(`${FS_BASE}/users/${uid}`, { headers });
+  const headers = await withTimeout(authHeader(), DELAI_LECTURE_MS, "Délai dépassé (jeton)");
+  const res = await fetch(`${FS_BASE}/users/${uid}`, { headers, signal: delaiMax(DELAI_LECTURE_MS) });
   if (res.status === 404) return null; // profil absent
   if (!res.ok) throw new Error(`profil illisible (${res.status})`); // quota, 5xx : lecture en échec, pas une absence
   const raw = (await res.json()) as RawDoc;
@@ -218,6 +223,10 @@ function lireProfil(uid: string): Promise<UserProfile | null> {
   return lecture;
 }
 
+/** Sans réponse passé ce délai, le profil se dit non lu (`echec`), la lecture continue et sa réponse le pose. Court quand
+ *  le réseau vient de se taire au lancement. */
+const delaiProfil = () => (reseauMuet() ? 500 : 5_000);
+
 /** Évènement de la fenêtre : « relis le profil » (le bouton Réessayer du bandeau de copie hors ligne). */
 export const RELIRE_PROFIL = "gcc:relire-profil";
 
@@ -233,6 +242,7 @@ export function useProfile() {
   const [tentative, setTentative] = useState(0);
   // Lecture en échec (réseau, quota, 5xx) : ≠ profil absent (404), qui reste `profile = null` sans `echec`.
   const [echec, setEchec] = useState(false);
+  const [echecs, setEchecs] = useState(0);
   // Compte dont la dernière lecture a échoué : sa relecture (retour dans l'app, réseau, Réessayer) se fait sans
   // repasser par `loading`, sinon un squelette remplace la page et vide un formulaire à moitié rempli.
   const echecPour = useRef<string | null>(null);
@@ -250,6 +260,7 @@ export function useProfile() {
       document.removeEventListener("visibilitychange", siVisible);
     };
   }, [manque]);
+  useReessai(manque ? echecs : 0, () => setTentative((n) => n + 1));
 
   useEffect(() => {
     if (authLoading) return;
@@ -269,11 +280,15 @@ export function useProfile() {
       return;
     }
     if (!relecture) setProfileLoading(true);
+    let vivant = true;
+    // Hors ligne (A3) : pas de profil, rien en cache ; la prochaine lecture réessaie.
+    const nonLu = () => { setProfile(null); setEchec(true); echecPour.current = user.uid; setProfileLoading(false); };
+    const lent = setTimeout(nonLu, delaiProfil());
     lireProfil(user.uid)
-      .then((p) => { setProfile(p); setEchec(false); echecPour.current = null; })
-      // Hors ligne (A3) : pas de profil, rien en cache ; la prochaine lecture réessaie.
-      .catch(() => { setProfile(null); setEchec(true); echecPour.current = user.uid; })
-      .finally(() => setProfileLoading(false));
+      .then((p) => { if (vivant) { setProfile(p); setEchec(false); setEchecs(0); echecPour.current = null; setProfileLoading(false); } })
+      .catch(() => { if (vivant) { nonLu(); setEchecs((n) => n + 1); } })
+      .finally(() => clearTimeout(lent));
+    return () => { vivant = false; clearTimeout(lent); };
   }, [user, authLoading, tentative]);
 
   return { user, profile, loading: authLoading || profileLoading, echec, relire };

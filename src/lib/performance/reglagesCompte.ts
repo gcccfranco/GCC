@@ -3,7 +3,8 @@
  *  Le `localStorage` reste le cache de chaque réglage (ouverture hors ligne, premier affichage) : chaque module de
  *  réglage continue d'y lire et d'y écrire, et ce module recopie les clés suivies dans les deux sens.
  *  C'est le seul point à changer quand la migration de la base (branche `database_migration`) sera fusionnée. */
-import { authHeader, FS_BASE } from "@/lib/firebase/setlists";
+import { delaiMax } from "@/lib/delaiMax";
+import { authHeader, DELAI_LECTURE_MS, FS_BASE, withTimeout } from "@/lib/firebase/setlists";
 import { porteurMarque } from "@/lib/performance/roleCompte";
 
 /** Clés suivies, sans le suffixe de compte (`-<uid>`), relevées dans le code le 11/12/2026 (§ 7, T5). */
@@ -56,9 +57,9 @@ export function appliquer(uid: string, r: Reglages) {
 
 const chemin = (uid: string) => `${FS_BASE}/users/${encodeURIComponent(uid)}/reglages/louange`;
 
-/** Réglages du compte ; `null` : aucun document ; lève si la lecture échoue (réseau, règle). */
+/** Réglages du compte ; `null` : aucun document ; lève si la lecture échoue (réseau, règle, pas de réponse). */
 export async function lireCompte(uid: string): Promise<Reglages | null> {
-  const res = await fetch(chemin(uid), { headers: await authHeader() });
+  const res = await fetch(chemin(uid), { headers: await withTimeout(authHeader(), DELAI_LECTURE_MS, "Délai dépassé (jeton)"), signal: delaiMax(DELAI_LECTURE_MS) });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`reglages : HTTP ${res.status}`);
   const doc = await res.json() as { fields?: { valeurs?: { stringValue?: string } } };

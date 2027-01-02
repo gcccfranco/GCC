@@ -17,6 +17,8 @@ import { adresseDeLaLigne } from "@/components/taches/SectionTaches";
 import { dateCourte } from "@/components/taches/TacheLigne";
 import { BACK_OFFICE } from "@/lib/backOffice";
 import { useProfile } from "@/lib/firebase/users";
+import { reseauMuet } from "@/lib/firebase/restauration";
+import { useReessai } from "@/hooks/useReessai";
 import { cleNomEquipe } from "@/lib/equipes/table";
 import { joursAvant, reunirServices, type ServiceDuJour } from "@/lib/planning/accueil";
 import { adresseDuService } from "@/lib/planning/mesServices";
@@ -75,15 +77,20 @@ export function useServicesAVenir(): { aVenir: ServiceDuJour[]; tous: ServiceDuJ
   const [data, setData] = useState<PlanningData | null>(null);
   const [planningEnEchec, setPlanningEnEchec] = useState(false);
   const [essai, setEssai] = useState(0);
+  const [echecs, setEchecs] = useState(0);
+  useReessai(echecs, () => setEssai((n) => n + 1));
   // Les petits déj (back-office) : lus avec le reste ; illisibles, ils ne cachent pas les cultes.
   const [petitDej, setPetitDej] = useState<LignePetitDej[] | null>(BACK_OFFICE ? null : []);
   const [petitDejIllisible, setPetitDejIllisible] = useState(false);
   const aujourdhui = todayIso();
   useEffect(() => {
     let vivant = true;
-    loadPlanningData().then((d) => { if (vivant) { setData(d); setPlanningEnEchec(!!d.incomplet); } }, () => { if (vivant) setPlanningEnEchec(true); });
+    const poserEchec = (rate: boolean) => { setPlanningEnEchec(rate); setEchecs((n) => (rate ? n + 1 : 0)); };
+    // Réseau muet : « pas lu » sans attendre la fin des lectures, dont la réponse remplace ce mot.
+    const lent = setTimeout(() => setPlanningEnEchec(true), reseauMuet() ? 500 : 10_000);
+    loadPlanningData().then((d) => { if (vivant) { setData(d); poserEchec(!!d.incomplet); } }, () => { if (vivant) poserEchec(true); }).finally(() => clearTimeout(lent));
     if (BACK_OFFICE) lirePetitDej().then((l) => { if (vivant) { setPetitDej(l); setPetitDejIllisible(false); } }, () => { if (vivant) { setPetitDej((p) => p ?? []); setPetitDejIllisible(true); } });
-    return () => { vivant = false; };
+    return () => { vivant = false; clearTimeout(lent); };
   }, [essai]);
   // Un planning illisible n'est pas « aucun service », ni un profil illisible « sans nom de planning ».
   const erreur = planningEnEchec || (profilEnEchec && !profile);

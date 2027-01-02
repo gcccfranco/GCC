@@ -24,6 +24,8 @@ import {
 import { getSetlistAvecVersion, getSetlistOuCopie, SetlistModifiee, lireCopieDuCompte, deleteSetlist, mettreALaCorbeille, duplicateSetlist, updateSetlist, authHeader, getSetlistsFrom } from "@/lib/firebase/setlists";
 import type { FSSetlist } from "@/types/setList";
 import { RELIRE_PROFIL, useProfile } from "@/lib/firebase/users";
+import { reseauMuet } from "@/lib/firebase/restauration";
+import { useReessai } from "@/hooks/useReessai";
 import { ecrireCopie, listerCopies } from "@/lib/setlist/copieHorsLigne";
 import { aujourdhuiLocal, clesDesEntrees, setlistsAVenir } from "@/lib/setlist/liste";
 import { BACK_OFFICE } from "@/lib/backOffice";
@@ -573,6 +575,9 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   // a restauré la session, sans attendre le profil, et la copie s'affiche au bout de 3 s si la lecture n'a pas
   // abouti (réseau qui traîne) ; la réponse la remplace ensuite, bandeau retiré.
   const lectureLancee = useRef<string | null>(null);
+  // Lectures sans réponse d'affilée : la page se relit seule (un réseau muet revient sans évènement `online`).
+  const [echecsLecture, setEchecsLecture] = useState(0);
+  useReessai(echecsLecture, () => setRetryKey((k) => k + 1));
   useEffect(() => {
     if (!id) return;
     const cle = `${id}:${retryKey}`;
@@ -603,7 +608,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
         setSongsMap(map);
       };
       if (copie) {
-        void new Promise((r) => setTimeout(r, COPIE_APRES_MS))
+        void new Promise((r) => setTimeout(r, reseauMuet() ? 0 : COPIE_APRES_MS))
           .then(() => {
             if (terminee || !courante()) return;
             appliquer(copie.setlist, indexLu, copie.lueLe, copie.versions);
@@ -623,10 +628,13 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
         // Hors ligne, « Ma version » vient de la copie (celles de la copie ou, à défaut, celles lues en ligne).
         appliquer(res.setlist, index, res.copieLueLe, res.copieVersions ?? v ?? {});
         setVersionsLues(!res.copieVersions && v !== null);
+        setEchecsLecture((n) => (res.copieLueLe === null ? 0 : n + 1));
       }).catch(() => {
         terminee = true;
         // Une copie déjà à l'écran y reste : la relecture se refera.
-        if (courante() && !copieAffichee.current) setLoadError(true);
+        if (!courante()) return;
+        setEchecsLecture((n) => n + 1);
+        if (!copieAffichee.current) setLoadError(true);
       }).finally(() => {
         if (courante()) setLoadingSetlist(false);
       });
