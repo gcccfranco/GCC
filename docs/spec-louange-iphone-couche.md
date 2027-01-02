@@ -1,7 +1,8 @@
 # Mode louange, iPhone couché : deux colonnes qui se suivent
 
 Timothée, 01/01/2027 : « Prendre la piste 2 », de la planche `planches/planche-louange-iphone-couche.html`
-([artefact](https://claude.ai/artifact/7ew38QtAViquCnLRxYNCNh)). **Spec écrite, pas de go : rien n'est codé.**
+([artefact](https://claude.ai/artifact/7ew38QtAViquCnLRxYNCNh)). **Go de
+Timothée pour tout le lot le 01/01/2027 (« code tout »), D2 à D4 comprises. Ce go ne vaut pas mise en ligne.**
 
 ## 1. Le défaut
 
@@ -34,24 +35,27 @@ Attendu sur « Abba Père », 874 × 402 : 4 pages au lieu de 5 : intro et coupl
 | | Décision | De qui |
 |---|---|---|
 | D1 | Piste 2 | Timothée, 01/01 |
-| D2 | 80 % au plus bas pour réunir des sections | proposée, à confirmer avec le go |
-| D3 | Petite rangée de repères page 1 | proposée, à confirmer avec le go |
-| D4 | Traits du Crayon posés sur une page qui passe en deux colonnes : plus affichés sur l'iPhone couché, jamais effacés, annoncés par le bandeau « ancienne composition ». Les traits accrochés aux paroles suivent | proposée, à confirmer avec le go |
+| D2 | 80 % au plus bas pour réunir des sections | Timothée, 01/01 |
+| D3 | Petite rangée de repères page 1 | Timothée, 01/01 |
+| D4 | Traits du Crayon posés sur une page qui passe en deux colonnes : plus affichés sur l'iPhone couché, jamais effacés, annoncés par le bandeau « ancienne composition ». Les traits accrochés aux paroles suivent | Timothée, 01/01 |
 | D5 | Le réglage « 2 colonnes » apparaît aussi sur l'iPhone couché ; coupé, tout redevient comme aujourd'hui, anciens traits compris. Il suit déjà le compte : coupé sur l'iPad, il l'est aussi sur l'iPhone | déléguée, 01/01 : se défait en une ligne |
+| D6 | Le grand en-tête reste page 1 quand il dit ce que la petite rangée ne dit pas : capo, ma tonalité, chants enchaînés, notes des Sections uniques | déléguée, 01/01 : ne rien cacher au musicien |
+| D7 | Repères et Scène, qui n'écrivent pas le nom : « (suite) » en petit au-dessus des vers de droite | déléguée, 02/01 : sinon la pastille « R » se lit comme un second refrain |
+| D8 | Demi-page depuis une page en deux colonnes : seulement vers une autre page en deux colonnes (coupe dans la gouttière) ; sinon la page tourne d'un coup | déléguée, 02/01 : la demi-page cachait le haut de la colonne de droite, pas encore lu |
 
 ## 4. Comment
 
-- **Calcul** (`columns.ts`, pur) : `paginateSuite`, à côté de `paginateColumns`. `PerfPage` reçoit `coupure?: { bloc, ligne }` ; le
-  bloc coupé est le dernier de la colonne de gauche et le premier de celle de droite. Tout ce qui lit `cols.flat()` (clé de page,
+- **Calcul** (`columns.ts`, pur) : `paginateSuite`, à côté de `paginateColumns`. `PerfPage` reçoit `suite?: { mesure, coupure?:
+  { bloc, fin, debut }, sansEntete? }` ; le bloc coupé est le dernier de la colonne de gauche et le premier de celle de droite. Tout ce qui lit `cols.flat()` (clé de page,
   page courante, rappel, `pageAncree`) le compte une fois.
 - **Hauteur de chaque ligne** : lue dans la copie de mesure en colonne (`data-trait-ligne`), plus le nom et les marges.
 - **Largeur, le point délicat** : le site coupe les vers à la largeur de la colonne, **puis** réduit la page ; la planche supposait
   l'inverse. À 100 %, une colonne laisse 363 px au texte, et le vers le plus long en demande 394 : il passerait à la ligne, et le
-  couplet grandirait. On mesure donc la copie à trois largeurs (÷ 1, ÷ 0,9, ÷ 0,8) et on garde la plus grande taille qui tient ;
-  la page se pose à la largeur où elle a été mesurée. Les tailles réelles peuvent différer un peu de la planche (80 % au lieu de
+  couplet grandirait. On mesure donc la copie à trois largeurs (÷ 1, ÷ 0,9, ÷ 0,8 ; plus ÷ 0,7 sous 760 px) et on garde la plus grande
+  taille qui tient ; la page se pose à cette largeur au moins, et toujours assez large pour remplir l'écran une fois réduite. Les tailles réelles peuvent différer un peu de la planche (80 % au lieu de
   82 %). Ces copies n'existent que sur un téléphone couché.
 - **Rendu** : `SectionView` reçoit la plage de lignes à montrer, sans renuméroter : retouches, traits et accords gardent leur ligne.
-- **Crayon** : suffixe « x3 » dans la clé des seules pages en deux colonnes ; l'ancienne clé alimente le bandeau.
+- **Crayon** : suffixe « x3 » dans la clé des pages en deux colonnes, et des pages en une colonne réunies autrement qu'avant ; l'ancienne clé alimente le bandeau.
 - **`firestore.rules`** : aucun changement.
 
 ## 5. Tranches
@@ -76,4 +80,10 @@ réelle à 80 % ; Crayon près de la coupure ; rotation pendant qu'on joue.
 
 ## Avancement
 
-- **01/01/2027** : planche, choix de la piste 2, spec. Attend le go.
+- **01/01/2027** : planche, choix de la piste 2, spec, go (« code tout »).
+- **01/01/2027, LC-1** (`995e7647e`) : calcul, mesure, rendu, réglage, clé « x3 », bandeau.
+- **02/01/2027, LC-2** (`b2934a990`, `bbcd4ba7b`) : dispositions, demi-page, traits, rotation. Deux relectures : treize constats
+  confirmés ou plausibles, tous corrigés ; un réfuté.
+- **Répertoire entier** (386 chants, 874 × 402, `PW_REPERTOIRE=1`, environ 13 min) : mêmes lignes dans le même ordre, rien ne
+  dépasse ; **1 756 pages → 1 185** ; pages sous 70 % : 226 → 39 ; la plus petite : 28 % → 52 %.
+- « Abba Père » à 667 × 375 : l'intro reste seule page 1 (réunie au couplet 1, la page passerait sous 80 %, D2).
