@@ -207,6 +207,19 @@ test("(e) écriture qui échoue : « En attente » ; réseau rendu : « Enregist
   await expect.poll(() => traitsEcrits(db).length, { timeout: 10_000 }).toBe(1);
 });
 
+test("(e bis) réseau revenu sans évènement : au retour dans l'app, « En attente » repart", async ({ page }) => {
+  const db = await ouvrirLouange(page);
+  await basculerAnnoter(page);
+  const etat = page.locator("[data-etat-traits]");
+  await page.route(PARTITIONS, COUPURE);
+  await tracer(page);
+  await expect(etat).toHaveAttribute("data-etat-traits", "en-attente", { timeout: 15_000 });
+  await page.unroute(PARTITIONS, COUPURE);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(etat).toHaveAttribute("data-etat-traits", "enregistre", { timeout: 15_000 });
+  await expect.poll(() => traitsEcrits(db).length, { timeout: 10_000 }).toBe(1);
+});
+
 test("(f) en Crayon, les repères de section passent au-dessus de l'encre et ne répondent plus au toucher", async ({ page }) => {
   // Les pastilles n'existent qu'en disposition « Repères » ; les indices de rappel (une fois par appareil) sont déjà vus.
   await page.addInitScript(() => {

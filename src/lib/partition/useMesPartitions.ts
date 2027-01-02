@@ -52,11 +52,14 @@ export function useMesPartitions(uid: string | undefined, slugs: string[]) {
   const fileChoix = useRef<Promise<unknown>>(Promise.resolve());
 
   // Retour du réseau : auth.ts rejoue la file ; ici « En attente » se relit à la fin d'un rejeu (la file passe en série, celui-ci suit).
+  // Retour dans l'app aussi, s'il reste un trait à envoyer : l'appareil ne signale pas toujours le retour du réseau.
   useEffect(() => {
     if (!uid) return;
     const relire = () => { void rejouerFile(uid).then(() => setEnAttente(etatEnregistrement(uid).enAttente > 0)); };
+    const revient = () => { if (document.visibilityState === "visible" && etatEnregistrement(uid).enAttente) relire(); };
     window.addEventListener("online", relire);
-    return () => window.removeEventListener("online", relire);
+    document.addEventListener("visibilitychange", revient);
+    return () => { window.removeEventListener("online", relire); document.removeEventListener("visibilitychange", revient); };
   }, [uid]);
 
   useEffect(() => {
