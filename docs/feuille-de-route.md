@@ -429,6 +429,8 @@ mode louange forScore (`spec-mode-louange-forscore.md`, mode unique depuis le 27
   `spec-corrections-audit-lot-5.md`, codé le 30/12, pas en ligne.
 - Corrections de l'audit du 30/12/2026, lot 6 (app Musiciens et mode louange) : `spec-corrections-audit-lot-6.md`, codé le
   30/12, pas en ligne ; reste à revoir sur l'iPhone et l'iPad.
+- Corrections de la vérification finale (réseau muet, bande de l'heure sur iPad, quatre petits défauts) :
+  `spec-corrections-verification-finale.md`, codé le 2/01/2027, à revérifier au simulateur (§ 4), pas en ligne.
 
 **Écarté** (raisons : archive § 5) : liste admin des noms sans compte (existe déjà), capo conseillé (17/09/2026), QR code
 du site et autocomplétion d'adresse (18/09/2026), AA, AF.
