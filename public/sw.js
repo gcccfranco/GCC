@@ -37,8 +37,11 @@
 //  5. Simulateur du 31/12/2026 (docs/spec-corrections-simulateur-31-12.md) : au tout premier lancement, la page se charge
 //     avant que le service worker la contrôle, et n'était donc pas gardée. L'Accueil l'est à l'installation, et la page
 //     ouverte à la prise en charge, sur son message `page-ouverte` (un changement de version du cache l'effaçait aussi).
+//  6. Simulateur du 02/01/2027 (docs/spec-corrections-verification-finale.md, § 5) : les fiches des deux apps (manifestes)
+//     se servent depuis l'appareil. Sur un réseau muet, Safari tenait la page pour « en chargement » tant que la sienne
+//     n'avait pas répondu.
 
-const CACHE = "gcc-louange-v9";
+const CACHE = "gcc-louange-v10";
 
 /** Nombre maximal d'entrées gardées pour /_next/static et pour /jianpu/ (les plus anciennes partent d'abord). */
 const PLAFOND_STATIC = 300;
@@ -65,7 +68,9 @@ const LOCAL = estHoteLocal(self.location.hostname);
 
 // Ressources du shell préchargées à l'installation (best-effort, une par une).
 const HORS_LIGNE = "/hors-ligne.html";
-const PRECACHE = ["/accueil/", "/songs/", "/songs-index.json", "/logo.png", HORS_LIGNE];
+/** Les fiches des deux apps : celle du site, celle de GCC Louange. */
+const FICHES = ["/manifest.webmanifest", "/musiciens/manifest.webmanifest"];
+const PRECACHE = ["/accueil/", "/songs/", "/songs-index.json", "/logo.png", HORS_LIGNE, ...FICHES];
 
 self.addEventListener("install", (event) => {
   if (!LOCAL) {
@@ -163,6 +168,10 @@ function copieDeLaPage(url) {
 /** Pages dont la requête RSC vient d'échouer : la navigation complète qui suit prend la copie tout de suite. */
 const enPanne = new Map();
 const PANNE_MS = 10000;
+/** Dernière page restée sans réponse au bout de COURSE_MS : tant que rien ne revient, un lien touché dans l'app prend la
+ *  copie sans attendre de nouveau. GCC Louange relancée va de son accueil à la setlist : 3 s de plus sinon. */
+let silence = 0;
+const muet = () => Date.now() - silence < PANNE_MS;
 
 /** Lien touché dans l'app (requête RSC). Sans copie de la page, ou sur la page où l'on est déjà : le réseau, sans
  *  délai. Avec une copie : 3 s, puis une réponse en erreur, et Next refait une navigation complète. */
@@ -178,10 +187,15 @@ async function lienDansLApp(event, url) {
     enPanne.set(url.pathname, Date.now());
     return Response.error();
   };
+  const attente = muet() ? 0 : COURSE_MS;
   return new Promise((resolve) => {
-    const minuteur = setTimeout(() => resolve(echec()), COURSE_MS);
+    const minuteur = setTimeout(() => {
+      if (attente) silence = Date.now(); // sans attente, rien de neuf : les 10 s ne se prolongent pas
+      resolve(echec());
+    }, attente);
     reseau.then(
       (res) => {
+        silence = 0;
         clearTimeout(minuteur);
         resolve(res.status >= 500 ? echec() : res);
       },
@@ -209,9 +223,13 @@ function networkFirst(event) {
     if (!copie) return reseau.catch(pageHorsLigne);
     // Une copie : le réseau a COURSE_MS pour répondre (rien s'il vient de se taire), une réponse 5xx ne vaut pas mieux qu'elle.
     return new Promise((resolve) => {
-      const minuteur = setTimeout(() => resolve(copie), attente);
+      const minuteur = setTimeout(() => {
+        if (attente) silence = Date.now();
+        resolve(copie);
+      }, attente);
       reseau.then(
         (res) => {
+          silence = 0;
           clearTimeout(minuteur);
           resolve(res && res.status >= 500 ? copie : res);
         },
@@ -278,6 +296,14 @@ function staleWhileRevalidate(event, prefixe, max) {
       return cached || network;
     })
   );
+}
+
+/** La fiche d'une app : la copie de l'appareil, relue en arrière-plan. Sans copie, le réseau a COURSE_MS. */
+function ficheDeLApp(event) {
+  return Promise.race([
+    staleWhileRevalidate(event).then((res) => res || Response.error()),
+    new Promise((resolve) => setTimeout(() => resolve(Response.error()), COURSE_MS)),
+  ]);
 }
 
 // ─── Préchargement demandé par la page d'une setlist (D2) ───────────────────
@@ -448,6 +474,11 @@ self.addEventListener("fetch", (event) => {
   ) {
     const jianpu = url.pathname.startsWith("/jianpu/");
     event.respondWith(staleWhileRevalidate(event, jianpu ? "/jianpu/" : undefined, PLAFOND_JIANPU));
+    return;
+  }
+
+  if (FICHES.includes(url.pathname)) {
+    event.respondWith(ficheDeLApp(event));
     return;
   }
 

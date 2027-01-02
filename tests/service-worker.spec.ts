@@ -106,11 +106,12 @@ test("sw.js : il se parse, et le test d'hôte local reconnaît les adresses priv
   }
 });
 
-test("sw.js : le cache est v9 ; la page hors ligne et le logo sont précachés", async ({ request }) => {
+test("sw.js : le cache est v10 ; la page hors ligne, le logo et les fiches des deux apps sont précachés", async ({ request }) => {
   const texte = await (await request.get("/sw.js")).text();
-  expect(texte).toContain('const CACHE = "gcc-louange-v9"');
-  expect(texte).toMatch(/PRECACHE = \[[^\]]*"\/hors-ligne\.html"|HORS_LIGNE\]/);
+  expect(texte).toContain('const CACHE = "gcc-louange-v10"');
+  expect(texte).toMatch(/PRECACHE = \[[^\]]*"\/hors-ligne\.html"|HORS_LIGNE[,\]]/);
   expect(texte).toMatch(/PRECACHE = \[[^\]]*"\/logo\.png"/);
+  expect(texte).toMatch(/PRECACHE = \[[^\]]*\.\.\.FICHES\]/);
 });
 
 // ─── A3 bis : sw.js exécuté comme en ligne, avec un cache et un réseau simulés ───
@@ -321,6 +322,34 @@ test("sw.js : les paroles, lues une fois, se cherchent hors ligne ; elles ne se 
   await sw.requete("/paroles-index.json");
   coupe = true;
   expect((await sw.requete("/paroles-index.json"))?.id).toBe("/paroles-index.json");
+});
+
+// Simulateur du 02/01/2027 : sur un réseau muet, Safari attendait la fiche de l'app, que le service worker demandait au réseau.
+test("sw.js, réseau muet : les fiches des deux apps viennent de l'appareil ; sans copie, 3 s au plus", async () => {
+  const fiches = ["/manifest.webmanifest", "/musiciens/manifest.webmanifest"];
+  let muet = false;
+  const sw = monterSw((c) => (muet ? new Promise<null>(() => {}) : rep(c, "application/manifest+json")));
+  await sw.installer();
+  muet = true;
+  for (const f of fiches) expect((await sw.reponse(f, "cors"))?.id, f).toBe(f);
+  const vide = monterSw(() => new Promise<null>(() => {}));
+  expect((await vide.reponse(fiches[1], "cors"))?.id).toBe("erreur");
+});
+
+// Même essai : GCC Louange relancée ouvre son accueil, puis va à la dernière setlist ; les 3 s ne se comptent qu'une fois.
+test("sw.js, réseau muet : l'accueil a attendu, le lien qui suit n'attend pas ; le réseau revenu, tout redevient normal", async () => {
+  let muet = true;
+  const sw = monterSw((c) => (muet ? new Promise<null>(() => {}) : rep(`${c}@frais`)));
+  for (const c of ["/musiciens/", "/musiciens/setlists/s1/", "/setlists/"]) await sw.cache.put(ORIGINE + c, rep(c, "text/html"));
+  const duree = async (f: () => Promise<unknown>) => { const t = Date.now(); await f(); return Date.now() - t; };
+  expect(await duree(() => sw.reponse("/musiciens/", "navigate"))).toBeGreaterThanOrEqual(50);
+  expect(await duree(async () => expect((await sw.reponse("/musiciens/setlists/s1/?_rsc=a", "cors", { RSC: "1" }))?.status).toBe(599))).toBeLessThan(40);
+  expect((await sw.reponse("/musiciens/setlists/s1/", "navigate"))?.id).toBe("/musiciens/setlists/s1/");
+  muet = false;
+  expect((await sw.reponse("/musiciens/", "navigate"))?.id).toBe("/musiciens/@frais");
+  // Une réponse est revenue : un lien touché a de nouveau ses 3 s.
+  muet = true;
+  expect(await duree(() => sw.reponse("/setlists/?_rsc=b", "cors", { RSC: "1" }))).toBeGreaterThanOrEqual(50);
 });
 
 test("urlsJianpuAGarder : les manifestes systemes, sections et marges sont gardés avec les scans", () => {
