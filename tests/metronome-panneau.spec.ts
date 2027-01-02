@@ -311,12 +311,23 @@ test("zh à 390 px : aucun libellé coupé", async ({ page }) => {
 test("le panneau et les autres menus ne sont jamais ouverts ensemble", async ({ page }) => {
   await ouvrir(page, ["avec-nous"]);
   const p = await ouvrirParLaBande(page);
+  // Au téléphone, le voile de la feuille couvre la barre : un toucher sur l'icône ferme d'abord la feuille.
+  const toucherLeVoile = async () => {
+    if (largeur(page) >= 768) return;
+    await expect(page.locator("[data-vaul-overlay]").last()).toBeVisible();
+    await expect(async () => {
+      if (await p.isVisible()) await page.mouse.click(largeur(page) / 2, 30);
+      await expect(p).toBeHidden({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+  };
+  await toucherLeVoile();
   const options = await ouvrirMenu(page, "options");
   await expect(options).toBeVisible();
   await expect(p).toBeHidden();
   await ouvrirMetronome(page);
   await expect(p).toBeVisible();
   await expect(options).toBeHidden();
+  await toucherLeVoile();
   const setlistMenu = await ouvrirMenu(page, "setlist");
   await expect(setlistMenu).toBeVisible();
   await expect(p).toBeHidden();

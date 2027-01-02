@@ -87,3 +87,8 @@ réelle à 80 % ; Crayon près de la coupure ; rotation pendant qu'on joue.
 - **Répertoire entier** (386 chants, 874 × 402, `PW_REPERTOIRE=1`, environ 13 min) : mêmes lignes dans le même ordre, rien ne
   dépasse ; **1 756 pages → 1 185** ; pages sous 70 % : 226 → 39 ; la plus petite : 28 % → 52 %.
 - « Abba Père » à 667 × 375 : l'intro reste seule page 1 (réunie au couplet 1, la page passerait sous 80 %, D2).
+- **Passe finale, 02/01/2027** (cinq dispositions, 78 specs du mode louange et de l'app Musiciens, serveurs compilés) : 6 342 réussis,
+  6 échecs. Trois dans `louange-coupure` (le test ignorait les sections en deux morceaux) et un dans `metronome-panneau` (course du
+  test avec le voile de la feuille au téléphone) : tests corrigés, specs relancées en entier, vertes. Deux non reproduits
+  (`reglages-contre-intuitifs` n° 3 : 25 sur 25 ; `louange-toutes-setlists`, captures : 12 sur 12, sous la même charge), cause non établie.
+- **Reste** : Safari d'iPhone et d'iPad dans le simulateur, sur le Mac.
