@@ -217,7 +217,7 @@ export function useRetoucheChant(slug: string, contenu: SongContent | null | und
         await mp.enregistrer({
           slug,
           ownerUid: uid,
-          ownerName: prev?.ownerName ?? historyAuthor(profile)?.name ?? "",
+          ownerName: prev?.ownerName || historyAuthor(profile)?.name || "",
           base: prev?.base ?? origine,
           content: prev?.content ?? null,
           structure: prev?.structure ?? null,

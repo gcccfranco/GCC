@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { getSetlistAvecVersion, getSetlistOuCopie, SetlistModifiee, lireCopieDuCompte, deleteSetlist, mettreALaCorbeille, duplicateSetlist, updateSetlist, authHeader, getSetlistsFrom } from "@/lib/firebase/setlists";
 import type { FSSetlist } from "@/types/setList";
-import { RELIRE_PROFIL, useProfile } from "@/lib/firebase/users";
+import { useProfile } from "@/lib/firebase/users";
 import { auth } from "@/lib/firebase/config";
 import { reseauMuet } from "@/lib/firebase/restauration";
 import { useReessai } from "@/hooks/useReessai";
@@ -180,7 +180,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   const { t, i18n } = useTranslation();
   const params = useParams();
   const router = useRouter();
-  const { user, profile, loading: authLoading, echec: echecProfil, traine: profilTraine } = useProfile();
+  const { user, profile, loading: authLoading, echec: echecProfil, traine: profilTraine, relire: relireProfil } = useProfile();
+  const profilPasLu = !profile && (authLoading || echecProfil);
   const id = idSetlist ?? (params.id as string);
 
   const [setlist, setSetlist] = useState<FSSetlist | null>(null);
@@ -339,7 +340,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     if (!user) return { miens: [], autres: [], horsLigne: false };
     const cles = clesDesEntrees(servicesDuCompte?.nom === planningName ? servicesDuCompte.services : []);
     const aujourdhui = aujourdhuiLocal();
-    if (copieLueLe === null && navigator.onLine) {
+    if (copieLueLe === null && !profilPasLu && navigator.onLine) {
       try {
         // Lecture stricte (une réponse en erreur lève) et bornée à 3 s : sinon, les copies gardées.
         const lecture = getSetlistsFrom(aujourdhui, 30, { strict: true });
@@ -350,7 +351,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     }
     const copies = (await listerCopies(user.uid)).map((c) => c.setlist);
     return { ...setlistsAVenir(copies, cles, aujourdhui, id), horsLigne: true };
-  }, [user, profile, planningName, servicesDuCompte, datesDuCompte, copieLueLe, id]);
+  }, [user, profile, profilPasLu, planningName, servicesDuCompte, datesDuCompte, copieLueLe, id]);
   // PDF réservé : présider le service donne le droit (Sheet absent ou en panne : services vides, faux).
   const presidence = useMemo(
     () => !!(user && planningName && servicesDuCompte?.nom === planningName && setlist
@@ -582,6 +583,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   useReessai(echecsLecture, () => { enSilence.current = true; setRetryKey((k) => k + 1); });
   // La copie montrée, et à quel compte : il l'a déjà lue, elle reste (le lecteur aussi) tant que son profil se lit encore.
   const [copieMontree, setCopieMontree] = useState<string | null>(null);
+  // Une copie à ce compte existe, montrée ou non (la vraie setlist est arrivée avant ses 3 s).
+  const [copieGardee, setCopieGardee] = useState<string | null>(null);
   useEffect(() => {
     if (!id) return;
     const cle = `${id}:${retryKey}`;
@@ -593,6 +596,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       if (abandon || lectureLancee.current === cle) return;
       if (!copie && authLoading) return;
       lectureLancee.current = cle;
+      if (copie) setCopieGardee(`${copie.uid}|${id}`);
       const courante = () => lectureLancee.current === cle;
       // Une relecture seule ne remplace ni l'écran d'erreur ni son « Réessayer » par le chargement.
       if (!enSilence.current) {
@@ -1519,7 +1523,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
       await mesPartitions.enregistrer({
         slug,
         ownerUid: user.uid,
-        ownerName: prev?.ownerName ?? historyAuthor(profile)?.name ?? "",
+        ownerName: prev?.ownerName || historyAuthor(profile)?.name || "",
         base: prev?.base ?? sourceDuCulte(chant),
         content: prev?.content ?? null,
         structure: prev?.structure ?? null,
@@ -1850,7 +1854,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     return () => ro.disconnect();
   }, [setlist, deuxVolets, compacte]);
 
-  const toutRelire = () => { enSilence.current = false; window.dispatchEvent(new Event(RELIRE_PROFIL)); setRetryKey((k) => k + 1); };
+  const toutRelire = () => { enSilence.current = false; relireProfil(); setRetryKey((k) => k + 1); };
 
   if (loadingSetlist) {
     return <EcranChargement />;
@@ -1876,7 +1880,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
     const enLecture = authLoading || (BACK_OFFICE && !!planningName && datesDuCompte === undefined);
     const profilIllisible = echecProfil && !profile;
     if (!enLecture && !profilIllisible) return app ? <><SignalPret /><OubliDernier setlistId={id} /><EcranSansAcces backPath={LISTE_APP} /></> : <EcranSansAcces />;
-    if (copieMontree !== `${user.uid}|${id}`) return enLecture ? <EcranChargement /> : <><SignalPret /><EcranErreur onRetry={toutRelire} /></>;
+    const cle = `${user.uid}|${id}`;
+    if (copieMontree !== cle && !(copieGardee === cle && (profilTraine || profilIllisible))) return enLecture ? <EcranChargement /> : <><SignalPret /><EcranErreur onRetry={toutRelire} /></>;
   }
 
   // App Musiciens : jamais le détail de setlist, le lecteur s'ouvre seul (sauf chants manquants : le bandeau a besoin de la page).
@@ -1885,6 +1890,8 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
   // Modification : le créateur, son équipe, les admins (SC1, docs/spec-createur-corbeille-absences.md)
   // Copie hors ligne : rien ne s'écrit en base pendant ce temps (modifier, supprimer, dupliquer, versions…).
   const horsLigne = copieLueLe !== null;
+  // Le lecteur ne fait que lire aussi tant que le profil n'est pas lu : une retouche partirait sans nom d'auteur.
+  const lectureSeule = horsLigne || profilPasLu;
   const canEdit = !horsLigne && canEditSetlist(user, profile, setlist);
   const peutPdf = canExporterPdfSetlist(user, profile, setlist, presidence);
   // Suppression : le même droit, sous son nom — la liste (lot 10) s'en sert aussi
@@ -2743,7 +2750,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
             changeJianpuPref(v);
             setAjoutsLocaux((prev) => prev.map((a) => ({ ...a, jianpu: v !== "never" })));
           }}
-          horsLigne={horsLigne}
+          horsLigne={lectureSeule}
           rolePlanning={rolePlanning}
           chantInitial={chantInitial}
           lectures={lectures}
@@ -2772,9 +2779,9 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
             if (n >= 1) ecrireDernier({ setlistId: id, chant: n });
             ecrireDerniereSetlist({ id, titre: setlist.title, par: user && canEditSetlist(user, profile, setlist) ? user.uid : undefined });
           } : (position) => { joue.current = { ouvert: joue.current?.ouvert ?? position, n: position }; }}
-          onMaVersion={app && user && !horsLigne ? (slug) => ouvrirOrdre(slug) : undefined}
+          onMaVersion={app && user && !lectureSeule ? (slug) => ouvrirOrdre(slug) : undefined}
           // Lot BC : le Crayon du lecteur retouche ma partition (la feuille de la vue Partitions, destination « moi »).
-          retouche={app && user && !horsLigne ? {
+          retouche={app && user && !lectureSeule ? {
             onLigne: (ou, ligne) => {
               const i = setlist.items.findIndex((it) => it.songSlug === ou.slug && it.position === ou.position);
               if (i >= 0) handleSelectLine(i, ligne, ou.sectionUid, ou);
@@ -2807,7 +2814,7 @@ export function SetlistDetailClient({ app, idSetlist }: { app?: "musiciens"; idS
               return i >= 0 ? handleEditJianpu(i, next) : undefined;
             },
           } : undefined}
-          onPartager={app && user && !horsLigne ? (slug) => setPartageDe({ slug, ouvert: true }) : undefined}
+          onPartager={app && user && !lectureSeule ? (slug) => setPartageDe({ slug, ouvert: true }) : undefined}
           onOuvrirSetlist={(autre) => router.push(app ? `/musiciens/setlists/${autre}` : `/setlists/${autre}?louange=1`)}
           onClose={() => fermerLouange()}
         />

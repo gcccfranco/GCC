@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { BASE_URL_NAV2 } from "../playwright.config";
 import { musicien, signInAs, type FakeProfile } from "./helpers/fakeSession";
-import { attendreLecteur, ouvrirApp } from "./helpers/musiciens";
+import { attendreLecteur, montrerIlots, ouvrirApp } from "./helpers/musiciens";
 import { perimerLeJeton, reseauMuet } from "./helpers/reseauMuet";
 
 // Réseau muet (docs/spec-corrections-verification-finale.md, n° 1) : un wifi sans internet accepte la connexion et ne
@@ -144,6 +144,43 @@ test("GCC Louange, le profil répond après la setlist : le lecteur reste ouvert
   expect(await page.evaluate(() => localStorage.getItem("musiciens-dernier"))).toContain("sl-muet");
 });
 
+test("GCC Louange, setlist arrivée mais profil pas lu : on lit, rien ne s'annote ni ne se retouche, puis tout revient", async ({ page }) => {
+  await feuilles(page);
+  await ouvrirApp(page, MOI, DOCS, "/musiciens/setlists/sl-muet?chant=1");
+  await page.waitForTimeout(1_000);
+  const { etat, rendre } = await reseauMuet(page, { apresMs: 700, profilMs: 90_000 });
+  await page.goto("/musiciens/setlists/sl-muet?chant=1");
+  await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 12_000 });
+  await page.waitForTimeout(3_000); // la vraie setlist est lue, le profil pas
+  await montrerIlots(page);
+  await page.locator('[data-ilot-bouton="outils"]').click();
+  await expect(page.locator('[data-outil="horsLigne"]')).toBeVisible();
+  for (const o of ["annoter", "maVersion"]) await expect(page.locator(`[data-outil="${o}"]`)).toHaveCount(0);
+  expect(etat.ecritures).toEqual([]);
+  rendre();
+  await expect(page.locator('[data-outil="maVersion"]')).toBeVisible({ timeout: 30_000 });
+});
+
+test("GCC Louange, les listes répondent avant le profil : les copies, jamais « aucune setlist »", async ({ page }) => {
+  await feuilles(page);
+  await ouvrirApp(page, MOI, DOCS, "/musiciens/setlists/sl-muet?chant=1");
+  await page.waitForTimeout(1_000);
+  await reseauMuet(page, { apresMs: 500, profilMs: 9_500 });
+  await page.goto("/musiciens?liste=1");
+  await expect(page.locator("[data-copies]").getByText("Culte muet")).toBeVisible({ timeout: 12_000 });
+  await expect(page.locator("[data-copies]")).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.locator("#panneau-setlists").getByText("Culte muet")).toBeVisible();
+});
+
+test("la vraie setlist arrive avant la copie, le profil traîne : elle s'affiche, sans attendre le profil", async ({ page }) => {
+  await lireEnLigne(page);
+  await espionner(page, REFUS);
+  await reseauMuet(page, { apresMs: 300, profilMs: 18_000 });
+  await page.reload();
+  await expect(titre(page)).toBeVisible({ timeout: 9_000 });
+  expect(await vus(page)).toEqual([]);
+});
+
 test("sans copie, le profil répond après la setlist : on attend, jamais « pas d'accès »", async ({ page }) => {
   await feuilles(page);
   await signInAs(page, MOI, DOCS, "/accueil");
@@ -224,7 +261,9 @@ test("GCC Louange jamais ouverte ici : « réessayer », jamais « réservé aux
   await expect(page.getByRole("button", { name: "Réessayer" })).toBeVisible({ timeout: 12_000 });
   await expect(page.getByText(/réservé/i)).toHaveCount(0);
   rendre();
-  await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 60_000 });
+  // La première lecture attend encore une réponse qui ne viendra pas : le bouton en lance une autre.
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(page.locator("[data-performance-mode]")).toBeVisible({ timeout: 8_000 });
 });
 
 test("Mon profil : aucun formulaire tant que le profil n'est pas lu, aucune écriture", async ({ page }) => {

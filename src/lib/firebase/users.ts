@@ -215,9 +215,11 @@ function lireProfil(uid: string): Promise<UserProfile | null> {
     lecture = getProfile(uid)
       .then((p) => {
         profileCache.set(uid, p);
+        // Lu par l'un : ceux qui l'attendent encore (chacun a sa minuterie) le prennent tout de suite.
+        window.dispatchEvent(new Event(RELIRE_PROFIL));
         return p;
       })
-      .finally(() => profileEnCours.delete(uid));
+      .finally(() => { if (profileEnCours.get(uid) === lecture) profileEnCours.delete(uid); });
     profileEnCours.set(uid, lecture);
   }
   return lecture;
@@ -231,8 +233,9 @@ const delaiProfil = () => (reseauMuet() ? 500 : 5_000);
 /** Évènement de la fenêtre : « relis le profil » (le bouton Réessayer du bandeau de copie hors ligne). */
 export const RELIRE_PROFIL = "gcc:relire-profil";
 
-/** Relit le profil partout où il manque (la page, les barres), pas seulement dans le composant qui le demande. */
-const relire = () => { window.dispatchEvent(new Event(RELIRE_PROFIL)); };
+/** Relit le profil partout où il manque (la page, les barres), pas seulement dans le composant qui le demande. Une lecture
+ *  encore sans réponse est oubliée : elle peut tenir à une connexion morte. */
+const relire = () => { profileEnCours.clear(); window.dispatchEvent(new Event(RELIRE_PROFIL)); };
 
 export function useProfile() {
   const { user, loading: authLoading } = useAuth();
@@ -248,7 +251,8 @@ export function useProfile() {
   // Compte dont la dernière lecture a échoué : sa relecture (retour dans l'app, réseau, Réessayer) se fait sans
   // repasser par `loading`, sinon un squelette remplace la page et vide un formulaire à moitié rempli.
   const echecPour = useRef<string | null>(null);
-  const manque = !!user && !profile && !profileLoading;
+  const quiTraine = traine && profileLoading && !profile;
+  const manque = !!user && !profile && (!profileLoading || quiTraine);
   useEffect(() => {
     if (!manque) return;
     const relire = () => setTentative((n) => n + 1);
@@ -289,8 +293,8 @@ export function useProfile() {
       .then((p) => { if (vivant) { setProfile(p); setEchec(false); setEchecs(0); echecPour.current = null; } })
       .catch(() => { if (vivant) { setProfile(null); setEchec(true); setEchecs((n) => n + 1); echecPour.current = user.uid; } })
       .finally(() => { clearTimeout(lent); if (vivant) { setTraine(false); setProfileLoading(false); } });
-    return () => { vivant = false; clearTimeout(lent); setTraine(false); };
+    return () => { vivant = false; clearTimeout(lent); };
   }, [user, authLoading, tentative]);
 
-  return { user, profile, loading: authLoading || profileLoading, echec, traine, relire };
+  return { user, profile, loading: authLoading || profileLoading, echec, traine: quiTraine, relire };
 }

@@ -67,7 +67,9 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, slugJ
   onModifiee?: (id: string, items: SetlistItem[]) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const { user, profile } = useProfile();
+  const { user, profile, loading, echec: echecProfil } = useProfile();
+  // Sans le profil, le tri par droits rendrait « aucune setlist » : on attend sa lecture, les copies en attendant.
+  const profilPasLu = !profile && (loading || echecProfil);
   const [listes, setListes] = useState<Record<Dossier, FSSetlist[]> | null>(null);
   const [echec, setEchec] = useState(false);
   const [echecs, setEchecs] = useState(0);
@@ -106,7 +108,7 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, slugJ
       setEchec(true);
     };
     // Réseau qui traîne ou muet : les copies en attendant la réponse, qui les remplace.
-    const lent = setTimeout(() => void montrerCopies(false), reseauMuet() ? 500 : 3_000);
+    const lent = setTimeout(() => void montrerCopies(echecProfil), reseauMuet() ? 500 : 3_000);
     Promise.all([
       getSetlistsFrom(aujourdhui, 30, { strict: true }),
       getSetlists(true),
@@ -116,7 +118,7 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, slugJ
       const dates = planning && profile?.planningName ? datesServies(planning, profile.planningName) : undefined;
       const visible = (s: FSSetlist) => !s.isDraft && (!s.isPrivate || s.ownerId === user.uid) && canSeeSetlist(user, profile, s, dates);
       const passees = toutes.filter((s) => s.date && s.date < aujourdhui && !s.isPrivate && visible(s)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, PASSEES_MAX);
-      if (!vivant) return;
+      if (!vivant || profilPasLu) return;
       listesLues.current = true;
       setEchec(false);
       setEchecs(0);
@@ -124,9 +126,9 @@ export function PanneauSetlists({ epingle, plein = false, setlistCourante, slugJ
     }).catch(async () => {
       await montrerCopies(true);
       if (vivant) setEchecs((n) => n + 1);
-    }).finally(() => clearTimeout(lent));
+    }).finally(() => { if (!profilPasLu) clearTimeout(lent); });
     return () => { vivant = false; clearTimeout(lent); };
-  }, [user, profile, essai]);
+  }, [user, profile, profilPasLu, echecProfil, essai]);
 
   // La setlist demandée (celle du lecteur, ou touchée dans un dossier) : relue pour avoir ses chants à jour.
   useEffect(() => {
