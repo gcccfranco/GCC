@@ -9,6 +9,7 @@ import { flushSync } from "react-dom";
 import { LargeurCoupureContext, CoupureMesureContext, bordCoupure, observerLargeurLigne } from "@/components/song/LargeurCoupure";
 import { signalerCoupure } from "@/lib/song/coupureSignal";
 import { choisirCoupure, DEBORD, type Unite } from "@/lib/song/coupure";
+import { apresPolices } from "@/lib/polices";
 type Segment = { chord: string | null; lyric: string };
 
 function toSegments(tokens: Token[], joinSyllables: boolean): Segment[] {
@@ -176,27 +177,6 @@ function viderMesures() {
 function planifierMesure(m: { current: MesureLigne }) {
   if (!aMesurer.size) queueMicrotask(viderMesures);
   aMesurer.add(m);
-}
-
-/** Un seul abonnement aux polices pour toutes les lignes (R6) : celles montées pendant l'attente reçoivent le même
- *  signal. `document.fonts.ready`, appelé au montage de chaque ligne, forçait un recalcul des styles par ligne. */
-const attentePolices = new Set<() => void>();
-let policesEnAttente = false;
-function apresPolices(f: () => void) {
-  if (!document.fonts) return () => {};
-  attentePolices.add(f);
-  if (!policesEnAttente) {
-    policesEnAttente = true;
-    document.fonts.ready.then(() => {
-      policesEnAttente = false;
-      const abonnes = [...attentePolices];
-      attentePolices.clear();
-      abonnes.forEach((g) => g());
-    });
-  }
-  return () => {
-    attentePolices.delete(f);
-  };
 }
 
 // P1 (audit de performance du 21/11/2026) : mémoïsée. Ses props sont des primitives, les jetons de l'AST et des

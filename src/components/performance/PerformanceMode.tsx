@@ -104,6 +104,7 @@ import { tonaliteDesEtiquettes } from "@/lib/harmonie/suites";
 import type { JianpuChords, SetlistItem } from "@/types/setList";
 import type { SongContent } from "@/lib/api/songs";
 import { compter } from "@/lib/usage";
+import { policeEnRetard, policesPretes, retenirLaMiseEnPage } from "@/lib/polices";
 
 /** Marque de la pastille cochée dans la palette de couleur : double anneau, le même pour les sept. */
 const PASTILLE_CHOISIE = "ring-2 ring-foreground ring-offset-2 ring-offset-background";
@@ -1297,11 +1298,15 @@ export function PerformanceMode({
     };
   }, []);
 
+  // Une police arrivée après la mesure (réseau lent ou muet) : on remesure. Crayon ouvert, à sa fermeture.
+  useEffect(() => policeEnRetard(() => setRemeasureKey((k) => k + 1)), []);
+  useEffect(() => (annotateMode ? retenirLaMiseEnPage() : undefined), [annotateMode]);
+
   // Measure block heights → compute pages
   useEffect(() => {
     let annule = false;
     const run = async () => {
-      await document.fonts.ready;
+      await policesPretes();
       // Lot CV-3 : les lignes posent leur coupure après les polices ; on attend qu'elle ne bouge plus (au plus 6
       // tours de deux images) avant de lire les hauteurs, pour ne publier qu'une pagination et une clé de page.
       for (let n = 0; n < 6; n++) {

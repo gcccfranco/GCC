@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useInsertionEffect, type CSSProperties, type ReactNode } from "react";
 import { bordsLibres, bordsParmi, bornerPart, choisirCoupe, type BordsDemi, type GroupeDemi, type SectionDemi, type ZoneDemi } from "@/lib/performance/demiPage";
+import { apresPolices } from "@/lib/polices";
 
 /** Place (px écran) du rappel du nom de section entre le filet et la reprise de la moitié basse. */
 const RESERVE_RAPPEL = 14;
@@ -164,12 +165,11 @@ export function DemiPage({
     fontsPretes.current = false;
     mesurer();
     let raf = 0;
-    let annule = false;
-    void document.fonts.ready.then(() => { if (!annule) { fontsPretes.current = true; mesurer(); } });
+    const finPolices = apresPolices(() => { fontsPretes.current = true; mesurer(); });
     raf = requestAnimationFrame(() => requestAnimationFrame(mesurer));
     window.addEventListener("resize", mesurer);
     return () => {
-      annule = true;
+      finPolices();
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", mesurer);
     };

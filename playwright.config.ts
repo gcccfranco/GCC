@@ -23,6 +23,7 @@ export const BASE_URL_NAV2 = `http://localhost:${PORT + 3}`;
 const SPECS_GRAND_ECRAN = [
   // Réseau muet (docs/spec-corrections-verification-finale.md).
   /reseau-muet\.spec\.ts/,
+  /polices-qui-trainent\.spec\.ts/,
   // Corrections de l'audit, lot 4 (docs/spec-corrections-audit-lot-4.md).
   /audit-lot-4-[a-z-]+\.spec\.ts/,
   // Lot 5 (docs/spec-corrections-audit-lot-5.md).

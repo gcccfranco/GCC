@@ -49,6 +49,7 @@ import { nuanceDef, nuanceLabel, nuanceFull } from "@/lib/setlist/nuances";
 import { TempoPartition } from "@/components/song/NoteNoire";
 import type { Marques } from "@/lib/partition/lecture";
 import { TOUCHER_44 } from "@/lib/toucher44";
+import { apresPolices } from "@/lib/polices";
 
 // ---------------------------------------------------------------------------
 // Thèmes et styles de sections
@@ -344,13 +345,7 @@ const ZhLine = memo(function ZhLine({ tokens, pinyin, showChords, showPinyin, hi
   }, [dansConteneur]);
 
   // Les largeurs changent quand la police arrive.
-  useLayoutEffect(() => {
-    let vivant = true;
-    document.fonts?.ready.then(() => vivant && setPolices((v) => v + 1));
-    return () => {
-      vivant = false;
-    };
-  }, []);
+  useLayoutEffect(() => apresPolices(() => setPolices((v) => v + 1)), []);
 
   // Après chaque rendu : on ne mesure que si la largeur, le corps ou le contenu ont changé (aucune boucle).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- sans liste volontairement : l'empreinte ci-dessous évite toute boucle

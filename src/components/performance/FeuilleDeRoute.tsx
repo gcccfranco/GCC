@@ -9,6 +9,7 @@ import { isDp, paletteKeyOf } from "@/lib/setlist/dp";
 import type { SectionBlock } from "@/lib/performance/blocks";
 import { ECHELLE_MAX, ETIREMENT_MAX, poidsSection } from "@/lib/performance/pagination";
 import type { Disposition } from "@/lib/dispositionPref";
+import { apresPolices } from "@/lib/polices";
 
 // Lot FS-D (docs/spec-mode-louange-forscore-2.md) : la feuille de route du batteur. En vue structure, une ligne par
 // section jouée : grand repère, nom, ×N, tonalité, note, transition, nuance en grosse pastille. Pas de cadre ni de
@@ -51,8 +52,8 @@ export function useEchelleFeuille(ref: RefObject<HTMLElement | null>, actif: boo
     poser();
     const ro = new ResizeObserver(poser);
     ro.observe(col);
-    void document.fonts?.ready.then(poser);
-    return () => ro.disconnect();
+    const finPolices = apresPolices(poser);
+    return () => { finPolices(); ro.disconnect(); };
   }, [ref, actif, naturel, cle]);
 }
 

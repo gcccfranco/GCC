@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, useInsertionEffect } from "react";
 import { ancrer, ancrerSigne, decouper, ecritEnMarge, ecritIci, estSigne, estTrait, projeter, projeterSigne, tenirEnMarge, type Rect, type Repere } from "@/lib/annotations/ancres";
 import type { AnnotationData, Stroke } from "@/lib/annotations/strokes";
+import { apresPolices } from "@/lib/polices";
 import type { ElementTrait, Signe, Trait } from "@/types/partition";
 
 // Traits accrochés au texte (docs/spec-ma-partition.md, § Traits) : mesure du DOM. Le calcul pur est dans
@@ -314,11 +315,12 @@ export function useTraitsAncres({ racine, traits, actif, loupe }: { racine: () =
     }
     window.addEventListener("resize", planifier);
     document.fonts?.addEventListener?.("loadingdone", planifier);
-    document.fonts?.ready.then(planifier);
+    const finPolices = apresPolices(planifier, true);
     return () => {
       cancelAnimationFrame(image);
       mo.disconnect();
       ro.disconnect();
+      finPolices();
       window.removeEventListener("resize", planifier);
       document.fonts?.removeEventListener?.("loadingdone", planifier);
     };

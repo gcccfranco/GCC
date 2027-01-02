@@ -48,6 +48,7 @@ import type { FSSetlist } from "@/types/setList";
 import { useAuth } from "@/lib/firebase/auth";
 import { compter } from "@/lib/usage";
 import { telechargerBlob } from "@/lib/telecharger";
+import { apresPolices } from "@/lib/polices";
 import { lire } from "@/lib/partition/lecture";
 import type { JianpuChords } from "@/types/setList";
 
@@ -424,8 +425,8 @@ export function SongDetailClient(props: SongDetailClientProps) {
     const ro = new ResizeObserver(() => { if (signature() !== apres) ajuster(); });
     ro.observe(el);
     for (const c of el.children) ro.observe(c);
-    document.fonts?.ready.then(ajuster);
-    return () => ro.disconnect();
+    const finPolices = apresPolices(ajuster);
+    return () => { finPolices(); ro.disconnect(); };
   }, [isZh, youtubeId, compte, setlistDOrigine, deuxVolets]);
 
   // Menu ⋯ (spec-reglages-unifies.md, RU-3) : PDF, Personnaliser, Signaler ; Vidéo et Affichage sont dans la barre.
