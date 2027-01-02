@@ -312,13 +312,16 @@ export function paginateSuite({
     if (une.scale === 1) return une;
     const deux = deuxColonnes(idxs, premiere, fin);
     if (deux && deux.scale > une.scale) return deux;
-    if (!premiere || header == null || idxs.length === 0) return une;
+    // Réduite sans la pastille, une page de plusieurs blocs en faisait plusieurs avant : `suite` lui donne sa propre clé, pour ne
+    // pas relire les traits posés sur l'une d'elles.
+    const neuve = [...(premiere ? enTete : []), ...idxs].filter((i) => heightsFull[i] > 0).length > 1 && uneColonne(idxs, premiere, 0).scale < 1;
+    const seule = neuve ? { ...une, suite: {} } : une;
+    if (!premiere || header == null || idxs.length === 0) return seule;
     // Page 1 réduite en une colonne : sous la petite rangée de repères si le texte y est plus grand.
     const place = Math.max(1, pageHeight - reserveSuite);
     const petite = Math.min(1, place / Math.max(1, somme(idxs, heightsFull) + fin));
     if (teteReduite && petite > une.scale) return { ...une, header, cols: [idxs], scale: petite, suite: { sansEntete: true } };
-    // L'en-tête et cette section faisaient deux pages avant : leur clé ne doit pas relire les traits de l'ancienne page.
-    return uneColonne(idxs, true, 0).scale < 1 ? { ...une, suite: {} } : une;
+    return seule;
   };
 
   const groupes: number[][] = [];

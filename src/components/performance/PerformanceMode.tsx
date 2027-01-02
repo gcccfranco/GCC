@@ -1770,9 +1770,9 @@ export function PerformanceMode({
     if (trancheCourante) l.push(computePageKey(blocks, currentPageIndices, `${layoutSig}${suffixeColonnes(layout[currentPage])}${ecran.grand ? "j3" : "j2"}`));
     l.push(...clesBande.bandeau);
     // Téléphone couché : les pages d'avant qui portaient une section de celle-ci, sous une autre clé.
-    const ici = new Set(currentPageIndices.filter((i) => blocks[i]?.kind === "section"));
-    // En « x3 », s'y ajoutent leurs clés sans « v2 » et celles d'avant le rappel (RS-C), que la page ne montre plus.
+    // En « x3 », s'y ajoutent leurs clés sans « v2 », celles d'avant le rappel (RS-C) et l'ancienne page d'en-tête seul.
     const enSuite = !!layout[currentPage]?.suite;
+    const ici = new Set(currentPageIndices.filter((i) => enSuite || blocks[i]?.kind === "section"));
     for (const p of layoutSansSuite.length ? [...layoutSansSuite, ...(enSuite ? layoutAncien : [])] : []) {
       const idx = indicesDePage(p);
       if (p.fit || !idx.some((i) => ici.has(i))) continue;

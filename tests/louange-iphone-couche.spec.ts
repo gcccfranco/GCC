@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signInAs, type FakeProfile } from "./helpers/fakeSession";
 import { attendreMiseEnPage, curseurPage, onStage, ouvrirReglages } from "./helpers/louange";
-import { coupesDeSection, indicesDePage, paginateSuite, pagesUneColonne, type NiveauSuite, type PerfPage } from "../src/lib/performance/columns";
+import { coupesDeSection, indicesDePage, paginateSuite, pagesUneColonne, suffixeColonnes, type NiveauSuite, type PerfPage } from "../src/lib/performance/columns";
 
 // Mode louange sur un iPhone couché (docs/spec-louange-iphone-couche.md) : deux colonnes qui se suivent, une section
 // coupée entre deux colonnes, jamais entre deux pages. Comptes simulés, noms fictifs. Les tests à l'écran posent
@@ -81,6 +81,13 @@ test.describe("calcul", () => {
     const pages = paginateSuite({ flow: [1, 2, 3], header: 0, heightsFull: heights, niveaux, pageHeight: 320, reserveSuite: 110, pastille: 64, teteReduite: true });
     for (const p of pages) expect(indicesDePage(p).some((i) => i > 0 && heights[i] > 0)).toBe(true);
     expect(lues(pages)).toEqual([0, 1, 2, 3]);
+  });
+
+  test("une page réunie et réduite a sa propre clé, même en une colonne", () => {
+    const niveaux = [{ largeur: 1, heights: [0, 320, 80], coupes: new Map() }, { largeur: 0.9, heights: [0, 300, 80], coupes: new Map() }, { largeur: 0.8, heights: [0, 275, 78], coupes: new Map() }];
+    const pages = paginateSuite({ flow: [1, 2], header: null, heightsFull: [0, 185, 75], niveaux, pageHeight: 281, reserveSuite: 50 });
+    expect(pages).toMatchObject([{ cols: [[1, 2]], suite: {} }]);
+    expect(suffixeColonnes(pages[0])).toBe("x3");
   });
 
   test("accords éteints : une ligne sans rien à voir ne compte pas dans les deux lignes", () => {
