@@ -102,3 +102,30 @@ Sur le build de production, iPhone et iPad, app installée, connecté. « Muet �
 6. **N° 5.** Mode louange de GCC, Affichage : « Retenu sur ton compte » sous « Je joue », « Retenu sur cet appareil » sous
    « La page ».
 7. **N° 6.** GCC Louange, Outils, « Copier mes setlists pour le hors-ligne » : le résultat se lit sous le libellé.
+
+## 5. Suite du n° 1 : la partition ne s'affichait pas (2/01)
+
+**Vu au simulateur** sur `da1aadd0`, réseau muet : GCC Louange rouverte sur un chant reste sur « Chargement… », le mode louange du
+site sur « Mise en page… », sans fin.
+
+**Cause.** `await document.fonts.ready` sans limite. Dans Safari, cette attente ne se termine pas tant que la page charge encore,
+même si les polices sont là ; et la fiche de l'app (`manifest.webmanifest`), demandée au réseau, ne répondait jamais.
+
+**Corrigé.**
+- `src/lib/polices.ts` : 250 ms pour `ready`, puis on n'attend que les polices vraiment en route, 3 s au plus. Une police arrivée
+  après refait la mesure. Crayon ouvert, les pages attendent sa fermeture ; les traits, eux, se recalent tout de suite. Tous les
+  endroits qui attendaient `document.fonts.ready` y passent.
+- Une police en route se reconnaît à `FontFace.loaded`, pas à `status` : Safari dit « error » pour une police en `swap` qui charge
+  encore (mesuré sur iPhone et iPad simulés : « error » de 0 à 6 s, puis « loaded »).
+- `public/sw.js` (cache v10) : les deux fiches viennent de l'appareil, puis se rafraîchissent.
+- Les secondes en trop : l'app s'ouvre sur `/musiciens/`, puis va à la setlist par une seconde page, et chaque page attendait de
+  nouveau 3 s (service worker) et 2 s (compte). Après une première attente sans réponse, et pendant 10 s, la suite prend la copie
+  sans attendre (`silence` dans `sw.js`, `reseau-muet` dans `restauration.ts`). Une réponse du réseau annule tout.
+
+**Tests.** `polices-qui-trainent.spec.ts` et les tests « réseau muet » de `service-worker.spec.ts` échouent sur l'ancien code.
+`restauration-muette.spec.ts` couvre les 2 s, les 0,3 s et la remise à zéro. Chromium ne montre pas le défaut de Safari : il y est
+simulé, la preuve est au simulateur.
+
+**Laissé.** Onglet Setlists sur réseau muet (les copies disparaissent 3 s), GCC Louange déconnectée toute blanche sur réseau muet,
+Crayon qui change la page sur petit iPhone couché : rien de simple et de sûr. `reseau-muet.spec.ts`, « setlist arrivée mais profil
+pas lu », échoue au téléphone avant comme après ce lot (4 fois sur 4 de chaque côté).
